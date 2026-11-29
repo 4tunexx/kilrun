@@ -1,5 +1,7 @@
 /** Kenney-style prototype pack catalog (GLB under /game/prototype/glb). */
 
+import { LEGACY_MODEL_FOOTPRINTS, PROTOTYPE_GLB_FOOTPRINTS } from './prototype-footprints.generated';
+
 export const PROTOTYPE_MODELS = [
   'floor-square',
   'floor-small-square',
@@ -125,53 +127,11 @@ export function textureUrl(variation: 'a' | 'b' | 'c' = 'a'): string {
 }
 
 /**
- * Approximate local-space AABB size [x, y, z] for prototype GLBs.
- * Used when a live mesh hasn't been measured yet — keeps collision close to visuals.
- * Units match Kenney prototype pack (≈1 unit tiles).
+ * Exact local-space AABB size [x, y, z] of a prototype GLB (see
+ * prototype-footprints.generated.ts). Used when a live mesh hasn't been
+ * measured yet, so collision always equals what is rendered.
  */
-export const MODEL_FOOTPRINTS: Record<string, [number, number, number]> = {
-  'floor-square': [2, 0.2, 2],
-  'floor-small-square': [1, 0.2, 1],
-  'floor-diagonal': [2, 0.2, 2],
-  'floor-small-diagonal': [1, 0.2, 1],
-  'floor-thick': [2, 0.5, 2],
-  'floor-thick-corner-diagonal': [2, 0.5, 2],
-  'floor-thick-corner-round': [2, 0.5, 2],
-  'floor-thick-corner-rounded': [2, 0.5, 2],
-  wall: [2, 2, 0.25],
-  'wall-low': [2, 1, 0.25],
-  'wall-round': [2, 2, 0.25],
-  'wall-round-low': [2, 1, 0.25],
-  'wall-corner': [2, 2, 2],
-  'wall-corner-low': [2, 1, 2],
-  'wall-diagonal': [2.2, 2, 0.3],
-  'wall-diagonal-low': [2.2, 1, 0.3],
-  'wall-doorway': [2, 2, 0.25],
-  'wall-doorway-garage': [2.5, 2.2, 0.3],
-  'wall-doorway-sliding': [2, 2, 0.25],
-  'wall-doorway-wide': [3, 2, 0.25],
-  stairs: [2, 1.2, 2],
-  'stairs-narrow': [1, 1.2, 2],
-  'stairs-small': [1.2, 0.7, 1.2],
-  'stairs-small-narrow': [0.8, 0.7, 1.2],
-  'stairs-diagonal': [2.2, 1.2, 2.2],
-  'stairs-diagonal-narrow': [1.2, 1.2, 2.2],
-  column: [0.6, 2, 0.6],
-  'column-low': [0.6, 1, 0.6],
-  'column-rounded': [0.6, 2, 0.6],
-  crate: [1, 1, 1],
-  'crate-color': [1, 1, 1],
-  'door-garage': [2.2, 2.2, 0.35],
-  'door-rotate': [1.2, 2.1, 0.15],
-  'door-sliding': [1.2, 2.1, 0.15],
-  'door-sliding-double': [2.2, 2.1, 0.15],
-  'door-sliding-double-round': [2.2, 2.1, 0.15],
-  'door-sliding-double-wide': [3.2, 2.1, 0.15],
-  'shape-cylinder': [1.2, 0.35, 1.2],
-  'shape-hexagon': [1.4, 0.25, 1.4],
-  'target-a-square': [1, 1, 0.2],
-  'target-a-round': [1, 1, 0.2],
-};
+export const MODEL_FOOTPRINTS: Record<string, [number, number, number]> = PROTOTYPE_GLB_FOOTPRINTS;
 
 export function modelFootprint(model?: string | null): [number, number, number] | null {
   if (!model) return null;
@@ -181,3 +141,50 @@ export function modelFootprint(model?: string | null): [number, number, number] 
 /** Default door GLB when placing a Door entity without picking a brush model. */
 export const DEFAULT_DOOR_MODEL = 'door-sliding';
 
+
+type Size3 = [number, number, number];
+
+function sameSize(a: readonly number[], b: readonly number[]): boolean {
+  return a.length === 3 && b.length === 3 && a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
+}
+
+/**
+ * Collision size to use for an entity: its stored `collisionSize`, UNLESS that
+ * value is exactly one of the old hand-written guesses (LEGACY_MODEL_FOOTPRINTS)
+ * for its catalog model — those were wrong (2x too big, walls rotated 90°) and
+ * were persisted into saved maps at placement time. Such stale values are
+ * replaced by the exact GLB bounds. Real measured / hand-edited sizes pass
+ * through untouched.
+ */
+export function resolveCatalogFootprint(
+  ent: { model?: string | null; collisionSize?: readonly number[] | null }
+): Size3 | null {
+  const stored = ent.collisionSize;
+  const model = ent.model ?? '';
+  const exact = model ? PROTOTYPE_GLB_FOOTPRINTS[model] : undefined;
+  const legacy = model ? LEGACY_MODEL_FOOTPRINTS[model] : undefined;
+  if (stored && stored.length === 3) {
+    if (exact && legacy && sameSize(stored, legacy) && !sameSize(stored, exact)) {
+      return [...exact] as Size3;
+    }
+    return [stored[0], stored[1], stored[2]];
+  }
+  return exact ? ([...exact] as Size3) : null;
+}
+
+/** Heal persisted legacy `collisionSize` guesses in-place-safe (returns same array if nothing changed). */
+export function healLegacyCatalogFootprints<
+  T extends { model?: string | null; collisionSize?: Size3 | null },
+>(entities: T[]): T[] {
+  let changed = false;
+  const next = entities.map((e) => {
+    if (!e.collisionSize || !e.model) return e;
+    const resolved = resolveCatalogFootprint(e);
+    if (resolved && !sameSize(resolved, e.collisionSize)) {
+      changed = true;
+      return { ...e, collisionSize: resolved };
+    }
+    return e;
+  });
+  return changed ? next : entities;
+}

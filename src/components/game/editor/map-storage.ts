@@ -3,6 +3,7 @@ import { createEmptyMap, ensureEnvironment, generateId, getMapGameMode } from '.
 import type { KilrunMode } from '@/lib/game-modes';
 import { KILRUN_MODES, normalizeKilrunMode, resolveModeBase } from '@/lib/game-modes';
 import { getActivePlayMapIdForMode } from './prefab-storage';
+import { healLegacyCatalogFootprints } from './prototype-catalog';
 import { deleteMapOnDesktop, syncMapToDesktop } from '@/lib/engine/desktop-bridge';
 
 const INDEX_KEY = 'kilrun.mapIndex.v1';
@@ -268,6 +269,12 @@ function normalizeMapDocument(doc: MapDocument): MapDocument {
       ...e,
       layerId: e.layerId || floorId,
     }));
+  }
+  // Old maps persisted the (wrong) hand-written catalog footprint as each
+  // prop's collisionSize at placement time — heal to the exact GLB bounds so
+  // collision matches the visible mesh even before the editor re-measures.
+  if (Array.isArray(doc.entities)) {
+    doc.entities = healLegacyCatalogFootprints(doc.entities);
   }
   if (typeof doc.gridSize !== 'number' || !(doc.gridSize > 0)) {
     doc.gridSize = 1;

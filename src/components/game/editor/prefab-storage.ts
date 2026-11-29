@@ -16,7 +16,7 @@ import {
 } from './map-document';
 import type { KilrunMode } from '@/lib/game-modes';
 import { normalizeKilrunMode } from '@/lib/game-modes';
-import { modelFootprint } from './prototype-catalog';
+import { resolveCatalogFootprint } from './prototype-catalog';
 import { LAND_STEP_CLIMB } from '@shared/sim-constants';
 
 const PREFAB_KEY = 'kilrun.prefabs.v1';
@@ -344,7 +344,7 @@ export interface SimWorldBounds {
 }
 
 function entityScaledSize(e: EditorEntity): { sizeX: number; sizeY: number; sizeZ: number } {
-  const foot = e.collisionSize ?? modelFootprint(e.model) ?? ([2, 2, 2] as [number, number, number]);
+  const foot = resolveCatalogFootprint(e) ?? ([2, 2, 2] as [number, number, number]);
   return {
     sizeX: Math.abs(foot[0] * Math.abs(e.scale[0])),
     sizeY: Math.abs(foot[1] * Math.abs(e.scale[1])),
@@ -466,7 +466,12 @@ function entityToPad(e: EditorEntity): SimPlatformBlueprint {
   // (plantLocalFeet in editor-mesh.ts shifts every loaded mesh so its AABB
   // base sits at y=0 relative to the entity), so ty + sizeY is exactly the
   // visible top face for every kind — solid, wall, hammer, or top-only.
-  const topZ = mat === 'water' ? ty + height : ty + sizeY;
+  // Use the REAL scaled height (rawY), not `sizeY`: sizeY is floored to 0.12 so
+  // the blocking volume is never degenerate, but feeding that floor into the
+  // stand surface lifted every flat plane (floor-square etc., true height ~0)
+  // 12 cm above the mesh — the character visibly hovered. A tiny epsilon keeps
+  // the surface from being exactly coplanar with the mesh (z-fight / snap jitter).
+  const topZ = mat === 'water' ? ty + height : ty + Math.max(0.001, rawY);
 
   const dirSimX = Math.cos(yaw);
   const dirSimY = Math.sin(yaw);
@@ -515,7 +520,7 @@ export function stairEntityToSimPads(stairs: EditorEntity, steps = 18): SimPlatf
   // `foot` is an unscaled local size, multiplied by stairs.scale exactly
   // once below — see the matching fix/comment in entityToPad above.
   const foot =
-    stairs.collisionSize ?? modelFootprint(stairs.model) ?? ([2, 2, 2] as [number, number, number]);
+    resolveCatalogFootprint(stairs) ?? ([2, 2, 2] as [number, number, number]);
   const run = Math.max(1.2, foot[2] * Math.abs(stairs.scale[2]));
   const rise = Math.max(0.6, foot[1] * Math.abs(stairs.scale[1]));
   const width = Math.max(0.8, foot[0] * Math.abs(stairs.scale[0]));
@@ -921,7 +926,7 @@ export function rampEntityToSimPads(e: EditorEntity, _steps = 24): SimPlatformBl
   const [ex, ey, ez] = e.position;
   // `foot` is an unscaled local size, multiplied by e.scale exactly once
   // below — see the matching fix/comment in entityToPad above.
-  const foot = e.collisionSize ?? modelFootprint(e.model) ?? ([2, 2, 2] as [number, number, number]);
+  const foot = resolveCatalogFootprint(e) ?? ([2, 2, 2] as [number, number, number]);
   const halfX = Math.max(0.15, (foot[0] * Math.abs(e.scale[0])) / 2);
   const halfY = Math.max(0.06, (foot[1] * Math.abs(e.scale[1])) / 2);
   const halfZ = Math.max(0.15, (foot[2] * Math.abs(e.scale[2])) / 2);
@@ -937,7 +942,11 @@ export function rampEntityToSimPads(e: EditorEntity, _steps = 24): SimPlatformBl
   // bottom-aligned mesh silently offset the fitted plane by halfY — a 45°
   // Hammer box built as a ramp got a collision surface floating/sunk by
   // roughly half its own thickness relative to what it visually looks like.
-  const bottomAligned = isHammerSolidEntity(e);
+  // Catalog / custom-GLB props are bottom-planted too (plantLocalFeet in the
+  // viewport shifts every loaded mesh so its AABB base sits at local y=0), so
+  // they share this convention. Assuming a center pivot for them offset the
+  // fitted slope by half the prop's thickness — floating or sunk.
+  const bottomAligned = isHammerSolidEntity(e) || Boolean(e.model || e.customModelUrl);
   const yMin = bottomAligned ? 0 : -halfY;
   const yMax = bottomAligned ? 2 * halfY : halfY;
   // Which LOCAL face ends up facing up in world space depends on rotation —
@@ -1589,11 +1598,10 @@ export function prepareDocForPlayTest(doc: MapDocument): {
   if (player) {
     position = [player.position[0], player.position[1], player.position[2]];
   } else if (floor) {
-    const foot =
-      floor.collisionSize ??
-      modelFootprint(floor.model) ??
-      ([1, 0.2, 1] as [number, number, number]);
-    const top = floor.position[1] + (foot[1] * Math.abs(floor.scale[1])) * 0.5 + 0.05;
+    const foot = resolveCatalogFootprint(floor) ?? ([1, 0.2, 1] as [number, number, number]);
+    // Props are bottom-planted: position.y IS the underside, so the stand
+    // surface is position.y + full height (not half). +0.05 = small drop-in.
+    const top = floor.position[1] + foot[1] * Math.abs(floor.scale[1]) + 0.05;
     position = [floor.position[0], top, floor.position[2]];
   }
 

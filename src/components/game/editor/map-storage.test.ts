@@ -142,3 +142,31 @@ describe('map-storage resilience', () => {
     expect(doc.entities.map((e) => e.id)).toEqual(['ok']);
   });
 });
+
+describe('map-storage legacy footprint healing', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('heals persisted legacy catalog collisionSize on load', async () => {
+    vi.resetModules();
+    installFakeStorage();
+    const mod = await import('./map-storage');
+    const { LEGACY_MODEL_FOOTPRINTS } = await import('./prototype-footprints.generated');
+    const { modelFootprint } = await import('./prototype-catalog');
+    const doc = createEmptyMap('Legacy');
+    doc.entities = [
+      {
+        id: 'w1',
+        name: 'Wall',
+        kind: 'prop',
+        model: 'wall',
+        layerId: doc.layers[0].id,
+        position: [0, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+        collisionSize: LEGACY_MODEL_FOOTPRINTS['wall'],
+      } as never,
+    ];
+    mod.saveMap('legacy', doc, { skipDesktopSync: true });
+    const loaded = mod.loadMap('legacy')!;
+    expect(loaded.entities[0].collisionSize).toEqual(modelFootprint('wall'));
+  });
+});

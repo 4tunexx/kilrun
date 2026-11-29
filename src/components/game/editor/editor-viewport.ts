@@ -1899,7 +1899,11 @@ export function createEditorViewport(
             meshBox.getSize(size);
             const measured: [number, number, number] = [
               Math.max(0.05, size.x),
-              Math.max(0.05, size.y),
+              // Y floor is tiny on purpose: a flat plane (floor-square, indicators)
+              // really has ~0 height, and inflating it to 5 cm lifted the stand
+              // surface above the visible mesh. Pad blocking volume gets its own
+              // minimum thickness in entityToPad.
+              Math.max(0.001, size.y),
               Math.max(0.05, size.z),
             ];
             const idx = doc.entities.findIndex((e) => e.id === ent.id);
