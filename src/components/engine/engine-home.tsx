@@ -155,7 +155,7 @@ export function EngineHome({
             </Button>
           ) : null}
           {onOpenSettings ? (
-            <Button size="sm" variant="ghost" className="h-9 w-9 p-0" title="Audio & look" onClick={onOpenSettings}>
+            <Button size="sm" variant="ghost" className="h-9 w-9 p-0" title="Graphics & audio settings" onClick={onOpenSettings}>
               <Settings className="h-4 w-4" />
             </Button>
           ) : null}
@@ -241,7 +241,7 @@ export function EngineHome({
           {onOpenSettings ? (
             <Button size="sm" variant="ghost" className="h-8 w-full justify-start text-[11px]" onClick={onOpenSettings}>
               <Settings className="h-3.5 w-3.5 mr-1.5" />
-              Audio & look
+              Graphics & audio settings
             </Button>
           ) : null}
         </div>

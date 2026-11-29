@@ -40,7 +40,7 @@ export const MAX_MESH_COLLISION_PADS = 48;
  * `EditorEntity.meshCollisionBakeKey` stops matching, so existing maps quietly
  * re-bake at the current accuracy on their next Play Test.
  */
-export const VOXELIZER_VERSION = 2;
+export const VOXELIZER_VERSION = 3;
 
 /** Clamp exactly as voxelizeGeometryToPads does, so the key records the
  * options the bake actually ran with rather than what was requested. */
@@ -289,13 +289,20 @@ export function voxelizeGeometryToPads(
   return compactCollisionPads(pads, maxPads);
 }
 
-/** Merge a model's meshes in the same planted local space used by the renderer. */
+export function isObjectVisibleInHierarchy(object: THREE.Object3D): boolean {
+  for (let current: THREE.Object3D | null = object; current; current = current.parent) {
+    if (!current.visible) return false;
+  }
+  return true;
+}
+
+/** Merge visible model meshes in the same planted local space used by the renderer. */
 export function collisionGeometryFromScene(scene: THREE.Object3D): THREE.BufferGeometry {
   scene.updateMatrixWorld(true);
   const geometries: THREE.BufferGeometry[] = [];
   scene.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
-    if (!mesh.isMesh || !mesh.geometry) return;
+    if (!mesh.isMesh || !mesh.geometry || !isObjectVisibleInHierarchy(mesh)) return;
     let g = mesh.geometry.clone();
     g.applyMatrix4(mesh.matrixWorld);
     for (const key of Object.keys(g.attributes)) {

@@ -302,6 +302,16 @@ export function hydrateCloudMapsIntoLocal(
   return { pulled, activeLocalId };
 }
 
+export function shouldAdoptCloudMapDocument(
+  openDoc: MapDocument,
+  savedSnapshot: string,
+  cloudUpdatedAt: string
+): boolean {
+  if (JSON.stringify(openDoc) !== savedSnapshot) return false;
+  const localUpdatedAt = openDoc.meta?.updatedAt ?? '';
+  return !localUpdatedAt || cloudUpdatedAt.localeCompare(localUpdatedAt) > 0;
+}
+
 export function deleteMap(id: string): void {
   localStorage.removeItem(DOC_PREFIX + id);
   localStorage.removeItem(THUMB_PREFIX + id);

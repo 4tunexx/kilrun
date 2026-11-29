@@ -22,6 +22,7 @@ import {
   defaultRevive,
   defaultSpinHazard,
   defaultWaveAnchor,
+  entityModelFieldsChanged,
   ensureLight,
   entityExportsAsPlatform,
   entityKindLabel,
@@ -40,7 +41,11 @@ import {
   ensureSpinHazard,
   ensureSolidFx,
 } from './map-document';
-import { bakeMeshCollisionForEntity, meshCollisionBakeKeyFor } from './mesh-voxelize';
+import {
+  bakeMeshCollisionForEntity,
+  isObjectVisibleInHierarchy,
+  meshCollisionBakeKeyFor,
+} from './mesh-voxelize';
 import { collisionMismatchIds } from './collision-mismatch';
 import {
   applySelectionTransformOp,
@@ -448,6 +453,7 @@ export function createEditorViewport(
      */
     onDocChange: (doc: MapDocument, opts?: { transient?: boolean }) => void;
     onFreeFlyChange?: (on: boolean) => void;
+    onEditToolChange?: (tool: EditTool) => void;
     onMeasureChange?: (distance: number | null) => void;
     /** Fired when place is blocked (locked layer) or placed onto a hidden layer. */
     onPlaceResult?: (result: 'locked' | 'ok' | 'hidden-layer', layerName?: string) => void;
@@ -498,6 +504,11 @@ export function createEditorViewport(
     pendingPlaceKind = kind;
     pendingPlaceModel = kind ? model : undefined;
     handlers.onPendingPlaceChange?.(kind);
+  };
+  const setInternalEditTool = (tool: EditTool) => {
+    if (editTool === tool) return;
+    editTool = tool;
+    handlers.onEditToolChange?.(tool);
   };
   let activeLayerId = doc.layers[0]?.id ?? '';
   let gridSnap = true;
@@ -1601,6 +1612,7 @@ export function createEditorViewport(
   // becomes an untracked orphan (disposeRoot can never find it again), a
   // permanent duplicate-mesh + geometry/material leak.
   const syncTokens = new Map<string, number>();
+  const editTokens = new Map<string, number>();
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let downX = 0;
@@ -1879,7 +1891,7 @@ export function createEditorViewport(
           const meshBox = new THREE.Box3();
           loaded.root.traverse((child) => {
             if (!(child as THREE.Mesh).isMesh) return;
-            if (!child.visible) return;
+            if (!isObjectVisibleInHierarchy(child)) return;
             meshBox.expandByObject(child);
           });
           if (!meshBox.isEmpty()) {
@@ -2621,7 +2633,7 @@ export function createEditorViewport(
     freeFly = on;
     if (on && (editTool === 'bucket' || editTool === 'paint' || editTool === 'hammer')) {
       // Free fly wins — leave painting tools so camera works.
-      editTool = 'select';
+      setInternalEditTool('select');
       bucketPainting = false;
       lastPaintCellKey = null;
     }
@@ -3658,7 +3670,7 @@ export function createEditorViewport(
       if (on) {
         bucketPainting = false;
         if (editTool === 'bucket' || editTool === 'paint' || editTool === 'hammer') {
-          editTool = 'select';
+          setInternalEditTool('select');
         }
       }
       applyToolCameraLock();
@@ -3681,7 +3693,7 @@ export function createEditorViewport(
       // Click-to-place on the floor — not camera-forward dump.
       setPendingPlace(kind);
       if (editTool === 'bucket' || editTool === 'paint' || editTool === 'hammer' || editTool === 'brush') {
-        editTool = 'select';
+        setInternalEditTool('select');
       }
       if (freeFly) setFreeFly(false);
       applyToolCameraLock();
@@ -3702,7 +3714,7 @@ export function createEditorViewport(
       }
       setPendingPlace(kind, model);
       if (editTool === 'bucket' || editTool === 'paint' || editTool === 'hammer' || editTool === 'brush') {
-        editTool = 'select';
+        setInternalEditTool('select');
       }
       if (freeFly) setFreeFly(false);
       applyToolCameraLock();
@@ -3716,7 +3728,7 @@ export function createEditorViewport(
       if (isPlatformPlayerKind(kind)) return;
       setPendingPlace(kind, model);
       if (editTool === 'bucket' || editTool === 'paint' || editTool === 'hammer' || editTool === 'brush') {
-        editTool = 'select';
+        setInternalEditTool('select');
       }
       if (freeFly) setFreeFly(false);
       applyToolCameraLock();
@@ -4410,7 +4422,7 @@ export function createEditorViewport(
       if (!selectedId) return;
       const id = selectedId;
       const prev = doc.entities.find((e) => e.id === id);
-      const modelChanged = patch.model !== undefined || patch.customModelUrl !== undefined;
+      const modelChanged = entityModelFieldsChanged(prev, patch);
       const kindChanged = patch.kind !== undefined && patch.kind !== prev?.kind;
       const hammerGeomChanged =
         (patch.collisionSize !== undefined || patch.primitive !== undefined) &&
@@ -4451,28 +4463,59 @@ export function createEditorViewport(
       };
       const ent = doc.entities.find((e) => e.id === id);
       if (ent) {
+        const generation = docGeneration;
+        const editToken = (editTokens.get(id) ?? 0) + 1;
+        editTokens.set(id, editToken);
         void (async () => {
           if (modelChanged && (ent.model || ent.customModelUrl)) {
             const src = resolveModelSrc(ent.model, ent.customModelUrl);
             if (src) {
               const names = await scanModelClips(src);
-              if (names.length) {
+              if (
+                generation !== docGeneration ||
+                editTokens.get(id) !== editToken
+              ) {
+                return;
+              }
+              const current = doc.entities.find((e) => e.id === id);
+              if (
+                names.length &&
+                current &&
+                resolveModelSrc(current.model, current.customModelUrl) === src
+              ) {
                 const sug = AnimationDirector.suggestClips(names);
-                ent.animation = {
-                  ...defaultAnimation(),
-                  ...ent.animation,
-                  availableClips: names,
-                  defaultClip: ent.animation?.defaultClip || sug.defaultClip,
-                  activeClip: ent.animation?.activeClip || sug.activeClip,
+                const updated = {
+                  ...current,
+                  animation: {
+                    ...defaultAnimation(),
+                    ...current.animation,
+                    availableClips: names,
+                    defaultClip: current.animation?.defaultClip || sug.defaultClip,
+                    activeClip: current.animation?.activeClip || sug.activeClip,
+                  },
                 };
                 doc = {
                   ...doc,
-                  entities: doc.entities.map((e) => (e.id === id ? { ...ent } : e)),
+                  entities: doc.entities.map((e) => (e.id === id ? updated : e)),
                 };
               }
             }
           }
-          await syncEntity(ent);
+          if (
+            generation !== docGeneration ||
+            editTokens.get(id) !== editToken
+          ) {
+            return;
+          }
+          const current = doc.entities.find((e) => e.id === id);
+          if (!current) return;
+          await syncEntity(current);
+          if (
+            generation !== docGeneration ||
+            editTokens.get(id) !== editToken
+          ) {
+            return;
+          }
           attachSelectionGizmo();
           refreshGizmos();
           handlers.onDocChange(doc);

@@ -116,6 +116,17 @@ export function isPlatformPlayerKind(kind: EditorEntityKind): boolean {
   return kind === 'player';
 }
 
+export function entityModelFieldsChanged(
+  previous: Pick<EditorEntity, 'model' | 'customModelUrl'> | undefined,
+  patch: Partial<Pick<EditorEntity, 'model' | 'customModelUrl'>>
+): boolean {
+  return (
+    (Object.prototype.hasOwnProperty.call(patch, 'model') && patch.model !== previous?.model) ||
+    (Object.prototype.hasOwnProperty.call(patch, 'customModelUrl') &&
+      patch.customModelUrl !== previous?.customModelUrl)
+  );
+}
+
 /** Whether Properties should offer Model / GLB upload for this entity. */
 export function entityShowsModelPicker(ent: Pick<EditorEntity, 'kind' | 'model' | 'primitive'>): boolean {
   if (isPlatformPlayerKind(ent.kind)) return false;

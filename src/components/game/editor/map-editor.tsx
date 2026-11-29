@@ -119,9 +119,9 @@ import {
   hydrateCloudMapsIntoLocal,
   importJson,
   listMaps,
-  loadMap,
   loadMapDetailed,
   saveMap,
+  shouldAdoptCloudMapDocument,
 } from './map-storage';
 import {
   createEditorViewport,
@@ -706,6 +706,7 @@ export function MapEditor({
         setDoc(merged);
       },
       onFreeFlyChange: setFreeFly,
+      onEditToolChange: setEditTool,
       onMeasureChange: setMeasureDist,
       onPendingPlaceChange: setPendingPlaceKind,
       onPlaceResult: (result, layerName) => {
@@ -1093,8 +1094,7 @@ export function MapEditor({
     }
     // Browser confirm only has 2 buttons — approximate Save / Don't save / Cancel.
     if (confirm('You have unsaved changes.\n\nOK = Save and exit\nCancel = don’t save yet')) {
-      persist();
-      onClose();
+      if (persist()) onClose();
       return;
     }
     if (confirm('Discard unsaved changes and exit the Map Editor?')) {
@@ -1109,6 +1109,8 @@ export function MapEditor({
     void listCloudMapDocuments(gameMode)
       .then((rows) => {
         if (cancelled) return;
+        const openDocBeforeHydrate = workingDoc();
+        const savedSnapshotBeforeHydrate = lastSavedRef.current;
         const { activeLocalId } = hydrateCloudMapsIntoLocal(
           rows,
           gameMode,
@@ -1129,23 +1131,24 @@ export function MapEditor({
         const openRow = rows.find((r) => (r.localId || r.id) === mapId);
         if (
           openRow &&
-          snapshotMapDoc(workingDoc()) === lastSavedRef.current
+          shouldAdoptCloudMapDocument(
+            openDocBeforeHydrate,
+            savedSnapshotBeforeHydrate,
+            openRow.updatedAt
+          )
         ) {
-          const localUpdated = loadMap(mapId)?.meta?.updatedAt ?? '';
-          if (!localUpdated || openRow.updatedAt.localeCompare(localUpdated) > 0) {
-            const next = {
-              ...openRow.document,
-              name: openRow.name || openRow.document.name,
-              gameMode,
-              environment: ensureEnvironment(openRow.document),
-            };
-            skipHistory.current = true;
-            apiRef.current?.setDoc(next);
-            setDoc(next);
-            docRef.current = next;
-            markClean(next);
-            skipHistory.current = false;
-          }
+          const next = {
+            ...openRow.document,
+            name: openRow.name || openRow.document.name,
+            gameMode,
+            environment: ensureEnvironment(openRow.document),
+          };
+          skipHistory.current = true;
+          apiRef.current?.setDoc(next);
+          setDoc(next);
+          docRef.current = next;
+          markClean(next);
+          skipHistory.current = false;
         }
       })
       .catch((err) => {
@@ -1903,12 +1906,15 @@ export function MapEditor({
   };
 
   const moveSelectionToLayer = (layerId: string) => {
-    const ids = selectedIds.length ? selectedIds : selectedId ? [selectedId] : [];
-    if (!ids.length) return;
-    mutateLiveDoc((d) => ({
-      ...d,
-      entities: d.entities.map((e) => (ids.includes(e.id) ? { ...e, layerId } : e)),
-    }));
+    const selection = selectedIds.length ? selectedIds : selectedId ? [selectedId] : [];
+    if (!selection.length) return;
+    mutateLiveDoc((d) => {
+      const ids = new Set(expandIdsWithGroups(d.entities, selection));
+      return {
+        ...d,
+        entities: d.entities.map((e) => (ids.has(e.id) ? { ...e, layerId } : e)),
+      };
+    });
   };
 
   const addBuildLevel = () => {
@@ -2114,7 +2120,11 @@ export function MapEditor({
     // recomputed — a prop baked before a voxelizer accuracy fix has a stale
     // meshCollisionBakeKey and is re-fit, while unchanged props are skipped
     // (see PLAY_TEST_MESH_BAKE_OPTS).
-    await bakeAllSolidMeshCollision(PLAY_TEST_MESH_BAKE_OPTS);
+    if (!(await bakeAllSolidMeshCollision(PLAY_TEST_MESH_BAKE_OPTS))) {
+      apiRef.current?.setPaused(false);
+      cameraBeforePlayRef.current = null;
+      return;
+    }
     // Do NOT auto-insert Player Avatar into the map — Play Test uses default
     // mannequin / existing avatar, and invents Start on a floor if needed.
     persist();
@@ -2143,7 +2153,9 @@ export function MapEditor({
    * per-prop auto-bake existed, or baked entities from an older save).
    * Brings existing maps in line with newly-placed props without making
    * the user re-toggle the Material dropdown on each one by hand. */
-  const bakeAllSolidMeshCollision = async (opts?: { silent?: boolean; force?: boolean }) => {
+  const bakeAllSolidMeshCollision = async (
+    opts?: { silent?: boolean; force?: boolean }
+  ): Promise<boolean> => {
     const targets = (apiRef.current?.getDoc() ?? docRef.current).entities.filter(
       (e) =>
         resolveCollideMaterial(e) === 'solid' &&
@@ -2161,7 +2173,7 @@ export function MapEditor({
           description: 'Every Solid prop already has mesh-fit collision.',
         });
       }
-      return;
+      return true;
     }
     setBakingAllMesh(true);
     let ok = 0;
@@ -2179,7 +2191,7 @@ export function MapEditor({
     if (fail) {
       toast({
         title: 'Some mesh collision could not be fitted',
-        description: `${fail} prop${fail === 1 ? '' : 's'} may still use inaccurate collision. ${firstError}`,
+        description: `Play Test was stopped to avoid inaccurate or invisible collision on ${fail} prop${fail === 1 ? '' : 's'}. ${firstError}`,
         variant: 'destructive',
       });
     } else if (!opts?.silent) {
@@ -2188,6 +2200,7 @@ export function MapEditor({
         description: `${ok} prop${ok === 1 ? '' : 's'} updated to match their real shape.`,
       });
     }
+    return fail === 0;
   };
 
   const bakeMismatchedSolidCollision = async () => {
@@ -2226,7 +2239,11 @@ export function MapEditor({
     apiRef.current?.setPaused(true);
     // Same auto-bake as startPlay — the live server reads whatever collision
     // is persisted, so it must be up to date before persist() runs.
-    await bakeAllSolidMeshCollision(PLAY_TEST_MESH_BAKE_OPTS);
+    if (!(await bakeAllSolidMeshCollision(PLAY_TEST_MESH_BAKE_OPTS))) {
+      apiRef.current?.setPaused(false);
+      cameraBeforePlayRef.current = null;
+      return;
+    }
     persist();
     emitPlaytest('beforeStart', { live: true, mode: gameMode });
     setPlayTestLive(true);

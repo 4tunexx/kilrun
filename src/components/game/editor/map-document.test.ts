@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   cloneEntity,
+  entityModelFieldsChanged,
   ensureSolidFx,
   entityShowsSolidFx,
   expandIdsWithGroups,
@@ -27,6 +28,24 @@ function stub(id: string, over: Partial<EditorEntity> = {}): EditorEntity {
     ...over,
   } as EditorEntity;
 }
+
+describe('entityModelFieldsChanged', () => {
+  it('detects clearing an assigned model', () => {
+    expect(entityModelFieldsChanged(stub('prop'), { model: undefined })).toBe(true);
+  });
+
+  it('ignores model fields that were not part of the patch', () => {
+    expect(entityModelFieldsChanged(stub('prop'), {})).toBe(false);
+  });
+
+  it('detects a changed custom model URL', () => {
+    expect(
+      entityModelFieldsChanged(stub('prop', { customModelUrl: '/uploads/old.glb' }), {
+        customModelUrl: undefined,
+      })
+    ).toBe(true);
+  });
+});
 
 describe('scrubDanglingReferences', () => {
   it('clears a teleport target pointing at a removed entity', () => {

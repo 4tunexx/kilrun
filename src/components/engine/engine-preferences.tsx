@@ -40,7 +40,7 @@ export function EnginePreferencesOverlay({
     <div className="fixed inset-0 z-[400] grid place-items-center bg-black/55 p-4" onClick={onClose}>
       <div className="w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
         <MenuSfxRoot className="rounded-2xl border border-white/15 bg-[#0f1724] p-6 shadow-2xl">
-          <h2 className="text-2xl font-black tracking-wide text-white mb-1">Audio & look</h2>
+          <h2 className="text-2xl font-black tracking-wide text-white mb-1">Graphics & audio settings</h2>
           <p className="text-sm text-white/50 mb-5">This device · also used in Play Test and live matches</p>
           <PlayerMatchSettingsFields value={settings} onChange={patch} />
           <Button className="mt-5 w-full" size="lg" variant="secondary" onClick={onClose}>

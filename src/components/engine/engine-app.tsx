@@ -961,8 +961,8 @@ function EngineMenuBar({
               { label: 'Layout: triple', onSelect: () => run('layout-triple'), disabled: !inEditor, checked: inEditor && editorUi.viewLayout === 'triple' },
               { separator: true },
               { label: 'Perf HUD', onSelect: () => run('toggle-perf-hud'), checked: showPerfHud },
-              { label: 'Audio & look…', onSelect: () => run('audio-settings') },
-              { label: 'Graphics…', onSelect: () => run('graphics'), disabled: !inEditor },
+              { label: 'Graphics & audio settings…', onSelect: () => run('audio-settings') },
+              { label: 'Editor graphics…', onSelect: () => run('graphics'), disabled: !inEditor },
             ]}
           />
           <MenuDrop
@@ -1052,7 +1052,7 @@ function EngineMenuBar({
             open={openMenu === 'Settings'}
             onOpen={() => setOpenMenu((m) => (m === 'Settings' ? null : 'Settings'))}
             items={[
-              { label: 'Audio & look…', onSelect: () => run('audio-settings') },
+              { label: 'Graphics & audio settings…', onSelect: () => run('audio-settings') },
               { separator: true },
               { label: 'Perf HUD', onSelect: () => run('toggle-perf-hud'), checked: showPerfHud },
               ...(desktop
@@ -1062,7 +1062,7 @@ function EngineMenuBar({
                   ]
                 : []),
               { separator: true },
-              { label: 'Graphics…', onSelect: () => run('graphics'), disabled: !inEditor },
+              { label: 'Editor graphics…', onSelect: () => run('graphics'), disabled: !inEditor },
               { separator: true },
               {
                 label: 'Disable bloom',

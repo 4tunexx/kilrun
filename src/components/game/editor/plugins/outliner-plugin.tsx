@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Eye, EyeOff, ListTree, Lock, Unlock } from 'lucide-react';
-import { getAllEntityWarnings, isPlatformPlayerKind } from '../map-document';
+import { expandIdsWithGroups, getAllEntityWarnings, isPlatformPlayerKind } from '../map-document';
 import type { MapEditorBrains, MapEditorPlugin } from '../engine/types';
 
 /** Fixed row height in px — the 28px controls plus the 4px gap between rows. */
@@ -77,12 +77,14 @@ function OutlinerPanel({ brains }: { brains: MapEditorBrains }) {
                 type="button"
                 onClick={(ev) => {
                   if (ev.shiftKey) {
-                    const next = selectedIds.includes(e.id)
-                      ? selectedIds.filter((id) => id !== e.id)
-                      : [
-                          ...(selectedIds.length ? selectedIds : selectedId ? [selectedId] : []),
-                          e.id,
-                        ];
+                    const current = selectedIds.length
+                      ? selectedIds
+                      : selectedId
+                        ? [selectedId]
+                        : [];
+                    const next = current.includes(e.id)
+                      ? current.filter((id) => id !== e.id)
+                      : expandIdsWithGroups(doc.entities, [...current, e.id]);
                     setSelectedIds(next);
                     setSelectedId(next[next.length - 1] ?? null);
                     apiRef.current?.setSelectedIds(next);

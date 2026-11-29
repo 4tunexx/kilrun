@@ -21,6 +21,28 @@ describe('voxelizeGeometryToPads', () => {
     geometry.dispose();
   });
 
+  it('excludes locally hidden and parent-hidden model meshes from baked collision', () => {
+    const scene = new THREE.Group();
+    scene.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)));
+
+    const hiddenMesh = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 20));
+    hiddenMesh.visible = false;
+    scene.add(hiddenMesh);
+
+    const hiddenParent = new THREE.Group();
+    hiddenParent.visible = false;
+    hiddenParent.add(new THREE.Mesh(new THREE.BoxGeometry(100, 100, 100)));
+    scene.add(hiddenParent);
+
+    const geometry = collisionGeometryFromScene(scene);
+    geometry.computeBoundingBox();
+    const size = geometry.boundingBox!.getSize(new THREE.Vector3());
+    expect(size.x).toBeCloseTo(1);
+    expect(size.y).toBeCloseTo(1);
+    expect(size.z).toBeCloseTo(1);
+    geometry.dispose();
+  });
+
   it('a plain solid box voxelizes to a single box matching its bounds', () => {
     const geo = new THREE.BoxGeometry(2, 2, 2);
     const pads = voxelizeGeometryToPads(geo, { resolution: 6 });
