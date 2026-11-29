@@ -17,6 +17,8 @@ import {
   Brush,
   Camera,
   Check,
+  ChevronDown,
+  ChevronRight,
   Copy,
   Dice5,
   Download,
@@ -26,7 +28,7 @@ import {
   Layers,
   MousePointerClick,
   Palette,
-  Plus,
+  RotateCcw,
   Redo2,
   RotateCw,
   Save,
@@ -41,7 +43,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CATALOG_WEAPONS } from '@/lib/weapon-catalog';
-import { isWeaponPackModelUrl, WEAPON_PACK_UNIT_SCALE } from '@shared/weapon-pack';
+import { weaponModelUnitScale } from '@shared/weapon-pack';
 import {
   DEFAULT_WEAPON_SKIN_DESIGN,
   FINISH_DEFAULTS,
@@ -127,8 +129,8 @@ function randomHex(rnd: () => number) {
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="flex items-center gap-2 text-[10px] text-white/55">
-      <span className="w-24 shrink-0 leading-tight">{label}</span>
+    <label className="flex items-center gap-2 text-[10px] text-white/50">
+      <span className="w-28 shrink-0 leading-tight">{label}</span>
       <div className="flex-1 min-w-0 flex items-center gap-2">{children}</div>
     </label>
   );
@@ -158,10 +160,10 @@ function Slider({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="flex-1 accent-fuchsia-400"
+        className="flex-1 accent-amber-400"
         aria-label={label}
       />
-      <span className="w-10 text-right tabular-nums text-white/70">
+      <span className="w-14 text-right tabular-nums text-white/70">
         {step >= 1 ? value.toFixed(0) : value.toFixed(2)}
       </span>
     </Row>
@@ -217,7 +219,7 @@ function Toggle({
       onClick={() => onChange(!checked)}
       className={`rounded-lg border px-2 py-1 text-[10px] font-bold transition-colors ${
         checked
-          ? 'border-fuchsia-400/60 bg-fuchsia-500/20 text-fuchsia-100'
+          ? 'border-amber-400/60 bg-amber-500/20 text-amber-100'
           : 'border-white/10 bg-white/5 text-white/45 hover:text-white/75'
       }`}
     >
@@ -226,11 +228,21 @@ function Toggle({
   );
 }
 
+/** Same collapsible section as Weapon Editor / Combat Editor. */
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(true);
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2.5 space-y-2">
-      <p className="text-[10px] font-black uppercase tracking-widest text-fuchsia-300/80">{title}</p>
-      {children}
+    <div className="rounded-xl border border-white/10 bg-white/[0.03] overflow-hidden">
+      <button
+        type="button"
+        className="w-full flex items-center justify-between px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-amber-300/80 hover:bg-white/5"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+      >
+        {title}
+        {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+      </button>
+      {open && <div className="px-3 pb-3 space-y-2">{children}</div>}
     </div>
   );
 }
@@ -272,9 +284,10 @@ async function loadPreviewWeapon(src: string): Promise<THREE.Object3D> {
     root.position.y -= box.min.y;
   }
   const unit = new THREE.Group();
-  if (isWeaponPackModelUrl(src)) {
-    root.position.multiplyScalar(WEAPON_PACK_UNIT_SCALE);
-    root.scale.multiplyScalar(WEAPON_PACK_UNIT_SCALE);
+  const s = weaponModelUnitScale(src);
+  if (s !== 1) {
+    root.position.multiplyScalar(s);
+    root.scale.multiplyScalar(s);
   }
   unit.add(root);
   return unit;
@@ -940,120 +953,47 @@ export function WeaponSkinMaker({
   ];
 
   return (
-    <div className="flex-1 min-h-0 min-w-0 w-full flex flex-col bg-slate-950/95 text-white overflow-hidden">
-      {/* Header */}
-      <div className="flex items-center gap-2 px-3 py-2 border-b border-white/10 shrink-0">
-        <Brush className="w-4 h-4 text-fuchsia-300" />
-        <p className="text-xs font-black uppercase tracking-widest text-fuchsia-200 flex-1 truncate">
-          Weapon Skin Maker
-        </p>
-        <button
-          type="button"
-          onClick={undo}
-          disabled={!undoRef.current.length}
-          className="p-1 rounded hover:bg-white/10 disabled:opacity-30"
-          aria-label="Undo"
-          title="Undo (Ctrl+Z)"
-        >
-          <Undo2 className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={redo}
-          disabled={!redoRef.current.length}
-          className="p-1 rounded hover:bg-white/10 disabled:opacity-30"
-          aria-label="Redo"
-          title="Redo (Ctrl+Shift+Z)"
-        >
-          <Redo2 className="w-4 h-4" />
-        </button>
-        <button type="button" onClick={onClose} className="p-1 rounded hover:bg-white/10" aria-label="Close">
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-
-      {/* Preview */}
-      <div className={`relative shrink-0 border-b border-white/10 ${isMobile ? 'h-48' : 'h-60'}`}>
-        <div ref={hostRef} className="absolute inset-0" />
-        {(loadingWeapon || busy) && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/40 text-[11px] text-white/80 pointer-events-none">
-            <span className="animate-pulse">{busy ?? 'Loading weapon…'}</span>
-          </div>
-        )}
-        <div className="absolute top-2 left-2 right-2 flex items-center gap-1.5">
-          <select
-            value={weaponId}
-            onChange={(e) => setWeaponId(e.target.value)}
-            className="min-w-0 flex-1 rounded-lg bg-black/70 border border-white/15 px-2 py-1 text-[11px] text-white"
-            aria-label="Preview weapon"
-          >
-            {weapons.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.label}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={() => setAutoRotate((v) => !v)}
-            className={`p-1.5 rounded-lg border ${autoRotate ? 'border-fuchsia-400/60 bg-fuchsia-500/25' : 'border-white/15 bg-black/60'}`}
-            aria-label="Auto rotate"
-            title="Auto rotate"
-          >
-            <RotateCw className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setBg((b) => (b === 'studio' ? 'dark' : b === 'dark' ? 'map' : 'studio'))}
-            className="p-1.5 rounded-lg border border-white/15 bg-black/60"
-            aria-label="Background"
-            title={`Background: ${bg}`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-          </button>
+    <div className="flex flex-col h-full min-h-0 min-w-0 w-full bg-[#0e1520] text-white overflow-hidden">
+      {/* Header — same chrome as Weapon Editor / Combat Editor */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#121a24] shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <Brush className="w-4 h-4 text-amber-300 shrink-0" />
+          <span className="text-sm font-black text-white tracking-tight truncate">Skin Maker</span>
         </div>
-        <p className="absolute bottom-1.5 left-2 text-[9px] text-white/45 pointer-events-none">
-          {placeMode && selDecal
-            ? 'Click the weapon to place the selected sticker'
-            : 'Drag to orbit · scroll to zoom · same renderer as the match'}
-        </p>
-      </div>
-
-      {/* Presets strip */}
-      <div className="shrink-0 border-b border-white/10 px-2 py-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <div className="flex items-center gap-0.5">
           <button
             type="button"
-            onClick={randomize}
-            className="shrink-0 flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/15 px-2 py-1.5 text-[10px] font-bold text-amber-100"
-            title="Randomize"
+            onClick={undo}
+            disabled={!undoRef.current.length}
+            className="rounded-lg p-1.5 hover:bg-white/10 text-white/60 disabled:opacity-30"
+            aria-label="Undo"
+            title="Undo (Ctrl+Z)"
           >
-            <Dice5 className="w-3.5 h-3.5" />
-            Random
+            <Undo2 className="w-4 h-4" />
           </button>
-          {WEAPON_SKIN_PRESETS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => applyPreset(p.id)}
-              className="shrink-0 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-left hover:border-fuchsia-400/50"
-            >
-              <span
-                className="block h-4 w-16 rounded mb-0.5"
-                style={{
-                  background: `linear-gradient(${p.design.base.angle}deg, ${p.design.base.colorA}, ${p.design.base.colorB})`,
-                  boxShadow:
-                    p.design.finish.glowIntensity > 0 ? `0 0 8px ${p.design.finish.glowColor}` : undefined,
-                }}
-              />
-              <span className="block text-[9px] font-bold text-white/75 whitespace-nowrap">{p.label}</span>
-            </button>
-          ))}
+          <button
+            type="button"
+            onClick={redo}
+            disabled={!redoRef.current.length}
+            className="rounded-lg p-1.5 hover:bg-white/10 text-white/60 disabled:opacity-30"
+            aria-label="Redo"
+            title="Redo (Ctrl+Shift+Z)"
+          >
+            <Redo2 className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1.5 hover:bg-white/10 text-white/60"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="shrink-0 grid grid-cols-5 border-b border-white/10" role="tablist">
+      {/* Tab bar */}
+      <div className="flex flex-wrap gap-1 px-3 py-2 border-b border-white/10 shrink-0" role="tablist">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -1061,8 +1001,10 @@ export function WeaponSkinMaker({
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`flex flex-col items-center gap-0.5 py-1.5 text-[9px] font-bold uppercase tracking-wide ${
-              tab === t.id ? 'text-fuchsia-200 bg-fuchsia-500/15' : 'text-white/45 hover:text-white/75'
+            className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold transition-colors ${
+              tab === t.id
+                ? 'bg-amber-500/30 border border-amber-400/50 text-amber-100'
+                : 'text-white/50 hover:text-white/80 hover:bg-white/5'
             }`}
           >
             {t.icon}
@@ -1071,7 +1013,40 @@ export function WeaponSkinMaker({
         ))}
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-2.5">
+      <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-3">
+        {tab === 'paint' && (
+          <Section title="Starter Looks">
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={randomize}
+                className="flex flex-col items-center justify-center gap-0.5 rounded-lg border border-amber-400/50 bg-amber-500/15 px-1 py-1.5 text-[9px] font-bold text-amber-100 hover:bg-amber-500/25"
+                title="Randomize"
+              >
+                <Dice5 className="w-4 h-4" />
+                Random
+              </button>
+              {WEAPON_SKIN_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => applyPreset(p.id)}
+                  className="rounded-lg border border-white/10 bg-white/5 p-1 text-left hover:border-amber-400/50 hover:bg-white/10"
+                >
+                  <span
+                    className="block h-5 w-full rounded mb-0.5"
+                    style={{
+                      background: `linear-gradient(${p.design.base.angle}deg, ${p.design.base.colorA}, ${p.design.base.colorB})`,
+                      boxShadow:
+                        p.design.finish.glowIntensity > 0 ? `0 0 8px ${p.design.finish.glowColor}` : undefined,
+                    }}
+                  />
+                  <span className="block text-[9px] font-bold text-white/75 truncate">{p.label}</span>
+                </button>
+              ))}
+            </div>
+          </Section>
+        )}
         {tab === 'paint' && (
           <>
             <Section title="Base coat">
@@ -1116,7 +1091,7 @@ export function WeaponSkinMaker({
                     onClick={() => patchPattern({ type: p }, '')}
                     className={`rounded-lg border px-1 py-1.5 text-[9px] font-bold capitalize ${
                       design.pattern.type === p
-                        ? 'border-fuchsia-400/60 bg-fuchsia-500/20 text-fuchsia-100'
+                        ? 'border-amber-400/60 bg-amber-500/20 text-amber-100'
                         : 'border-white/10 bg-white/5 text-white/55 hover:text-white/80'
                     }`}
                   >
@@ -1160,7 +1135,7 @@ export function WeaponSkinMaker({
                     type="button"
                     onClick={() => patchFinish({ ...FINISH_DEFAULTS[f], type: f }, '')}
                     className={`rounded-lg border p-1 text-left ${
-                      design.finish.type === f ? 'border-fuchsia-400/70 bg-fuchsia-500/15' : 'border-white/10 bg-white/5'
+                      design.finish.type === f ? 'border-amber-400/70 bg-amber-500/15' : 'border-white/10 bg-white/5'
                     }`}
                   >
                     <span className="block h-6 rounded" style={{ background: FINISH_SWATCH[f] }} />
@@ -1231,7 +1206,7 @@ export function WeaponSkinMaker({
                     <div
                       key={dc.id}
                       className={`flex items-center gap-2 rounded-lg border px-2 py-1 ${
-                        dc.id === selectedDecal ? 'border-fuchsia-400/60 bg-fuchsia-500/10' : 'border-white/10'
+                        dc.id === selectedDecal ? 'border-amber-400/60 bg-amber-500/10' : 'border-white/10'
                       }`}
                     >
                       <button
@@ -1349,7 +1324,7 @@ export function WeaponSkinMaker({
               </Row>
               <Button
                 size="sm"
-                className="w-full gap-1.5 bg-fuchsia-500 hover:bg-fuchsia-400 text-black font-bold"
+                className="w-full gap-1.5 bg-amber-500 hover:bg-amber-400 text-black font-bold"
                 onClick={() => void publishToBuyMenu()}
                 disabled={!!busy}
               >
@@ -1513,36 +1488,91 @@ export function WeaponSkinMaker({
         )}
       </div>
 
-      {/* Footer quick actions */}
-      <div className="shrink-0 border-t border-white/10 p-2 flex gap-1.5">
+      {/* Footer actions — same bar as Weapon Editor (Reset · primary) */}
+      <div className="shrink-0 border-t border-white/10 px-3 py-2.5 flex items-center gap-2">
         <Button
           size="sm"
-          variant="secondary"
-          className="flex-1 gap-1 text-[11px]"
-          onClick={() => setTab('stickers')}
+          variant="ghost"
+          onClick={() => {
+            setDesign(() => cloneWeaponSkinDesign(DEFAULT_WEAPON_SKIN_DESIGN));
+            setEditingSkinId(null);
+            setName('New skin');
+          }}
+          className="text-white/50 hover:text-white/80 gap-1"
         >
-          <Plus className="w-3.5 h-3.5" /> Sticker
+          <RotateCcw className="w-3.5 h-3.5" />
+          Reset
         </Button>
         <Button
           size="sm"
-          variant="secondary"
-          className="gap-1 text-[11px]"
+          variant="ghost"
           onClick={() => {
             setPlaceMode((v) => !v);
             setTab('stickers');
           }}
-          title="Click-to-place sticker"
+          className={`gap-1 ${placeMode ? 'text-amber-200 bg-amber-500/20' : 'text-white/50 hover:text-white/80'}`}
+          title="Click the weapon to place the selected sticker"
         >
           <MousePointerClick className="w-3.5 h-3.5" />
+          Place
         </Button>
         <Button
           size="sm"
-          className="flex-1 gap-1 text-[11px] bg-fuchsia-500 hover:bg-fuchsia-400 text-black font-bold"
-          onClick={() => setTab('publish')}
+          onClick={() => (tab === 'publish' ? void publishToBuyMenu() : setTab('publish'))}
+          disabled={!!busy}
+          className="flex-1 gap-1 bg-amber-500 hover:bg-amber-400 text-black"
         >
-          <ShoppingCart className="w-3.5 h-3.5" /> Publish
+          <ShoppingCart className="w-3.5 h-3.5" />
+          {tab === 'publish' ? (editingSkinId ? 'Update Buy Menu' : 'Add to Buy Menu') : 'Publish…'}
         </Button>
       </div>
+      {/* Preview — bottom, like the Weapon Editor's embedded preview */}
+      <div className={`relative shrink-0 border-t border-white/10 bg-black/40 ${isMobile ? 'h-44' : 'h-56'}`}>
+        <div ref={hostRef} className="absolute inset-0" />
+        {(loadingWeapon || busy) && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/40 text-[11px] text-white/80 pointer-events-none">
+            <span className="animate-pulse">{busy ?? 'Loading weapon…'}</span>
+          </div>
+        )}
+        <div className="absolute top-2 left-2 right-2 flex items-center gap-1.5">
+          <select
+            value={weaponId}
+            onChange={(e) => setWeaponId(e.target.value)}
+            className="min-w-0 flex-1 rounded-lg bg-black/70 border border-white/15 px-2 py-1 text-[11px] text-white"
+            aria-label="Preview weapon"
+          >
+            {weapons.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => setAutoRotate((v) => !v)}
+            className={`p-1.5 rounded-lg border ${autoRotate ? 'border-amber-400/60 bg-amber-500/25' : 'border-white/15 bg-black/60'}`}
+            aria-label="Auto rotate"
+            title="Auto rotate"
+          >
+            <RotateCw className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setBg((b) => (b === 'studio' ? 'dark' : b === 'dark' ? 'map' : 'studio'))}
+            className="p-1.5 rounded-lg border border-white/15 bg-black/60"
+            aria-label="Background"
+            title={`Background: ${bg}`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+          </button>
+        </div>
+        <p className="absolute bottom-1.5 left-2 text-[9px] text-white/45 pointer-events-none">
+          {placeMode && selDecal
+            ? 'Click the weapon to place the selected sticker'
+            : 'Drag to orbit · scroll to zoom · same renderer as the match'}
+        </p>
+      </div>
+
     </div>
   );
 }

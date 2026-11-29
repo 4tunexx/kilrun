@@ -133,7 +133,7 @@ export const DEFAULT_WEAPON_SKIN_DESIGN: WeaponSkinDesign = {
     scroll: 0,
     wear: 0,
   },
-  tileSize: 0.6,
+  tileSize: 0.35,
 };
 
 /** Finish presets — clicking a finish applies these physical defaults. */

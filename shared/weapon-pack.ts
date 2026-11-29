@@ -5,10 +5,9 @@
  * (authoritative price / combat lookup for `buyWeapon`), so the shop the
  * player sees and the stats the server applies can never drift apart.
  *
- * Models are authored ~316x larger than the original `/game/weapons/*.glb`
- * meshes, barrel along +X, up +Y — same orientation as the GLBs. The client
- * normalises them with `WEAPON_PACK_UNIT_SCALE` at load time so existing
- * hold poses (Weapon Editor / map weaponDef) fit both sets.
+ * Models are authored in large FBX units, barrel along +X, up +Y — same
+ * orientation as the GLBs. Every tool sizes weapons through
+ * `weaponModelUnitScale()` so they match the player in all of them.
  *
  * Attachment-only meshes in the pack (Bipod, Scope, Tripod) are intentionally
  * not listed — they are not holdable weapons.
@@ -41,8 +40,29 @@ export type WeaponPackDef = {
   modes: WeaponPackMode[];
 };
 
-/** Multiply pack FBX geometry by this to match the GLB weapon sizes. */
-export const WEAPON_PACK_UNIT_SCALE = 0.0032;
+/**
+ * Pack FBX units → metres, sized against the 1.75m player: assault rifle
+ * ≈0.93m, pistol ≈0.31m, sniper ≈1.1–1.25m.
+ */
+export const WEAPON_PACK_UNIT_SCALE = 0.0017;
+
+/**
+ * The original catalog GLBs (/game/weapons/*.glb) were modelled ~2x real size
+ * (rifle 1.76m, pistol 0.58m — as long as the player is tall).
+ */
+export const CATALOG_GLB_WEAPON_SCALE = 0.6;
+
+/**
+ * Uniform scale for a weapon model so every tool (live match, Weapon Editor,
+ * Skin Maker, Play Test) shows the same real-world size. Custom uploads are
+ * left at their authored scale.
+ */
+export function weaponModelUnitScale(url: string | null | undefined): number {
+  if (!url) return 1;
+  if (isWeaponPackModelUrl(url)) return WEAPON_PACK_UNIT_SCALE;
+  if (/\/game\/weapons\/[^/]+\.glb(\?|$)/i.test(url)) return CATALOG_GLB_WEAPON_SCALE;
+  return 1;
+}
 
 export const WEAPON_PACK_DIR = '/game/weapons/Weapons/';
 

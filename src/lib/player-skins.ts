@@ -322,7 +322,8 @@ export const SKIN_ATTACH_SLOTS: {
     id: 'weapon',
     label: 'Weapon',
     hint: 'Sword / gun on hand — mesh + combat stats',
-    defaultOffset: [0.42, 0.92, 0.18],
+    // Right hand of the default pack player (body faces +Z → right side is -X).
+    defaultOffset: [-0.3, 0.74, 0.14],
     boneHints: ['hand_r', 'righthand', 'hand.r', 'weapon', 'right_hand'],
     cosmeticSlot: 'skin_weapon',
     defaultPrimitive: 'box',
@@ -452,6 +453,12 @@ export interface SkinAttachment {
    * effects/weapon-skin-material.ts.
    */
   weaponSkinDesign?: import('./weapon-skin-design').WeaponSkinDesign;
+  /**
+   * Bone mode only: treat `position` as an offset from the bone itself (grip
+   * in the hand) instead of a character-local point. Used for shop weapons
+   * equipped on maps with no Weapon Editor hold pose.
+   */
+  gripAtBone?: boolean;
   /** ZBrush-style blob sculpt vertex dump (primitives). */
   sculpt?: SkinSculptData;
   /** Extra shapes bonded onto this part (compound skin). */
@@ -528,7 +535,7 @@ export function defaultAttachment(slot: SkinAttachSlot, id?: string): SkinAttach
     attachMode: meta.defaultAttachMode,
     pairMirror: Boolean(meta.canPairMirror),
     position: [...meta.defaultOffset] as [number, number, number],
-    rotation: slot === 'tail' ? [55, 0, 0] : slot === 'weapon' ? [0, 0, -25] : [0, 0, 0],
+    rotation: slot === 'tail' ? [55, 0, 0] : slot === 'weapon' ? [0, 0, 25] : [0, 0, 0],
     scale: [...meta.defaultScale] as [number, number, number],
     model: undefined,
     customModelUrl: undefined,

@@ -24,7 +24,7 @@ import { loadAnimatedPrefab, resolveModelSrc } from './model-scan';
 import { disposeClonedMaterials } from './editor-mesh';
 import { applySculptDataToGeometry } from './skin-sculpt';
 import { isPackPreviewIconUrl } from '@/lib/asset-registry';
-import { isWeaponPackModelUrl, WEAPON_PACK_UNIT_SCALE } from '@shared/weapon-pack';
+import { isWeaponPackModelUrl, weaponModelUnitScale } from '@shared/weapon-pack';
 import { sanitizeWeaponSkinDesign } from '@/lib/weapon-skin-design';
 import { applyWeaponSkinDesign } from '../effects/weapon-skin-material';
 
@@ -273,17 +273,106 @@ export function clearSkinAttachments(avatarRoot: THREE.Object3D) {
   });
 }
 
-function findBone(root: THREE.Object3D, hints: string[]): THREE.Object3D | null {
-  const lowerHints = hints.map((h) => h.toLowerCase());
-  let best: THREE.Object3D | null = null;
+/**
+ * Semantic hint → Rigify bone suffixes. The Characters_7 pack body (the
+ * default player) uses a Rigify DEF- rig with no "head"/"chest" bones —
+ * spine.006 is the head, spine.004 the neck, spine.003 the chest.
+ */
+const RIGIFY_BONE_ALIASES: Record<string, string[]> = {
+  head: ['spine006'],
+  skull: ['spine006'],
+  hat: ['spine006'],
+  face: ['spine006'],
+  jaw: ['spine006'],
+  neck: ['spine004'],
+  chest: ['spine003'],
+  torso: ['spine002'],
+  back: ['spine003'],
+  pelvis: ['defspine'],
+  hips: ['defspine'],
+};
+
+function normalizeBoneToken(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/** Exported for tests. Picks a bone for a slot's hints, in hint priority order. */
+export function findBone(root: THREE.Object3D, hints: string[]): THREE.Object3D | null {
+  const named: Array<{ o: THREE.Object3D; norm: string; lower: string }> = [];
   root.traverse((o) => {
-    const name = (o.name || '').toLowerCase();
-    if (!name) return;
-    if (lowerHints.some((h) => name.includes(h))) {
-      if (!best || name.length < (best.name?.length ?? 99)) best = o;
-    }
+    if (!o.name) return;
+    // Never match our own attachment holders (e.g. "skin_weapon").
+    if (o.name.startsWith('skin_') || o.name === ATTACH_ROOT_NAME) return;
+    named.push({ o, norm: normalizeBoneToken(o.name), lower: o.name.toLowerCase() });
   });
-  return best;
+  const shortest = (list: typeof named) =>
+    list.reduce<(typeof named)[number] | null>((a, b) => (!a || b.norm.length < a.norm.length ? b : a), null)?.o ??
+    null;
+
+  // 1) Punctuation-insensitive SUFFIX match, in hint priority order.
+  //    "hand_r" / "hand.r" → "handr" matches Rigify "DEF-handR" (three strips
+  //    the dot on import), but not Mixamo "RightHandRing1".
+  for (const hint of hints) {
+    const h = normalizeBoneToken(hint);
+    if (!h) continue;
+    const hit = shortest(named.filter((n) => n.norm.endsWith(h)));
+    if (hit) return hit;
+    for (const alias of RIGIFY_BONE_ALIASES[h] ?? []) {
+      const a = shortest(named.filter((n) => n.norm.endsWith(alias)));
+      if (a) return a;
+    }
+  }
+  // 2) Legacy behaviour: any hint as a raw substring, shortest name wins.
+  const lowerHints = hints.map((h) => h.toLowerCase());
+  return shortest(named.filter((n) => lowerHints.some((h) => n.lower.includes(h))));
+}
+
+/**
+ * Left/right aware: if `bone` is one of a mirrored pair (DEF-handL/DEF-handR,
+ * DEF-footL/R …), return whichever twin sits closer to where the part was
+ * authored (character-local `charLocal`). Keeps a left glove on the left hand
+ * even though the slot's hints name the right one.
+ */
+function nearestSideBone(
+  avatarRoot: THREE.Object3D,
+  bone: THREE.Object3D,
+  charLocal: THREE.Vector3
+): THREE.Object3D {
+  const norm = normalizeBoneToken(bone.name);
+  const side = norm.slice(-1);
+  if (side !== 'l' && side !== 'r') return bone;
+  const twinNorm = norm.slice(0, -1) + (side === 'l' ? 'r' : 'l');
+  let twin: THREE.Object3D | null = null;
+  avatarRoot.traverse((o) => {
+    if (!twin && o !== bone && o.name && normalizeBoneToken(o.name) === twinNorm) twin = o;
+  });
+  if (!twin) return bone;
+  const target = avatarRoot.localToWorld(charLocal.clone());
+  const pos = (b: THREE.Object3D) =>
+    new THREE.Vector3().setFromMatrixPosition(boneBindWorldMatrix(avatarRoot, b));
+  return pos(twin).distanceToSquared(target) < pos(bone).distanceToSquared(target) ? twin : bone;
+}
+
+/**
+ * World matrix of `bone` at the skeleton's BIND pose (not whatever frame the
+ * mixer is on), so attachments captured mid-animation still sit where they
+ * were authored. Falls back to the live matrix for non-skinned rigs.
+ */
+function boneBindWorldMatrix(avatarRoot: THREE.Object3D, bone: THREE.Object3D): THREE.Matrix4 {
+  let out: THREE.Matrix4 | null = null;
+  avatarRoot.traverse((o) => {
+    if (out) return;
+    const sm = o as THREE.SkinnedMesh;
+    if (!sm.isSkinnedMesh || !sm.skeleton) return;
+    const idx = sm.skeleton.bones.indexOf(bone as THREE.Bone);
+    if (idx < 0) return;
+    const inv = sm.skeleton.boneInverses[idx];
+    if (!inv) return;
+    // boneInverse = inverse(bone world @ bind), with bindMatrix = mesh world @ bind.
+    const boneInMesh = sm.bindMatrixInverse.clone().multiply(inv.clone().invert());
+    out = sm.matrixWorld.clone().multiply(boneInMesh);
+  });
+  return out ?? bone.matrixWorld.clone();
 }
 
 function plantLocal(mesh: THREE.Object3D) {
@@ -558,14 +647,22 @@ export async function buildSkinPartMesh(att: SkinAttachment): Promise<THREE.Obje
         // (hats/glasses/custom uploads), not just the /fullbody/ category.
         await applyBrokenTextureFallback(root);
       }
-      if (isWeaponPackModelUrl(src)) {
-        // FBX weapon pack is authored ~316x larger than the GLB weapons. Wrap
-        // (attachOne overwrites root.scale with att.scale) and scale the
-        // planted mesh inside so existing hold poses fit both sets.
+      if (isWeaponPackModelUrl(src) || (att.slot === 'weapon' && !hasSkinnedMesh)) {
+        // Weapons pivot on their planted centre: wrap so attachOne's
+        // att.rotation / carry-pose rotation spin the mesh around the grip
+        // area, not the model file's arbitrary origin (GLB guns used to swing
+        // ~20cm off the hand, and differ from the Weapon Editor preview,
+        // which already rotates around the planted centre).
+        // The FBX pack is also authored ~316x larger than the GLB weapons, so
+        // its mesh is scaled inside the wrapper (attachOne overwrites the
+        // wrapper's scale with att.scale).
         const unit = new THREE.Group();
         unit.name = `weaponpack_${attachmentKey(att)}`;
-        root.position.multiplyScalar(WEAPON_PACK_UNIT_SCALE);
-        root.scale.multiplyScalar(WEAPON_PACK_UNIT_SCALE);
+        const unitScale = weaponModelUnitScale(src);
+        if (unitScale !== 1) {
+          root.position.multiplyScalar(unitScale);
+          root.scale.multiplyScalar(unitScale);
+        }
         unit.add(root);
         primary = unit;
       } else {
@@ -722,11 +819,34 @@ function placeHolder(
     group.add(holder);
     return;
   }
+  if (!att.gripAtBone) bone = nearestSideBone(avatarRoot, bone, charLocal);
 
-  const world = avatarRoot.localToWorld(charLocal.clone());
-  const boneLocal = bone.worldToLocal(world);
-  holder.position.copy(boneLocal);
-  bone.add(holder);
+  // Follow the bone through a character-aligned wrapper: at the bind pose the
+  // wrapper's space == avatar space, so `att.position/rotation` keep their
+  // authored character-local meaning (Model Editor / Weapon Editor), while
+  // the part now moves with the animated bone. Previously the holder was
+  // dropped into raw bone space with identity rotation, so its orientation
+  // depended on the rig's bone axes (and on the default pack rig no hand /
+  // head bone was even found, so parts never followed the animation).
+  const bindWorld = boneBindWorldMatrix(avatarRoot, bone);
+  const align = new THREE.Group();
+  align.name = `skin_align_${attachmentKey(att)}`;
+  bindWorld
+    .clone()
+    .invert()
+    .multiply(avatarRoot.matrixWorld)
+    .decompose(align.position, align.quaternion, align.scale);
+  if (att.gripAtBone) {
+    // Weapon with no authored hold pose: grip sits exactly on the hand.
+    const bonePosInAvatar = new THREE.Vector3().setFromMatrixPosition(
+      avatarRoot.matrixWorld.clone().invert().multiply(bindWorld)
+    );
+    holder.position.copy(bonePosInAvatar).add(charLocal);
+  } else {
+    holder.position.copy(charLocal);
+  }
+  align.add(holder);
+  bone.add(align);
 }
 
 async function attachOne(
@@ -761,6 +881,13 @@ async function attachOne(
     feel === 'cape' ? 1 : feel === 'cloth' ? 0.45 : 0;
   holder.userData.baseRotZ = holder.rotation.z;
   holder.userData.baseRotX = holder.rotation.x;
+  if (att.gripAtBone) {
+    // Hand closes ~30% up the weapon (grip / magazine well), not on the very
+    // bottom of the magazine — measured after the hold rotation is applied.
+    root.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(root);
+    if (!b.isEmpty()) root.position.y -= b.min.y + (b.max.y - b.min.y) * 0.3;
+  }
   holder.add(root);
   if (followsPlayerSkeleton) {
     // Skinned pack clothes are already authored around the character origin.

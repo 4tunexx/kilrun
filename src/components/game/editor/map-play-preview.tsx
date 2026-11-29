@@ -6,7 +6,21 @@ import { Button } from '@/components/ui/button';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { X } from 'lucide-react';
 import type { MapDocument } from './map-document';
-import { ensureCombatSettings, ensurePlatformMotion, ensureSolidFx, DEFAULT_WEAPON_DEF } from './map-document';
+import {
+  ensureCombatSettings,
+  ensurePlatformMotion,
+  ensureSolidFx,
+  DEFAULT_WEAPON_DEF,
+  resolveWeaponHoldPose,
+  weaponDefAttachment,
+  weaponIsGunOriented,
+} from './map-document';
+import type { SkinAttachment } from '@/lib/player-skins';
+import {
+  computeWeaponProcOffsets,
+  createWeaponProcAnimState,
+  resolveWeaponProcAnim,
+} from '../entities/weapon-procedural-anim';
 import { PLAYER_HEIGHT, PLAYER_RADIUS, resolveWallJumpEnabled } from '@shared/sim-constants';
 import { isPlayerOverlappingObstacle } from '@shared/obstacle-hit';
 import { emitPlaytest, runEntityPluginScripts } from '@/lib/engine/plugin-sdk';
@@ -766,6 +780,17 @@ export function MapPlayPreview({
     let recoilPitch = 0;
     let shakeAmp = 0;
     let weaponKick = 0;
+    // Map Weapon Editor def with the same hold-pose migration as the live
+    // match (resolveWeaponHoldPose), computed once per Play Test session.
+    const playWepDef = (() => {
+      if (!playDoc.weaponDef) return null;
+      const base = { ...DEFAULT_WEAPON_DEF, ...playDoc.weaponDef };
+      const pose = resolveWeaponHoldPose(base, weaponIsGunOriented(base.kind, base.customModelUrl));
+      return pose ? { ...base, ...pose } : base;
+    })();
+    let playWeaponAtt: SkinAttachment | undefined;
+    const playProc = createWeaponProcAnimState();
+    const playProcSettings = resolveWeaponProcAnim(playWepDef?.procAnim);
     let lastHpForShake = hpLocal;
     const avatarEntity = getMapPlayerAvatar(playDoc) ?? null;
     let avatarBindings = avatarEntity?.playerAnims;
@@ -785,20 +810,26 @@ export function MapPlayPreview({
 
     const loadAll = async () => {
       try {
-        const previewAttachments = (
-          previewSkins && avatarEntity?.playerSkins?.length ? avatarEntity.playerSkins : []
-        ).map((a) => {
-          const def = playDoc.weaponDef;
-          if (!def || a.slot !== 'weapon') return a;
-          const merged = { ...DEFAULT_WEAPON_DEF, ...def };
+        const baseSkins =
+          previewSkins && avatarEntity?.playerSkins?.length ? [...avatarEntity.playerSkins] : [];
+        // A weapon authored only in the Weapon Editor (no Model Editor weapon
+        // skin) used to be invisible in Play Test — synthesize it from the
+        // map's weaponDef so what you build is what you test.
+        if (playWepDef && !baseSkins.some((a) => a.slot === 'weapon')) {
+          const synth = weaponDefAttachment(playWepDef);
+          if (synth) baseSkins.push(synth);
+        }
+        const previewAttachments = baseSkins.map((a) => {
+          if (!playWepDef || a.slot !== 'weapon') return a;
           return {
             ...a,
             attachMode: 'body' as const,
-            position: merged.holdPosition,
-            rotation: merged.holdRotation,
-            scale: merged.holdScale,
+            position: playWepDef.holdPosition,
+            rotation: playWepDef.holdRotation,
+            scale: playWepDef.holdScale,
           };
         });
+        playWeaponAtt = findWeaponAttachment(previewAttachments);
         // Always keep the default pack player as the base. Body / fullbody /
         // clothing skins layer via applySkinAttachments — fullbody must never
         // replace the whole avatar (it stays over the default model).
@@ -1797,11 +1828,10 @@ export function MapPlayPreview({
         if (hpLocal <= 0 && wasAliveForSound) playSound('player_death');
         wasAliveForSound = hpLocal > 0;
 
-        const weaponAtt = findWeaponAttachment(previewSkins ? avatarEntity?.playerSkins : undefined);
+        const weaponAtt =
+          playWeaponAtt ?? findWeaponAttachment(previewSkins ? avatarEntity?.playerSkins : undefined);
         const combat = resolveWeaponCombat(weaponAtt);
-        const wepDef = playDoc.weaponDef
-          ? { ...DEFAULT_WEAPON_DEF, ...playDoc.weaponDef }
-          : null;
+        const wepDef = playWepDef;
         let attackThisFrame = false;
 
         if (joy?.consumeAttackPulse()) attackPulse = true;
@@ -1833,6 +1863,8 @@ export function MapPlayPreview({
         const reloadHeld = keyBindToCodes(bindingsRef.current.reload).some((c) => keys.has(c));
         if (reloadHeld && !wasReloadHeld && magSize > 0 && mag < magSize && reserve > 0 && !reloading) {
           reloadEndsAt = now + reloadMs;
+          playProc.reloadAt = performance.now();
+          playProc.reloadMs = reloadMs;
           playWeaponReloadSfx(wepDef?.model);
         }
         wasReloadHeld = reloadHeld;
@@ -1848,6 +1880,7 @@ export function MapPlayPreview({
             } else {
               lastAttackAt = now;
               attackThisFrame = true;
+              playProc.fireAt = performance.now();
               if (magSize > 0 && !unlimited) mag = Math.max(0, mag - 1);
               playWeaponFireSfx(wepDef?.model, combat.kind);
               if (combat.kind === 'melee') meleeUntil = now + 500;
@@ -1925,12 +1958,17 @@ export function MapPlayPreview({
         }
 
         if (wepDef) {
-          const drawn = aimNow || attackThisFrame || now < meleeUntil;
+          const procNow = performance.now();
+          const proc = computeWeaponProcOffsets(playProc, procNow, combat.kind, playProcSettings);
+          const procActive = proc.py !== 0 || proc.pz !== 0 || proc.rx !== 0 || proc.rz !== 0;
+          const drawn = aimNow || attackThisFrame || now < meleeUntil || procActive;
           const [hx, hy, hz] = drawn ? wepDef.holdPosition : wepDef.backPosition;
+          const [rx, ry, rz] = drawn ? wepDef.holdRotation : wepDef.backRotation;
+          const RAD2DEG = 180 / Math.PI;
           applyWeaponSlotPose(
             playerRoot,
-            drawn ? [hx, hy, hz + weaponKick] : [hx, hy, hz],
-            drawn ? wepDef.holdRotation : wepDef.backRotation,
+            drawn ? [hx, hy + proc.py, hz + weaponKick + proc.pz] : [hx, hy, hz],
+            drawn ? [rx + proc.rx * RAD2DEG, ry, rz + proc.rz * RAD2DEG] : [rx, ry, rz],
             drawn ? wepDef.holdScale : wepDef.backScale
           );
         }

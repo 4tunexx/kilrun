@@ -138,7 +138,7 @@ import {
 } from '@/lib/client-prediction';
 import { loadMapPlayable } from './editor/map-storage';
 import type { MapDocument } from './editor/map-document';
-import { ensureEnvironment, shopItemsForMode, shopPowerUpsForMode, shopSkinsForMode, ensureShopSettings, ensureCombatSettings } from './editor/map-document';
+import { ensureEnvironment, shopItemsForMode, shopPowerUpsForMode, shopSkinsForMode, ensureShopSettings, ensureCombatSettings, resolveWeaponHoldPose, weaponIsGunOriented } from './editor/map-document';
 import { applyAuthoredEnvironment } from './editor/map-scene-visuals';
 import type { KilrunMode } from '@/lib/game-modes';
 import { isCoreKilrunMode, registerModesFromPluginRuntime, resolveModeBase } from '@/lib/game-modes';
@@ -1434,6 +1434,10 @@ export default function KilrunEngine({
                       )?.textureUrl
                     : undefined;
               const mapWep = customDocRef.current?.weaponDef;
+              const pose = resolveWeaponHoldPose(
+                mapWep,
+                weaponIsGunOriented(player.weaponKind, modelUrl)
+              );
               void view.equipWeaponMesh(modelUrl, {
                 kind: player.weaponKind,
                 damage: player.weaponDamage,
@@ -1442,21 +1446,42 @@ export default function KilrunEngine({
                 coneRadians: player.weaponConeRadians,
                 textureUrl: skinTex || vpTex,
                 skinDesign: skinDesign ?? null,
+                procAnim: mapWep?.procAnim,
                 fireClip: mapWep?.fireClip,
                 reloadClip: mapWep?.reloadClip,
                 idleClip: mapWep?.idleClip,
                 equipClip: mapWep?.equipClip,
-                holdPosition: mapWep?.holdPosition,
-                holdRotation: mapWep?.holdRotation,
-                holdScale: mapWep?.holdScale,
-                backPosition: mapWep?.backPosition,
-                backRotation: mapWep?.backRotation,
-                backScale: mapWep?.backScale,
+                holdPosition: pose?.holdPosition,
+                holdRotation: pose?.holdRotation,
+                holdScale: pose?.holdScale,
+                backPosition: pose?.backPosition,
+                backRotation: pose?.backRotation,
+                backScale: pose?.backScale,
               });
             } else if (skinTex || skinDesign) {
               void view.applyWeaponSkinTexture(skinTex ?? '', skinDesign);
             }
           }
+        }
+        // Remote players: drive procedural fire / reload from synced state
+        // (ammo drop or attackSeq bump = shot, new reloadEndsAt = reload) so
+        // everyone's weapon moves, not just your own.
+        if (!isLocal) {
+          const ammo = player.ammoInMag ?? -1;
+          const seq = player.attackSeq ?? -1;
+          const relEnds = player.reloadEndsAt ?? 0;
+          if (
+            (view.lastSeenAmmo >= 0 && ammo >= 0 && ammo < view.lastSeenAmmo) ||
+            (view.lastSeenAttackSeq >= 0 && seq > view.lastSeenAttackSeq)
+          ) {
+            view.playWeaponFireClip();
+          }
+          if (relEnds > view.lastSeenReloadEndsAt && relEnds > Date.now()) {
+            view.playWeaponReloadClip(player.weaponReloadMs || relEnds - Date.now());
+          }
+          view.lastSeenAmmo = ammo;
+          view.lastSeenAttackSeq = seq;
+          view.lastSeenReloadEndsAt = relEnds;
         }
         // Local player: feed the PREDICTED body (instant, render-rate movement)
         // into the character instead of the raw (30Hz) server snapshot. Remote
@@ -1650,15 +1675,17 @@ export default function KilrunEngine({
           connectionRef.current?.sendReload();
           playWeaponReloadSfx(localState?.weaponId);
           const localView = localSessionId ? characters.get(localSessionId) : undefined;
-          if (!localView?.triggerReload()) {
-            // No dedicated reload clip authored for this avatar — fall back
-            // to the old full-body punch pose so reload still reads visually.
-            localView?.triggerAttack('punch');
-          }
-          if (mapWeaponDef?.reloadClip) {
-            localView?.playWeaponClip(mapWeaponDef.reloadClip, false);
-          } else {
-            localView?.playWeaponReloadClip();
+          // Upper-body reload pose if the avatar has one; the weapon itself
+          // plays its reload clip, or the procedural tilt/mag-jiggle when it
+          // has none (replaces the old full-body punch fallback, which read
+          // as an attack rather than a reload).
+          localView?.triggerReload();
+          const reloadMs = localState?.weaponReloadMs;
+          if (
+            !mapWeaponDef?.reloadClip ||
+            !localView?.playWeaponClip(mapWeaponDef.reloadClip, false)
+          ) {
+            localView?.playWeaponReloadClip(reloadMs);
           }
         }
         const abilityPulse =
@@ -1811,9 +1838,10 @@ export default function KilrunEngine({
           shakeAmp = Math.max(shakeAmp, combatFeel.shakeOnFire ?? 0.015);
           localView?.pulseMuzzle(mapWeaponDef?.weaponKickZ || combatFeel.weaponKickZ || 0.06);
           // Prefer authored map weaponDef clip names, then attachment combat.
-          if (mapWeaponDef?.fireClip) {
-            localView?.playWeaponClip(mapWeaponDef.fireClip, false);
-          } else {
+          if (
+            !mapWeaponDef?.fireClip ||
+            !localView?.playWeaponClip(mapWeaponDef.fireClip, false)
+          ) {
             localView?.playWeaponFireClip();
           }
           if (combat.kind === 'melee' || localWep?.weaponKind === 'melee') {
@@ -2117,12 +2145,11 @@ export default function KilrunEngine({
                       ? preset.textureUrl
                       : equippedSkin?.textureUrl || preset.textureUrl,
                     skinDesign: equippedSkin?.design ?? null,
-                    holdPosition: customDocRef.current?.weaponDef?.holdPosition,
-                    holdRotation: customDocRef.current?.weaponDef?.holdRotation,
-                    holdScale: customDocRef.current?.weaponDef?.holdScale,
-                    backPosition: customDocRef.current?.weaponDef?.backPosition,
-                    backRotation: customDocRef.current?.weaponDef?.backRotation,
-                    backScale: customDocRef.current?.weaponDef?.backScale,
+                    procAnim: customDocRef.current?.weaponDef?.procAnim,
+                    ...(resolveWeaponHoldPose(
+                      customDocRef.current?.weaponDef,
+                      weaponIsGunOriented(preset.kind, preset.modelUrl)
+                    ) ?? {}),
                   });
                   if (view) {
                     view.syncedWeaponModelUrl = preset.modelUrl;

@@ -23,6 +23,14 @@ import { applyTeamTint } from '@/lib/premium-skin-config';
 import { customMoveSoundKey, type CustomMoveDef } from '@shared/custom-moves';
 import { playSound } from '../effects/soundboard';
 import type { WeaponSkinDesign } from '@/lib/weapon-skin-design';
+import { isWeaponPackModelUrl } from '@shared/weapon-pack';
+import {
+  computeWeaponProcOffsets,
+  createWeaponProcAnimState,
+  resolveWeaponProcAnim,
+  type WeaponProcAnimSettings,
+  type WeaponProcAnimState,
+} from './weapon-procedural-anim';
 
 /**
  * Pack rig (Rigify DEF-*) bones that make up the upper body: chest and above,
@@ -151,6 +159,21 @@ export class ThreeCharacter {
   private weaponMixer: THREE.AnimationMixer | null = null;
   private weaponActions = new Map<string, THREE.AnimationAction>();
   private weaponClipNames = { fire: '', reload: '', idle: '', equip: '' };
+  private weaponProcState: WeaponProcAnimState = createWeaponProcAnimState();
+  private weaponProcSettings: WeaponProcAnimSettings = resolveWeaponProcAnim(null);
+  private weaponProcApplied: {
+    holder: THREE.Object3D | null;
+    py: number;
+    pz: number;
+    rx: number;
+    rz: number;
+  } = { holder: null, py: 0, pz: 0, rx: 0, rz: 0 };
+  /** Skin bought before any weapon was equipped — applied on next equip. */
+  private pendingWeaponSkin: { textureUrl?: string; design?: WeaponSkinDesign } | null = null;
+  /** Remote-player change detection for procedural fire/reload. */
+  public lastSeenAmmo = -1;
+  public lastSeenAttackSeq = -1;
+  public lastSeenReloadEndsAt = 0;
   /** Visibility power fade state — see the opacity toggle in update() below. */
   private wasInvisibleForMaterial = false;
 
@@ -482,7 +505,14 @@ export class ThreeCharacter {
     };
     pushClips(holder);
     holder.traverse(pushClips);
-    if (!found.length) return;
+    if (!found.length) {
+      // Clip-less weapon (FBX pack / most GLBs): procedural draw + the
+      // avatar's upper-body equip pose. Previously this returned before
+      // triggerEquip, so clip-less weapons never played any equip at all.
+      this.weaponProcState.equipAt = performance.now();
+      this.triggerEquip();
+      return;
+    }
     const target =
       holder.children[0] && !holder.children[0].userData?.isWeaponSkin
         ? holder.children[0]
@@ -499,16 +529,63 @@ export class ThreeCharacter {
       idle: clipHints?.idle || '',
       equip: clipHints?.equip || '',
     };
-    if (this.weaponClipNames.equip) {
-      this.playWeaponClip(this.weaponClipNames.equip, false);
+    if (this.weaponClipNames.equip && this.playWeaponClip(this.weaponClipNames.equip, false)) {
       const idleName = this.weaponClipNames.idle;
       if (idleName) {
         this.weaponMixer.addEventListener('finished', () => this.playWeaponClip(idleName, true));
       }
-    } else if (this.weaponClipNames.idle) {
-      this.playWeaponClip(this.weaponClipNames.idle, true);
+    } else {
+      this.weaponProcState.equipAt = performance.now();
+      if (this.weaponClipNames.idle) this.playWeaponClip(this.weaponClipNames.idle, true);
     }
     this.triggerEquip();
+  }
+
+  /**
+   * Procedural weapon motion for actions the weapon mesh has no clip for.
+   * Called for the local player on input and for remote players when their
+   * synced ammo / reload state changes.
+   */
+  public playProceduralWeapon(action: 'fire' | 'reload' | 'equip', durationMs?: number) {
+    const now = performance.now();
+    if (action === 'fire') this.weaponProcState.fireAt = now;
+    else if (action === 'equip') this.weaponProcState.equipAt = now;
+    else {
+      this.weaponProcState.reloadAt = now;
+      if (durationMs && durationMs > 0) this.weaponProcState.reloadMs = durationMs;
+    }
+  }
+
+  /** Remove last frame's procedural offsets (call before anything writes the pose). */
+  private undoProceduralWeapon() {
+    const a = this.weaponProcApplied;
+    if (a.holder) {
+      a.holder.position.y -= a.py;
+      a.holder.position.z -= a.pz;
+      a.holder.rotation.x -= a.rx;
+      a.holder.rotation.z -= a.rz;
+    }
+    a.holder = null;
+    a.py = a.pz = a.rx = a.rz = 0;
+  }
+
+  /** Add this frame's procedural offsets on top of carry pose + sway. */
+  private applyProceduralWeapon() {
+    const holder = this.findWeaponHolder();
+    if (!holder) return;
+    const weapon = (this.avatarOpts.equippedSkins ?? []).find((s) => s.slot === 'weapon');
+    const o = computeWeaponProcOffsets(
+      this.weaponProcState,
+      performance.now(),
+      weapon?.weapon?.kind ?? 'hitscan',
+      this.weaponProcSettings
+    );
+    if (!o.py && !o.pz && !o.rx && !o.rz) return;
+    holder.position.y += o.py;
+    holder.position.z += o.pz;
+    holder.rotation.x += o.rx;
+    holder.rotation.z += o.rz;
+    this.weaponProcApplied = { holder, ...o };
   }
 
   /**
@@ -559,16 +636,18 @@ export class ThreeCharacter {
 
   public playWeaponFireClip() {
     const name = this.weaponClipNames.fire || 'fire';
-    if (!this.playWeaponClip(name, false)) {
-      if (!this.playWeaponClip('shoot', false)) {
-        this.playWeaponClip('attack', false);
-      }
+    if (
+      !this.playWeaponClip(name, false) &&
+      !this.playWeaponClip('shoot', false) &&
+      !this.playWeaponClip('attack', false)
+    ) {
+      this.playProceduralWeapon('fire');
     }
   }
 
-  public playWeaponReloadClip() {
+  public playWeaponReloadClip(durationMs?: number) {
     const name = this.weaponClipNames.reload || 'reload';
-    this.playWeaponClip(name, false);
+    if (!this.playWeaponClip(name, false)) this.playProceduralWeapon('reload', durationMs);
   }
 
   /** Apply gameplay body color (Deathrun / Horde / Competitive). Safe to call before/after load. */
@@ -594,6 +673,8 @@ export class ThreeCharacter {
       textureUrl?: string;
       /** Skin Maker design — overrides textureUrl with live finish materials. */
       skinDesign?: WeaponSkinDesign | null;
+      /** Weapon Editor → Anims procedural motion tuning. */
+      procAnim?: Partial<WeaponProcAnimSettings> | null;
       fireClip?: string;
       reloadClip?: string;
       idleClip?: string;
@@ -607,21 +688,32 @@ export class ThreeCharacter {
     }
   ) {
     if (this.disposed || !this.avatarScene) return;
+    this.undoProceduralWeapon();
+    this.weaponProcSettings = resolveWeaponProcAnim(combat?.procAnim);
     const prevWeapon = (this.avatarOpts.equippedSkins ?? []).find((s) => s.slot === 'weapon');
     // Match shop skin overrides VP texture; otherwise keep prior / VP texture.
-    const textureUrl = combat?.textureUrl || prevWeapon?.textureUrl;
+    const pending = this.pendingWeaponSkin;
+    this.pendingWeaponSkin = null;
+    const textureUrl = combat?.textureUrl || prevWeapon?.textureUrl || pending?.textureUrl;
     // An explicit `null` clears the design; undefined keeps the current skin.
     const weaponSkinDesign =
       combat?.skinDesign === null
         ? undefined
-        : combat?.skinDesign ?? prevWeapon?.weaponSkinDesign;
+        : combat?.skinDesign ?? prevWeapon?.weaponSkinDesign ?? pending?.design;
     const hasHold = !!(combat?.holdPosition || combat?.holdRotation || combat?.holdScale);
     const hasBack = !!(combat?.backPosition || combat?.backRotation || combat?.backScale);
-    this.weaponHoldPose = {
-      position: combat?.holdPosition ?? [0, 0, 0],
-      rotation: combat?.holdRotation ?? [0, 0, 0],
-      scale: combat?.holdScale ?? [1, 1, 1],
-    };
+    // No Weapon Editor pose on this map: grip the weapon on the actual hand
+    // bone (follows every animation) instead of the old [0,0,0] placement,
+    // which left the weapon lying at the player's feet.
+    const gripAtHand = !hasHold && !hasBack;
+    const gunLike = (combat?.kind ?? 'hitscan') !== 'melee' || isWeaponPackModelUrl(modelUrl);
+    this.weaponHoldPose = gripAtHand
+      ? null
+      : {
+          position: combat?.holdPosition ?? [0, 0, 0],
+          rotation: combat?.holdRotation ?? [0, 0, 0],
+          scale: combat?.holdScale ?? [1, 1, 1],
+        };
     this.weaponBackPose = hasBack
       ? {
           position: combat?.backPosition ?? [0, 0, 0],
@@ -636,10 +728,11 @@ export class ThreeCharacter {
       customModelUrl: modelUrl,
       textureUrl,
       weaponSkinDesign,
-      attachMode: hasHold || hasBack ? 'body' : 'bone',
+      attachMode: gripAtHand ? 'bone' : 'body',
       bone: 'hand_r',
+      gripAtBone: gripAtHand,
       position: combat?.holdPosition ?? [0, 0, 0],
-      rotation: combat?.holdRotation ?? [0, 0, 0],
+      rotation: combat?.holdRotation ?? (gripAtHand && gunLike ? [0, -90, 0] : [0, 0, 0]),
       scale: combat?.holdScale ?? [1, 1, 1],
       weapon: combat
         ? {
@@ -702,20 +795,10 @@ export class ThreeCharacter {
     const skins = this.avatarOpts.equippedSkins ?? [];
     const weapon = skins.find((s) => s.slot === 'weapon');
     if (!weapon) {
-      // No shop weapon yet — stash texture on a placeholder weapon slot attachment.
-      const stash: SkinAttachment = {
-        id: `weapon-skin-${Date.now()}`,
-        slot: 'weapon',
-        textureUrl: textureUrl || undefined,
-        weaponSkinDesign: skinDesign ?? undefined,
-        attachMode: 'bone',
-        bone: 'hand_r',
-        position: [0, 0, 0],
-        rotation: [0, 0, 0],
-        scale: [1, 1, 1],
-      };
-      this.avatarOpts.equippedSkins = [...skins.filter((s) => s.slot !== 'weapon'), stash];
-      await applySkinAttachments(this.avatarScene, this.avatarOpts.equippedSkins);
+      // No weapon in hand yet — remember the skin for the next equip. (This
+      // used to attach a model-less placeholder, which rendered as a 30cm
+      // grey box stuck to the player.)
+      this.pendingWeaponSkin = { textureUrl: textureUrl || undefined, design: skinDesign ?? undefined };
       return;
     }
     const nextWeapon: SkinAttachment = {
@@ -744,6 +827,9 @@ export class ThreeCharacter {
     weaponSway?: Omit<WeaponSwayOpts, 'moving'>
   ) {
     if (this.disposed) return;
+    // Strip last frame's procedural weapon offsets before carry pose / sway
+    // write the holder, so they never accumulate.
+    this.undoProceduralWeapon();
 
     // Inlined toThree() swizzle (sim x,y,z -> Three lateral,up,forward) to
     // avoid allocating a throwaway array every character, every frame.
@@ -956,6 +1042,7 @@ export class ThreeCharacter {
         weaponSway ? { ...weaponSway, moving: this.speed > 0.3 } : undefined
       );
     }
+    this.applyProceduralWeapon();
   }
 
   public destroy() {

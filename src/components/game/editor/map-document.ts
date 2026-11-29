@@ -3,7 +3,8 @@ import type { KilrunMode } from '@/lib/game-modes';
 import { normalizeKilrunMode, resolveModeBase } from '@/lib/game-modes';
 import type { MapPluginBundle } from '@/lib/engine/plugin-runtime-store';
 import { CATALOG_WEAPONS, resolveCatalogCombat } from '@/lib/weapon-catalog';
-import { findWeaponPackDef } from '@shared/weapon-pack';
+import { defaultCombatForKind } from '@/lib/weapons';
+import { findWeaponPackDef, isWeaponPackModelUrl } from '@shared/weapon-pack';
 import { sanitizeWeaponSkinDesign, type WeaponSkinDesign } from '@/lib/weapon-skin-design';
 import type {
   TpsCameraSettings,
@@ -1341,6 +1342,8 @@ export interface MapWeaponDef {
   reloadClip?: string;
   /** Equip/draw anim clip name (played on weapon mesh when switching to it). */
   equipClip?: string;
+  /** Procedural recoil / swing / reload / draw for weapons without clips. */
+  procAnim?: Partial<import('../entities/weapon-procedural-anim').WeaponProcAnimSettings>;
 }
 
 export const DEFAULT_WEAPON_DEF: MapWeaponDef = {
@@ -1355,13 +1358,115 @@ export const DEFAULT_WEAPON_DEF: MapWeaponDef = {
   muzzleOffset: [0, 0.35, 0],
   bulletsPerShot: 1,
   shopPrice: 0,
-  holdPosition: [0.42, 0.92, 0.18],
-  holdRotation: [0, 0, -25],
+  // Right hand of the default pack player (DEF-handR sits at ≈[-0.30, 0.79,
+  // 0.12] at bind pose; the body faces +Z so its right side is -X).
+  holdPosition: [-0.3, 0.74, 0.14],
+  holdRotation: [0, 0, 25],
   holdScale: [1, 1, 1],
   backPosition: [0, 1.0, -0.18],
   backRotation: [45, 0, 0],
   backScale: [1, 1, 1],
 };
+
+/**
+ * Hand-weapon attachment for a map's Weapon Editor def (model + combat +
+ * texture). Used by Play Test when the avatar has no Model Editor weapon
+ * skin, so a weapon built only in the Weapon Editor is still held + usable.
+ */
+export function weaponDefAttachment(def: MapWeaponDef): SkinAttachment | null {
+  const catUrl = def.model ? CATALOG_WEAPONS.find((w) => w.id === def.model)?.modelUrl : undefined;
+  const customModelUrl = def.customModelUrl || catUrl;
+  if (!customModelUrl && !def.model) return null;
+  const extra = def as MapWeaponDef & { magSize?: number; reserveAmmo?: number; reloadMs?: number };
+  const kind = def.kind === 'cosmetic' ? 'cosmetic' : def.kind === 'hitscan' ? 'hitscan' : 'melee';
+  return {
+    id: 'map_weapon',
+    slot: 'weapon',
+    model: customModelUrl ? undefined : def.model,
+    customModelUrl,
+    textureUrl: def.textureUrl,
+    attachMode: 'body',
+    position: def.holdPosition,
+    rotation: def.holdRotation,
+    scale: def.holdScale,
+    weapon: {
+      ...defaultCombatForKind(kind),
+      kind,
+      damage: def.damage,
+      range: def.range,
+      cooldownMs: def.cooldownMs,
+      coneRadians: def.coneRadians,
+      attackStyle: def.attackStyle,
+      fireMode: def.fireMode,
+      pellets: Math.max(1, def.bulletsPerShot || 1),
+      adsZoomFov: def.adsZoomFov,
+      adsConeScale: def.adsConeScale,
+      hipfireConeScale: def.hipfireConeScale,
+      ...(typeof extra.magSize === 'number' ? { magSize: extra.magSize } : {}),
+      ...(typeof extra.reserveAmmo === 'number' ? { reserveAmmo: extra.reserveAmmo } : {}),
+      ...(typeof extra.reloadMs === 'number' ? { reloadMs: extra.reloadMs } : {}),
+      fireClip: def.fireClip,
+      reloadClip: def.reloadClip,
+      equipClip: def.equipClip,
+    },
+  };
+}
+
+/** Pre-fix default hold: on the character's LEFT side, never at the hand. */
+export const LEGACY_DEFAULT_HOLD_POSITION: [number, number, number] = [0.42, 0.92, 0.18];
+const LEGACY_DEFAULT_HOLD_ROTATION: [number, number, number] = [0, 0, -25];
+/** Gun hold: barrel (+X in every catalog / pack model) → character forward (+Z). */
+export const GUN_HOLD_ROTATION: [number, number, number] = [0, -90, 0];
+
+function sameVec3(a: readonly number[] | undefined, b: readonly number[]): boolean {
+  return !!a && a.length === 3 && a.every((v, i) => Math.abs(v - b[i]!) < 1e-4);
+}
+
+/** Guns and the whole FBX pack (incl. bayonet) have their long axis on X. */
+export function weaponIsGunOriented(kind: string | undefined, modelUrl: string | undefined): boolean {
+  return kind !== 'melee' || isWeaponPackModelUrl(modelUrl);
+}
+
+export type ResolvedWeaponHoldPose = Pick<
+  MapWeaponDef,
+  'holdPosition' | 'holdRotation' | 'holdScale' | 'backPosition' | 'backRotation' | 'backScale'
+>;
+
+/**
+ * Hold / back pose for a map's Weapon Editor def, shared by the live match,
+ * Play Test and the Weapon Editor. Returns null when the map never authored a
+ * weapon (callers then grip the weapon on the hand bone). Maps saved with the
+ * old left-side default are moved onto the right hand, and guns still on the
+ * sword's default tilt are turned to point forward.
+ */
+export function resolveWeaponHoldPose(
+  def: Partial<MapWeaponDef> | null | undefined,
+  gunLike: boolean
+): ResolvedWeaponHoldPose | null {
+  if (!def) return null;
+  const m = { ...DEFAULT_WEAPON_DEF, ...def };
+  const holdPosition = sameVec3(m.holdPosition, LEGACY_DEFAULT_HOLD_POSITION)
+    ? ([...DEFAULT_WEAPON_DEF.holdPosition] as [number, number, number])
+    : m.holdPosition;
+  const defaultTilt =
+    sameVec3(m.holdRotation, LEGACY_DEFAULT_HOLD_ROTATION) ||
+    sameVec3(m.holdRotation, DEFAULT_WEAPON_DEF.holdRotation);
+  const movedFromLegacy = sameVec3(m.holdPosition, LEGACY_DEFAULT_HOLD_POSITION);
+  const holdRotation: [number, number, number] =
+    gunLike && defaultTilt
+      ? [...GUN_HOLD_ROTATION]
+      : movedFromLegacy && sameVec3(m.holdRotation, LEGACY_DEFAULT_HOLD_ROTATION)
+        ? [...DEFAULT_WEAPON_DEF.holdRotation]
+        : m.holdRotation;
+  return {
+    holdPosition,
+    holdRotation,
+    holdScale: m.holdScale,
+    backPosition: m.backPosition,
+    backRotation: m.backRotation,
+    backScale: m.backScale,
+  };
+}
 
 // ─── In-match weapon shop (Horde / Competitive) ─────────────────────────────
 
