@@ -40,18 +40,91 @@ export interface MapStats {
   gameMode: KilrunMode;
 }
 
-function readIndex(): MapListItem[] {
-  if (typeof window === 'undefined') return [];
+function isIndexRow(v: unknown): v is MapListItem {
+  return (
+    !!v &&
+    typeof v === 'object' &&
+    typeof (v as MapListItem).id === 'string' &&
+    (v as MapListItem).id.length > 0 &&
+    typeof (v as MapListItem).name === 'string' &&
+    typeof (v as MapListItem).updatedAt === 'string'
+  );
+}
+
+/**
+ * Rebuild the index from the stored map documents. Used when the index key is
+ * unparseable or not an array, so one bad write can never orphan every map.
+ */
+function rebuildIndexFromDocs(): MapListItem[] {
+  const rows: MapListItem[] = [];
   try {
-    const raw = localStorage.getItem(INDEX_KEY);
-    return raw ? (JSON.parse(raw) as MapListItem[]) : [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(DOC_PREFIX) || key.endsWith(CORRUPT_SUFFIX)) continue;
+      const id = key.slice(DOC_PREFIX.length);
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      try {
+        const doc = normalizeMapDocument(JSON.parse(raw) as MapDocument);
+        rows.push(indexEntryFromDoc(id, doc, raw));
+      } catch {
+        // Unreadable doc: leave it out of the index; loadMapDetailed keeps a .corrupt copy.
+      }
+    }
   } catch {
     return [];
+  }
+  return rows;
+}
+
+function readIndex(): MapListItem[] {
+  if (typeof window === 'undefined') return [];
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(INDEX_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) throw new Error('Map index is not an array');
+    // Drop malformed rows and duplicate ids instead of crashing list/save.
+    const seen = new Set<string>();
+    return parsed.filter(isIndexRow).filter((r) => {
+      if (seen.has(r.id)) return false;
+      seen.add(r.id);
+      return true;
+    });
+  } catch {
+    // Keep the damaged index for recovery, then rebuild from the docs.
+    if (raw) {
+      try {
+        localStorage.setItem(INDEX_KEY + CORRUPT_SUFFIX, raw);
+      } catch {
+        /* quota */
+      }
+    }
+    const rebuilt = rebuildIndexFromDocs();
+    try {
+      localStorage.setItem(INDEX_KEY, JSON.stringify(rebuilt));
+    } catch {
+      /* quota — in-memory rebuild is still returned */
+    }
+    return rebuilt;
   }
 }
 
 function writeIndex(items: MapListItem[]) {
-  localStorage.setItem(INDEX_KEY, JSON.stringify(items));
+  try {
+    localStorage.setItem(INDEX_KEY, JSON.stringify(items));
+  } catch (err) {
+    const quota =
+      err instanceof DOMException &&
+      (err.name === 'QuotaExceededError' || err.code === 22);
+    if (quota) {
+      throw new Error(
+        'Browser storage is full — the map was saved but could not be added to the map list. Delete unused maps or large embeds and save again.'
+      );
+    }
+    throw err;
+  }
 }
 
 export function computeMapStats(doc: MapDocument, json?: string): MapStats {
@@ -184,6 +257,11 @@ function normalizeMapDocument(doc: MapDocument): MapDocument {
       { id: 'layer_spawns', name: 'Spawns', visible: true, locked: false, order: 2 },
     ];
   }
+  if (Array.isArray(doc.entities)) {
+    doc.entities = doc.entities.filter(
+      (e) => !!e && typeof e === 'object' && typeof (e as { id?: unknown }).id === 'string'
+    );
+  }
   const floorId = doc.layers[0]?.id;
   if (floorId && Array.isArray(doc.entities)) {
     doc.entities = doc.entities.map((e) => ({
@@ -315,6 +393,7 @@ export function shouldAdoptCloudMapDocument(
 export function deleteMap(id: string): void {
   localStorage.removeItem(DOC_PREFIX + id);
   localStorage.removeItem(THUMB_PREFIX + id);
+  localStorage.removeItem(DOC_PREFIX + id + CORRUPT_SUFFIX);
   writeIndex(readIndex().filter((m) => m.id !== id));
   deleteMapOnDesktop(id);
 }
@@ -402,8 +481,13 @@ export function exportJson(doc: MapDocument): string {
 }
 
 export function importJson(text: string): MapDocument {
-  const parsed = JSON.parse(text) as MapDocument;
-  if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.entities)) {
+  let parsed: MapDocument;
+  try {
+    parsed = JSON.parse(text) as MapDocument;
+  } catch {
+    throw new Error('Invalid map JSON (file is not valid JSON)');
+  }
+  if (!parsed || typeof parsed !== 'object' || parsed.version !== 1 || !Array.isArray(parsed.entities)) {
     throw new Error('Invalid map JSON');
   }
   return normalizeMapDocument(parsed);

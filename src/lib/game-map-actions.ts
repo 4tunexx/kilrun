@@ -8,7 +8,7 @@ import { unstable_noStore as noStore } from 'next/cache';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { canAccessAdmin } from '@/lib/roles';
-import { normalizeKilrunMode, type KilrunMode } from '@/lib/game-modes';
+import { normalizeKilrunMode } from '@/lib/game-modes';
 import type { MapDocument } from '@/components/game/editor/map-document';
 import {
   listCloudMapDocumentsForStaff,
