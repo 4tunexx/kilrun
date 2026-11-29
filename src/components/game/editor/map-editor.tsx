@@ -2796,7 +2796,7 @@ export function MapEditor({
       )}
 
       {/* Mobile quick access while chrome is visible */}
-      {!uiCollapsed && isMobile && !sidebarOpen && (
+      {!uiCollapsed && isMobile && !sidebarOpen && !(selected && !anyStudioOpen && (propsOpen || !inspectorDismissed)) && (
         <div className="fixed top-14 left-3 z-[140] flex flex-col gap-2 pointer-events-auto max-h-[50dvh] overflow-y-auto">
           {!sidebarOpen && (
             <button

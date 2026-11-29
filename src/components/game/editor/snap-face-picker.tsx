@@ -58,7 +58,7 @@ export function SnapFacePicker({
       {/* Click-outside catcher */}
       <div className="fixed inset-0 z-[9998]" onClick={onClose} />
       <div
-        className="fixed z-[9999] w-64 rounded-xl border border-white/15 bg-slate-900/95 backdrop-blur p-3 shadow-2xl"
+        className="fixed z-[9999] w-64 max-w-[calc(100vw-1rem)] max-h-[70dvh] overflow-y-auto rounded-xl border border-white/15 bg-slate-900/95 backdrop-blur p-3 shadow-2xl"
         style={{ left, bottom }}
       >
         <p className="text-[10px] uppercase tracking-widest text-white/50 mb-2 text-center">

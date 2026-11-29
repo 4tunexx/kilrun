@@ -459,9 +459,9 @@ export function PowerEditor({ onClose, embedded }: { onClose: () => void; embedd
         </p>
       )}
 
-      <div className="flex-1 min-h-0 flex overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
         {/* Tree view */}
-        <div className="flex-1 min-w-0 overflow-auto p-6 relative">
+        <div className="flex-1 min-w-0 min-h-0 max-md:basis-1/2 overflow-auto p-3 md:p-6 relative">
           {treeConfig && (treeConfig.backgroundUrl || treeConfig.backgroundColor) && (
             <div
               className="absolute inset-0 pointer-events-none"
@@ -656,7 +656,7 @@ export function PowerEditor({ onClose, embedded }: { onClose: () => void; embedd
         </div>
 
         {/* Edit form */}
-        <div className="w-[340px] shrink-0 border-l border-white/10 overflow-y-auto p-4 space-y-3">
+        <div className="w-full md:w-[340px] max-md:flex-1 max-md:min-h-0 md:shrink-0 border-t md:border-t-0 md:border-l border-white/10 overflow-y-auto p-4 space-y-3">
           {!draft ? (
             <p className="text-[11px] text-white/40">
               Select a power to tune it, or click &ldquo;New Power&rdquo; to create a custom one using a generic effect

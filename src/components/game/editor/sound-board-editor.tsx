@@ -330,9 +330,9 @@ export function SoundBoardEditor({
         </p>
       )}
 
-      <div className="flex-1 min-h-0 flex overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
         {/* Event list, grouped by category */}
-        <div className="w-72 shrink-0 border-r border-white/10 overflow-y-auto p-2">
+        <div className="w-full md:w-72 max-md:max-h-[40%] shrink-0 border-b md:border-b-0 md:border-r border-white/10 overflow-y-auto p-2">
           {loading ? (
             <HubLoadingState label="Loading sound board" className="p-4" compact />
           ) : (
@@ -362,7 +362,7 @@ export function SoundBoardEditor({
         </div>
 
         {/* Detail panel */}
-        <div className="flex-1 min-w-0 overflow-auto p-6">
+        <div className="flex-1 min-w-0 min-h-0 overflow-auto p-3 md:p-6">
           <p className="text-[10px] font-black uppercase tracking-wide text-sky-300/70 mb-1">
             {selectedDef.category}
           </p>
