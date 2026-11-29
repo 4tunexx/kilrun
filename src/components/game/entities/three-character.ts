@@ -22,6 +22,7 @@ import { applyArmsOnlyMeshVisibility } from './arms-only';
 import { applyTeamTint } from '@/lib/premium-skin-config';
 import { customMoveSoundKey, type CustomMoveDef } from '@shared/custom-moves';
 import { playSound } from '../effects/soundboard';
+import type { WeaponSkinDesign } from '@/lib/weapon-skin-design';
 
 /**
  * Pack rig (Rigify DEF-*) bones that make up the upper body: chest and above,
@@ -591,6 +592,8 @@ export class ThreeCharacter {
       cooldownMs?: number;
       coneRadians?: number;
       textureUrl?: string;
+      /** Skin Maker design — overrides textureUrl with live finish materials. */
+      skinDesign?: WeaponSkinDesign | null;
       fireClip?: string;
       reloadClip?: string;
       idleClip?: string;
@@ -607,6 +610,11 @@ export class ThreeCharacter {
     const prevWeapon = (this.avatarOpts.equippedSkins ?? []).find((s) => s.slot === 'weapon');
     // Match shop skin overrides VP texture; otherwise keep prior / VP texture.
     const textureUrl = combat?.textureUrl || prevWeapon?.textureUrl;
+    // An explicit `null` clears the design; undefined keeps the current skin.
+    const weaponSkinDesign =
+      combat?.skinDesign === null
+        ? undefined
+        : combat?.skinDesign ?? prevWeapon?.weaponSkinDesign;
     const hasHold = !!(combat?.holdPosition || combat?.holdRotation || combat?.holdScale);
     const hasBack = !!(combat?.backPosition || combat?.backRotation || combat?.backScale);
     this.weaponHoldPose = {
@@ -627,6 +635,7 @@ export class ThreeCharacter {
       slot: 'weapon',
       customModelUrl: modelUrl,
       textureUrl,
+      weaponSkinDesign,
       attachMode: hasHold || hasBack ? 'body' : 'bone',
       bone: 'hand_r',
       position: combat?.holdPosition ?? [0, 0, 0],
@@ -688,8 +697,8 @@ export class ThreeCharacter {
   }
 
   /** Paint an equipped weapon skin (texture) onto the current hand weapon mesh. */
-  public async applyWeaponSkinTexture(textureUrl: string) {
-    if (this.disposed || !this.avatarScene || !textureUrl) return;
+  public async applyWeaponSkinTexture(textureUrl: string, skinDesign?: WeaponSkinDesign | null) {
+    if (this.disposed || !this.avatarScene || (!textureUrl && !skinDesign)) return;
     const skins = this.avatarOpts.equippedSkins ?? [];
     const weapon = skins.find((s) => s.slot === 'weapon');
     if (!weapon) {
@@ -697,7 +706,8 @@ export class ThreeCharacter {
       const stash: SkinAttachment = {
         id: `weapon-skin-${Date.now()}`,
         slot: 'weapon',
-        textureUrl,
+        textureUrl: textureUrl || undefined,
+        weaponSkinDesign: skinDesign ?? undefined,
         attachMode: 'bone',
         bone: 'hand_r',
         position: [0, 0, 0],
@@ -708,7 +718,11 @@ export class ThreeCharacter {
       await applySkinAttachments(this.avatarScene, this.avatarOpts.equippedSkins);
       return;
     }
-    const nextWeapon: SkinAttachment = { ...weapon, textureUrl };
+    const nextWeapon: SkinAttachment = {
+      ...weapon,
+      textureUrl: textureUrl || weapon.textureUrl,
+      weaponSkinDesign: skinDesign ?? undefined,
+    };
     const next = [...skins.filter((s) => s.slot !== 'weapon'), nextWeapon];
     this.avatarOpts.equippedSkins = next;
     await applySkinAttachments(this.avatarScene, next);

@@ -3,6 +3,12 @@ import { PlayerState, PlatformState, RoomState } from '../schema/RoomState.js';
 import type { CustomMoveDef } from '../../../shared/custom-moves.js';
 import { PadSpatialIndex } from '../../../shared/platform-spatial.js';
 import {
+  WEAPON_PACK,
+  findWeaponPackDef,
+  weaponPackModelUrl,
+  type WeaponPackDef,
+} from '../../../shared/weapon-pack.js';
+import {
   createFromBlueprints,
   createObstaclesFromBlueprints,
   type ObstacleBlueprint,
@@ -163,6 +169,115 @@ const SURRENDER_VOTE_DURATION_MS = 30_000;
  *  permanently eject the player instead of holding their seat. */
 const RECONNECT_WINDOW_SEC = 120;
 
+/** Credits each player is topped up to when the buy window opens. */
+const DEFAULT_DEATHRUN_STARTING_CREDITS = 500;
+/** Countdown is the buy window — never shorter than this while a shop exists. */
+const DEATHRUN_MIN_BUY_WINDOW_MS = 15_000;
+
+type DeathrunShopItem = {
+  id: string;
+  kind: 'hitscan' | 'melee';
+  shopPrice: number;
+  modelUrl: string;
+  damage?: number;
+  range?: number;
+  cooldownMs?: number;
+  coneRadians?: number;
+  fireMode?: string;
+  pellets?: number;
+  adsZoomFov?: number;
+  adsConeScale?: number;
+  hipfireConeScale?: number;
+  magSize?: number;
+  reserveAmmo?: number;
+  reloadMs?: number;
+};
+
+function packToShopItem(p: WeaponPackDef): DeathrunShopItem {
+  const { id, kind, shopPrice, damage, range, cooldownMs, coneRadians, fireMode, pellets } = p;
+  return {
+    id,
+    kind,
+    shopPrice,
+    modelUrl: weaponPackModelUrl(p),
+    damage,
+    range,
+    cooldownMs,
+    coneRadians,
+    fireMode,
+    pellets,
+    adsZoomFov: p.adsZoomFov,
+    adsConeScale: p.adsConeScale,
+    hipfireConeScale: p.hipfireConeScale,
+    magSize: p.magSize,
+    reserveAmmo: p.reserveAmmo,
+    reloadMs: p.reloadMs,
+  };
+}
+
+/** Fallback deathrun buy menu — must match the client's shopItemsForMode('deathrun'). */
+const DEFAULT_DEATHRUN_WEAPON_SHOP: DeathrunShopItem[] = WEAPON_PACK.filter((p) =>
+  p.modes.includes('deathrun')
+).map(packToShopItem);
+
+/** Enabled, deathrun-tagged weapon skins (price is all the server needs —
+ *  the look itself is rendered client-side from the map's skin design). */
+function parseDeathrunShopSkins(raw: unknown): Array<{ id: string; shopPrice: number }> {
+  if (!Array.isArray(raw)) return [];
+  const out: Array<{ id: string; shopPrice: number }> = [];
+  for (const it of raw) {
+    if (!it || typeof it !== 'object') continue;
+    const o = it as Record<string, unknown>;
+    if (o.enabled === false) continue;
+    if (!Array.isArray(o.modes) || !o.modes.includes('deathrun')) continue;
+    if (typeof o.id !== 'string' || !o.id) continue;
+    const price = Number(o.shopPrice);
+    out.push({ id: o.id.slice(0, 64), shopPrice: Number.isFinite(price) ? Math.max(0, price) : 0 });
+  }
+  return out;
+}
+
+/** Keep only enabled, deathrun-tagged items from a map's shopSettings.items. */
+function parseDeathrunShopItems(raw: unknown): DeathrunShopItem[] {
+  if (!Array.isArray(raw)) return [];
+  const out: DeathrunShopItem[] = [];
+  for (const it of raw) {
+    if (!it || typeof it !== 'object') continue;
+    const o = it as Record<string, unknown>;
+    if (o.enabled === false) continue;
+    if (!Array.isArray(o.modes) || !o.modes.includes('deathrun')) continue;
+    const id = typeof o.id === 'string' ? o.id : '';
+    if (!id) continue;
+    const pack = findWeaponPackDef(id) ?? findWeaponPackDef(String(o.catalogId || ''));
+    const modelUrl =
+      typeof o.modelUrl === 'string' && o.modelUrl && !o.modelUrl.startsWith('data:')
+        ? o.modelUrl
+        : pack
+          ? weaponPackModelUrl(pack)
+          : '';
+    const num = (k: string) => (typeof o[k] === 'number' && Number.isFinite(o[k]) ? (o[k] as number) : undefined);
+    out.push({
+      id,
+      kind: o.kind === 'melee' ? 'melee' : 'hitscan',
+      shopPrice: Math.max(0, num('shopPrice') ?? 0),
+      modelUrl,
+      damage: num('damage'),
+      range: num('range'),
+      cooldownMs: num('cooldownMs'),
+      coneRadians: num('coneRadians'),
+      fireMode: typeof o.fireMode === 'string' ? o.fireMode : undefined,
+      pellets: num('pellets'),
+      adsZoomFov: num('adsZoomFov'),
+      adsConeScale: num('adsConeScale'),
+      hipfireConeScale: num('hipfireConeScale'),
+      magSize: num('magSize'),
+      reserveAmmo: num('reserveAmmo'),
+      reloadMs: num('reloadMs'),
+    });
+  }
+  return out;
+}
+
 /**
  * Deathrun match room — authoritative platformer sim shared by all modes.
  * Clients send intent only (`input`); never trusted position.
@@ -186,7 +301,17 @@ export class DeathrunRoom extends Room<RoomState> {
     enabled?: boolean;
     modes?: string[];
   }> = [];
-  private startingCredits = 0;
+  private startingCredits = DEFAULT_DEATHRUN_STARTING_CREDITS;
+  /** Map-authored weapon items tagged for deathrun (empty = shared pack). */
+  private shopItems: DeathrunShopItem[] = [];
+  /** Map-authored weapon skins tagged for deathrun (Skin Maker / textures). */
+  private shopSkins: Array<{ id: string; shopPrice: number }> = [];
+  /** Weapon bought this match (cleared when the room cycles back to lobby).
+   *  Takes priority over the role default in applyRoleWeapon. */
+  private purchasedWeaponBySession = new Map<
+    string,
+    { weapon: SanitizedWeapon; weaponId: string; modelUrl: string }
+  >();
   protected minPlayersToStart = MIN_PLAYERS_TO_START;
   private lastShotAt = new Map<string, number>();
   private lastAbilityRefreshAt = new Map<string, number>();
@@ -306,8 +431,7 @@ export class DeathrunRoom extends Room<RoomState> {
       if (this.state.phase !== 'lobby') return;
       if (!this.adminSessions.has(client.sessionId)) return;
       if (this.state.players.size < 1) return;
-      this.state.phase = 'countdown';
-      this.state.countdownMs = this.lobbyCountdownMs;
+      this.enterCountdown();
       console.log(
         `[DeathrunRoom] admin forceStart (${this.state.players.size} player(s))`
       );
@@ -318,6 +442,40 @@ export class DeathrunRoom extends Room<RoomState> {
       const player = this.state.players.get(client.sessionId);
       if (!player || !player.isAlive) return;
       tryStartReload(player, Date.now());
+    });
+
+    this.onMessage('buyWeapon', (client, preset: { itemId?: string } | undefined) => {
+      if (this.state.phase !== 'countdown' || this.state.buyPhaseMs <= 0) return;
+      const player = this.state.players.get(client.sessionId);
+      if (!player) return;
+      const id = typeof preset?.itemId === 'string' ? preset.itemId : '';
+      const hit = this.weaponShopPool().find((it) => it.id === id);
+      if (!hit) return;
+      const already = this.purchasedWeaponBySession.get(client.sessionId);
+      if (already?.weaponId === hit.id) return;
+      const price = Math.max(0, Number(hit.shopPrice) || 0);
+      if (price > 0 && player.credits < price) return;
+      if (price > 0) player.credits = Math.max(0, player.credits - price);
+      const weapon = sanitizeWeaponCombat(hit);
+      const purchase = { weapon, weaponId: hit.id, modelUrl: hit.modelUrl || '' };
+      this.purchasedWeaponBySession.set(client.sessionId, purchase);
+      applySanitizedWeaponToPlayer(player, weapon, {
+        weaponId: purchase.weaponId,
+        modelUrl: purchase.modelUrl,
+      });
+    });
+
+    this.onMessage('buyWeaponSkin', (client, data: { skinId?: string } | undefined) => {
+      if (this.state.phase !== 'countdown' || this.state.buyPhaseMs <= 0) return;
+      const player = this.state.players.get(client.sessionId);
+      if (!player) return;
+      const id = typeof data?.skinId === 'string' ? data.skinId : '';
+      const hit = this.shopSkins.find((s) => s.id === id);
+      if (!hit || player.weaponSkinId === hit.id) return;
+      const price = Math.max(0, Number(hit.shopPrice) || 0);
+      if (price > 0 && player.credits < price) return;
+      if (price > 0) player.credits = Math.max(0, player.credits - price);
+      player.weaponSkinId = hit.id;
     });
 
     this.onMessage('buyPowerUp', (client, data: { powerUpId?: string }) => {
@@ -675,10 +833,16 @@ export class DeathrunRoom extends Room<RoomState> {
 
     const shopRaw = data.shopSettings as
       | {
+          items?: unknown[];
+          skins?: unknown[];
           powerUps?: unknown[];
           startingCredits?: number;
         }
       | undefined;
+    if (shopRaw !== undefined) {
+      this.shopItems = parseDeathrunShopItems(shopRaw?.items);
+      this.shopSkins = parseDeathrunShopSkins(shopRaw?.skins);
+    }
     const poolRaw = typeof data.combatSettings?.powerUpPool === 'string' ? data.combatSettings.powerUpPool : '';
     const poolIds = poolRaw
       .split(',')
@@ -837,6 +1001,7 @@ export class DeathrunRoom extends Room<RoomState> {
     this.adminSessions.delete(client.sessionId);
     this.staffSessions.delete(client.sessionId);
     this.loadoutWeaponBySession.delete(client.sessionId);
+    this.purchasedWeaponBySession.delete(client.sessionId);
     this.lastChatAt.delete(client.sessionId);
     this.mutedUntil.delete(client.sessionId);
     this.steamIdBySession.delete(client.sessionId);
@@ -864,6 +1029,16 @@ export class DeathrunRoom extends Room<RoomState> {
    * weapon stashed at join time.
    */
   protected applyRoleWeapon(player: PlayerState, sessionId: string) {
+    // A weapon bought in the buy menu overrides the role default for the
+    // rest of the match (roles are only rolled after the buy window closes).
+    const bought = this.purchasedWeaponBySession.get(sessionId);
+    if (bought) {
+      applySanitizedWeaponToPlayer(player, bought.weapon, {
+        weaponId: bought.weaponId,
+        modelUrl: bought.modelUrl,
+      });
+      return;
+    }
     if (player.role === 'trapper') {
       const stashed = this.loadoutWeaponBySession.get(sessionId);
       applySanitizedWeaponToPlayer(player, stashed ?? sanitizeWeaponCombat({}));
@@ -955,14 +1130,40 @@ export class DeathrunRoom extends Room<RoomState> {
 
   private tickLobby() {
     if (this.state.players.size >= this.minPlayersToStart) {
-      this.state.phase = 'countdown';
-      this.state.countdownMs = this.lobbyCountdownMs;
+      this.enterCountdown();
+    }
+  }
+
+  /** Shop is open during countdown when there's anything to buy. */
+  private hasShop(): boolean {
+    return (
+      this.shopPowerUps.length > 0 || this.weaponShopPool().length > 0 || this.shopSkins.length > 0
+    );
+  }
+
+  /** Map-authored deathrun items, else the shared FBX weapon pack. */
+  private weaponShopPool(): DeathrunShopItem[] {
+    return this.shopItems.length > 0 ? this.shopItems : DEFAULT_DEATHRUN_WEAPON_SHOP;
+  }
+
+  /** Lobby → countdown. Countdown doubles as the buy window, so stretch it to
+   *  a usable length and top every player up to starting credits. */
+  private enterCountdown() {
+    this.state.phase = 'countdown';
+    const shop = this.hasShop();
+    this.state.countdownMs = shop
+      ? Math.max(this.lobbyCountdownMs, DEATHRUN_MIN_BUY_WINDOW_MS)
+      : this.lobbyCountdownMs;
+    if (shop) {
+      for (const p of this.state.players.values()) {
+        p.credits = Math.max(p.credits, this.startingCredits);
+      }
     }
   }
 
   private tickCountdown(dtMs: number) {
     this.state.countdownMs -= dtMs;
-    this.state.buyPhaseMs = this.shopPowerUps.length > 0 ? Math.max(0, this.state.countdownMs) : 0;
+    this.state.buyPhaseMs = this.hasShop() ? Math.max(0, this.state.countdownMs) : 0;
     if (this.state.countdownMs <= 0) {
       this.state.buyPhaseMs = 0;
       this.startRound();
@@ -972,8 +1173,10 @@ export class DeathrunRoom extends Room<RoomState> {
   private resetPlayerOnSpawn(player: PlayerState, laneIndex: number) {
     player.health = getMaxHealth(player);
     player.energy = getMaxEnergyFor(player);
-    if (this.shopPowerUps.length > 0 && this.startingCredits > 0) {
-      player.credits = Math.max(player.credits, this.startingCredits);
+    if (this.shopPowerUps.length > 0 && this.startingCredits > 0 && player.credits <= 0) {
+      // Late joiner who missed the countdown top-up — don't refill money
+      // that was just spent in the buy window.
+      player.credits = this.startingCredits;
     }
     player.isAlive = true;
     player.hasFinished = false;
@@ -1681,8 +1884,13 @@ export class DeathrunRoom extends Room<RoomState> {
       this.state.trapperSessionId = '';
       this.state.winnerRole = '';
       this.state.rewardsReady = false;
+      // New match = new buy window; drop last match's purchases.
+      this.purchasedWeaponBySession.clear();
       Array.from(this.state.players.values()).forEach((player, index) => {
         player.role = 'runner';
+        player.credits = 0;
+        player.weaponSkinId = '';
+        this.applyRoleWeapon(player, player.sessionId);
         player.health = getMaxHealth(player);
         player.energy = getMaxEnergyFor(player);
         player.isAlive = true;

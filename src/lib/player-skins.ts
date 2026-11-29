@@ -446,6 +446,12 @@ export interface SkinAttachment {
   weapon?: WeaponCombatConfig;
   /** Uploaded or generated texture (data URL / path). */
   textureUrl?: string;
+  /**
+   * Weapon Skin Maker recipe (slot === 'weapon'). When set it replaces
+   * `textureUrl` with live holo/foil/glow materials — see
+   * effects/weapon-skin-material.ts.
+   */
+  weaponSkinDesign?: import('./weapon-skin-design').WeaponSkinDesign;
   /** ZBrush-style blob sculpt vertex dump (primitives). */
   sculpt?: SkinSculptData;
   /** Extra shapes bonded onto this part (compound skin). */

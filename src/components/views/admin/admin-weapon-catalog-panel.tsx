@@ -45,7 +45,7 @@ type WeaponRecord = {
     reserveAmmo?: number;
     reloadMs?: number;
   };
-  modes: Array<'horde' | 'competitive'>;
+  modes: Array<'horde' | 'competitive' | 'deathrun'>;
   gripHint: string;
   unlockMetric?: string;
   unlockAmount?: number;
@@ -91,7 +91,7 @@ export function AdminWeaponCatalogPanel() {
     );
   };
 
-  const toggleMode = (id: string, mode: 'horde' | 'competitive') => {
+  const toggleMode = (id: string, mode: WeaponRecord['modes'][number]) => {
     setWeapons((list) =>
       list.map((w) => {
         if (w.id !== id) return w;
@@ -289,6 +289,13 @@ export function AdminWeaponCatalogPanel() {
                       onCheckedChange={() => toggleMode(w.id, 'competitive')}
                     />
                     Competitive
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-slate-300">
+                    <Switch
+                      checked={w.modes.includes('deathrun')}
+                      onCheckedChange={() => toggleMode(w.id, 'deathrun')}
+                    />
+                    Deathrun
                   </label>
                 </div>
               </div>

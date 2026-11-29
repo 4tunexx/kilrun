@@ -3,6 +3,8 @@
 import React from 'react';
 import { Sword, Crosshair, Zap, Shield, ShoppingCart, Coins } from 'lucide-react';
 import { SHOP_PRESET_TO_CATALOG, catalogWeaponUrl } from '@/lib/weapon-catalog';
+import { findWeaponPackDef, type WeaponPackCategory } from '@shared/weapon-pack';
+import type { WeaponSkinDesign } from '@/lib/weapon-skin-design';
 import type { MapShopItem, MapShopPowerUp, MapShopSkin } from '@/components/game/editor/map-document';
 import { playSound } from '../effects/soundboard';
 import { MenuSfxRoot } from '../effects/menu-sfx';
@@ -50,11 +52,36 @@ export interface WeaponSkinPreset {
   description: string;
   shopPrice: number;
   textureUrl: string;
+  /** Skin Maker recipe — textureUrl is then only the card thumbnail. */
+  design?: WeaponSkinDesign;
 }
 
 function shopModel(id: string): string | undefined {
   const cat = SHOP_PRESET_TO_CATALOG[id];
   return cat ? catalogWeaponUrl(cat) ?? undefined : undefined;
+}
+
+type ShopCategory = 'all' | WeaponPackCategory;
+
+const SHOP_CATEGORIES: Array<{ id: ShopCategory; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'pistol', label: 'Pistols' },
+  { id: 'smg', label: 'SMGs' },
+  { id: 'rifle', label: 'Rifles' },
+  { id: 'shotgun', label: 'Shotguns' },
+  { id: 'sniper', label: 'Snipers' },
+  { id: 'melee', label: 'Melee' },
+];
+
+function shopCategoryOf(item: Pick<WeaponPreset, 'id' | 'kind'>): WeaponPackCategory {
+  const pack = findWeaponPackDef(item.id);
+  if (pack) return pack.category;
+  if (item.kind === 'melee') return 'melee';
+  if (/sniper/i.test(item.id)) return 'sniper';
+  if (/shot/i.test(item.id)) return 'shotgun';
+  if (/smg/i.test(item.id)) return 'smg';
+  if (/rifle|bullpup|ar_/i.test(item.id)) return 'rifle';
+  return 'pistol';
 }
 
 function iconFor(item: Pick<WeaponPreset, 'id' | 'kind'>) {
@@ -225,6 +252,7 @@ export function mapShopSkinsToPresets(items: MapShopSkin[]): WeaponSkinPreset[] 
     description: s.description || 'Weapon skin',
     shopPrice: s.shopPrice,
     textureUrl: s.textureUrl,
+    design: s.design,
   }));
 }
 
@@ -255,8 +283,14 @@ export const WeaponShop: React.FC<WeaponShopProps> = ({
   onBuyPowerUp,
   onBuySkin,
 }) => {
+  const [category, setCategory] = React.useState<ShopCategory>('all');
   if (buySecondsLeft <= 0) return null;
-  const list = items === undefined ? WEAPON_PRESETS : items;
+  const full = items === undefined ? WEAPON_PRESETS : items;
+  const presentCats = SHOP_CATEGORIES.filter(
+    (c) => c.id === 'all' || full.some((p) => shopCategoryOf(p) === c.id)
+  );
+  const activeCat = presentCats.some((c) => c.id === category) ? category : 'all';
+  const list = activeCat === 'all' ? full : full.filter((p) => shopCategoryOf(p) === activeCat);
 
   return (
     <MenuSfxRoot className="absolute bottom-24 left-1/2 -translate-x-1/2 z-[135] w-full max-w-xl px-3 pointer-events-auto">
@@ -277,7 +311,27 @@ export const WeaponShop: React.FC<WeaponShopProps> = ({
             </div>
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-1.5">
+        {presentCats.length > 2 && (
+          <div className="flex gap-1 mb-2 overflow-x-auto pb-0.5" role="tablist" aria-label="Weapon categories">
+            {presentCats.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="tab"
+                aria-selected={activeCat === c.id}
+                onClick={() => setCategory(c.id)}
+                className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold uppercase tracking-wide transition-colors ${
+                  activeCat === c.id
+                    ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
+                    : 'border-white/10 bg-white/5 text-white/55 hover:text-white/80'
+                }`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-[38vh] overflow-y-auto pr-0.5">
           {list.map((preset) => {
             const price = preset.shopPrice ?? 0;
             const locked = !!preset.locked;
@@ -353,13 +407,29 @@ export const WeaponShop: React.FC<WeaponShopProps> = ({
                         : 'border-white/10 opacity-40 cursor-not-allowed'
                     }`}
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={sk.textureUrl}
-                      alt=""
-                      className="h-8 w-full rounded object-cover mb-1 border border-white/10"
-                    />
+                    {sk.textureUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={sk.textureUrl}
+                        alt=""
+                        className="h-8 w-full rounded object-cover mb-1 border border-white/10"
+                      />
+                    ) : (
+                      <div
+                        className="h-8 w-full rounded mb-1 border border-white/10"
+                        style={{
+                          background: sk.design
+                            ? `linear-gradient(${sk.design.base.angle}deg, ${sk.design.base.colorA}, ${sk.design.base.colorB})`
+                            : undefined,
+                        }}
+                      />
+                    )}
                     <p className="text-[10px] font-bold text-white truncate">{sk.label}</p>
+                    {sk.design && sk.design.finish.type !== 'matte' && (
+                      <p className="text-[8px] font-bold uppercase tracking-wide text-fuchsia-300/90">
+                        {sk.design.finish.type}
+                      </p>
+                    )}
                     <div className="flex items-center justify-between gap-1">
                       <p className="text-[9px] text-amber-200/80">
                         {sk.shopPrice > 0 ? `${sk.shopPrice} cr` : 'FREE'}

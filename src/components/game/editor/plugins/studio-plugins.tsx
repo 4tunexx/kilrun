@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import {
   Eye,
   Keyboard,
+  Paintbrush,
   PersonStanding,
   Shirt,
   ShoppingCart,
@@ -22,6 +23,7 @@ import { PowerEditor } from '../power-editor';
 import { SoundBoardEditor } from '../sound-board-editor';
 import { TpsViewStudio } from '../tps-view-studio';
 import { WeaponEditor } from '../weapon-editor';
+import { WeaponSkinMaker } from '../weapon-skin-maker';
 import { sanitizeTpsView } from '../../tps/tps-view-settings';
 import { adminUpsertStoreItem } from '@/lib/social-actions';
 import { adminSyncDatabaseSchema } from '@/lib/admin-db-sync';
@@ -188,6 +190,53 @@ export const studioPlugins: MapEditorPlugin[] = [
           mapDoc={brains.doc}
           onClose={brains.closeStudioPanels}
           onSaveToMap={brains.saveWeaponDef}
+        />
+      ),
+  },
+  {
+    id: 'weaponSkins',
+    slot: 'sidebar',
+    label: 'Skin Maker',
+    icon: Paintbrush,
+    order: 105,
+    studio: CLEAR_SELECTION,
+    render: (brains) =>
+      wrap(
+        <WeaponSkinMaker
+          key={brains.mapId}
+          doc={brains.doc}
+          isMobile={brains.isMobile}
+          onClose={brains.closeStudioPanels}
+          toast={brains.toast}
+          onSaveSkins={(skins) =>
+            brains.mutateLiveDoc((d) => ({
+              ...d,
+              shopSettings: { ...(d.shopSettings ?? {}), skins },
+            }))
+          }
+          onPublishStore={async (payload) => {
+            try {
+              await adminSyncDatabaseSchema().catch(() => null);
+              await adminUpsertStoreItem({
+                itemName: payload.itemName,
+                itemCategory: 'Skins',
+                itemSku: payload.itemSku,
+                vpPrice: payload.vpPrice,
+                imageUrl: payload.imageUrl,
+                cosmeticSlot: 'skin_weapon',
+                cosmeticConfig: payload.cosmeticConfig,
+              });
+              brains.toast({
+                title: 'Weapon skin published to store',
+                description: `${payload.itemName} is now in Skins.`,
+              });
+            } catch (e: unknown) {
+              brains.toast({
+                title: e instanceof Error ? e.message : 'Publish failed (staff only)',
+                variant: 'destructive',
+              });
+            }
+          }}
         />
       ),
   },

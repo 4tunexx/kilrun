@@ -1,0 +1,277 @@
+/**
+ * Weapon Skin Maker — design document.
+ *
+ * A skin is a small JSON recipe (not a baked texture), so it stays tiny in map
+ * documents / shop payloads and renders identically in the editor preview and
+ * in a live match via `applyWeaponSkinDesign()` (weapon-skin-material.ts).
+ *
+ * Mapping is triplanar in object space, so a design works on ANY weapon mesh —
+ * including the FBX pack, whose meshes have no authored UV skin layout.
+ */
+
+export const WEAPON_SKIN_FINISHES = [
+  'matte',
+  'gloss',
+  'metallic',
+  'chrome',
+  'foil',
+  'holo',
+  'pearl',
+  'glow',
+  'glitter',
+] as const;
+export type WeaponSkinFinish = (typeof WEAPON_SKIN_FINISHES)[number];
+
+export const WEAPON_SKIN_PATTERNS = [
+  'none',
+  'camo',
+  'digital',
+  'tiger',
+  'stripes',
+  'hex',
+  'carbon',
+  'marble',
+  'dots',
+  'circuit',
+  'waves',
+  'checker',
+  'flames',
+  'scales',
+] as const;
+export type WeaponSkinPattern = (typeof WEAPON_SKIN_PATTERNS)[number];
+
+export type WeaponSkinDecal = {
+  id: string;
+  /** Uploaded image URL, or empty when `text` is used. */
+  imageUrl?: string;
+  text?: string;
+  color: string;
+  /** 0..1 texture space centre. */
+  x: number;
+  y: number;
+  /** Fraction of texture width. */
+  size: number;
+  rotation: number;
+  opacity: number;
+  /** Decal pixels also glow (emissive). */
+  glow: boolean;
+};
+
+export type WeaponSkinDesign = {
+  version: 1;
+  base: {
+    mode: 'solid' | 'gradient' | 'radial';
+    colorA: string;
+    colorB: string;
+    angle: number;
+  };
+  pattern: {
+    type: WeaponSkinPattern;
+    color: string;
+    color2: string;
+    opacity: number;
+    scale: number;
+    rotation: number;
+    seed: number;
+    /** Pattern lines glow (emissive mask). */
+    glow: boolean;
+  };
+  decals: WeaponSkinDecal[];
+  finish: {
+    type: WeaponSkinFinish;
+    metalness: number;
+    roughness: number;
+    /** Keep the model's own part shading (wood/metal/grip) under the paint. */
+    preserveParts: number;
+    /** Holographic rainbow strength / speed / band density. */
+    holoStrength: number;
+    holoSpeed: number;
+    holoScale: number;
+    /** Thin-film iridescence (foil / pearl). */
+    iridescence: number;
+    glowColor: string;
+    glowIntensity: number;
+    /** Glow breathing speed (0 = steady). */
+    pulse: number;
+    sparkle: number;
+    /** Pattern scroll speed (animated skins). */
+    scroll: number;
+    /** Edge wear / battle-scarred amount. */
+    wear: number;
+  };
+  /** World size of one texture tile on the weapon (metres). */
+  tileSize: number;
+};
+
+export const DEFAULT_WEAPON_SKIN_DESIGN: WeaponSkinDesign = {
+  version: 1,
+  base: { mode: 'gradient', colorA: '#1e293b', colorB: '#0ea5e9', angle: 35 },
+  pattern: {
+    type: 'hex',
+    color: '#38bdf8',
+    color2: '#0f172a',
+    opacity: 0.55,
+    scale: 1,
+    rotation: 0,
+    seed: 7,
+    glow: false,
+  },
+  decals: [],
+  finish: {
+    type: 'metallic',
+    metalness: 0.6,
+    roughness: 0.35,
+    preserveParts: 0.35,
+    holoStrength: 0,
+    holoSpeed: 0.4,
+    holoScale: 1,
+    iridescence: 0,
+    glowColor: '#38bdf8',
+    glowIntensity: 0,
+    pulse: 0,
+    sparkle: 0,
+    scroll: 0,
+    wear: 0,
+  },
+  tileSize: 0.6,
+};
+
+/** Finish presets — clicking a finish applies these physical defaults. */
+export const FINISH_DEFAULTS: Record<WeaponSkinFinish, Partial<WeaponSkinDesign['finish']>> = {
+  matte: { metalness: 0, roughness: 0.85, holoStrength: 0, iridescence: 0, sparkle: 0 },
+  gloss: { metalness: 0.05, roughness: 0.12, holoStrength: 0, iridescence: 0, sparkle: 0 },
+  metallic: { metalness: 0.65, roughness: 0.32, holoStrength: 0, iridescence: 0, sparkle: 0 },
+  chrome: { metalness: 1, roughness: 0.04, holoStrength: 0, iridescence: 0, sparkle: 0 },
+  foil: { metalness: 0.95, roughness: 0.12, holoStrength: 0.25, iridescence: 1, sparkle: 0.25 },
+  holo: { metalness: 0.7, roughness: 0.15, holoStrength: 0.9, holoSpeed: 0.6, iridescence: 0.5, sparkle: 0.4 },
+  pearl: { metalness: 0.2, roughness: 0.25, holoStrength: 0.1, iridescence: 0.8, sparkle: 0.1 },
+  glow: { metalness: 0.3, roughness: 0.4, glowIntensity: 1.6, pulse: 0.8 },
+  glitter: { metalness: 0.75, roughness: 0.3, sparkle: 1, holoStrength: 0.15 },
+};
+
+export type WeaponSkinPreset = { id: string; label: string; design: WeaponSkinDesign };
+
+function preset(
+  id: string,
+  label: string,
+  base: Partial<WeaponSkinDesign['base']>,
+  pattern: Partial<WeaponSkinDesign['pattern']>,
+  finishType: WeaponSkinFinish,
+  finish: Partial<WeaponSkinDesign['finish']> = {}
+): WeaponSkinPreset {
+  const d = DEFAULT_WEAPON_SKIN_DESIGN;
+  return {
+    id,
+    label,
+    design: {
+      ...d,
+      base: { ...d.base, ...base },
+      pattern: { ...d.pattern, ...pattern },
+      decals: [],
+      finish: { ...d.finish, ...FINISH_DEFAULTS[finishType], type: finishType, ...finish },
+    },
+  };
+}
+
+/** Starter looks so authors never begin from a blank canvas. */
+export const WEAPON_SKIN_PRESETS: WeaponSkinPreset[] = [
+  preset('holo_prism', 'Holo Prism', { mode: 'gradient', colorA: '#a5b4fc', colorB: '#f0abfc' }, { type: 'hex', color: '#ffffff', opacity: 0.25 }, 'holo'),
+  preset('gold_foil', 'Gold Foil', { mode: 'gradient', colorA: '#fde68a', colorB: '#b45309' }, { type: 'marble', color: '#fff7d6', opacity: 0.35 }, 'foil'),
+  preset('neon_circuit', 'Neon Circuit', { mode: 'solid', colorA: '#050816' }, { type: 'circuit', color: '#22d3ee', opacity: 0.95, glow: true }, 'glow', { glowColor: '#22d3ee', glowIntensity: 2.2 }),
+  preset('arctic_camo', 'Arctic Camo', { mode: 'solid', colorA: '#e2e8f0' }, { type: 'camo', color: '#94a3b8', color2: '#475569', opacity: 0.9 }, 'matte'),
+  preset('jungle_digital', 'Jungle Digital', { mode: 'solid', colorA: '#3f6212' }, { type: 'digital', color: '#1a2e05', color2: '#65a30d', opacity: 0.9 }, 'matte'),
+  preset('carbon_red', 'Carbon Red', { mode: 'solid', colorA: '#111827' }, { type: 'carbon', color: '#ef4444', opacity: 0.35 }, 'gloss'),
+  preset('chrome_mirror', 'Mirror Chrome', { mode: 'gradient', colorA: '#f8fafc', colorB: '#94a3b8' }, { type: 'none' }, 'chrome'),
+  preset('tiger_fury', 'Tiger Fury', { mode: 'solid', colorA: '#f97316' }, { type: 'tiger', color: '#0c0a09', opacity: 0.95 }, 'gloss'),
+  preset('inferno', 'Inferno', { mode: 'gradient', colorA: '#7f1d1d', colorB: '#f59e0b', angle: 90 }, { type: 'flames', color: '#fde047', color2: '#dc2626', opacity: 0.85, glow: true }, 'glow', { glowColor: '#f97316', glowIntensity: 1.4, scroll: 0.25 }),
+  preset('pearl_dream', 'Pearl Dream', { mode: 'radial', colorA: '#fdf2f8', colorB: '#c7d2fe' }, { type: 'waves', color: '#ffffff', opacity: 0.3 }, 'pearl'),
+  preset('galaxy_glitter', 'Galaxy Glitter', { mode: 'radial', colorA: '#312e81', colorB: '#020617' }, { type: 'dots', color: '#e0e7ff', opacity: 0.6 }, 'glitter'),
+  preset('dragon_scale', 'Dragon Scale', { mode: 'gradient', colorA: '#064e3b', colorB: '#34d399' }, { type: 'scales', color: '#022c22', opacity: 0.7 }, 'foil', { iridescence: 0.7 }),
+];
+
+const HEX = /^#[0-9a-f]{6}$/i;
+function color(v: unknown, fallback: string): string {
+  return typeof v === 'string' && HEX.test(v) ? v : fallback;
+}
+function num(v: unknown, min: number, max: number, fallback: number): number {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+function pick<T extends string>(v: unknown, list: readonly T[], fallback: T): T {
+  return typeof v === 'string' && (list as readonly string[]).includes(v) ? (v as T) : fallback;
+}
+
+/** Clamp/normalise an untrusted design (map docs, shop payloads, store config). */
+export function sanitizeWeaponSkinDesign(raw: unknown): WeaponSkinDesign | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as Partial<WeaponSkinDesign>;
+  const d = DEFAULT_WEAPON_SKIN_DESIGN;
+  const b = (o.base ?? {}) as Partial<WeaponSkinDesign['base']>;
+  const p = (o.pattern ?? {}) as Partial<WeaponSkinDesign['pattern']>;
+  const f = (o.finish ?? {}) as Partial<WeaponSkinDesign['finish']>;
+  const decals = Array.isArray(o.decals) ? o.decals.slice(0, 12) : [];
+  return {
+    version: 1,
+    base: {
+      mode: pick(b.mode, ['solid', 'gradient', 'radial'] as const, d.base.mode),
+      colorA: color(b.colorA, d.base.colorA),
+      colorB: color(b.colorB, d.base.colorB),
+      angle: num(b.angle, -360, 360, d.base.angle),
+    },
+    pattern: {
+      type: pick(p.type, WEAPON_SKIN_PATTERNS, 'none'),
+      color: color(p.color, d.pattern.color),
+      color2: color(p.color2, d.pattern.color2),
+      opacity: num(p.opacity, 0, 1, d.pattern.opacity),
+      scale: num(p.scale, 0.25, 4, 1),
+      rotation: num(p.rotation, -360, 360, 0),
+      seed: Math.floor(num(p.seed, 0, 9999, 7)),
+      glow: !!p.glow,
+    },
+    decals: decals
+      .filter((x): x is WeaponSkinDecal => !!x && typeof x === 'object')
+      .map((x, i) => ({
+        id: typeof x.id === 'string' && x.id ? x.id.slice(0, 40) : `decal_${i}`,
+        imageUrl:
+          typeof x.imageUrl === 'string' && x.imageUrl && !x.imageUrl.startsWith('javascript:')
+            ? x.imageUrl.slice(0, 2048)
+            : undefined,
+        text: typeof x.text === 'string' ? x.text.slice(0, 24) : undefined,
+        color: color(x.color, '#ffffff'),
+        x: num(x.x, 0, 1, 0.5),
+        y: num(x.y, 0, 1, 0.5),
+        size: num(x.size, 0.03, 1, 0.25),
+        rotation: num(x.rotation, -360, 360, 0),
+        opacity: num(x.opacity, 0, 1, 1),
+        glow: !!x.glow,
+      })),
+    finish: {
+      type: pick(f.type, WEAPON_SKIN_FINISHES, d.finish.type),
+      metalness: num(f.metalness, 0, 1, d.finish.metalness),
+      roughness: num(f.roughness, 0.02, 1, d.finish.roughness),
+      preserveParts: num(f.preserveParts, 0, 1, d.finish.preserveParts),
+      holoStrength: num(f.holoStrength, 0, 1.5, 0),
+      holoSpeed: num(f.holoSpeed, 0, 3, d.finish.holoSpeed),
+      holoScale: num(f.holoScale, 0.2, 5, 1),
+      iridescence: num(f.iridescence, 0, 1, 0),
+      glowColor: color(f.glowColor, d.finish.glowColor),
+      glowIntensity: num(f.glowIntensity, 0, 5, 0),
+      pulse: num(f.pulse, 0, 4, 0),
+      sparkle: num(f.sparkle, 0, 1.5, 0),
+      scroll: num(f.scroll, -2, 2, 0),
+      wear: num(f.wear, 0, 1, 0),
+    },
+    tileSize: num(o.tileSize, 0.1, 3, d.tileSize),
+  };
+}
+
+/** Stable cache key — identical designs share one generated texture. */
+export function weaponSkinDesignKey(design: WeaponSkinDesign): string {
+  const { base, pattern, decals, tileSize } = design;
+  return JSON.stringify({ base, pattern, decals, tileSize, wear: design.finish.wear });
+}
+
+export function cloneWeaponSkinDesign(design: WeaponSkinDesign): WeaponSkinDesign {
+  return JSON.parse(JSON.stringify(design)) as WeaponSkinDesign;
+}

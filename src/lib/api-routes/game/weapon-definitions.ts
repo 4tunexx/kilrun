@@ -44,7 +44,8 @@ async function requireAdmin() {
 }
 
 const VALID_KINDS = ['melee', 'hitscan', 'cosmetic'];
-const VALID_MODES = ['horde', 'competitive'];
+const VALID_MODES = ['horde', 'competitive', 'deathrun'];
+type WeaponMode = CatalogWeaponDef['modes'][number];
 
 function validateRecord(body: unknown): { ok: true; record: CatalogWeaponDef } | { ok: false; error: string } {
   if (!body || typeof body !== 'object') return { ok: false, error: 'Invalid body' };
@@ -59,8 +60,8 @@ function validateRecord(body: unknown): { ok: true; record: CatalogWeaponDef } |
   if (!VALID_KINDS.includes(kind)) {
     return { ok: false, error: 'kind must be melee | hitscan | cosmetic' };
   }
-  const modes: Array<'horde' | 'competitive'> = Array.isArray(b.modes)
-    ? (b.modes as unknown[]).filter((m): m is 'horde' | 'competitive' => VALID_MODES.includes(String(m)))
+  const modes: WeaponMode[] = Array.isArray(b.modes)
+    ? (b.modes as unknown[]).filter((m): m is WeaponMode => VALID_MODES.includes(String(m)))
     : ['horde', 'competitive'];
   const record: CatalogWeaponDef = {
     id,
@@ -68,7 +69,7 @@ function validateRecord(body: unknown): { ok: true; record: CatalogWeaponDef } |
     modelUrl: String(b.modelUrl ?? ''),
     kind: kind as CatalogWeaponDef['kind'],
     combat: (b.combat ?? {}) as CatalogWeaponDef['combat'],
-    modes: modes.length ? modes : (['horde', 'competitive'] as Array<'horde' | 'competitive'>),
+    modes: modes.length ? modes : (['horde', 'competitive'] as WeaponMode[]),
     gripHint: String(b.gripHint ?? ''),
     unlockMetric: typeof b.unlockMetric === 'string' && b.unlockMetric ? b.unlockMetric : undefined,
     unlockAmount:

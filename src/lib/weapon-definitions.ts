@@ -47,7 +47,7 @@ export function rowToRecord(row: WeaponDefinitionRow): CatalogWeaponDef {
     modelUrl: row.modelUrl,
     kind: (row.kind as WeaponCombatKind) || 'hitscan',
     combat: safeParse<Partial<WeaponCombatConfig>>(row.combatJson, {}),
-    modes: safeParse<Array<'horde' | 'competitive'>>(row.modesJson, ['horde', 'competitive']),
+    modes: safeParse<CatalogWeaponDef['modes']>(row.modesJson, ['horde', 'competitive']),
     gripHint: row.gripHint ?? '',
     unlockMetric: row.unlockMetric ?? undefined,
     unlockAmount: row.unlockAmount ?? undefined,

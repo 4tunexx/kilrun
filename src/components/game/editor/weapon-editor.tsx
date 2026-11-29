@@ -44,6 +44,9 @@ import { loadPlayerAvatar } from './player-avatar';
 import { normalizeCharacter } from '../renderer/asset-loader';
 import { PROTOTYPE_MODELS, modelUrl } from './prototype-catalog';
 import { CATALOG_WEAPONS } from '@/lib/weapon-catalog';
+import { isWeaponPackModelUrl, WEAPON_PACK_UNIT_SCALE } from '@shared/weapon-pack';
+import { loadAnimatedPrefab } from './model-scan';
+import { isFbxUrl } from '../renderer/asset-loader-fbx';
 
 type Tab = 'model' | 'hold' | 'back' | 'combat' | 'recoil' | 'sway' | 'anims' | 'shop';
 
@@ -1217,6 +1220,18 @@ function ShopTab({
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
+/** Mirror of skin-attachments plantLocal(): centre X/Z, feet (min Y) at 0. */
+function plantWeaponRoot(root: THREE.Object3D) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  if (box.isEmpty()) return;
+  const center = new THREE.Vector3();
+  box.getCenter(center);
+  root.position.x -= center.x;
+  root.position.z -= center.z;
+  root.position.y -= box.min.y;
+}
+
 async function loadWeaponModel(
   def: MapWeaponDef,
   group: THREE.Group
@@ -1262,13 +1277,29 @@ async function loadWeaponModel(
   }
 
   try {
-    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-    const loader = new GLTFLoader();
-    const gltf = await new Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }>(
-      (res, rej) =>
-        loader.load(src, res as unknown as Parameters<typeof loader.load>[1], undefined, rej)
-    );
-    normalizeCharacter(gltf.scene, 0.8);
+    // Same loader + sizing path as in-game (skin-attachments buildSkinPartMesh):
+    // GLB and FBX, pack FBX scaled to GLB units, grip planted at the origin.
+    // Hold/Back poses tuned here therefore match the live match exactly.
+    let gltf: { scene: THREE.Group; animations: THREE.AnimationClip[] };
+    if (isFbxUrl(src) || isWeaponPackModelUrl(src)) {
+      const loaded = await loadAnimatedPrefab(src);
+      const scene = new THREE.Group();
+      plantWeaponRoot(loaded.root);
+      if (isWeaponPackModelUrl(src)) {
+        loaded.root.position.multiplyScalar(WEAPON_PACK_UNIT_SCALE);
+        loaded.root.scale.multiplyScalar(WEAPON_PACK_UNIT_SCALE);
+      }
+      scene.add(loaded.root);
+      gltf = { scene, animations: loaded.clips };
+    } else {
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      const loader = new GLTFLoader();
+      gltf = await new Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }>(
+        (res, rej) =>
+          loader.load(src, res as unknown as Parameters<typeof loader.load>[1], undefined, rej)
+      );
+      plantWeaponRoot(gltf.scene);
+    }
     if (def.textureUrl) {
       const texLoader = new THREE.TextureLoader();
       try {

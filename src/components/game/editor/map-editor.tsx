@@ -2113,7 +2113,7 @@ export function MapEditor({
     mutateLiveDoc((d) => ({ ...d, shopSettings: settings }));
     toast({
       title: 'Buy menu saved',
-      description: `${settings.items.filter((i) => i.enabled).length} weapons · Horde & Competitive.`,
+      description: `${settings.items.filter((i) => i.enabled).length} weapons · ${(settings.skins ?? []).filter((s) => s.enabled).length} skins.`,
     });
   };
 

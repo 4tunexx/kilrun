@@ -3,6 +3,8 @@ import type { KilrunMode } from '@/lib/game-modes';
 import { normalizeKilrunMode, resolveModeBase } from '@/lib/game-modes';
 import type { MapPluginBundle } from '@/lib/engine/plugin-runtime-store';
 import { CATALOG_WEAPONS, resolveCatalogCombat } from '@/lib/weapon-catalog';
+import { findWeaponPackDef } from '@shared/weapon-pack';
+import { sanitizeWeaponSkinDesign, type WeaponSkinDesign } from '@/lib/weapon-skin-design';
 import type {
   TpsCameraSettings,
   TpsCrosshairSettings,
@@ -1399,7 +1401,7 @@ export interface MapShopItem {
   unlockMetric?: string;
   unlockAmount?: number;
   enabled: boolean;
-  modes: Array<'horde' | 'competitive'>;
+  modes: Array<'horde' | 'competitive' | 'deathrun'>;
   sortOrder: number;
 }
 
@@ -1433,10 +1435,15 @@ export interface MapShopSkin {
   label: string;
   description?: string;
   shopPrice: number;
-  /** Albedo / diffuse texture (data URL or http) applied to the equipped weapon mesh. */
+  /** Albedo / diffuse texture (data URL or http) applied to the equipped weapon mesh.
+   * For Skin Maker skins this is the shop thumbnail; `design` drives the look. */
   textureUrl: string;
+  /** Skin Maker recipe (holo / foil / glow …). Takes priority over textureUrl. */
+  design?: WeaponSkinDesign;
+  /** Weapon id the skin was authored on (shop card hint only — fits all). */
+  previewWeaponId?: string;
   enabled: boolean;
-  modes: Array<'horde' | 'competitive'>;
+  modes: Array<'horde' | 'competitive' | 'deathrun'>;
   sortOrder: number;
 }
 
@@ -1462,15 +1469,17 @@ function clampShopNum(n: unknown, min: number, max: number, fallback: number) {
 /** Default shop = full weapon catalog (all enabled for Horde + Competitive). */
 export function defaultShopItems(): MapShopItem[] {
   // Pull combat props from catalog so pistol/SMG/shotgun/sniper stay distinct.
-  return CATALOG_WEAPONS.filter((w) => w.modes.includes('horde') || w.modes.includes('competitive')).map(
+  return CATALOG_WEAPONS.filter((w) => w.modes.length > 0).map(
     (cat, i) => {
       const c = resolveCatalogCombat(cat.id);
       const fireMode = c.fireMode ?? (cat.id.includes('rifle') && !cat.id.includes('sniper') ? 'auto' : 'semi');
+      const pack = findWeaponPackDef(cat.id);
       return {
         id: cat.id,
         label: cat.label,
-        description:
-          cat.id === 'sniper_rifle_001'
+        description: pack
+          ? pack.description
+          : cat.id === 'sniper_rifle_001'
             ? 'Bolt-action · ADS zoom · one shot'
             : cat.id === 'shotgun_001'
               ? `${c.pellets ?? 8} pellets · close range`
@@ -1484,8 +1493,9 @@ export function defaultShopItems(): MapShopItem[] {
         range: c.range,
         cooldownMs: c.cooldownMs,
         coneRadians: c.coneRadians ?? 0.18,
-        shopPrice:
-          cat.id === 'pistol_001' || cat.id === 'axe_001' || cat.id === 'knife_001'
+        shopPrice: pack
+          ? pack.shopPrice
+          : cat.id === 'pistol_001' || cat.id === 'axe_001' || cat.id === 'knife_001'
             ? 0
             : cat.id === 'sniper_rifle_001'
               ? 350
@@ -1608,7 +1618,8 @@ export function sanitizeShopItem(raw: unknown, index = 0): MapShopItem | null {
   const kind = o.kind === 'melee' ? 'melee' : 'hitscan';
   const modesRaw = Array.isArray(o.modes) ? o.modes : ['horde', 'competitive'];
   const modes = modesRaw.filter(
-    (m): m is 'horde' | 'competitive' => m === 'horde' || m === 'competitive'
+    (m): m is 'horde' | 'competitive' | 'deathrun' =>
+      m === 'horde' || m === 'competitive' || m === 'deathrun'
   );
   const catalogId = typeof o.catalogId === 'string' ? o.catalogId : undefined;
   const fromCat = catalogId ? resolveCatalogCombat(catalogId) : null;
@@ -1721,10 +1732,12 @@ export function sanitizeShopSkin(raw: unknown, index = 0): MapShopSkin | null {
   const o = raw as Partial<MapShopSkin>;
   const id = typeof o.id === 'string' && o.id.trim() ? o.id.trim() : `skin_${index}`;
   const textureUrl = typeof o.textureUrl === 'string' ? o.textureUrl.trim() : '';
-  if (!textureUrl) return null;
+  const design = o.design ? sanitizeWeaponSkinDesign(o.design) ?? undefined : undefined;
+  if (!textureUrl && !design) return null;
   const modesRaw = Array.isArray(o.modes) ? o.modes : ['horde', 'competitive'];
   const modes = modesRaw.filter(
-    (m): m is 'horde' | 'competitive' => m === 'horde' || m === 'competitive'
+    (m): m is 'horde' | 'competitive' | 'deathrun' =>
+      m === 'horde' || m === 'competitive' || m === 'deathrun'
   );
   return {
     id,
@@ -1732,6 +1745,8 @@ export function sanitizeShopSkin(raw: unknown, index = 0): MapShopSkin | null {
     description: typeof o.description === 'string' ? o.description : undefined,
     shopPrice: clampShopNum(o.shopPrice, 0, 99999, 100),
     textureUrl,
+    design,
+    previewWeaponId: typeof o.previewWeaponId === 'string' ? o.previewWeaponId : undefined,
     enabled: o.enabled !== false,
     modes: modes.length ? modes : ['horde', 'competitive'],
     sortOrder: clampShopNum(o.sortOrder, 0, 999, index),
@@ -1818,10 +1833,16 @@ export function shopItemsForMode(
   mode: string
 ): MapShopItem[] {
   const base = resolveModeBase(mode);
-  if (base !== 'horde' && base !== 'competitive') return [];
-  const fromMap = ensureShopSettings(doc).items.filter(
+  if (base !== 'horde' && base !== 'competitive' && base !== 'deathrun') return [];
+  let fromMap = ensureShopSettings(doc).items.filter(
     (it) => it.enabled && it.modes.includes(base)
   );
+  // Deathrun: maps authored before the weapon pack have no deathrun-tagged
+  // items — fall back to the catalog defaults so the buy menu is never empty.
+  // Must match DeathrunRoom's server-side fallback (shared/weapon-pack.ts).
+  if (base === 'deathrun' && fromMap.length === 0) {
+    fromMap = defaultShopItems().filter((it) => it.enabled && it.modes.includes('deathrun'));
+  }
   const extras = shopItemExtras().filter(
     (it) =>
       it.enabled !== false &&
@@ -1858,7 +1879,7 @@ export function shopPowerUpsForMode(
 
 export function shopSkinsForMode(
   doc: MapDocument | null | undefined,
-  mode: 'horde' | 'competitive'
+  mode: 'horde' | 'competitive' | 'deathrun'
 ): MapShopSkin[] {
   return (ensureShopSettings(doc).skins ?? defaultShopSkins()).filter(
     (s) => s.enabled && s.modes.includes(mode)

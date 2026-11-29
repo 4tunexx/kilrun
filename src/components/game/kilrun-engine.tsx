@@ -1414,14 +1414,19 @@ export default function KilrunEngine({
             view.syncedWeaponModelUrl = modelUrl;
             view.syncedWeaponSkinId = skinId;
             view.syncedWeaponId = weaponId;
-            const shopMode = simMode === 'competitive' ? 'competitive' : 'horde';
-            const skinTex = skinId
+            const shopMode =
+              simMode === 'competitive' ? 'competitive' : simMode === 'deathrun' ? 'deathrun' : 'horde';
+            const shopSkin = skinId
               ? shopSkinsForMode(customDocRef.current, shopMode).find((s) => s.id === skinId)
-                  ?.textureUrl
               : undefined;
+            const skinDesign = shopSkin?.design;
+            // Design skins carry a thumbnail in textureUrl — never paint that on.
+            const skinTex = skinDesign ? undefined : shopSkin?.textureUrl;
             if (modelUrl && !modelUrl.startsWith('data:')) {
               const vpTex =
-                !skinTex && isLocal
+                skinDesign
+                  ? undefined
+                  : !skinTex && isLocal
                   ? findWeaponAttachment(equippedSkinsRef.current)?.textureUrl
                   : !skinTex
                     ? findWeaponAttachment(
@@ -1436,6 +1441,7 @@ export default function KilrunEngine({
                 cooldownMs: player.weaponCooldownMs,
                 coneRadians: player.weaponConeRadians,
                 textureUrl: skinTex || vpTex,
+                skinDesign: skinDesign ?? null,
                 fireClip: mapWep?.fireClip,
                 reloadClip: mapWep?.reloadClip,
                 idleClip: mapWep?.idleClip,
@@ -1447,8 +1453,8 @@ export default function KilrunEngine({
                 backRotation: mapWep?.backRotation,
                 backScale: mapWep?.backScale,
               });
-            } else if (skinTex) {
-              void view.applyWeaponSkinTexture(skinTex);
+            } else if (skinTex || skinDesign) {
+              void view.applyWeaponSkinTexture(skinTex ?? '', skinDesign);
             }
           }
         }
@@ -2055,27 +2061,19 @@ export default function KilrunEngine({
               currentWeaponKind={localPlayer?.weaponKind}
               currentSkinId={localPlayer?.weaponSkinId}
               credits={localPlayer?.credits ?? 0}
-              items={
-                simMode === 'deathrun'
-                  ? []
-                  : mapShopItemsToPresets(
-                      shopItemsForMode(
-                        customDocRef.current,
-                        simMode === 'competitive' ? 'competitive' : 'horde'
-                      ),
-                      shopMetricCounts
-                    )
-              }
-              skins={
-                simMode === 'deathrun'
-                  ? []
-                  : mapShopSkinsToPresets(
-                      shopSkinsForMode(
-                        customDocRef.current,
-                        simMode === 'competitive' ? 'competitive' : 'horde'
-                      )
-                    )
-              }
+              items={mapShopItemsToPresets(
+                shopItemsForMode(
+                  customDocRef.current,
+                  simMode === 'competitive' ? 'competitive' : simMode === 'horde' ? 'horde' : 'deathrun'
+                ),
+                shopMetricCounts
+              )}
+              skins={mapShopSkinsToPresets(
+                shopSkinsForMode(
+                  customDocRef.current,
+                  simMode === 'competitive' ? 'competitive' : simMode === 'horde' ? 'horde' : 'deathrun'
+                )
+              )}
               powerUps={mapPowerUpsToPresets(
                 shopPowerUpsForMode(
                   customDocRef.current,
@@ -2103,7 +2101,8 @@ export default function KilrunEngine({
                 const sid = localSessionRef.current;
                 if (preset.modelUrl && sid) {
                   const view = charactersRef.current.get(sid);
-                  const shopMode = simMode === 'competitive' ? 'competitive' : 'horde';
+                  const shopMode =
+                    simMode === 'competitive' ? 'competitive' : simMode === 'deathrun' ? 'deathrun' : 'horde';
                   const skinId = localPlayer?.weaponSkinId;
                   const equippedSkin = skinId
                     ? shopSkinsForMode(customDocRef.current, shopMode).find((s) => s.id === skinId)
@@ -2114,7 +2113,10 @@ export default function KilrunEngine({
                     range: preset.range,
                     cooldownMs: preset.cooldownMs,
                     coneRadians: preset.coneRadians,
-                    textureUrl: equippedSkin?.textureUrl || preset.textureUrl,
+                    textureUrl: equippedSkin?.design
+                      ? preset.textureUrl
+                      : equippedSkin?.textureUrl || preset.textureUrl,
+                    skinDesign: equippedSkin?.design ?? null,
                     holdPosition: customDocRef.current?.weaponDef?.holdPosition,
                     holdRotation: customDocRef.current?.weaponDef?.holdRotation,
                     holdScale: customDocRef.current?.weaponDef?.holdScale,
@@ -2132,9 +2134,12 @@ export default function KilrunEngine({
               onBuySkin={(skin) => {
                 connectionRef.current?.sendBuyWeaponSkin(skin.id);
                 const sid = localSessionRef.current;
-                if (sid && skin.textureUrl) {
+                if (sid && (skin.textureUrl || skin.design)) {
                   const view = charactersRef.current.get(sid);
-                  void view?.applyWeaponSkinTexture(skin.textureUrl);
+                  void view?.applyWeaponSkinTexture(
+                    skin.design ? '' : skin.textureUrl,
+                    skin.design ?? null
+                  );
                 }
               }}
               onBuyPowerUp={(pu) => {

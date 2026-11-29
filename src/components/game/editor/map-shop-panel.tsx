@@ -111,7 +111,7 @@ export function MapShopPanel({
     setDirty(true);
   };
 
-  const toggleMode = (id: string, mode: 'horde' | 'competitive') => {
+  const toggleMode = (id: string, mode: 'horde' | 'competitive' | 'deathrun') => {
     setSettings((prev) => ({
       ...prev,
       items: prev.items.map((it) => {
@@ -120,14 +120,14 @@ export function MapShopPanel({
         const modes = has ? it.modes.filter((m) => m !== mode) : [...it.modes, mode];
         return {
           ...it,
-          modes: modes.length ? modes : (['horde'] as Array<'horde' | 'competitive'>),
+          modes: modes.length ? modes : (['horde'] as MapShopItem['modes']),
         };
       }),
     }));
     setDirty(true);
   };
 
-  const toggleSkinMode = (id: string, mode: 'horde' | 'competitive') => {
+  const toggleSkinMode = (id: string, mode: 'horde' | 'competitive' | 'deathrun') => {
     setSettings((prev) => ({
       ...prev,
       skins: (prev.skins ?? []).map((s) => {
@@ -136,7 +136,7 @@ export function MapShopPanel({
         const modes = has ? s.modes.filter((m) => m !== mode) : [...s.modes, mode];
         return {
           ...s,
-          modes: modes.length ? modes : (['horde'] as Array<'horde' | 'competitive'>),
+          modes: modes.length ? modes : (['horde'] as MapShopSkin['modes']),
         };
       }),
     }));
@@ -664,6 +664,17 @@ export function MapShopPanel({
                   </button>
                   <button
                     type="button"
+                    onClick={() => toggleMode(it.id, 'deathrun')}
+                    className={`text-[9px] font-bold px-2 py-0.5 rounded border ${
+                      it.modes.includes('deathrun')
+                        ? 'border-sky-400/50 text-sky-200 bg-sky-500/20'
+                        : 'border-white/10 text-white/35'
+                    }`}
+                  >
+                    Deathrun
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => removeItem(it.id)}
                     className="ml-auto text-[9px] text-red-300/80 hover:text-red-200"
                   >
@@ -797,6 +808,22 @@ export function MapShopPanel({
                   >
                     Competitive
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleSkinMode(sk.id, 'deathrun')}
+                    className={`text-[9px] font-bold px-2 py-0.5 rounded border ${
+                      sk.modes.includes('deathrun')
+                        ? 'border-sky-400/50 text-sky-200 bg-sky-500/20'
+                        : 'border-white/10 text-white/35'
+                    }`}
+                  >
+                    Deathrun
+                  </button>
+                  {sk.design && (
+                    <span className="text-[9px] font-bold px-2 py-0.5 rounded border border-fuchsia-400/40 text-fuchsia-200 bg-fuchsia-500/15">
+                      Skin Maker · {sk.design.finish.type}
+                    </span>
+                  )}
                   <button
                     type="button"
                     onClick={() => removeSkin(sk.id)}

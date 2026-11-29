@@ -6,6 +6,7 @@
 import type { WeaponCombatConfig, WeaponCombatKind } from '@/lib/weapons';
 import { defaultCombatForKind } from '@/lib/weapons';
 import { absolutizeSiteAssetUrl, publicSiteUrl } from '@/lib/engine/runtime';
+import { WEAPON_PACK, weaponPackModelUrl } from '@shared/weapon-pack';
 
 export type CatalogWeaponId =
   | 'axe_001'
@@ -29,7 +30,7 @@ export type CatalogWeaponDef = {
   /** Defaults merged into WeaponCombatConfig */
   combat: Partial<WeaponCombatConfig>;
   /** Modes that show this weapon in the buy shop */
-  modes: Array<'horde' | 'competitive'>;
+  modes: Array<'horde' | 'competitive' | 'deathrun'>;
   /** Hint for grip attach in Weapon Editor */
   gripHint: string;
   /**
@@ -226,6 +227,36 @@ export const STATIC_FALLBACK_WEAPONS: CatalogWeaponDef[] = [
 STATIC_FALLBACK_WEAPONS.forEach((w, i) => {
   w.isCore = true;
   w.sortOrder = i;
+});
+
+/** FBX weapon pack (/game/weapons/Weapons) — appended after the core 8. */
+const CORE_COUNT = STATIC_FALLBACK_WEAPONS.length;
+WEAPON_PACK.forEach((p, i) => {
+  STATIC_FALLBACK_WEAPONS.push({
+    id: p.id,
+    label: p.label,
+    modelUrl: weaponPackModelUrl(p),
+    kind: p.kind,
+    combat: {
+      damage: p.damage,
+      range: p.range,
+      cooldownMs: p.cooldownMs,
+      coneRadians: p.coneRadians,
+      fireMode: p.fireMode,
+      pellets: p.pellets,
+      adsZoomFov: p.adsZoomFov,
+      adsConeScale: p.adsConeScale,
+      hipfireConeScale: p.hipfireConeScale,
+      magSize: p.magSize,
+      reserveAmmo: p.reserveAmmo,
+      reloadMs: p.reloadMs,
+      ...(p.kind === 'melee' ? { attackStyle: 'punch' as const } : {}),
+    },
+    modes: [...p.modes],
+    gripHint: p.kind === 'melee' ? 'Right hand — blade forward' : 'Right hand — barrel along +X',
+    isCore: false,
+    sortOrder: CORE_COUNT + i,
+  });
 });
 
 // ---------------------------------------------------------------------------

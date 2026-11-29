@@ -24,6 +24,9 @@ import { loadAnimatedPrefab, resolveModelSrc } from './model-scan';
 import { disposeClonedMaterials } from './editor-mesh';
 import { applySculptDataToGeometry } from './skin-sculpt';
 import { isPackPreviewIconUrl } from '@/lib/asset-registry';
+import { isWeaponPackModelUrl, WEAPON_PACK_UNIT_SCALE } from '@shared/weapon-pack';
+import { sanitizeWeaponSkinDesign } from '@/lib/weapon-skin-design';
+import { applyWeaponSkinDesign } from '../effects/weapon-skin-material';
 
 /** Food/prop fullbodies authored outside Characters_7 — their FBX points at a
  *  missing pack atlas, so we tint materials instead of sampling the wrong sheet. */
@@ -529,7 +532,7 @@ export async function buildSkinPartMesh(att: SkinAttachment): Promise<THREE.Obje
       });
       // Pack preview icons (128px FullBody_*.png etc.) are NOT UV atlases — applying
       // them as diffuse maps is what made inventory skins look flat grey/metal.
-      if (att.textureUrl && !isPackPreviewIconUrl(att.textureUrl)) {
+      if (att.textureUrl && !att.weaponSkinDesign && !isPackPreviewIconUrl(att.textureUrl)) {
         try {
           const tex = await loadTexture(att.textureUrl);
           root.traverse((o) => {
@@ -555,7 +558,27 @@ export async function buildSkinPartMesh(att: SkinAttachment): Promise<THREE.Obje
         // (hats/glasses/custom uploads), not just the /fullbody/ category.
         await applyBrokenTextureFallback(root);
       }
-      primary = root;
+      if (isWeaponPackModelUrl(src)) {
+        // FBX weapon pack is authored ~316x larger than the GLB weapons. Wrap
+        // (attachOne overwrites root.scale with att.scale) and scale the
+        // planted mesh inside so existing hold poses fit both sets.
+        const unit = new THREE.Group();
+        unit.name = `weaponpack_${attachmentKey(att)}`;
+        root.position.multiplyScalar(WEAPON_PACK_UNIT_SCALE);
+        root.scale.multiplyScalar(WEAPON_PACK_UNIT_SCALE);
+        unit.add(root);
+        primary = unit;
+      } else {
+        primary = root;
+      }
+      const design = att.weaponSkinDesign ? sanitizeWeaponSkinDesign(att.weaponSkinDesign) : null;
+      if (design) {
+        try {
+          await applyWeaponSkinDesign(primary, design);
+        } catch (err) {
+          console.warn('[skin] weapon skin design failed', err);
+        }
+      }
     }
   }
 
