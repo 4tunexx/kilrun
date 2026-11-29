@@ -1016,7 +1016,7 @@ export default function GameHubInterface({
   return (
     <ProfileNavigationProvider value={{ openProfile: handleViewProfile }}>
     <TooltipProvider>
-      <div className="min-h-[100dvh] text-white relative overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+      <div className="h-[100dvh] max-h-[100dvh] text-white relative overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
         <div className="fixed inset-0 z-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -1250,11 +1250,19 @@ export default function GameHubInterface({
           <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
             {currentPage !== 'lobby' && <HubAnnouncementCarousel />}
             {!isMobile && pageBannerEl}
-            <ScrollArea className="relative z-0 flex-1 min-w-0">
-              {isMobile && pageBannerEl}
-              {renderContent()}
-              {isMobile && hubFooterEl}
-            </ScrollArea>
+            {isMobile ? (
+              <div className="relative z-0 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden overscroll-none">
+                <div className="flex min-h-full flex-col">
+                  {pageBannerEl}
+                  <div className="flex-1 min-w-0">{renderContent()}</div>
+                  {hubFooterEl}
+                </div>
+              </div>
+            ) : (
+              <ScrollArea className="relative z-0 flex-1 min-w-0">
+                {renderContent()}
+              </ScrollArea>
+            )}
             {!isMobile && hubFooterEl}
           </div>
 

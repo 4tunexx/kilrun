@@ -241,8 +241,8 @@ export function HubHeaderToolbar({
     'relative h-10 w-10 rounded-lg text-slate-300 hover:text-primary hover:bg-primary/15 transition-all';
 
   return (
-    <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end flex-wrap">
-      <div ref={searchRef} className="relative w-full sm:w-56 md:w-64">
+    <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end sm:flex-wrap">
+      <div ref={searchRef} className="relative flex-1 min-w-0 sm:flex-none sm:w-56 md:w-64">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
         <Input
           value={query}
