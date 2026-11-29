@@ -36,7 +36,8 @@ export const EDITOR_SHORTCUTS: EditorShortcut[] = [
   { id: 'ungroup', keys: 'Ctrl+Shift+G', action: 'Ungroup selection', group: 'edit' },
 
   { id: 'toggle-ui', keys: 'Ctrl+H', action: 'Hide / show editor UI', group: 'view' },
-  { id: 'escape', keys: 'Esc', action: 'Cancel place, show UI, deselect', group: 'view' },
+  { id: 'escape', keys: 'Esc', action: 'Close top window, cancel place, show UI, deselect (never exits)', group: 'view' },
+  { id: 'settings', keys: 'Ctrl+,', action: 'Engine & editor settings', group: 'view' },
   { id: 'focus', keys: 'F', action: 'Focus camera on selection', group: 'view' },
   { id: 'grid-snap', keys: 'G', action: 'Toggle grid snap', group: 'view' },
   { id: 'free-fly', keys: 'Ctrl', action: 'Hold for free fly (toolbar Fly to lock)', group: 'view' },

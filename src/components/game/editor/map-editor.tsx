@@ -83,7 +83,19 @@ import {
   entityWorldSize,
 } from './map-document';
 import { isUsefulUndoSnapshot } from './editor-history';
-import { EditorGraphicsOverlay } from './map-editor-chrome';
+import { EditorSettingsDialog, type SettingsTabId } from './editor-settings-dialog';
+import {
+  loadEditorPreferences,
+  sanitizeEditorPreferences,
+  saveEditorPreferences,
+  type EditorPreferences,
+} from './editor-preferences';
+import {
+  loadPlayerMatchSettings,
+  savePlayerMatchSettings,
+  type PlayerMatchSettings,
+} from '../player-match-settings';
+import { applyPlayerMatchAudio } from '../effects/soundboard';
 import {
   MapEditorPlayTestRolePrompt,
   MapEditorPrefabUploadDialog,
@@ -125,7 +137,6 @@ import {
 } from './map-storage';
 import {
   createEditorViewport,
-  DEFAULT_EDITOR_PERF_MODE,
   type EditTool,
   type EditorCameraState,
   type EditorPerfMode,
@@ -395,7 +406,6 @@ export function MapEditor({
   }, [cloudActive]);
   const [measureMode, setMeasureMode] = useState(false);
   const [measureDist, setMeasureDist] = useState<number | null>(null);
-  const [showGraphics, setShowGraphics] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   /** Master hide: collapses top bar, side menus, tools, and properties for a clear canvas. */
   const [uiCollapsed, setUiCollapsed] = useState(mobileFirst);
@@ -445,9 +455,29 @@ export function MapEditor({
   /** Play Test optional camera override (from 3rd View “Test in Play”). */
   const [playTpsOverride, setPlayTpsOverride] = useState<TpsViewSettings | null>(null);
   const [showAllCollisionGizmos, setShowAllCollisionGizmos] = useState(false);
-  const [editorPerf, setEditorPerf] = useState<EditorPerfMode>({
-    ...DEFAULT_EDITOR_PERF_MODE,
-  });
+  const [editorPrefs, setEditorPrefsState] = useState<EditorPreferences>(() => loadEditorPreferences());
+  const [matchSettings, setMatchSettingsState] = useState<PlayerMatchSettings>(() => loadPlayerMatchSettings());
+  const [showSettings, setShowSettings] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTabId>('graphics');
+  const editorPerf: EditorPerfMode = editorPrefs.perf;
+  const updateEditorPrefs = (next: EditorPreferences) => setEditorPrefsState(sanitizeEditorPreferences(next));
+  const setEditorPerf = (updater: EditorPerfMode | ((prev: EditorPerfMode) => EditorPerfMode)) => {
+    setEditorPrefsState((prev) => ({
+      ...prev,
+      perf: typeof updater === 'function' ? updater(prev.perf) : updater,
+    }));
+  };
+  const updateMatchSettings = (next: PlayerMatchSettings) => {
+    const saved = savePlayerMatchSettings(next);
+    setMatchSettingsState(saved);
+    applyPlayerMatchAudio(saved);
+  };
+  const openSettings = (tabId: SettingsTabId = 'graphics') => {
+    setShowShortcuts(false);
+    setSettingsTab(tabId);
+    setMatchSettingsState(loadPlayerMatchSettings());
+    setShowSettings(true);
+  };
   const lastLockedToastAt = useRef(0);
   /** One-time-per-session nudge toward the Button/Trap/Door wiring UI (Animation panel). */
   const wiringHintShown = useRef<Set<EditorEntity['kind']>>(new Set());
@@ -825,6 +855,32 @@ export function MapEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Persist device preferences and push them into the live viewport. Runs on
+  // mount too, so saved FOV / fly speed / quality apply as soon as it opens.
+  useEffect(() => {
+    saveEditorPreferences(editorPrefs);
+    const api = apiRef.current;
+    if (!api) return;
+    api.setEditorPerfMode(editorPrefs.perf);
+    api.setViewSettings({
+      fov: editorPrefs.editorFov,
+      flySpeed: editorPrefs.flySpeed,
+      pixelRatioCap: editorPrefs.renderScale,
+    });
+  }, [editorPrefs]);
+
+  // Optional autosave: local slot only (skipCloudSync) so it can never publish
+  // an edit to the live MAIN map the way an explicit Save does.
+  useEffect(() => {
+    const secs = editorPrefs.autosaveSeconds;
+    if (!secs || playTest || playTestLive) return;
+    const id = window.setInterval(() => {
+      if (!isDirtyRef.current()) return;
+      persistRef.current({ quiet: true, skipCloudSync: true });
+    }, secs * 1000);
+    return () => window.clearInterval(id);
+  }, [editorPrefs.autosaveSeconds, playTest, playTestLive]);
+
   // Touch joysticks → editor camera
   useEffect(() => {
     if (!isTouch) return;
@@ -1023,6 +1079,12 @@ export function MapEditor({
    * writes a draft, but persist() always syncs to cloud preserving isActive,
    * so if this map is already Active it goes live for players immediately.
    */
+  const escHintShownRef = useRef(false);
+  const persistRef = useRef(persist);
+  persistRef.current = persist;
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
+
   const handleManualSave = () => {
     const cloud = cloudActiveRef.current;
     const editingLive = isEditorMapTheLiveCloudMap(mapId, cloud);
@@ -1301,6 +1363,12 @@ export function MapEditor({
         if (!e.repeat) toggleEditorUi();
         return;
       }
+      // Ctrl+, opens Engine & editor settings (works even inside a field).
+      if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+        e.preventDefault();
+        if (!e.repeat) openSettings('graphics');
+        return;
+      }
       // F5 / Shift+F5 start preview / live Play Test. These must win over the
       // browser's reload shortcut, while still going through the same mode
       // routing as the Play Test buttons.
@@ -1328,12 +1396,32 @@ export function MapEditor({
 
       if (e.key === 'Escape') {
         e.preventDefault();
+        // Esc peels off ONE layer per press, top-most first, and never leaves
+        // the editor (that used to pop the exit/unsaved-changes prompt, which
+        // felt like "Esc closes everything"). Exit is the explicit button.
+        // (The settings dialog handles its own Esc in the capture phase.)
         if (showShortcuts) {
           setShowShortcuts(false);
           return;
         }
-        if (showGraphics) {
-          setShowGraphics(false);
+        if (tutorialOpen) {
+          setTutorialOpen(false);
+          return;
+        }
+        if (playTestRolePrompt) {
+          setPlayTestRolePrompt(false);
+          return;
+        }
+        if (uploadOpen && !uploadBusy) {
+          setUploadOpen(false);
+          return;
+        }
+        if (rotateMenuOpen) {
+          setRotateMenuOpen(false);
+          return;
+        }
+        if (snapFaceMenuOpen) {
+          setSnapFaceMenuOpen(false);
           return;
         }
         if (apiRef.current?.getPendingPlaceKind()) {
@@ -1356,7 +1444,13 @@ export function MapEditor({
           setSelectedIds([]);
           return;
         }
-        requestClose();
+        if (!escHintShownRef.current) {
+          escHintShownRef.current = true;
+          toast({
+            title: 'Esc no longer exits the editor',
+            description: 'Use the Exit button in the top bar. Ctrl+, opens settings.',
+          });
+        }
         return;
       }
 
@@ -1443,7 +1537,7 @@ export function MapEditor({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onClose, selectedId, selectedIds, freeFly, playTest, mapId, brush, showShortcuts, showGraphics]);
+  }, [onClose, selectedId, selectedIds, freeFly, playTest, mapId, brush, showShortcuts, tutorialOpen, playTestRolePrompt, uploadOpen, uploadBusy, rotateMenuOpen, snapFaceMenuOpen, showSettings]);
 
   const filtered = useMemo(() => {
     if (libraryCategory !== 'all' && libraryCategory !== 'built-in') return [];
@@ -2427,7 +2521,7 @@ export function MapEditor({
     }
     else if (type === 'tips') setShowHelp((v) => !v);
     else if (type === 'shortcuts') {
-      setShowGraphics(false);
+      setShowSettings(false);
       setShowShortcuts(true);
     }
     else if (type === 'tutorial') {
@@ -2437,8 +2531,11 @@ export function MapEditor({
     }
     else if (type === 'graphics') {
       expandMenus();
-      setShowShortcuts(false);
-      setShowGraphics(true);
+      openSettings('graphics');
+    }
+    else if (type === 'engine-settings') {
+      expandMenus();
+      openSettings('graphics');
     }
     else if (type === 'tab-settings') openEditorTab('settings');
     else if (type === 'tab-world') openEditorTab('world');
@@ -2499,12 +2596,7 @@ export function MapEditor({
     }
     else if (type.startsWith('perf-')) {
       const key = type.slice(5) as keyof EditorPerfMode;
-      setEditorPerf((prev) => {
-        if (!(key in prev)) return prev;
-        const next = { ...prev, [key]: !prev[key] };
-        apiRef.current?.setEditorPerfMode(next);
-        return next;
-      });
+      setEditorPerf((prev) => (key in prev ? { ...prev, [key]: !prev[key] } : prev));
     }
     else if (type === 'validate') {
       const issues = validateMapForPublish(workingDoc());
@@ -3142,32 +3234,14 @@ export function MapEditor({
             onStep={onTutorialStep}
           />
           <KeyboardShortcutsOverlay open={showShortcuts} onClose={() => setShowShortcuts(false)} />
-          <EditorGraphicsOverlay
-            open={showGraphics}
-            perf={editorPerf}
-            toolsOpen={toolsOpen}
-            onClose={() => setShowGraphics(false)}
-            onToggleTools={() => setToolsOpen((v) => !v)}
-            onTogglePerf={(key) => {
-              setEditorPerf((prev) => {
-                const next = { ...prev, [key]: !prev[key] };
-                apiRef.current?.setEditorPerfMode(next);
-                return next;
-              });
-            }}
-            onRestorePerf={() => {
-              const next = { ...DEFAULT_EDITOR_PERF_MODE };
-              setEditorPerf(next);
-              apiRef.current?.setEditorPerfMode(next);
-            }}
-            onOpenWorld={() => {
-              setShowGraphics(false);
-              openEditorTab('world');
-            }}
-            onOpenSettings={() => {
-              setShowGraphics(false);
-              openEditorTab('settings');
-            }}
+          <EditorSettingsDialog
+            open={showSettings}
+            initialTab={settingsTab}
+            prefs={editorPrefs}
+            matchSettings={matchSettings}
+            onPrefsChange={updateEditorPrefs}
+            onMatchSettingsChange={updateMatchSettings}
+            onClose={() => setShowSettings(false)}
           />
 
           {!uiCollapsed && (

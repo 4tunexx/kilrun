@@ -965,7 +965,7 @@ function EngineMenuBar({
               { separator: true },
               { label: 'Perf HUD', onSelect: () => run('toggle-perf-hud'), checked: showPerfHud },
               { label: 'Graphics & audio settings…', onSelect: () => run('audio-settings') },
-              { label: 'Editor graphics…', onSelect: () => run('graphics'), disabled: !inEditor },
+              { label: 'Engine & editor settings…', shortcut: 'Ctrl+,', onSelect: () => run('engine-settings'), disabled: !inEditor },
             ]}
           />
           <MenuDrop
@@ -1065,7 +1065,7 @@ function EngineMenuBar({
                   ]
                 : []),
               { separator: true },
-              { label: 'Editor graphics…', onSelect: () => run('graphics'), disabled: !inEditor },
+              { label: 'Engine & editor settings…', shortcut: 'Ctrl+,', onSelect: () => run('engine-settings'), disabled: !inEditor },
               { separator: true },
               {
                 label: 'Disable bloom',

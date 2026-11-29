@@ -67,6 +67,7 @@ import { pendingImpactCue } from '../effects/impact-sfx';
 import { DamageNumberFx } from '../effects/damage-numbers';
 import { playFootstepSfx, playMoveSfx, playTrapHitSfx, playWeaponFireSfx, playWeaponReloadSfx, supportPadKind } from '../effects/weapon-sfx';
 import { PauseMenu, useGameFullscreen } from '../ui/pause-menu';
+import { effectivePixelRatio, loadEditorPreferences } from './editor-preferences';
 import {
   loadPlayerMatchSettings,
   savePlayerMatchSettings,
@@ -210,6 +211,39 @@ function addCollisionPadMeshes(scene: THREE.Scene, pads: SimPad[]) {
     mesh.position.set(tx, ty - h * 0.5, tz);
     mesh.receiveShadow = true;
     group.add(mesh);
+  }
+  scene.add(group);
+  return group;
+}
+
+/**
+ * Wireframe of every collision pad the physics actually uses (not the mesh).
+ * Red = blocking volume, green = stand-on surface (topOnly), amber = jump pad.
+ * This is the tool for diagnosing "invisible wall" / "hovering": if a red box
+ * floats where there is no mesh, or the green plane sits above the floor, the
+ * collision does not match the visual. Sloped pads are drawn flat at their
+ * centre height.
+ */
+function addCollisionWireframes(scene: THREE.Scene, pads: SimPad[], visible: boolean) {
+  const group = new THREE.Group();
+  group.name = '__play_collision_wire__';
+  group.visible = visible;
+  for (const pad of pads) {
+    const topOnly = Boolean((pad as { topOnly?: boolean }).topOnly);
+    const h = Math.max(0.02, pad.height ?? 0.25);
+    const [tx, ty, tz] = simToThree(pad.x, pad.y, pad.z);
+    const geo = new THREE.BoxGeometry(Math.max(0.02, pad.depth), h, Math.max(0.02, pad.width));
+    const color =
+      pad.kind === 'jumpPad' ? 0xf59e0b : topOnly ? 0x34d399 : 0xef4444;
+    const line = new THREE.LineSegments(
+      new THREE.EdgesGeometry(geo),
+      new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.9 })
+    );
+    geo.dispose();
+    line.renderOrder = 999;
+    line.position.set(tx, ty - h * 0.5, tz);
+    line.rotation.y = (pad as { rotYaw?: number }).rotYaw ?? 0;
+    group.add(line);
   }
   scene.add(group);
   return group;
@@ -560,8 +594,9 @@ export function MapPlayPreview({
     }
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
+    const edPrefs = loadEditorPreferences();
+    renderer.setPixelRatio(effectivePixelRatio(edPrefs, devicePixelRatio));
+    renderer.shadowMap.enabled = edPrefs.shadows;
     // PCFSoftShadowMap is deprecated in this three.js version — the renderer
     // already silently substitutes PCFShadowMap for it (with a console
     // warning every frame setup). Request PCFShadowMap directly: identical
@@ -626,6 +661,9 @@ export function MapPlayPreview({
 
     // Collision pads are sim-only; enable this when debugging exported platform volumes.
     if (SHOW_COLLISION_DEBUG) addCollisionPadMeshes(scene, pads);
+    // Wireframes are built once (cheap) and toggled with F9 or the saved
+    // "Show collision while testing" preference.
+    const collisionWire = addCollisionWireframes(scene, pads, edPrefs.playTestShowCollision);
 
     const director = new AnimationDirector();
     const solidFxDirector = new SolidFxDirector();
@@ -1006,6 +1044,11 @@ export function MapPlayPreview({
       // stray re-click) makes it look like the action "did nothing".
       if (tag === 'BUTTON' || tag === 'A') active?.blur();
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+      if (e.code === 'F9' && !embedded) {
+        e.preventDefault();
+        collisionWire.visible = !collisionWire.visible;
+        return;
+      }
       if (!embedded && eventMatchesBind(e, bindingsRef.current.pause)) {
         e.preventDefault();
         setPaused((p) => !p);

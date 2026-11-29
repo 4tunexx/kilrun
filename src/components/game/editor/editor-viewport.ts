@@ -311,6 +311,8 @@ export interface EditorViewportApi {
   /** Editor-only visual toggles (not saved to the map — Play Test / live keep full effects). */
   setEditorPerfMode: (opts: Partial<EditorPerfMode>) => void;
   getEditorPerfMode: () => EditorPerfMode;
+  /** Device-level view prefs (not saved to the map): FOV, free-fly speed, pixel-ratio cap. */
+  setViewSettings: (opts: { fov?: number; flySpeed?: number; pixelRatioCap?: number }) => void;
   placeSpawn: (
     kind:
       | 'spawn_runner'
@@ -686,6 +688,8 @@ export function createEditorViewport(
   const bloom = createBloomComposer(renderer, scene, camera);
   let skyTexture: THREE.Texture | null = null;
   let editorPerf: EditorPerfMode = { ...DEFAULT_EDITOR_PERF_MODE };
+  let flySpeedMul = 1;
+  let pixelRatioMax = 2;
 
   let grid = new THREE.GridHelper(80, 80, 0x4b9fff, 0x2a3a4a);
   scene.add(grid);
@@ -1625,7 +1629,7 @@ export function createEditorViewport(
     const h = Math.max(1, host.clientHeight);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(editorPerf.capPixelRatio ? 1 : Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(editorPerf.capPixelRatio ? 1 : Math.max(0.5, Math.min(devicePixelRatio, pixelRatioMax)));
     renderer.setSize(w, h, false);
     bloom.setSize(w, h);
     requestRender();
@@ -3406,7 +3410,7 @@ export function createEditorViewport(
       const sprint =
         keys.has('ShiftLeft') || keys.has('ShiftRight') || touchAxes.sprint;
       // Slow, smooth fly — sprint still faster but controlled
-      const speed = (sprint ? 9 : 4.2) * dt;
+      const speed = (sprint ? 9 : 4.2) * dt * flySpeedMul;
       // Fly toward where the camera points (pitch included) so looking down flies down
       const forward = new THREE.Vector3(
         Math.sin(yaw) * Math.cos(pitch),
@@ -3693,6 +3697,20 @@ export function createEditorViewport(
       if (editorPerf.skipCollisionGizmos !== prev.skipCollisionGizmos) refreshGizmos();
     },
     getEditorPerfMode: () => ({ ...editorPerf }),
+    setViewSettings: (opts) => {
+      if (Number.isFinite(opts.flySpeed)) {
+        flySpeedMul = Math.min(4, Math.max(0.25, opts.flySpeed as number));
+      }
+      if (Number.isFinite(opts.pixelRatioCap)) {
+        pixelRatioMax = Math.min(2, Math.max(0.5, opts.pixelRatioCap as number));
+        setSize();
+      }
+      if (Number.isFinite(opts.fov)) {
+        camera.fov = Math.min(110, Math.max(30, opts.fov as number));
+        camera.updateProjectionMatrix();
+        requestRender();
+      }
+    },
     placeSpawn: (kind) => {
       // Click-to-place on the floor — not camera-forward dump.
       setPendingPlace(kind);

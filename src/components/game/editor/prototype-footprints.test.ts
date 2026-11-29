@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error plain .mjs helper shared with the CLI generator
 import { measureGlbBounds } from '../../../../scripts/measure-glb-bounds.mjs';
 import {
   PROTOTYPE_MODELS,
