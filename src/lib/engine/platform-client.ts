@@ -195,7 +195,9 @@ export async function publishCloudModule(input: {
   name?: string;
   official?: boolean;
 }): Promise<void> {
-  if (!platform.token) return;
+  if (!platform.token) {
+    throw new Error('Link live game first (Build → Link live game)');
+  }
   const res = await engineFetch('/api/engine/plugins', {
     method: 'POST',
     body: JSON.stringify({
@@ -212,7 +214,9 @@ export async function publishCloudModule(input: {
       official: input.official,
     }),
   });
-  if (res.status === 404) return;
+  if (res.status === 404) {
+    throw new Error('Module publishing is unavailable: the live site is missing /api/engine/plugins.');
+  }
   if (!res.ok) throw new Error(await readError(res));
 }
 
@@ -236,7 +240,10 @@ export async function fetchOfficialCatalog(): Promise<OfficialCatalogRow[]> {
   const res = await fetch(`${origin}/api/engine/catalog`, {
     headers: { Accept: 'application/json' },
   });
-  if (!res.ok) return [];
+  if (res.status === 404) {
+    throw new Error('Official module catalog is unavailable: the live site is missing /api/engine/catalog.');
+  }
+  if (!res.ok) throw new Error(await readError(res));
   const data = (await res.json()) as { modules?: OfficialCatalogRow[] };
   return (data.modules ?? []).filter((row) => row?.moduleId).map((row) => ({
     ...row,

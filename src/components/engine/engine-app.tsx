@@ -869,7 +869,10 @@ function EngineMenuBar({
       if (!barRef.current?.contains(event.target as Node)) setOpenMenu(null);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenMenu(null);
+      if (event.key !== 'Escape' || !openMenu) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpenMenu(null);
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
@@ -877,7 +880,7 @@ function EngineMenuBar({
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, []);
+  }, [openMenu]);
 
   const run = (type: string) => {
     setOpenMenu(null);
@@ -1232,12 +1235,16 @@ function MenuDrop({
                     key={`${item.label}-${index}`}
                     type="button"
                     disabled={item.disabled}
+                    aria-pressed={item.checked}
                     className="w-full text-left px-3 py-1.5 hover:bg-red-600/25 hover:text-white transition border-l-2 border-transparent hover:border-red-400 disabled:opacity-40 disabled:pointer-events-none flex items-center justify-between gap-6"
                     onClick={() => item.onSelect?.()}
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <span className={`w-3 text-[10px] ${item.checked ? 'text-red-300' : 'text-transparent'}`}>
-                        ✓
+                      <span
+                        aria-hidden="true"
+                        className={`w-3 text-[10px] ${item.checked ? 'text-red-300' : 'text-transparent'}`}
+                      >
+                        {item.checked ? '✓' : ''}
                       </span>
                       <span className="truncate">{item.label}</span>
                     </span>

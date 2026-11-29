@@ -1,14 +1,24 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   configureEnginePlatform,
   enginePlatformOrigin,
+  fetchOfficialCatalog,
   hasEngineSession,
   pickCloudMapDocument,
+  publishCloudModule,
 } from './platform-client';
 
 afterEach(() => {
   configureEnginePlatform({ token: null });
+  vi.unstubAllGlobals();
 });
+
+const moduleInput = {
+  moduleId: 'test-module',
+  kind: 'plugin' as const,
+  version: '1.0.0',
+  source: 'export default {};',
+};
 
 describe('platform-client session helpers', () => {
   it('tracks a linked Engine session token', () => {
@@ -41,5 +51,31 @@ describe('platform-client session helpers', () => {
     expect(pickCloudMapDocument(rows as never, 'mongo_1')?.name).toBe('Arena');
     expect(pickCloudMapDocument(rows as never, 'map_local')?.name).toBe('Arena');
     expect(pickCloudMapDocument(rows as never, 'missing')).toBeNull();
+  });
+
+  it('rejects module publishing when no live session is linked', async () => {
+    configureEnginePlatform({ token: null });
+
+    await expect(publishCloudModule(moduleInput)).rejects.toThrow('Link live game first');
+  });
+
+  it('reports a missing module publish endpoint instead of succeeding silently', async () => {
+    configureEnginePlatform({ origin: 'https://kilrun.example', token: 'staff.jwt' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 404, statusText: 'Not Found' }))
+    );
+
+    await expect(publishCloudModule(moduleInput)).rejects.toThrow('/api/engine/plugins');
+  });
+
+  it('reports a missing official catalog endpoint instead of showing an empty catalog', async () => {
+    configureEnginePlatform({ origin: 'https://kilrun.example' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 404, statusText: 'Not Found' }))
+    );
+
+    await expect(fetchOfficialCatalog()).rejects.toThrow('/api/engine/catalog');
   });
 });

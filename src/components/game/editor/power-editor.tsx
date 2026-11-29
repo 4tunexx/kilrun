@@ -194,9 +194,16 @@ export function PowerEditor({ onClose, embedded }: { onClose: () => void; embedd
         cache: 'no-store',
       });
       const data = await res.json();
-      if (data?.ok) setPowers(data.powers ?? []);
-    } catch {
-      toast({ title: 'Failed to load powers', variant: 'destructive' });
+      if (!res.ok || data?.ok !== true) {
+        throw new Error(data?.error || 'Failed to load powers');
+      }
+      setPowers(data.powers ?? []);
+    } catch (err) {
+      toast({
+        title: 'Failed to load powers',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'destructive',
+      });
     } finally {
       setLoading(false);
     }
@@ -245,15 +252,19 @@ export function PowerEditor({ onClose, embedded }: { onClose: () => void; embedd
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(updated),
         });
-        const data = await res.json();
-        if (!data.ok) {
+        const data = (await res.json()) as { ok?: boolean; error?: string };
+        if (!res.ok || data.ok !== true) {
           toast({ title: data.error ?? 'Failed to save position', variant: 'destructive' });
           return;
         }
         setPowers((prev) => prev.map((p) => (p.key === key ? updated : p)));
         setDraft((d) => (d && d.key === key ? { ...d, posX: x, posY: y } : d));
-      } catch {
-        toast({ title: 'Failed to save position', variant: 'destructive' });
+      } catch (err) {
+        toast({
+          title: 'Failed to save position',
+          description: err instanceof Error ? err.message : undefined,
+          variant: 'destructive',
+        });
       }
     },
     [powers, toast]
@@ -337,16 +348,20 @@ export function PowerEditor({ onClose, embedded }: { onClose: () => void; embedd
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(draft),
       });
-      const data = await res.json();
-      if (!data.ok) {
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || data.ok !== true) {
         toast({ title: data.error ?? 'Save failed', variant: 'destructive' });
         return;
       }
       toast({ title: isNew ? 'Power created' : 'Power updated', description: draft.name });
       await load();
       setSelectedKey(draft.key);
-    } catch {
-      toast({ title: 'Save failed', variant: 'destructive' });
+    } catch (err) {
+      toast({
+        title: 'Save failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'destructive',
+      });
     } finally {
       setSaving(false);
     }
@@ -361,8 +376,8 @@ export function PowerEditor({ onClose, embedded }: { onClose: () => void; embedd
         `/api/engine/powers?key=${encodeURIComponent(p.key)}`,
         { method: 'DELETE' }
       );
-      const data = await res.json();
-      if (!data.ok) {
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || data.ok !== true) {
         toast({ title: data.error ?? 'Delete failed', variant: 'destructive' });
         return;
       }
@@ -372,8 +387,12 @@ export function PowerEditor({ onClose, embedded }: { onClose: () => void; embedd
         setDraft(null);
       }
       await load();
-    } catch {
-      toast({ title: 'Delete failed', variant: 'destructive' });
+    } catch (err) {
+      toast({
+        title: 'Delete failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'destructive',
+      });
     }
   };
 

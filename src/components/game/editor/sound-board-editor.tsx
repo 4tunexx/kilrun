@@ -174,7 +174,7 @@ export function SoundBoardEditor({
         body: form,
       });
       const data = await res.json();
-      if (!data.ok) {
+      if (!res.ok || data?.ok !== true) {
         toast({ title: data.error ?? 'Upload failed', variant: 'destructive' });
         return;
       }
@@ -214,18 +214,26 @@ export function SoundBoardEditor({
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ eventKey: selectedKey, ...patch }),
           });
-          const data = await res.json();
-          if (data.ok && seq === commitSeq.current) {
-            clearProcessedAudioCache(bound.fileUrl);
-            refreshSoundboard();
-            setSounds((s) => ({ ...s, [selectedKey]: { ...s[selectedKey], ...localMerge } }));
+          const data = (await res.json()) as { ok?: boolean; error?: string };
+          if (!res.ok || data.ok !== true) {
+            throw new Error(data.error || 'Failed to save sound settings');
           }
-        } catch {
-          // Best-effort — a failed tweak isn't worth a toast.
+          if (seq !== commitSeq.current) return;
+          clearProcessedAudioCache(bound.fileUrl);
+          refreshSoundboard();
+          setSounds((s) => ({ ...s, [selectedKey]: { ...s[selectedKey], ...localMerge } }));
+        } catch (err) {
+          if (seq === commitSeq.current) {
+            toast({
+              title: 'Failed to save sound settings',
+              description: err instanceof Error ? err.message : undefined,
+              variant: 'destructive',
+            });
+          }
         }
       }, 250);
     },
-    [bound, selectedKey]
+    [bound, selectedKey, toast]
   );
 
   const handleVolumeCommit = (v: number) => {
@@ -247,8 +255,8 @@ export function SoundBoardEditor({
         `/api/engine/sounds?eventKey=${encodeURIComponent(selectedKey)}`,
         { method: 'DELETE' }
       );
-      const data = await res.json();
-      if (!data.ok) {
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || data.ok !== true) {
         toast({ title: data.error ?? 'Remove failed', variant: 'destructive' });
         return;
       }
@@ -256,8 +264,12 @@ export function SoundBoardEditor({
       refreshSoundboard();
       toast({ title: 'Sound removed', description: selectedDef.label });
       await load();
-    } catch {
-      toast({ title: 'Remove failed', variant: 'destructive' });
+    } catch (err) {
+      toast({
+        title: 'Remove failed',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'destructive',
+      });
     }
   };
 
