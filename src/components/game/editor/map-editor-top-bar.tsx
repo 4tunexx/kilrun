@@ -11,9 +11,20 @@ import {
   Undo2,
   Upload,
   EyeOff,
+  MoreVertical,
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { shortcutTitle } from './editor-shortcuts';
 import type { KilrunModeInfo } from '@/lib/game-modes';
 import type { MapListItem } from './map-storage';
@@ -85,6 +96,142 @@ export function MapEditorTopBar({
   onImportFile: (e: ChangeEvent<HTMLInputElement>) => void;
   onClose: () => void;
 }) {
+  if (isMobile) {
+    const modeMaps = maps.filter((m) => (m.gameMode ?? 'deathrun') === gameMode);
+    return (
+      <div
+        className={`h-12 border-b flex items-center gap-1.5 px-2 shrink-0 ${
+          variant === 'engine'
+            ? 'border-red-500/20 bg-[#0c1018] relative z-10'
+            : 'border-white/10 bg-[#121a24] relative z-[60]'
+        }`}
+      >
+        <span
+          className={`text-[9px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded shrink-0 ${modeInfo.badgeClass}`}
+        >
+          {modeInfo.shortTitle}
+        </span>
+        <input
+          className="min-w-0 flex-1 bg-black/40 border border-white/10 rounded px-2 py-1.5 text-sm"
+          value={mapName}
+          onChange={(e) => onMapName(e.target.value)}
+          aria-label="Map name"
+        />
+        <Button
+          size="icon"
+          className="h-9 w-9 shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white"
+          title="Play Test"
+          aria-label="Play Test"
+          onClick={onPlayTest}
+        >
+          <Play className="w-4 h-4 fill-white" />
+        </Button>
+        <Button
+          size="icon"
+          variant="secondary"
+          className={`h-9 w-9 shrink-0 ${dirty ? 'border border-amber-400/60 text-amber-100 bg-amber-500/15' : ''}`}
+          title={dirty ? 'Unsaved changes — tap to save' : 'Saved'}
+          aria-label="Save"
+          onClick={onSave}
+        >
+          <Save className="w-4 h-4" />
+        </Button>
+        <Button
+          size="icon"
+          variant="secondary"
+          className="h-9 w-9 shrink-0"
+          disabled={!canUndo}
+          onClick={onUndo}
+          aria-label="Undo"
+        >
+          <Undo2 className="w-4 h-4" />
+        </Button>
+        <Button
+          size="icon"
+          variant="secondary"
+          className="h-9 w-9 shrink-0 border border-cyan-400/40 text-cyan-100"
+          onClick={onHideUi}
+          title="Hide all menus for placing"
+          aria-label="Hide UI"
+        >
+          <EyeOff className="w-4 h-4" />
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              size="icon"
+              variant="secondary"
+              className="h-9 w-9 shrink-0"
+              aria-label="More actions"
+            >
+              <MoreVertical className="w-4 h-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            className="z-[10000] w-60 max-h-[75dvh] overflow-y-auto"
+          >
+            {modeMaps.length > 1 && (
+              <>
+                <DropdownMenuLabel>Switch map</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={mapId} onValueChange={onSwitchMap}>
+                  {modeMaps.map((m) => (
+                    <DropdownMenuRadioItem key={m.id} value={m.id}>
+                      {m.corrupt ? `${m.name} (corrupted)` : m.name}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            <DropdownMenuItem onSelect={onLiveTest}>
+              <Play className="w-4 h-4 mr-2 text-amber-400" /> Live Test
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!canRedo} onSelect={onRedo}>
+              <Redo2 className="w-4 h-4 mr-2" /> Redo
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onToggleHelp}>
+              <HelpCircle className="w-4 h-4 mr-2" /> Quick tips
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={bakingAllMesh} onSelect={onFixCollision}>
+              {bakingAllMesh ? 'Fitting collision…' : 'Fix Solid Collision'}
+            </DropdownMenuItem>
+            {variant !== 'engine' && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={onPublish} title={cloudActive ? liveMismatch : undefined}>
+                  {isLiveHere ? 'MAIN map ✓' : 'Set as MAIN map'}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={onExport}>
+                  <Download className="w-4 h-4 mr-2" /> Export
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={onImportClick}>
+                  <Upload className="w-4 h-4 mr-2" /> Import
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={onImportFile}
+        />
+        <Button
+          size="icon"
+          variant="destructive"
+          className="h-9 w-9 shrink-0"
+          onClick={onClose}
+          aria-label="Exit editor"
+        >
+          <X className="w-4 h-4" />
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`h-12 border-b flex items-center gap-2 px-3 overflow-x-auto shrink-0 ${

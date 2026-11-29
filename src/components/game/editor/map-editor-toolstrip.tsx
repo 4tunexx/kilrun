@@ -123,7 +123,7 @@ export function MapEditorToolstrip(p: MapEditorToolstripProps) {
     setEditTool(tool);
   };
   return (
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-black/70 border border-white/15 rounded-xl px-2 py-1.5 backdrop-blur z-[90] max-w-[calc(100vw-7rem)] overflow-x-auto">
+          <div className="absolute bottom-3 max-md:left-[4.75rem] max-md:right-3 md:left-1/2 md:-translate-x-1/2 flex items-center gap-1 bg-black/70 border border-white/15 rounded-xl px-2 py-1.5 backdrop-blur z-[90] md:max-w-[calc(100vw-7rem)] overflow-x-auto overscroll-x-contain touch-pan-x">
             <ToolBtn
               active={editTool === 'select' && !pendingPlaceKind}
               onClick={() => {

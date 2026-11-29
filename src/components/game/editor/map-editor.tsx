@@ -2645,7 +2645,7 @@ export function MapEditor({
           <div
             className={`fixed z-[120] flex flex-col gap-2 pointer-events-auto ${
               uiCollapsed ? 'bottom-6 right-3' : 'bottom-20 right-3'
-            }`}
+            } ${isMobile && sidebarOpen && !uiCollapsed ? 'hidden' : ''}`}
           >
             <button
               type="button"
@@ -2796,13 +2796,16 @@ export function MapEditor({
       )}
 
       {/* Mobile quick access while chrome is visible */}
-      {!uiCollapsed && isMobile && (
-        <div className="fixed top-14 left-3 z-[140] flex flex-col gap-2 pointer-events-auto max-h-[50vh] overflow-y-auto">
+      {!uiCollapsed && isMobile && !sidebarOpen && (
+        <div className="fixed top-14 left-3 z-[140] flex flex-col gap-2 pointer-events-auto max-h-[50dvh] overflow-y-auto">
           {!sidebarOpen && (
             <button
               type="button"
-              onClick={() => setSidebarOpen(true)}
-              className="flex items-center gap-1.5 rounded-xl border border-white/25 bg-black/75 px-3 py-2 text-xs font-bold uppercase tracking-wide text-white/90 shadow-lg active:scale-95 backdrop-blur"
+              onClick={() => {
+                setSidebarOpen(true);
+                setRailOpen(true);
+              }}
+              className="flex items-center gap-1.5 rounded-xl border border-white/25 bg-black/75 px-3 py-2.5 min-h-11 text-xs font-bold uppercase tracking-wide text-white/90 shadow-lg active:scale-95 backdrop-blur"
               title="Open library drawer"
             >
               <ChevronRight className="w-4 h-4" />
@@ -3013,7 +3016,7 @@ export function MapEditor({
 
         {!uiCollapsed && railOpen && (
         <div
-          className={`border-r border-white/10 bg-[#0f1620] flex flex-col items-center py-2 gap-1 z-[70] ${
+          className={`border-r border-white/10 bg-[#0f1620] flex flex-col items-center py-2 gap-1 z-[70] overflow-y-auto overflow-x-hidden ${
             isMobile
               ? 'absolute left-0 top-0 bottom-0 w-10 shadow-xl'
               : 'w-10 relative'
@@ -3163,7 +3166,7 @@ export function MapEditor({
           <div ref={hostRef} className="absolute inset-0" />
 
           {freeFly && !uiCollapsed && (
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 bg-amber-600/90 text-white text-xs font-bold px-3 py-1.5 rounded-full tracking-wide pointer-events-none text-center max-w-[90vw] z-[40]">
+            <div className="absolute top-3 max-md:left-[7.5rem] max-md:right-3 max-md:rounded-2xl md:left-1/2 md:-translate-x-1/2 bg-amber-600/90 text-white text-xs font-bold px-3 py-1.5 rounded-full tracking-wide pointer-events-none text-center md:max-w-[90vw] z-[40]">
               {isTouch
                 ? 'FREE FLY · Left look · Right move · Fly toward look · Edit to place'
                 : 'FREE FLY · WASD toward look · Mouse · Space/C · Ctrl exit · placement off'}
@@ -3171,7 +3174,7 @@ export function MapEditor({
           )}
 
           {pendingPlaceKind && !freeFly && !uiCollapsed && (
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[45] flex items-center gap-2 rounded-full border border-emerald-400/50 bg-emerald-600/90 px-3 py-1.5 text-xs font-bold text-white shadow-lg">
+            <div className="absolute top-3 max-md:left-[7.5rem] max-md:right-3 max-md:rounded-2xl md:left-1/2 md:-translate-x-1/2 z-[45] flex items-center gap-2 rounded-full border border-emerald-400/50 bg-emerald-600/90 px-3 py-1.5 text-xs font-bold text-white shadow-lg">
               <span>
                 Placing {entityKindLabel(pendingPlaceKind)} — click once
                 <span className="font-normal opacity-80"> · Shift+click for more · Esc / Select to cancel</span>
@@ -3193,7 +3196,7 @@ export function MapEditor({
           {showHelp && !freeFly && !uiCollapsed && !pendingPlaceKind && (
             <div
               className={`absolute max-w-xs bg-black/75 border border-white/15 rounded-xl p-3 text-[11px] text-white/70 space-y-1 pointer-events-none z-[40] ${
-                isMobile ? 'top-24 left-3' : 'top-3 left-3'
+                isMobile ? 'top-3 left-[7.5rem] right-3 max-w-none' : 'top-3 left-3'
               }`}
             >
               <p className="text-cyan-300 font-bold tracking-wide">QUICK TIPS</p>
@@ -3222,7 +3225,7 @@ export function MapEditor({
           )}
 
           {measureMode && !uiCollapsed && (
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 bg-cyan-700/90 text-white text-xs font-bold px-3 py-1.5 rounded-full tracking-wide pointer-events-none">
+            <div className="absolute top-3 max-md:left-[7.5rem] max-md:right-3 max-md:rounded-2xl md:left-1/2 md:-translate-x-1/2 bg-cyan-700/90 text-white text-xs font-bold px-3 py-1.5 rounded-full tracking-wide pointer-events-none text-center">
               MEASURE · click two ground points
               {measureDist != null ? ` · ${measureDist.toFixed(2)} u` : ''}
             </div>
@@ -3244,8 +3247,8 @@ export function MapEditor({
             onClose={() => setShowSettings(false)}
           />
 
-          {!uiCollapsed && (
-          <div className="absolute bottom-14 left-3 text-[10px] text-white/45 bg-black/50 px-2 py-1 rounded pointer-events-none z-[40] max-w-[55vw] truncate">
+          {!uiCollapsed && !(isMobile && sidebarOpen) && (
+          <div className="absolute max-md:bottom-[7.25rem] md:bottom-14 left-3 text-[10px] text-white/45 bg-black/50 px-2 py-1 rounded pointer-events-none z-[40] max-w-[calc(100vw-6rem)] md:max-w-[55vw] truncate">
             {doc.entities.length} entities · grid {doc.gridSize}
             {gridSnap ? ' · snap' : ''}
             {snapY ? 'Y' : ''}
@@ -3273,12 +3276,10 @@ export function MapEditor({
           )}
 
           {/* Quick level strip — switch / hide build levels without opening the sidebar */}
-          {!uiCollapsed && sortedLayers.length > 0 && (
+          {!uiCollapsed && sortedLayers.length > 0 && !(isMobile && sidebarOpen) && (
             <div
-              className={`absolute z-[85] flex items-center gap-1 max-w-[min(70vw,22rem)] overflow-x-auto rounded-xl border border-white/15 bg-black/75 px-1.5 py-1 backdrop-blur ${
-                toolsOpen
-                  ? 'bottom-[4.25rem] left-1/2 -translate-x-1/2'
-                  : 'bottom-14 left-1/2 -translate-x-1/2'
+              className={`absolute z-[85] flex items-center gap-1 max-md:left-3 max-md:max-w-[calc(100vw-6rem)] md:max-w-[min(70vw,22rem)] md:left-1/2 md:-translate-x-1/2 overflow-x-auto rounded-xl border border-white/15 bg-black/75 px-1.5 py-1 backdrop-blur ${
+                toolsOpen ? 'bottom-[4.25rem]' : 'bottom-14'
               }`}
             >
               <span className="text-[9px] font-bold uppercase tracking-wide text-white/40 px-1 shrink-0">
@@ -3337,7 +3338,7 @@ export function MapEditor({
             </div>
           )}
 
-          {!uiCollapsed && (
+          {!uiCollapsed && !(isMobile && sidebarOpen) && (
           <button
             type="button"
             onClick={() => setToolsOpen((v) => !v)}
@@ -3349,7 +3350,7 @@ export function MapEditor({
           </button>
           )}
 
-          {!uiCollapsed && toolsOpen && (
+          {!uiCollapsed && toolsOpen && !(isMobile && sidebarOpen) && (
           <MapEditorToolstrip
             editTool={editTool}
             setEditTool={setEditTool}
