@@ -94,7 +94,9 @@ import {
 import dynamic from 'next/dynamic';
 import {
   findWeaponAttachment,
+  resolveAimOverlay,
   resolveWeaponCombat,
+  type ResolvedAimOverlay,
   type WeaponCombatKind,
 } from '@/lib/weapons';
 import type { SkinAttachment } from '@/lib/player-skins';
@@ -190,6 +192,33 @@ interface KilrunEngineProps {
   practiceRole?: 'runner' | 'trapper';
 }
 
+/** RMB aim screen effect — style + strengths come from the weapon's aimOverlay. */
+function AimOverlay({ overlay }: { overlay: ResolvedAimOverlay }) {
+  const { style, blurPx, darken, edgeStart } = overlay;
+  const stop = (pct: number) => `${Math.min(100, Math.max(0, pct))}%`;
+  const mask = `radial-gradient(circle at center, transparent ${stop(edgeStart)}, black ${stop(edgeStart + 55)})`;
+  const darkBg = `radial-gradient(circle at center, transparent ${stop(edgeStart)}, rgba(0,0,0,${(darken * 0.6).toFixed(3)}) ${stop(edgeStart + 8)}, rgba(0,0,0,${darken.toFixed(3)}) ${stop(edgeStart + 34)})`;
+  return (
+    <>
+      {blurPx > 0 && (
+        <div
+          className="pointer-events-none absolute inset-0 z-[120]"
+          aria-hidden
+          style={{
+            backdropFilter: `blur(${blurPx}px)`,
+            WebkitBackdropFilter: `blur(${blurPx}px)`,
+            WebkitMaskImage: mask,
+            maskImage: mask,
+          }}
+        />
+      )}
+      {style === 'scope' && darken > 0 && (
+        <div className="pointer-events-none absolute inset-0 z-[120]" aria-hidden style={{ background: darkBg }} />
+      )}
+    </>
+  );
+}
+
 export default function KilrunEngine({
   joinOptions,
   onExit,
@@ -231,6 +260,9 @@ export default function KilrunEngine({
     connectionError,
     connectionState,
   } = useRoomState(joinOptions, roomName);
+  const aimOverlayCfg = resolveAimOverlay(
+    resolveWeaponCombat(findWeaponAttachment(equippedSkins))
+  );
 
   const sendChatToRoom = useCallback(
     (text: string, scope: 'all' | 'team') => {
@@ -2211,31 +2243,8 @@ export default function KilrunEngine({
             <Crosshair visible={aiming && !paused && !editorOpen} style={tpsHud.crosshair} />
             <HitMarker token={hitMarker.token} kind={hitMarker.kind} />
             <KillFeed event={killFeedEvent} />
-            {aiming && (localPlayer?.weaponAdsZoomFov ?? 0) > 0 && (
-              // Bolt-action (sniper) gets the dark scope; every other aim
-              // zoom gets only a light edge blur so the view stays readable.
-              localPlayer?.weaponFireMode === 'bolt' ? (
-                <div
-                  className="pointer-events-none absolute inset-0 z-[120]"
-                  aria-hidden
-                  style={{
-                    background:
-                      'radial-gradient(circle at center, transparent 14%, rgba(0,0,0,0.55) 22%, rgba(0,0,0,0.88) 48%)',
-                  }}
-                />
-              ) : (
-                <div
-                  className="pointer-events-none absolute inset-0 z-[120]"
-                  aria-hidden
-                  style={{
-                    backdropFilter: 'blur(1.5px)',
-                    WebkitBackdropFilter: 'blur(1.5px)',
-                    WebkitMaskImage:
-                      'radial-gradient(circle at center, transparent 45%, black 100%)',
-                    maskImage: 'radial-gradient(circle at center, transparent 45%, black 100%)',
-                  }}
-                />
-              )
+            {aiming && (localPlayer?.weaponAdsZoomFov ?? 0) > 0 && aimOverlayCfg.style !== 'none' && (
+              <AimOverlay overlay={aimOverlayCfg} />
             )}
             <LiveChatOverlay
               registerOnChat={registerOnChat}

@@ -65,6 +65,62 @@ export interface WeaponCombatConfig {
   reloadClip?: string;
   /** Clip name on the weapon GLB for equip/draw (optional). */
   equipClip?: string;
+  /** Aim (RMB) screen overlay. Omitted fields use the style's defaults. */
+  aimOverlay?: AimOverlayConfig;
+}
+
+export type AimOverlayStyle = 'auto' | 'none' | 'blur' | 'scope';
+
+export interface AimOverlayConfig {
+  /** auto = scope for bolt-action, light blur otherwise. */
+  style?: AimOverlayStyle;
+  /** Backdrop blur in px at the screen edge (0–12). */
+  blurPx?: number;
+  /** Edge darkening 0–1 (0 = none, 1 = black). */
+  darken?: number;
+  /** Percent from centre where the effect starts (0–90). */
+  edgeStart?: number;
+}
+
+export interface ResolvedAimOverlay {
+  style: Exclude<AimOverlayStyle, 'auto'>;
+  blurPx: number;
+  darken: number;
+  edgeStart: number;
+}
+
+const AIM_OVERLAY_DEFAULTS: Record<
+  Exclude<AimOverlayStyle, 'auto'>,
+  { blurPx: number; darken: number; edgeStart: number }
+> = {
+  none: { blurPx: 0, darken: 0, edgeStart: 45 },
+  blur: { blurPx: 1.5, darken: 0, edgeStart: 45 },
+  scope: { blurPx: 3, darken: 0.88, edgeStart: 14 },
+};
+
+function clampNum(v: unknown, min: number, max: number, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+}
+
+/** Concrete aim overlay values for a weapon's combat config. */
+export function resolveAimOverlay(
+  combat: Pick<WeaponCombatConfig, 'fireMode' | 'aimOverlay'> | null | undefined
+): ResolvedAimOverlay {
+  const o = combat?.aimOverlay ?? {};
+  const requested = o.style ?? 'auto';
+  const style: ResolvedAimOverlay['style'] =
+    requested === 'auto'
+      ? combat?.fireMode === 'bolt'
+        ? 'scope'
+        : 'blur'
+      : requested;
+  const d = AIM_OVERLAY_DEFAULTS[style];
+  return {
+    style,
+    blurPx: clampNum(o.blurPx, 0, 12, d.blurPx),
+    darken: clampNum(o.darken, 0, 1, d.darken),
+    edgeStart: clampNum(o.edgeStart, 0, 90, d.edgeStart),
+  };
 }
 
 export const WEAPON_COMBAT_KINDS: {

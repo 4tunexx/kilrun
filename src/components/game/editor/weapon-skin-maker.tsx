@@ -42,7 +42,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { CATALOG_WEAPONS } from '@/lib/weapon-catalog';
+import { CATALOG_WEAPONS, resolveCatalogCombat } from '@/lib/weapon-catalog';
 import { weaponModelUnitScale } from '@shared/weapon-pack';
 import {
   DEFAULT_WEAPON_SKIN_DESIGN,
@@ -862,6 +862,9 @@ export function WeaponSkinMaker({
             primitive: undefined,
             customModelUrl: weapon?.url,
             weaponSkinDesign: cloneWeaponSkinDesign(design),
+            // Keep the real weapon's combat (damage, ADS, aim overlay). The
+            // default attachment is melee, which would make the bought gun a club.
+            weapon: resolveCatalogCombat(weaponId),
             attachMode: 'bone',
             bone: 'hand_r',
             position: [0, 0, 0],

@@ -28,7 +28,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import type { WeaponCombatKind, WeaponFireMode } from '@/lib/weapons';
+import type { AimOverlayConfig, WeaponCombatKind, WeaponFireMode } from '@/lib/weapons';
 
 type WeaponRecord = {
   id: string;
@@ -44,6 +44,10 @@ type WeaponRecord = {
     magSize?: number;
     reserveAmmo?: number;
     reloadMs?: number;
+    adsZoomFov?: number;
+    adsConeScale?: number;
+    hipfireConeScale?: number;
+    aimOverlay?: AimOverlayConfig;
   };
   modes: Array<'horde' | 'competitive' | 'deathrun'>;
   gripHint: string;
@@ -253,6 +257,115 @@ export function AdminWeaponCatalogPanel() {
                   min={0}
                   value={w.combat.reloadMs ?? 0}
                   onChange={(e) => patchCombat(w.id, { reloadMs: num(e.target.value, 0) })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px]">ADS zoom FOV (0 = none)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={75}
+                  value={w.combat.adsZoomFov ?? 0}
+                  onChange={(e) => patchCombat(w.id, { adsZoomFov: num(e.target.value, 0) })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px]">ADS cone ×</Label>
+                <Input
+                  type="number"
+                  min={0.1}
+                  max={2}
+                  step={0.05}
+                  value={w.combat.adsConeScale ?? 1}
+                  onChange={(e) => patchCombat(w.id, { adsConeScale: num(e.target.value, 1) })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px]">Hipfire cone ×</Label>
+                <Input
+                  type="number"
+                  min={0.5}
+                  max={6}
+                  step={0.1}
+                  value={w.combat.hipfireConeScale ?? 1}
+                  onChange={(e) => patchCombat(w.id, { hipfireConeScale: num(e.target.value, 1) })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px]">Aim overlay</Label>
+                <Select
+                  value={w.combat.aimOverlay?.style ?? 'auto'}
+                  onValueChange={(v) =>
+                    patchCombat(w.id, {
+                      aimOverlay: { ...w.combat.aimOverlay, style: v as AimOverlayConfig['style'] },
+                    })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">Auto (sniper = scope)</SelectItem>
+                    <SelectItem value="none">None</SelectItem>
+                    <SelectItem value="blur">Edge blur</SelectItem>
+                    <SelectItem value="scope">Scope (dark edges)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px]">Overlay blur (px, 0–12)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={12}
+                  step={0.5}
+                  value={w.combat.aimOverlay?.blurPx ?? ''}
+                  placeholder="style default"
+                  onChange={(e) =>
+                    patchCombat(w.id, {
+                      aimOverlay: {
+                        ...w.combat.aimOverlay,
+                        blurPx: e.target.value === '' ? undefined : num(e.target.value, 0),
+                      },
+                    })
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px]">Overlay darkness (0–1)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={w.combat.aimOverlay?.darken ?? ''}
+                  placeholder="style default"
+                  onChange={(e) =>
+                    patchCombat(w.id, {
+                      aimOverlay: {
+                        ...w.combat.aimOverlay,
+                        darken: e.target.value === '' ? undefined : num(e.target.value, 0),
+                      },
+                    })
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px]">Overlay start (% from centre)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={90}
+                  value={w.combat.aimOverlay?.edgeStart ?? ''}
+                  placeholder="style default"
+                  onChange={(e) =>
+                    patchCombat(w.id, {
+                      aimOverlay: {
+                        ...w.combat.aimOverlay,
+                        edgeStart: e.target.value === '' ? undefined : num(e.target.value, 0),
+                      },
+                    })
+                  }
                 />
               </div>
               <div className="space-y-1.5">

@@ -48,6 +48,7 @@ import { loadPlayerAvatar } from './player-avatar';
 import { normalizeCharacter } from '../renderer/asset-loader';
 import { PROTOTYPE_MODELS, modelUrl } from './prototype-catalog';
 import { CATALOG_WEAPONS } from '@/lib/weapon-catalog';
+import { resolveAimOverlay, type AimOverlayStyle } from '@/lib/weapons';
 import { isWeaponPackModelUrl, weaponModelUnitScale } from '@shared/weapon-pack';
 import { loadAnimatedPrefab } from './model-scan';
 import { findBone } from './skin-attachments';
@@ -1092,6 +1093,60 @@ function CombatTab({
                   step={0.1}
                   onChange={(v) => patch({ hipfireConeScale: v })}
                 />
+                <div className="space-y-1.5 pt-1">
+                  <p className="text-[10px] text-white/60">Aim overlay (RMB)</p>
+                  <div className="flex flex-wrap gap-1">
+                    {(['auto', 'none', 'blur', 'scope'] as AimOverlayStyle[]).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() =>
+                          patch({ aimOverlay: { ...def.aimOverlay, style: s } })
+                        }
+                        className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase border ${
+                          (def.aimOverlay?.style ?? 'auto') === s
+                            ? 'border-cyan-400/60 bg-cyan-500/25 text-cyan-100'
+                            : 'border-white/10 bg-white/5 text-white/60'
+                        }`}
+                      >
+                        {s === 'auto' ? 'Auto' : s === 'none' ? 'None' : s === 'blur' ? 'Edge blur' : 'Scope'}
+                      </button>
+                    ))}
+                  </div>
+                  {(() => {
+                    const eff = resolveAimOverlay({ fireMode: def.fireMode, aimOverlay: def.aimOverlay });
+                    return (
+                      <>
+                        <Slider
+                          label="Overlay blur"
+                          value={eff.blurPx}
+                          min={0}
+                          max={12}
+                          step={0.5}
+                          unit="px"
+                          onChange={(v) => patch({ aimOverlay: { ...def.aimOverlay, blurPx: v } })}
+                        />
+                        <Slider
+                          label="Overlay darkness"
+                          value={eff.darken}
+                          min={0}
+                          max={1}
+                          step={0.05}
+                          onChange={(v) => patch({ aimOverlay: { ...def.aimOverlay, darken: v } })}
+                        />
+                        <Slider
+                          label="Overlay start"
+                          value={eff.edgeStart}
+                          min={0}
+                          max={90}
+                          step={1}
+                          unit="%"
+                          onChange={(v) => patch({ aimOverlay: { ...def.aimOverlay, edgeStart: v } })}
+                        />
+                      </>
+                    );
+                  })()}
+                </div>
               </>
             )}
           </Section>

@@ -3,7 +3,7 @@ import type { KilrunMode } from '@/lib/game-modes';
 import { normalizeKilrunMode, resolveModeBase } from '@/lib/game-modes';
 import type { MapPluginBundle } from '@/lib/engine/plugin-runtime-store';
 import { CATALOG_WEAPONS, resolveCatalogCombat } from '@/lib/weapon-catalog';
-import { defaultCombatForKind } from '@/lib/weapons';
+import { defaultCombatForKind, type AimOverlayConfig } from '@/lib/weapons';
 import { findWeaponPackDef, isWeaponPackModelUrl } from '@shared/weapon-pack';
 import { sanitizeWeaponSkinDesign, type WeaponSkinDesign } from '@/lib/weapon-skin-design';
 import type {
@@ -1319,6 +1319,8 @@ export interface MapWeaponDef {
   adsZoomFov?: number;
   adsConeScale?: number;
   hipfireConeScale?: number;
+  /** Aim (RMB) screen overlay — scope / edge blur strength. */
+  aimOverlay?: AimOverlayConfig;
   /** Shop price in game currency (0 = free). */
   shopPrice: number;
   /** Optional texture painted on the weapon mesh (data URL or path). */
@@ -1402,6 +1404,7 @@ export function weaponDefAttachment(def: MapWeaponDef): SkinAttachment | null {
       adsZoomFov: def.adsZoomFov,
       adsConeScale: def.adsConeScale,
       hipfireConeScale: def.hipfireConeScale,
+      aimOverlay: def.aimOverlay,
       ...(typeof extra.magSize === 'number' ? { magSize: extra.magSize } : {}),
       ...(typeof extra.reserveAmmo === 'number' ? { reserveAmmo: extra.reserveAmmo } : {}),
       ...(typeof extra.reloadMs === 'number' ? { reloadMs: extra.reloadMs } : {}),
