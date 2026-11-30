@@ -2211,15 +2211,31 @@ export default function KilrunEngine({
             <Crosshair visible={aiming && !paused && !editorOpen} style={tpsHud.crosshair} />
             <HitMarker token={hitMarker.token} kind={hitMarker.kind} />
             <KillFeed event={killFeedEvent} />
-            {aiming && (localPlayer?.weaponAdsZoomFov ?? 0) > 20 && (
-              <div
-                className="pointer-events-none absolute inset-0 z-[120]"
-                aria-hidden
-                style={{
-                  background:
-                    'radial-gradient(circle at center, transparent 14%, rgba(0,0,0,0.55) 22%, rgba(0,0,0,0.88) 48%)',
-                }}
-              />
+            {aiming && (localPlayer?.weaponAdsZoomFov ?? 0) > 0 && (
+              // Bolt-action (sniper) gets the dark scope; every other aim
+              // zoom gets only a light edge blur so the view stays readable.
+              localPlayer?.weaponFireMode === 'bolt' ? (
+                <div
+                  className="pointer-events-none absolute inset-0 z-[120]"
+                  aria-hidden
+                  style={{
+                    background:
+                      'radial-gradient(circle at center, transparent 14%, rgba(0,0,0,0.55) 22%, rgba(0,0,0,0.88) 48%)',
+                  }}
+                />
+              ) : (
+                <div
+                  className="pointer-events-none absolute inset-0 z-[120]"
+                  aria-hidden
+                  style={{
+                    backdropFilter: 'blur(1.5px)',
+                    WebkitBackdropFilter: 'blur(1.5px)',
+                    WebkitMaskImage:
+                      'radial-gradient(circle at center, transparent 45%, black 100%)',
+                    maskImage: 'radial-gradient(circle at center, transparent 45%, black 100%)',
+                  }}
+                />
+              )
             )}
             <LiveChatOverlay
               registerOnChat={registerOnChat}
