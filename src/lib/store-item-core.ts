@@ -41,6 +41,24 @@ async function persistSkinAssetUrls(
         }
       }
     }
+    // Weapon skin stickers can be embedded as data URLs (offline fallback).
+    const wsd = att.weaponSkinDesign as { decals?: unknown } | undefined;
+    if (wsd && Array.isArray(wsd.decals)) {
+      const decals = [];
+      for (const d of wsd.decals as Record<string, unknown>[]) {
+        const img = d?.imageUrl;
+        if (d && typeof img === 'string' && img.startsWith('data:image/')) {
+          try {
+            decals.push({ ...d, imageUrl: await persistSiteImage(img, 'misc') });
+            continue;
+          } catch {
+            /* keep data URL */
+          }
+        }
+        decals.push(d);
+      }
+      att.weaponSkinDesign = { ...wsd, decals } as never;
+    }
     mapped.push(att);
   }
   next.attachments = mapped;

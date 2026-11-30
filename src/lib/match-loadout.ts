@@ -40,6 +40,15 @@ export function compactSkinsForMatch(attachments: SkinAttachment[]): SkinAttachm
       // so live matches render textured skins instead of black.
       next.textureUrl = '/game/skins/Textures.png';
     }
+    if (next.weaponSkinDesign?.decals?.some((d) => d.imageUrl?.startsWith('data:'))) {
+      // Inline sticker images would blow the join budget and empty every skin.
+      next.weaponSkinDesign = {
+        ...next.weaponSkinDesign,
+        decals: next.weaponSkinDesign.decals.map((d) =>
+          d.imageUrl?.startsWith('data:') ? { ...d, imageUrl: undefined } : d
+        ),
+      };
+    }
     if (next.sculpt && next.sculpt.positions.length > 24_000) delete next.sculpt;
     if (next.bonded?.length) {
       next.bonded = next.bonded.slice(0, 12).map((b) => {
