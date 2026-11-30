@@ -107,7 +107,7 @@ const EQUIP_SLOTS: {
   accepts: Array<'skin' | 'banner' | 'frame' | 'nickname' | 'perk' | 'boost' | 'emote' | 'other'>;
   side: 'left' | 'right';
   cosmeticSlot?: string;
-  icon?: 'head' | 'torso' | 'legs' | 'boots' | 'gloves' | 'back' | 'weapon' | 'banner' | 'frame' | 'nickname' | 'emote' | 'other';
+  icon?: 'head' | 'torso' | 'legs' | 'boots' | 'gloves' | 'back' | 'weapon' | 'extras' | 'banner' | 'frame' | 'nickname' | 'emote' | 'other';
 }[] = [
   {
     key: 'head',
@@ -164,6 +164,14 @@ const EQUIP_SLOTS: {
     side: 'left',
     cosmeticSlot: 'skin_weapon',
     icon: 'weapon',
+  },
+  {
+    key: 'extras',
+    label: 'Tail / Horn / Custom',
+    accepts: ['skin'],
+    side: 'right',
+    cosmeticSlot: 'skin_tail',
+    icon: 'extras',
   },
 ];
 
@@ -322,7 +330,20 @@ function itemForEquipSlot(
           (i.cosmeticSlot === 'skin_hat' ||
             i.cosmeticSlot === 'skin_hair' ||
             i.cosmeticSlot === 'skin_face' ||
-            i.cosmeticSlot === 'skin_glasses')
+            i.cosmeticSlot === 'skin_glasses' ||
+            i.cosmeticSlot === 'skin_eyebrow' ||
+            i.cosmeticSlot === 'skin_mustache')
+      ) ?? null
+    );
+  }
+  if (slot.key === 'extras') {
+    return (
+      items.find(
+        (i) =>
+          i.isEquipped &&
+          (i.cosmeticSlot === 'skin_tail' ||
+            i.cosmeticSlot === 'skin_horn' ||
+            i.cosmeticSlot === 'skin_addon')
       ) ?? null
     );
   }
@@ -334,7 +355,8 @@ function itemForEquipSlot(
           (i.cosmeticSlot === 'skin_torso' ||
             i.cosmeticSlot === 'fullbody' ||
             i.cosmeticSlot === 'skin_fullbody' ||
-            i.cosmeticSlot === 'body')
+            i.cosmeticSlot === 'body' ||
+            i.cosmeticSlot === 'skin_body')
       ) ?? null
     );
   }
@@ -501,6 +523,9 @@ function SlotIcon({ slot }: { slot: (typeof EQUIP_SLOTS)[number] }) {
           <circle cx="12" cy="12" r="7.2" />
           <path d="M8.8 10.2h.1M15.2 10.2h.1M8.8 14.2c1.1 1.3 2.2 1.9 3.2 1.9s2.1-.6 3.2-1.9" strokeLinecap="round" />
         </>
+      )}
+      {slot.icon === 'extras' && (
+        <path d="M5 18c3.5-.5 6-3.5 6-8s2-6 5-6M16.5 4.5l1.5 1.5M17 9l1.5-1.5" strokeLinecap="round" />
       )}
       {slot.icon === 'weapon' && (
         <path d="M14.5 4.5l5 5-8.2 8.2-5-5zM5.2 15.6l3.2 3.2M3.5 20.5l2.3-2.3" strokeLinecap="round" strokeLinejoin="round" />
@@ -1112,7 +1137,7 @@ export function InventoryDrawer({
                     'mt-2 grid gap-2 md:gap-3',
                     !equipmentExpanded && 'hidden',
                     pageTab === 'skins'
-                      ? 'grid-cols-4 sm:grid-cols-7'
+                      ? 'grid-cols-4 md:grid-cols-8'
                       : pageTab === 'cosmetics'
                         ? 'grid-cols-3 sm:grid-cols-5'
                         : 'grid-cols-2 sm:grid-cols-2'
