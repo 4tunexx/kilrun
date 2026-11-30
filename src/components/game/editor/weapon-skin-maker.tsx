@@ -1300,7 +1300,33 @@ export function WeaponSkinMaker({
                 </p>
               )}
             </Section>
-            <Section title="In-match Buy Menu (credits)">
+            {onPublishStore && (
+              <Section title="VP Store (shop) — staff">
+                <Row label="Price (VP)">
+                  <input
+                    type="number"
+                    min={0}
+                    value={vpPrice}
+                    onChange={(e) => setVpPrice(Number(e.target.value) || 0)}
+                    className="w-24 rounded bg-black/40 border border-white/10 px-2 py-1 text-[11px]"
+                  />
+                </Row>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="w-full gap-1.5"
+                  onClick={() => void publishToStore()}
+                  disabled={!!busy}
+                >
+                  <Store className="w-3.5 h-3.5" />
+                  Publish to VP Store
+                </Button>
+                <p className="text-[9px] text-white/35 leading-snug">
+                  Shows in the web Store under Skins. Buyers equip it from Inventory → Skins → Weapon.
+                </p>
+              </Section>
+            )}
+            <Section title="In-match Buy Menu (credits, this map only)">
               <Row label="Price (cr)">
                 <input
                   type="number"
@@ -1335,32 +1361,6 @@ export function WeaponSkinMaker({
                 Saved into this map (undoable). Players buy it during the buy phase; it paints whatever weapon they hold.
               </p>
             </Section>
-            {onPublishStore && (
-              <Section title="Platform VP Store (staff)">
-                <Row label="Price (VP)">
-                  <input
-                    type="number"
-                    min={0}
-                    value={vpPrice}
-                    onChange={(e) => setVpPrice(Number(e.target.value) || 0)}
-                    className="w-24 rounded bg-black/40 border border-white/10 px-2 py-1 text-[11px]"
-                  />
-                </Row>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="w-full gap-1.5"
-                  onClick={() => void publishToStore()}
-                  disabled={!!busy}
-                >
-                  <Store className="w-3.5 h-3.5" />
-                  Publish to VP Store
-                </Button>
-                <p className="text-[9px] text-white/35 leading-snug">
-                  Lists it under Skins as a weapon cosmetic on the preview weapon.
-                </p>
-              </Section>
-            )}
             <Section title="Library & files">
               <div className="flex flex-wrap gap-1.5">
                 <Button size="sm" variant="secondary" className="h-7 gap-1 text-[11px]" onClick={() => void saveToLibrary()}>
@@ -1518,12 +1518,22 @@ export function WeaponSkinMaker({
         </Button>
         <Button
           size="sm"
-          onClick={() => (tab === 'publish' ? void publishToBuyMenu() : setTab('publish'))}
+          onClick={() => {
+            if (tab !== 'publish') setTab('publish');
+            else if (onPublishStore) void publishToStore();
+            else void publishToBuyMenu();
+          }}
           disabled={!!busy}
           className="flex-1 gap-1 bg-amber-500 hover:bg-amber-400 text-black"
         >
           <ShoppingCart className="w-3.5 h-3.5" />
-          {tab === 'publish' ? (editingSkinId ? 'Update Buy Menu' : 'Add to Buy Menu') : 'Publish…'}
+          {tab === 'publish'
+            ? onPublishStore
+              ? 'Publish to VP Store'
+              : editingSkinId
+                ? 'Update Buy Menu'
+                : 'Add to Buy Menu'
+            : 'Publish…'}
         </Button>
       </div>
       {/* Preview — bottom, like the Weapon Editor's embedded preview */}

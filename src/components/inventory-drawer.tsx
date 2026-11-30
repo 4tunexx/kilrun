@@ -107,7 +107,7 @@ const EQUIP_SLOTS: {
   accepts: Array<'skin' | 'banner' | 'frame' | 'nickname' | 'perk' | 'boost' | 'emote' | 'other'>;
   side: 'left' | 'right';
   cosmeticSlot?: string;
-  icon?: 'head' | 'torso' | 'legs' | 'boots' | 'gloves' | 'back' | 'banner' | 'frame' | 'nickname' | 'emote' | 'other';
+  icon?: 'head' | 'torso' | 'legs' | 'boots' | 'gloves' | 'back' | 'weapon' | 'banner' | 'frame' | 'nickname' | 'emote' | 'other';
 }[] = [
   {
     key: 'head',
@@ -156,6 +156,14 @@ const EQUIP_SLOTS: {
     side: 'right',
     cosmeticSlot: 'skin_back',
     icon: 'back',
+  },
+  {
+    key: 'weapon',
+    label: 'Weapon',
+    accepts: ['skin'],
+    side: 'left',
+    cosmeticSlot: 'skin_weapon',
+    icon: 'weapon',
   },
 ];
 
@@ -493,6 +501,9 @@ function SlotIcon({ slot }: { slot: (typeof EQUIP_SLOTS)[number] }) {
           <circle cx="12" cy="12" r="7.2" />
           <path d="M8.8 10.2h.1M15.2 10.2h.1M8.8 14.2c1.1 1.3 2.2 1.9 3.2 1.9s2.1-.6 3.2-1.9" strokeLinecap="round" />
         </>
+      )}
+      {slot.icon === 'weapon' && (
+        <path d="M14.5 4.5l5 5-8.2 8.2-5-5zM5.2 15.6l3.2 3.2M3.5 20.5l2.3-2.3" strokeLinecap="round" strokeLinejoin="round" />
       )}
       {slot.icon === 'other' && (
         <path
@@ -1101,7 +1112,7 @@ export function InventoryDrawer({
                     'mt-2 grid gap-2 md:gap-3',
                     !equipmentExpanded && 'hidden',
                     pageTab === 'skins'
-                      ? 'grid-cols-3 sm:grid-cols-6'
+                      ? 'grid-cols-4 sm:grid-cols-7'
                       : pageTab === 'cosmetics'
                         ? 'grid-cols-3 sm:grid-cols-5'
                         : 'grid-cols-2 sm:grid-cols-2'
