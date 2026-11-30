@@ -82,7 +82,11 @@ import {
   TPS_VIEW_STORAGE_KEY,
   type TpsViewSettings,
 } from './tps/tps-view-settings';
-import { hydrateWeaponCatalogFromApi, catalogWeaponLabel } from '@/lib/weapon-catalog';
+import {
+  hydrateWeaponCatalogFromApi,
+  catalogWeaponLabel,
+  resolveCatalogCombat,
+} from '@/lib/weapon-catalog';
 import { getKeyBindings } from '@/lib/key-bindings-config';
 import { DEFAULT_KEY_BINDINGS, eventMatchesBind, formatBindKey, type KeyBindAction } from '@shared/key-bindings';
 import { resolveWallJumpEnabled } from '@shared/sim-constants';
@@ -97,8 +101,11 @@ import {
   resolveAimOverlay,
   resolveWeaponCombat,
   type ResolvedAimOverlay,
+  type WeaponCombatConfig,
   type WeaponCombatKind,
 } from '@/lib/weapons';
+
+type WeaponCombatConfigFireMode = NonNullable<WeaponCombatConfig['fireMode']>;
 import type { SkinAttachment } from '@/lib/player-skins';
 import { parseEquippedSkinsJson } from '@/lib/match-loadout';
 import {
@@ -260,9 +267,16 @@ export default function KilrunEngine({
     connectionError,
     connectionState,
   } = useRoomState(joinOptions, roomName);
-  const aimOverlayCfg = resolveAimOverlay(
-    resolveWeaponCombat(findWeaponAttachment(equippedSkins))
-  );
+  // Scope style follows the weapon the server says is held (weaponId / fire
+  // mode), not the loadout skin — a sniper bought in-match is not in equippedSkins.
+  const aimOverlayCfg = resolveAimOverlay({
+    fireMode:
+      (localPlayer?.weaponFireMode as WeaponCombatConfigFireMode | undefined) ||
+      resolveWeaponCombat(findWeaponAttachment(equippedSkins)).fireMode,
+    aimOverlay:
+      (localPlayer?.weaponId ? resolveCatalogCombat(localPlayer.weaponId).aimOverlay : undefined) ??
+      resolveWeaponCombat(findWeaponAttachment(equippedSkins)).aimOverlay,
+  });
 
   const sendChatToRoom = useCallback(
     (text: string, scope: 'all' | 'team') => {
