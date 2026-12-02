@@ -5,10 +5,6 @@ import type { EditorEntity, MapWeaponGrip } from '../editor/map-document';
 import { resolvePlayerBindings } from '../editor/map-document';
 import { loadPlayerAvatar, fitAvatarLikeEditor } from '../editor/player-avatar';
 import {
-  computeLocomotionFacingYaw,
-  stepBodyYaw,
-} from '../tps/locomotion-facing';
-import {
   applySkinAttachments,
   clearSkinAttachments,
   tickSkinAttachments,

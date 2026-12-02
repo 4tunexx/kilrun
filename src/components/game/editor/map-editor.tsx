@@ -564,9 +564,15 @@ export function MapEditor({
       historyAnchor.current = structuredClone(docRef.current);
     }
     if (historyTimer.current) window.clearTimeout(historyTimer.current);
-    historyTimer.current = window.setTimeout(() => {
+    const settle = () => {
+      // Pausing mid-stroke must not split one drag into several undo steps.
+      if (apiRef.current?.isStrokeActive()) {
+        historyTimer.current = window.setTimeout(settle, 400);
+        return;
+      }
       commitHistoryAnchor();
-    }, 400);
+    };
+    historyTimer.current = window.setTimeout(settle, 400);
   };
 
   const commitHistoryAnchor = () => {
@@ -874,12 +880,13 @@ export function MapEditor({
   useEffect(() => {
     const secs = editorPrefs.autosaveSeconds;
     if (!secs || playTest || playTestLive) return;
-    const id = window.setInterval(() => {
-      if (!isDirtyRef.current()) return;
-      persistRef.current({ quiet: true, skipCloudSync: true });
-    }, secs * 1000);
+    const id = window.setInterval(() => writeLocalDraftRef.current(), secs * 1000);
     return () => window.clearInterval(id);
   }, [editorPrefs.autosaveSeconds, playTest, playTestLive]);
+
+  useEffect(() => {
+    apiRef.current?.setKeyboardEnabled(!anyStudioOpen);
+  }, [anyStudioOpen]);
 
   // Touch joysticks → editor camera
   useEffect(() => {
@@ -1008,9 +1015,12 @@ export function MapEditor({
       docRef.current = next;
       markClean(next);
       setMapListTick((t) => t + 1);
-      void import('./map-thumbnail').then(({ ensureMapThumbnail }) =>
-        ensureMapThumbnail(mapId, { force: true })
-      );
+      // The offline box render is only a stand-in for a failed screenshot.
+      if (!liveThumb) {
+        void import('./map-thumbnail').then(({ ensureMapThumbnail }) =>
+          ensureMapThumbnail(mapId, { force: true })
+        );
+      }
       // Skip when the caller (publishToMatch) is about to fire its own
       // setActive:true publish for the same map right after this — two
       // concurrent publishCloudMap calls for the same row used to race,
@@ -1082,25 +1092,51 @@ export function MapEditor({
    * so if this map is already Active it goes live for players immediately.
    */
   const escHintShownRef = useRef(false);
-  const persistRef = useRef(persist);
-  persistRef.current = persist;
   const isDirtyRef = useRef(isDirty);
   isDirtyRef.current = isDirty;
 
-  const handleManualSave = () => {
-    const cloud = cloudActiveRef.current;
-    const editingLive = isEditorMapTheLiveCloudMap(mapId, cloud);
-    if (editingLive && !liveSaveConfirmedRef.current) {
-      const ok = confirm(
-        `“${docRef.current.name}” is the Active ${modeInfo.shortTitle} map — live matches load this document.\n\nSave will publish your changes to new matches immediately. Continue?`
-      );
-      if (!ok) return;
-      liveSaveConfirmedRef.current = true;
-    }
-    persist();
+  const isEditingLiveMap = () => isEditorMapTheLiveCloudMap(mapId, cloudActiveRef.current);
+
+  const confirmLiveWrite = () => {
+    if (!isEditingLiveMap() || liveSaveConfirmedRef.current) return true;
+    const ok = confirm(
+      `“${docRef.current.name}” is the Active ${modeInfo.shortTitle} map — live matches load this document.\n\nSave will publish your changes to new matches immediately. Continue?`
+    );
+    if (ok) liveSaveConfirmedRef.current = true;
+    return ok;
   };
 
+  const handleManualSave = () => (confirmLiveWrite() ? persist() : false);
+
+  /** Last document written to the local slot without being saved properly. */
+  const lastLocalWriteRef = useRef('');
+
+  /** Writes the local slot only. The map stays "unsaved" until a real Save. */
+  const writeLocalDraft = () => {
+    const next = workingDoc();
+    const snapshot = snapshotMapDoc(next);
+    if (snapshot === lastSavedRef.current || snapshot === lastLocalWriteRef.current) return;
+    try {
+      saveMap(mapId, next);
+      lastLocalWriteRef.current = snapshot;
+    } catch (err) {
+      console.warn('[map autosave]', err);
+    }
+  };
+
+  /** Saves taken on the creator's behalf (timer, play test). These never reach
+   * the live MAIN map: that takes an explicit, confirmed Save. */
+  const saveWithoutGoingLive = (opts?: { quiet?: boolean }) => {
+    if (isEditingLiveMap()) writeLocalDraft();
+    else persist(opts);
+  };
+  const writeLocalDraftRef = useRef(writeLocalDraft);
+  writeLocalDraftRef.current = writeLocalDraft;
+  const autosaveRef = useRef(saveWithoutGoingLive);
+  autosaveRef.current = saveWithoutGoingLive;
+
   const uploadDraftToLive = () => {
+    if (!confirmLiveWrite()) return;
     try {
       const next = workingDoc();
       const liveThumb = apiRef.current?.captureThumbnail() ?? null;
@@ -1158,7 +1194,7 @@ export function MapEditor({
     }
     // Browser confirm only has 2 buttons — approximate Save / Don't save / Cancel.
     if (confirm('You have unsaved changes.\n\nOK = Save and exit\nCancel = don’t save yet')) {
-      if (persist()) onClose();
+      if (handleManualSave()) onClose();
       return;
     }
     if (confirm('Discard unsaved changes and exit the Map Editor?')) {
@@ -1249,8 +1285,8 @@ export function MapEditor({
   useEffect(() => {
     const id = window.setInterval(() => {
       if (playTest || playTestLive) return;
-      if (snapshotMapDoc(workingDoc()) === lastSavedRef.current) return;
-      persist({ quiet: true });
+      if (!isDirtyRef.current()) return;
+      autosaveRef.current({ quiet: true });
     }, 30_000);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1381,6 +1417,8 @@ export function MapEditor({
       }
 
       if (inField) return;
+      // A studio covers the map: its Delete / undo / tool keys are its own.
+      if (anyStudioOpen && e.key !== 'Escape') return;
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault();
@@ -1539,7 +1577,7 @@ export function MapEditor({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onClose, selectedId, selectedIds, freeFly, playTest, mapId, brush, showShortcuts, tutorialOpen, playTestRolePrompt, uploadOpen, uploadBusy, rotateMenuOpen, snapFaceMenuOpen, showSettings]);
+  }, [onClose, selectedId, selectedIds, freeFly, playTest, mapId, brush, showShortcuts, tutorialOpen, playTestRolePrompt, uploadOpen, uploadBusy, rotateMenuOpen, snapFaceMenuOpen, showSettings, anyStudioOpen]);
 
   const filtered = useMemo(() => {
     if (libraryCategory !== 'all' && libraryCategory !== 'built-in') return [];
@@ -2223,7 +2261,7 @@ export function MapEditor({
     }
     // Do NOT auto-insert Player Avatar into the map — Play Test uses default
     // mannequin / existing avatar, and invents Start on a floor if needed.
-    persist();
+    saveWithoutGoingLive();
     emitPlaytest('beforeStart', { live: false, mode: gameMode });
     setPlayTpsOverride(tpsOverride ?? null);
     setPlayTest(true);
@@ -2342,7 +2380,7 @@ export function MapEditor({
       cameraBeforePlayRef.current = null;
       return;
     }
-    persist();
+    saveWithoutGoingLive();
     emitPlaytest('beforeStart', { live: true, mode: gameMode });
     setPlayTestLive(true);
   };

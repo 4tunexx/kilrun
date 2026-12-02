@@ -376,6 +376,10 @@ export interface EditorViewportApi {
   setCameraState: (state: EditorCameraState) => void;
   /** Pause WebGL loop while Play Test overlays the editor. */
   setPaused: (paused: boolean) => void;
+  /** Off while a studio covers the viewport, so its keys don't drive the map. */
+  setKeyboardEnabled: (enabled: boolean) => void;
+  /** True while a paint stroke or gizmo drag is still being held. */
+  isStrokeActive: () => boolean;
   resize: () => void;
   deleteSelected: () => void;
   updateSelected: (patch: Partial<EditorEntity>) => void;
@@ -644,7 +648,11 @@ export function createEditorViewport(
    */
   const RENDER_HOLD_MS = 300;
   let renderDeadlineMs = performance.now() + RENDER_HOLD_MS;
+  // A stalled frame (shader compile, big load) can outlast the window, so every
+  // request is also owed at least one drawn frame.
+  let renderOwed = true;
   const requestRender = (holdMs = RENDER_HOLD_MS) => {
+    renderOwed = true;
     const until = performance.now() + holdMs;
     if (until > renderDeadlineMs) renderDeadlineMs = until;
   };
@@ -686,6 +694,10 @@ export function createEditorViewport(
   const hemiLight = new THREE.HemisphereLight(0x88aacc, 0x334455, 0.45);
   scene.add(hemiLight);
   const bloom = createBloomComposer(renderer, scene, camera);
+  // Bloom and split views render several passes per frame; count them all.
+  renderer.info.autoReset = false;
+  let frameCalls = 0;
+  let frameTriangles = 0;
   let skyTexture: THREE.Texture | null = null;
   let editorPerf: EditorPerfMode = { ...DEFAULT_EDITOR_PERF_MODE };
   let flySpeedMul = 1;
@@ -3306,9 +3318,14 @@ export function createEditorViewport(
     pitch = THREE.MathUtils.clamp(pitch, -1.4, 1.4);
   };
 
+  /** Ctrl pressed and released on its own toggles Free Fly. */
+  let ctrlAloneCandidate = false;
+  let keyboardEnabled = true;
+
   // Every interaction path marks the view dirty here rather than inside each
   // individual handler, so no branch can forget to.
   const onPointerDownDirty = (ev: PointerEvent) => {
+    ctrlAloneCandidate = false;
     requestRender();
     onPointerDown(ev);
   };
@@ -3330,8 +3347,23 @@ export function createEditorViewport(
   });
   window.addEventListener('mousemove', onMouseMoveDirty);
 
-  let ctrlAloneCandidate = false;
+  /** True when a key press belongs to something else: Play Test, a studio, or a
+   * text field. */
+  const keyIsNotForViewport = (e: KeyboardEvent) => {
+    if (paused || !keyboardEnabled) return true;
+    const el = e.target as HTMLElement | null;
+    if (!el) return false;
+    if (el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;
+    return (
+      el.tagName === 'INPUT' &&
+      !['checkbox', 'radio', 'range', 'button', 'color'].includes((el as HTMLInputElement).type)
+    );
+  };
   const onKeyDown = (e: KeyboardEvent) => {
+    if (keyIsNotForViewport(e)) {
+      ctrlAloneCandidate = false;
+      return;
+    }
     requestRender();
     if (e.key === 'Shift') {
       shiftHeld = true;
@@ -3352,6 +3384,10 @@ export function createEditorViewport(
       syncTransformSnaps();
     }
     keys.delete(e.code);
+    if (keyIsNotForViewport(e)) {
+      ctrlAloneCandidate = false;
+      return;
+    }
     if (
       (e.code === 'ControlLeft' || e.code === 'ControlRight') &&
       ctrlAloneCandidate
@@ -3360,8 +3396,16 @@ export function createEditorViewport(
       setFreeFly(!freeFly);
     }
   };
+  /** Alt-Tab swallows the key release, which would leave the camera flying. */
+  const onWindowBlur = () => {
+    keys.clear();
+    ctrlAloneCandidate = false;
+    shiftHeld = false;
+    syncTransformSnaps();
+  };
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onWindowBlur);
 
   let raf = 0;
   const clock = new THREE.Clock();
@@ -3382,12 +3426,21 @@ export function createEditorViewport(
   } catch {
     gpuName = '';
   }
+  /** Top/side cameras sit far enough out that scene fog would black them out. */
+  const renderWithoutFog = (cam: THREE.Camera) => {
+    const fog = scene.fog instanceof THREE.FogExp2 ? scene.fog : null;
+    const density = fog?.density ?? 0;
+    if (fog) fog.density = 0;
+    renderer.render(scene, cam);
+    if (fog) fog.density = density;
+  };
+
   const tick = () => {
     raf = requestAnimationFrame(tick);
     if (paused) return;
     const dt = Math.min(clock.getDelta(), 0.05);
     const nowMs = performance.now();
-    let drawThisFrame = nowMs <= renderDeadlineMs;
+    let drawThisFrame = renderOwed || nowMs <= renderDeadlineMs;
     // Only the handful of entities that actually glow or spin, rather than a
     // scan of the whole map (with two roots.get lookups each) every frame.
     for (const [id, ent] of animatedEntities) {
@@ -3471,6 +3524,7 @@ export function createEditorViewport(
       drawThisFrame = true;
     }
     if (!drawThisFrame) return;
+    renderOwed = false;
 
     for (const outline of selectionOutlines) {
       try {
@@ -3482,6 +3536,7 @@ export function createEditorViewport(
 
     const w = host.clientWidth || 1;
     const h = host.clientHeight || 1;
+    renderer.info.reset();
     if (viewLayout === 'single') {
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
@@ -3508,7 +3563,7 @@ export function createEditorViewport(
       topCam.updateProjectionMatrix();
       renderer.setViewport(half, 0, w - half, h);
       renderer.setScissor(half, 0, w - half, h);
-      renderer.render(scene, topCam);
+      renderWithoutFog(topCam);
     } else {
       // Triple: perspective | top | side
       renderer.setScissorTest(true);
@@ -3528,7 +3583,7 @@ export function createEditorViewport(
       topCam.updateProjectionMatrix();
       renderer.setViewport(col, 0, col, h);
       renderer.setScissor(col, 0, col, h);
-      renderer.render(scene, topCam);
+      renderWithoutFog(topCam);
       sideCam.left = -span;
       sideCam.right = span;
       sideCam.top = span * (h / Math.max(1, col));
@@ -3538,8 +3593,10 @@ export function createEditorViewport(
       sideCam.updateProjectionMatrix();
       renderer.setViewport(col * 2, 0, w - col * 2, h);
       renderer.setScissor(col * 2, 0, w - col * 2, h);
-      renderer.render(scene, sideCam);
+      renderWithoutFog(sideCam);
     }
+    frameCalls = renderer.info.render.calls;
+    frameTriangles = renderer.info.render.triangles;
     const drawnAt = performance.now();
     frameMs = drawnAt - nowMs;
     lastDrawAt = drawnAt;
@@ -4407,8 +4464,14 @@ export function createEditorViewport(
       setSize();
       renderer.render(scene, camera);
     },
+    isStrokeActive: () => bucketPainting || transformDragging,
+    setKeyboardEnabled: (enabled) => {
+      keyboardEnabled = enabled;
+      if (!enabled) onWindowBlur();
+    },
     setPaused: (on) => {
       paused = on;
+      if (on) onWindowBlur();
       if (!on) {
         clock.getDelta();
         setSize();
@@ -4605,8 +4668,23 @@ export function createEditorViewport(
     isEntityAnimStopped: (entityId) => director.isFrozen(entityId),
     captureThumbnail: () => {
       try {
+        // Split views leave a scissor rect behind; the shot is the main camera.
+        const w = host.clientWidth || 1;
+        const h = host.clientHeight || 1;
+        renderer.setScissorTest(false);
+        renderer.setViewport(0, 0, w, h);
+        camera.aspect = w / Math.max(1, h);
+        camera.updateProjectionMatrix();
         renderer.render(scene, camera);
-        return renderer.domElement.toDataURL('image/jpeg', 0.62);
+        // Cards are small, and browser storage holds one of these per map.
+        const source = renderer.domElement;
+        const shot = document.createElement('canvas');
+        shot.width = Math.min(480, source.width);
+        shot.height = Math.max(1, Math.round((source.height * shot.width) / Math.max(1, source.width)));
+        const ctx = shot.getContext('2d');
+        if (!ctx) return null;
+        ctx.drawImage(source, 0, 0, shot.width, shot.height);
+        return shot.toDataURL('image/jpeg', 0.72);
       } catch {
         return null;
       }
@@ -4686,8 +4764,8 @@ export function createEditorViewport(
       return {
         fps,
         frameMs,
-        calls: info.render.calls,
-        triangles: info.render.triangles,
+        calls: frameCalls,
+        triangles: frameTriangles,
         geometries: info.memory.geometries,
         textures: info.memory.textures,
         programs: info.programs?.length ?? 0,
@@ -4705,6 +4783,7 @@ export function createEditorViewport(
       window.removeEventListener('mousemove', onMouseMoveDirty);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onWindowBlur);
       if (document.pointerLockElement) document.exitPointerLock?.();
       boxOverlay.remove();
       director.clear();

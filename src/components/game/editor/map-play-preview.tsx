@@ -1865,7 +1865,6 @@ export function MapPlayPreview({
           playWeaponAtt ?? findWeaponAttachment(previewSkins ? avatarEntity?.playerSkins : undefined);
         const combat = resolveWeaponCombat(weaponAtt);
         const wepDef = playWepDef;
-        let attackThisFrame = false;
 
         if (joy?.consumeAttackPulse()) attackPulse = true;
         const shootHeld =
@@ -1913,7 +1912,6 @@ export function MapPlayPreview({
               lastAttackAt = now;
             } else {
               lastAttackAt = now;
-              attackThisFrame = true;
               playProc.fireAt = performance.now();
               if (magSize > 0 && !unlimited) mag = Math.max(0, mag - 1);
               playWeaponFireSfx(wepDef?.model, combat.kind);

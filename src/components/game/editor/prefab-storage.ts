@@ -672,32 +672,6 @@ function slopeInPadFrame(gradX: number, gradY: number, yaw: number) {
   return { slopeGradX: gradX * c + gradY * s, slopeGradY: -gradX * s + gradY * c };
 }
 
-function accumulateWorldAabb(
-  origin: [number, number, number],
-  rotDeg: [number, number, number],
-  points: Array<[number, number, number]>
-) {
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  let minZ = Infinity;
-  let maxZ = -Infinity;
-  for (const p of points) {
-    const [rx, ry, rz] = rotateLocalXYZ(p, rotDeg);
-    const x = origin[0] + rx;
-    const y = origin[1] + ry;
-    const z = origin[2] + rz;
-    minX = Math.min(minX, x);
-    maxX = Math.max(maxX, x);
-    minY = Math.min(minY, y);
-    maxY = Math.max(maxY, y);
-    minZ = Math.min(minZ, z);
-    maxZ = Math.max(maxZ, z);
-  }
-  return { minX, maxX, minY, maxY, minZ, maxZ };
-}
-
 /** Full-volume sim pad from a world AABB. Tops may be clamped below `topY`. */
 function volumePadFromFootprint(
   box: ReturnType<typeof orientedFootprint>,

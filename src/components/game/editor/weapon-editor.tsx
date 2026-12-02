@@ -184,7 +184,6 @@ export function WeaponEditor({
   /** Render inside map-editor left nav instead of fullscreen overlay. */
   embedded?: boolean;
 }) {
-  const { toast } = useToast();
   const hostRef = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<Tab>('model');
   const [dirty, setDirty] = useState(false);
