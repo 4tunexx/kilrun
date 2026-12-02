@@ -3,6 +3,7 @@
  * Most shapes export as an AABB from collisionSize. Arch uses pillar+lintel pads.
  */
 import * as THREE from 'three';
+import { LAND_STEP_CLIMB } from '@shared/sim-constants';
 import type { CsgLocalPad } from './map-document';
 
 export type HammerPrimitive =
@@ -61,6 +62,100 @@ export function hammerArchCollisionPads(size: [number, number, number]): CsgLoca
     { cx: w * 0.5 - hxP, cy: hy, cz: 0, hx: hxP, hy, hz },
     { cx: 0, cy: h - lintelH * 0.5, cz: 0, hx: w / 2, hy: lintelH / 2, hz },
   ];
+}
+
+/**
+ * Boxes filling a round (or elliptical) footprint: one strip per pair of
+ * opposite edges of a regular polygon, whose union is exactly that polygon.
+ */
+function discPads(rx: number, rz: number, y0: number, y1: number): CsgLocalPad[] {
+  const r = Math.max(rx, rz);
+  const strips = r >= 1 ? 8 : 6;
+  const half = Math.PI / (strips * 2);
+  const along = r * Math.cos(half);
+  const across = r * Math.sin(half);
+  const base = { cx: 0, cy: (y0 + y1) / 2, cz: 0, hy: (y1 - y0) / 2 };
+  if (Math.abs(rx - rz) < 1e-6) {
+    return Array.from({ length: strips }, (_, i) => ({
+      ...base,
+      hx: along,
+      hz: across,
+      yaw: (i * Math.PI) / strips,
+    }));
+  }
+  // An ellipse can't be built from rotated strips without distorting them, so
+  // nest axis-aligned boxes whose corners sit on the curve.
+  const n = Math.max(5, Math.min(9, Math.ceil(r * 5)));
+  return Array.from({ length: n }, (_, i) => {
+    const a = ((i + 0.5) / n) * (Math.PI / 2);
+    return { ...base, hx: rx * Math.cos(a), hz: rz * Math.sin(a) };
+  });
+}
+
+/**
+ * A slice of a steep shape. Slices are stretched downward past the step-up
+ * height so walking into a cone or ball stops at its surface instead of
+ * climbing it like a staircase; landing on top still works.
+ */
+function steepSlice(y0: number, y1: number): [number, number] {
+  return [Math.min(y0, y1 - (LAND_STEP_CLIMB + 0.01)), y1];
+}
+
+const TAPER_SLICES = 8;
+
+/**
+ * Collision that follows a Hammer shape's visible silhouette, in the same local
+ * space as the mesh (bottom-aligned at entity.position, scale 1). Undefined for
+ * shapes the plain box (or the wedge slope) already matches.
+ */
+export function hammerShapeCollisionPads(
+  shape: HammerPrimitive,
+  size: [number, number, number]
+): CsgLocalPad[] | undefined {
+  const [w, h, d] = size;
+  const radius = Math.max(w, d) * 0.5;
+  switch (shape) {
+    case 'arch':
+      return hammerArchCollisionPads(size);
+    case 'cylinder':
+      return discPads(radius, radius, 0, h);
+    case 'circle':
+      return discPads(radius, radius, 0, Math.max(0.08, h));
+    case 'oval':
+      return discPads(w * 0.5, d * 0.5, 0, Math.max(0.08, h));
+    case 'spike':
+    case 'pyramid': {
+      const pads: CsgLocalPad[] = [];
+      for (let i = 0; i < TAPER_SLICES; i++) {
+        const [y0, y1] = steepSlice(0, (h * (i + 1)) / TAPER_SLICES);
+        // Sized near each slice's base, where a standing body touches it.
+        const taper = 1 - (i + 0.2) / TAPER_SLICES;
+        if (shape === 'spike') {
+          pads.push(...discPads(radius * taper, radius * taper, y0, y1));
+        } else {
+          // ConeGeometry with four sides: a diamond, i.e. a square turned 45°.
+          const side = (Math.max(w, d) * 0.55 * taper) / Math.SQRT2;
+          pads.push({ cx: 0, cy: (y0 + y1) / 2, cz: 0, hx: side, hy: (y1 - y0) / 2, hz: side, yaw: Math.PI / 4 });
+        }
+      }
+      return pads;
+    }
+    case 'sphere': {
+      const r = Math.max(w, h, d) * 0.5;
+      const bands = 7;
+      const pads: CsgLocalPad[] = [];
+      for (let i = 0; i < bands; i++) {
+        const lo = (2 * r * i) / bands;
+        const hi = (2 * r * (i + 1)) / bands;
+        const mid = (lo + hi) / 2 - r;
+        const ring = Math.sqrt(Math.max(0, r * r - mid * mid));
+        pads.push(...discPads(ring, ring, ...steepSlice(lo, hi)));
+      }
+      return pads;
+    }
+    default:
+      return undefined;
+  }
 }
 
 /** Pads for Hammer shapes whose visual is hollow; undefined = use the AABB. */
@@ -176,11 +271,12 @@ export function makeHammerSolidObject(
     const lintel = new THREE.Mesh(new THREE.BoxGeometry(w, lintelH, d), mat.clone());
     lintel.position.set(0, h - lintelH * 0.5, 0);
     const arch = new THREE.Mesh(
-      new THREE.TorusGeometry(opening * 0.5, Math.min(d, lintelH) * 0.45, 8, 16, Math.PI),
+      new THREE.TorusGeometry(opening * 0.5, Math.min(d, lintelH) * 0.2, 8, 24, Math.PI),
       mat.clone()
     );
-    arch.rotation.x = Math.PI / 2;
-    arch.position.set(0, h - lintelH - opening * 0.15, 0);
+    // Upright under the lintel, inside the arch's own depth. (Laid flat it
+    // stuck out past the pillars as a ring with no collision.)
+    arch.position.set(0, Math.max(0, h - lintelH - opening * 0.5), 0);
     group.add(left, right, lintel, arch);
     group.userData.isHammerSolid = true;
     group.userData.hammerShape = shape;

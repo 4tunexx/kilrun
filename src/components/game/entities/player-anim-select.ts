@@ -1,0 +1,233 @@
+/**
+ * Pure animation selection for the player avatar: given what the body is doing,
+ * which slot drives the whole skeleton and which one overrides the arms/torso.
+ * Shared by the live match and Play Test (see player-anim-controller.ts).
+ */
+import type { PlayerAnimSlot } from '../editor/map-document';
+import type { WeaponStance } from '@shared/weapon-stance';
+
+export interface AnimSelectInput {
+  alive: boolean;
+  stance: WeaponStance;
+  moving: boolean;
+  /** Ground speed in m/s. */
+  speed: number;
+  /** Travel direction relative to the body: +1 ahead / -1 backwards. */
+  fwd: number;
+  /** +1 to the body's right / -1 to its left. */
+  right: number;
+  sprint: boolean;
+  grounded: boolean;
+  /** How long the body has been airborne, ms. */
+  airMs: number;
+  crouch: boolean;
+  sliding: boolean;
+  flipping: boolean;
+  aiming: boolean;
+  /** Timed one-shots currently in progress. */
+  attacking: 'attack' | 'punch' | null;
+  reloading: boolean;
+  equipping: boolean;
+  landing: 'soft' | 'heavy' | null;
+  crouchTransition: 'enter' | 'exit' | 'sprint' | null;
+}
+
+export interface AnimLayer {
+  slot: PlayerAnimSlot;
+  loop: boolean;
+  /** Match playback to ground speed (locomotion takes only). */
+  paced?: boolean;
+  /** Play backwards (backpedal on a forward take). */
+  reverse?: boolean;
+  /** Stretch the take to fill the running one-shot's duration. */
+  fit?: 'attack' | 'reload' | 'flip' | 'crouch';
+}
+
+export interface AnimSelection {
+  base: AnimLayer;
+  upper: AnimLayer | null;
+}
+
+/** Slowest speed at which a long gun stops using its walk take for the legs. */
+export const RIFLE_WALK_MAX_SPEED = 2.8;
+/** Airtime after which a jump turns into a fall pose. */
+export const FALL_POSE_AFTER_MS = 650;
+
+type Has = (slot: PlayerAnimSlot) => boolean;
+
+/** The stance only takes effect when this avatar actually has its idle take. */
+export function effectiveStance(stance: WeaponStance, has: Has): WeaponStance {
+  if (stance === 'unarmed') return 'unarmed';
+  return has(`${stance}_idle`) ? stance : 'unarmed';
+}
+
+/** Long guns use their own reload take when the avatar has one. */
+export function reloadSlot(stance: WeaponStance, has: Has): PlayerAnimSlot {
+  return stance === 'rifle' && has('rifle_reload') ? 'rifle_reload' : 'reload';
+}
+
+export function selectPlayerAnim(input: AnimSelectInput, has: Has): AnimSelection {
+  const stance = effectiveStance(input.stance, has);
+  const armed = stance !== 'unarmed';
+  const first = (...slots: PlayerAnimSlot[]): PlayerAnimSlot => slots.find(has) ?? 'idle';
+  const full = (base: AnimLayer): AnimSelection => ({ base, upper: null });
+
+  if (!input.alive) return full({ slot: first('die'), loop: false });
+  if (input.flipping && has('flip')) return full({ slot: 'flip', loop: false, fit: 'flip' });
+
+  const standing = input.grounded && !input.moving && !input.crouch && !input.sliding;
+  const meleeSwing = stance === 'melee' && has('melee_attack');
+
+  // Unarmed swings take the whole body (guns recoil procedurally instead).
+  if (input.attacking && !armed) {
+    const slot = input.attacking === 'punch' ? first('punch', 'attack') : first('attack', 'punch');
+    if (slot !== 'idle') return full({ slot, loop: false });
+  }
+  if (input.attacking && meleeSwing && standing) {
+    return full({ slot: 'melee_attack', loop: false, fit: 'attack' });
+  }
+
+  const base = selectBase(input, stance, has, first);
+  if (!armed) {
+    const upper: AnimLayer | null =
+      input.equipping && has('equip')
+        ? { slot: 'equip', loop: false }
+        : input.aiming && has('aim')
+          ? { slot: 'aim', loop: true }
+          : null;
+    return { base, upper };
+  }
+  if (base.slot === 'heavy_land') return full(base);
+
+  let upper: AnimLayer | null;
+  const onFoot = input.moving && input.grounded && !input.crouch;
+  if (input.reloading && stance !== 'melee' && has(reloadSlot(stance, has))) {
+    upper = { slot: reloadSlot(stance, has), loop: false, fit: 'reload' };
+  } else if (input.attacking && meleeSwing) {
+    upper = { slot: 'melee_attack', loop: false, fit: 'attack' };
+  } else if (input.equipping && has('equip')) {
+    upper = { slot: 'equip', loop: false };
+  } else if (input.aiming && has('aim')) {
+    upper = { slot: 'aim', loop: true };
+  } else if (onFoot && stance === 'melee') {
+    upper = null; // free arm swing while running with a blade
+  } else if (onFoot) {
+    const move: PlayerAnimSlot = stance === 'pistol' ? 'pistol_walk' : 'rifle_walk';
+    upper = has(move) ? { slot: move, loop: true, paced: true } : { slot: `${stance}_idle`, loop: true };
+  } else {
+    upper = { slot: `${stance}_idle`, loop: true };
+  }
+  return { base, upper };
+}
+
+function selectBase(
+  input: AnimSelectInput,
+  stance: WeaponStance,
+  has: Has,
+  first: (...slots: PlayerAnimSlot[]) => PlayerAnimSlot
+): AnimLayer {
+  const backwards = input.moving && input.fwd < -0.5 && Math.abs(input.right) < 0.6;
+
+  if (input.landing === 'heavy' && !input.moving && has('heavy_land')) {
+    return { slot: 'heavy_land', loop: false };
+  }
+  // Running straight through a touchdown beats stopping the legs for it.
+  if (input.landing && !input.moving && !input.crouch && has('land')) {
+    return { slot: 'land', loop: false };
+  }
+  if (!input.grounded) {
+    if (input.airMs >= FALL_POSE_AFTER_MS && has('fall')) return { slot: 'fall', loop: true };
+    return { slot: first('jump', 'fall'), loop: false };
+  }
+  // Without a slide take hold the crouch: a walk cycle at slide speed skates.
+  if (input.sliding) return { slot: first('slide', 'crouch'), loop: true };
+
+  if (input.crouch) {
+    if (input.moving) {
+      return { slot: first('crouch_walk', 'crouch'), loop: true, paced: true, reverse: backwards };
+    }
+    if (input.crouchTransition === 'enter' && has('crouch_enter')) {
+      return { slot: 'crouch_enter', loop: false, fit: 'crouch' };
+    }
+    return { slot: first('crouch'), loop: true };
+  }
+  if (input.crouchTransition === 'sprint' && has('crouch_sprint')) {
+    return { slot: 'crouch_sprint', loop: false, fit: 'crouch' };
+  }
+  if (input.crouchTransition === 'exit' && !input.moving && has('crouch_exit')) {
+    return { slot: 'crouch_exit', loop: false, fit: 'crouch' };
+  }
+
+  if (!input.moving) {
+    return { slot: stance === 'unarmed' ? 'idle' : `${stance}_idle`, loop: true };
+  }
+
+  const gait = (slot: PlayerAnimSlot): AnimLayer => ({
+    slot,
+    loop: true,
+    paced: true,
+    reverse: backwards,
+  });
+  // Camera-locked aiming keeps the body forward, so sideways travel strafes.
+  if (input.aiming && Math.abs(input.right) > Math.abs(input.fwd) + 0.15) {
+    const side: PlayerAnimSlot = input.right < 0 ? 'strafe_left' : 'strafe_right';
+    if (has(side)) return { slot: side, loop: true, paced: true };
+  }
+  if (backwards && has('back')) return { slot: 'back', loop: true, paced: true };
+
+  if (input.sprint) {
+    if (stance === 'pistol' && has('pistol_run')) return gait('pistol_run');
+    if (stance === 'rifle' && has('rifle_run')) return gait('rifle_run');
+    return gait(first('run', 'walk'));
+  }
+  if (stance === 'pistol' && has('pistol_walk')) return gait('pistol_walk');
+  if (stance === 'rifle' && input.speed < RIFLE_WALK_MAX_SPEED && has('rifle_walk')) {
+    return gait('rifle_walk');
+  }
+  return gait(first('walk', 'run'));
+}
+
+/**
+ * Ground velocity from how the displayed body actually moves. Picks the gait
+ * (and paces the legs) the same way for local, remote and Play Test players.
+ */
+export class GroundMotion {
+  private lastX = 0;
+  private lastZ = 0;
+  private vx = 0;
+  private vz = 0;
+
+  get speed(): number {
+    return Math.hypot(this.vx, this.vz);
+  }
+
+  track(x: number, z: number, dt: number) {
+    const step = Math.max(dt, 1e-4);
+    let vx = (x - this.lastX) / step;
+    let vz = (z - this.lastZ) / step;
+    if (Math.hypot(vx, vz) > 40) vx = vz = 0; // spawn / teleport
+    this.lastX = x;
+    this.lastZ = z;
+    const smooth = Math.min(1, dt * 12);
+    this.vx += (vx - this.vx) * smooth;
+    this.vz += (vz - this.vz) * smooth;
+  }
+
+  /** Movement relative to the body: remote players never send their input. */
+  gait(yaw: number, aiming: boolean, wishFwd: number, wishRight: number) {
+    const speed = this.speed;
+    const wishing = Math.abs(wishFwd) + Math.abs(wishRight) > 0.05;
+    const moving = wishing || speed > 0.5;
+    // An aiming body faces the camera, so input is already body-relative.
+    if (aiming && wishing) return { moving, speed, fwd: wishFwd, right: wishRight };
+    if (speed <= 0.5) return { moving, speed, fwd: 1, right: 0 };
+    const dx = this.vx / speed;
+    const dz = this.vz / speed;
+    return {
+      moving,
+      speed,
+      fwd: dx * Math.sin(yaw) + dz * Math.cos(yaw),
+      right: dz * Math.sin(yaw) - dx * Math.cos(yaw),
+    };
+  }
+}

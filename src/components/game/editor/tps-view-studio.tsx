@@ -41,6 +41,7 @@ import type { EditorEntity, MapDocument, PlayerAnimSlot } from './map-document';
 import {
   PLAYER_ANIM_SLOTS,
   suggestPlayerBindings,
+  resolvePlayerBindings,
 } from './map-document';
 import { PROTOTYPE_MODELS } from './prototype-catalog';
 import { loadPlayerAvatar } from './player-avatar';
@@ -438,10 +439,15 @@ export function TpsViewStudio({
     }
   };
 
+  // What the game will actually play, including slots filled automatically.
+  const shownBindings = clips.length
+    ? resolvePlayerBindings(playerEntity?.playerAnims, clips)
+    : (playerEntity?.playerAnims ?? {});
+
   const setAnimSlot = (slot: PlayerAnimSlot, clip: string) => {
     if (!onChangePlayer || !playerEntity) return;
     onChangePlayer({
-      playerAnims: { ...(playerEntity.playerAnims ?? {}), [slot]: clip || undefined },
+      playerAnims: { ...shownBindings, [slot]: clip || undefined },
     });
   };
 
@@ -895,7 +901,7 @@ export function TpsViewStudio({
                         <span className="text-[10px] text-white/55">{slot.label}</span>
                         <select
                           className="w-full h-7 rounded bg-black/40 border border-white/15 text-[11px] text-white px-1"
-                          value={playerEntity.playerAnims?.[slot.id] ?? ''}
+                          value={shownBindings[slot.id] ?? ''}
                           onChange={(e) => setAnimSlot(slot.id, e.target.value)}
                         >
                           <option value="">—</option>

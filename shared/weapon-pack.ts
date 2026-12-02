@@ -1,5 +1,8 @@
 /**
- * Low-poly FBX weapon pack under `/public/game/weapons/Weapons/`.
+ * Low-poly FBX weapon pack under `/public/game/weapons/Weapons/` — the only
+ * weapons in the game. Anything that still names an older weapon (saved maps,
+ * owned skins, old database rows, plugins) resolves to a pack weapon through
+ * `packWeaponFor`.
  *
  * Shared by the web client (catalog + buy menu) and the Colyseus server
  * (authoritative price / combat lookup for `buyWeapon`), so the shop the
@@ -47,21 +50,11 @@ export type WeaponPackDef = {
 export const WEAPON_PACK_UNIT_SCALE = 0.0017;
 
 /**
- * The original catalog GLBs (/game/weapons/*.glb) were modelled ~2x real size
- * (rifle 1.76m, pistol 0.58m — as long as the player is tall).
- */
-export const CATALOG_GLB_WEAPON_SCALE = 0.6;
-
-/**
  * Uniform scale for a weapon model so every tool (live match, Weapon Editor,
- * Skin Maker, Play Test) shows the same real-world size. Custom uploads are
- * left at their authored scale.
+ * Skin Maker, Play Test) shows the same real-world size.
  */
 export function weaponModelUnitScale(url: string | null | undefined): number {
-  if (!url) return 1;
-  if (isWeaponPackModelUrl(url)) return WEAPON_PACK_UNIT_SCALE;
-  if (/\/game\/weapons\/[^/]+\.glb(\?|$)/i.test(url)) return CATALOG_GLB_WEAPON_SCALE;
-  return 1;
+  return isWeaponPackModelUrl(url) ? WEAPON_PACK_UNIT_SCALE : 1;
 }
 
 export const WEAPON_PACK_DIR = '/game/weapons/Weapons/';
@@ -72,7 +65,7 @@ type Stats = Omit<WeaponPackDef, 'id' | 'label' | 'description' | 'category' | '
 
 const PISTOL: Stats = {
   kind: 'hitscan', shopPrice: 0, damage: 24, range: 14, cooldownMs: 320, coneRadians: 0.16,
-  fireMode: 'semi', pellets: 1, adsZoomFov: 58, adsConeScale: 0.75, hipfireConeScale: 1.15,
+  fireMode: 'semi', pellets: 1, adsZoomFov: 66, adsConeScale: 0.75, hipfireConeScale: 1.15,
   magSize: 12, reserveAmmo: 48, reloadMs: 1400,
 };
 const REVOLVER: Stats = {
@@ -81,17 +74,17 @@ const REVOLVER: Stats = {
 };
 const SMG: Stats = {
   kind: 'hitscan', shopPrice: 150, damage: 13, range: 11, cooldownMs: 100, coneRadians: 0.26,
-  fireMode: 'auto', pellets: 1, adsZoomFov: 56, adsConeScale: 0.7, hipfireConeScale: 1.3,
+  fireMode: 'auto', pellets: 1, adsZoomFov: 64, adsConeScale: 0.7, hipfireConeScale: 1.3,
   magSize: 30, reserveAmmo: 120, reloadMs: 1700,
 };
 const RIFLE: Stats = {
   kind: 'hitscan', shopPrice: 300, damage: 18, range: 18, cooldownMs: 120, coneRadians: 0.18,
-  fireMode: 'auto', pellets: 1, adsZoomFov: 50, adsConeScale: 0.6, hipfireConeScale: 1.3,
+  fireMode: 'auto', pellets: 1, adsZoomFov: 64, adsConeScale: 0.6, hipfireConeScale: 1.3,
   magSize: 30, reserveAmmo: 90, reloadMs: 2000,
 };
 const SHOTGUN: Stats = {
   kind: 'hitscan', shopPrice: 250, damage: 12, range: 7, cooldownMs: 900, coneRadians: 0.42,
-  fireMode: 'semi', pellets: 8, adsZoomFov: 62, adsConeScale: 0.9, hipfireConeScale: 1.1,
+  fireMode: 'semi', pellets: 8, adsZoomFov: 68, adsConeScale: 0.9, hipfireConeScale: 1.1,
   magSize: 6, reserveAmmo: 24, reloadMs: 2300,
 };
 const SNIPER: Stats = {
@@ -193,4 +186,59 @@ export function isWeaponPackModelUrl(url: string | null | undefined): boolean {
   if (!url) return false;
   const path = url.split('?')[0]!;
   return path.includes(WEAPON_PACK_DIR) && /\.fbx$/i.test(path);
+}
+
+/** Retired weapon ids / model names → the pack weapon that replaced them. */
+export const RETIRED_WEAPON_ALIASES: Record<string, string> = {
+  pistol_001: 'pack_pistol_1',
+  rifle_001: 'pack_ar_4',
+  shotgun_001: 'pack_shotgun_2',
+  sniper_rifle_001: 'pack_sniper_1',
+  knife_001: 'pack_bayonet',
+  axe_001: 'pack_bayonet',
+  baseball_bat_001: 'pack_bayonet',
+  hockey_stick_001: 'pack_bayonet',
+  'weapon-sword': 'pack_bayonet',
+  'weapon-shield': 'pack_bayonet',
+};
+
+/** A weapon id with retired ids swapped for their replacement. */
+export function packWeaponId(id: string): string {
+  return RETIRED_WEAPON_ALIASES[id] ?? id;
+}
+
+const NAME_GUESSES: Array<[RegExp, string]> = [
+  [/sniper/, 'pack_sniper_1'],
+  [/shotgun/, 'pack_shotgun_2'],
+  [/revolver/, 'pack_revolver_1'],
+  [/smg|submachine/, 'pack_smg_2'],
+  [/pistol|handgun|blaster/, 'pack_pistol_1'],
+  [/rifle|bullpup|carbine|musket/, 'pack_ar_4'],
+  [/knife|bayonet|dagger|sword|axe|baseball|hockey|hammer|club|blade|melee/, 'pack_bayonet'],
+];
+
+/**
+ * The pack weapon a model reference stands for: a pack id or URL, a retired id
+ * or file, or (for anything else) the closest weapon by file name, then kind.
+ */
+export function packWeaponFor(ref: string, kind?: string | null): WeaponPackDef {
+  const inline = /^(data|blob):/i.test(ref);
+  const path = inline ? '' : ref.split('?')[0]!;
+  const exact =
+    findWeaponPackDef(packWeaponId(ref)) ??
+    WEAPON_PACK.find((w) => path.endsWith(weaponPackModelUrl(w)) || path.endsWith(`/Weapons/${w.file}`));
+  if (exact) return exact;
+  const stem = path.split('/').pop()!.replace(/\.[a-z0-9]+$/i, '').toLowerCase();
+  const id =
+    RETIRED_WEAPON_ALIASES[stem] ??
+    NAME_GUESSES.find(([pattern]) => pattern.test(stem))?.[1] ??
+    (kind === 'melee' ? 'pack_bayonet' : 'pack_ar_4');
+  return findWeaponPackDef(id)!;
+}
+
+/** Model URL to actually load for a weapon reference (keeps a site origin). */
+export function packWeaponUrl(ref: string, kind?: string | null): string {
+  if (isWeaponPackModelUrl(ref)) return ref;
+  const origin = /^(https?:\/\/[^/]+)\/game\//i.exec(ref)?.[1] ?? '';
+  return origin + weaponPackModelUrl(packWeaponFor(ref, kind));
 }

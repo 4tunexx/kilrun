@@ -4315,7 +4315,8 @@ export function createEditorViewport(
     bakeMeshCollision: async (id) => {
       const e = doc.entities.find((x) => x.id === id);
       if (!e) return { ok: false, error: 'Object not found.' };
-      if (isLockedEnt(e)) return { ok: false, error: 'Object is locked.' };
+      // Locked objects are fitted too: this only refreshes derived collision,
+      // and refusing blocked Play Test on any map with a locked prop.
       try {
         const pads = await bakeMeshCollisionForEntity(e);
         const cur = doc.entities.find((x) => x.id === id);

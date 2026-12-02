@@ -40,6 +40,7 @@ import {
 } from '@shared/moving-platform';
 import {
   LAND_STEP_CLIMB,
+  PLAYER_BODY_RADIUS,
   PLAYER_HEIGHT,
   PLAYER_RADIUS,
   TICK_DT_MS,
@@ -286,7 +287,7 @@ describe('solid push-out contract', () => {
   it('pushes out along the shallowest axis and reports the normal', () => {
     const out = resolveSolidPads({ x: 3.4, y: 0, z: 0 }, [wall]);
     expect(out.touchingWall).toBe(true);
-    expect(out.x).toBeCloseTo(4 - 1 - PLAYER_RADIUS, 6);
+    expect(out.x).toBeCloseTo(4 - 1 - PLAYER_BODY_RADIUS, 6);
     expect(out.wallNormalX).toBeCloseTo(-1, 6);
     expect(out.wallNormalY).toBeCloseTo(0, 6);
   });
@@ -317,7 +318,7 @@ describe('solid push-out contract', () => {
     // Yawed 90deg, so this wall's thin axis now runs along world x.
     const out = resolveSolidPads({ x: 0, y: 3.4, z: 0 }, [yawed]);
     expect(out.touchingWall).toBe(true);
-    expect(out.y).toBeCloseTo(4 - 1 - PLAYER_RADIUS, 6);
+    expect(out.y).toBeCloseTo(4 - 1 - PLAYER_BODY_RADIUS, 6);
     expect(out.wallNormalY).toBeCloseTo(-1, 6);
     expect(out.wallNormalX).toBeCloseTo(0, 6);
   });
@@ -510,8 +511,8 @@ describe('stepPlatformer scripted sequences stay well-defined', () => {
     for (let i = 0; i < 60; i += 1) {
       stepPlatformer(b, input({ moveX: 1, moveY: 1 }), DT, [floor()], scratch, tight);
     }
-    expect(b.x).toBeLessThanOrEqual(1 - PLAYER_RADIUS + 1e-9);
-    expect(b.y).toBeLessThanOrEqual(1 - PLAYER_RADIUS + 1e-9);
+    expect(b.x).toBeLessThanOrEqual(1 - PLAYER_BODY_RADIUS + 1e-9);
+    expect(b.y).toBeLessThanOrEqual(1 - PLAYER_BODY_RADIUS + 1e-9);
   });
 
   it('slides faster than it walks', () => {

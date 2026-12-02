@@ -1,3 +1,4 @@
+import { COLLISION_SEAM_SKIN } from '@shared/sim-constants';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import type { MapDocument } from './map-document';
@@ -241,11 +242,19 @@ describe('mapDocToSimPlatforms', () => {
     }
     const bounds = new THREE.Box3().setFromPoints(points);
     const [collision] = mapDocToSimPlatforms(doc);
-    expect(collision.x).toBeCloseTo((bounds.min.z + bounds.max.z) / 2, 5);
-    expect(collision.y).toBeCloseTo((bounds.min.x + bounds.max.x) / 2, 5);
     expect(collision.z).toBeCloseTo(bounds.max.y, 5);
-    expect(collision.width).toBeCloseTo(bounds.max.z - bounds.min.z + 0.06, 5);
-    expect(collision.depth).toBeCloseTo(bounds.max.x - bounds.min.x + 0.06, 5);
+    // Every corner of the mesh is inside the (turned) footprint, and the box is
+    // no looser than a world-axis one.
+    const yaw = collision.rotYaw ?? 0;
+    for (const point of points) {
+      const dx = point.z - collision.x;
+      const dy = point.x - collision.y;
+      expect(Math.abs(dx * Math.cos(yaw) + dy * Math.sin(yaw))).toBeLessThanOrEqual(collision.width / 2 + 1e-6);
+      expect(Math.abs(-dx * Math.sin(yaw) + dy * Math.cos(yaw))).toBeLessThanOrEqual(collision.depth / 2 + 1e-6);
+    }
+    const size = bounds.getSize(new THREE.Vector3());
+    const skin = COLLISION_SEAM_SKIN * 2;
+    expect(collision.width * collision.depth).toBeLessThanOrEqual((size.x + skin) * (size.z + skin) + 1e-6);
   });
 
   it('leaves a slightly-off-axis flat solid alone (tolerance, not over-subdividing walls)', () => {
@@ -474,11 +483,10 @@ describe('mapDocToSimPlatforms', () => {
     expect(pads).toHaveLength(1);
     // Old Math.max(0.35) made Play Test stop short of the mesh — authored
     // thickness (0.2) is preserved, not inflated to a minimum. It does grow
-    // by the small SEAM_SKIN margin (0.03 per side) so abutting hand-placed
+    // by a hair of seam overlap so abutting hand-placed
     // walls always overlap slightly instead of leaving a slip-through seam.
-    const SEAM_SKIN = 0.03;
-    expect(pads[0].width).toBeCloseTo(0.2 + SEAM_SKIN * 2, 5);
-    expect(pads[0].depth).toBeCloseTo(2 + SEAM_SKIN * 2, 5);
+    expect(pads[0].width).toBeCloseTo(0.2 + COLLISION_SEAM_SKIN * 2, 5);
+    expect(pads[0].depth).toBeCloseTo(2 + COLLISION_SEAM_SKIN * 2, 5);
     expect(pads[0].height ?? 0).toBeGreaterThan(0.35);
   });
 

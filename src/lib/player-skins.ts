@@ -1,4 +1,6 @@
+import { isWeaponPackModelUrl, packWeaponUrl } from '@shared/weapon-pack';
 import type { WeaponCombatConfig } from './weapons';
+import { finishClassOfAttachment, type WeaponSkinClass } from '@/lib/weapon-skin-slots';
 import { DEFAULT_MELEE_COMBAT } from './weapons';
 
 export type SkinAttachSlot =
@@ -441,6 +443,11 @@ export interface SkinAttachment {
   /** For gloves/boots/horn — also spawn mirrored L/R copy. */
   pairMirror?: boolean;
   /**
+   * Equipped weapon finish: paints the held weapon of this type. Such an
+   * attachment is never rendered or treated as a weapon of its own.
+   */
+  finishFor?: WeaponSkinClass;
+  /**
    * Weapon combat (only for slot === 'weapon').
    * Visual mesh stays on the hand; this drives range/damage/anim style.
    */
@@ -459,6 +466,8 @@ export interface SkinAttachment {
    * equipped on maps with no Weapon Editor hold pose.
    */
   gripAtBone?: boolean;
+  /** With gripAtBone: fraction of the model's length pushed forward of the grip. */
+  gripAlong?: number;
   /** ZBrush-style blob sculpt vertex dump (primitives). */
   sculpt?: SkinSculptData;
   /** Extra shapes bonded onto this part (compound skin). */
@@ -542,6 +551,11 @@ export function defaultAttachment(slot: SkinAttachSlot, id?: string): SkinAttach
   };
   if (slot === 'weapon') {
     base.weapon = { ...DEFAULT_MELEE_COMBAT };
+    base.primitive = undefined;
+    // No tint: pack weapons keep their own wood and metal colours.
+    base.material = undefined;
+    base.customModelUrl = packWeaponUrl('pack_bayonet');
+    base.scale = [1, 1, 1];
   }
   return base;
 }
@@ -582,12 +596,25 @@ export function skinConfigToJson(preset: PlayerSkinPreset): Record<string, unkno
   };
 }
 
+/**
+ * A weapon attachment that carries a model always shows a pack weapon: skins
+ * saved against an older weapon (or an uploaded one) resolve to its pack match.
+ */
+export function packWeaponAttachment(att: SkinAttachment): SkinAttachment {
+  if (att?.slot !== 'weapon') return att;
+  const ref = att.customModelUrl || att.model;
+  if (!ref || isWeaponPackModelUrl(att.customModelUrl)) return att;
+  return { ...att, model: undefined, customModelUrl: packWeaponUrl(ref, att.weapon?.kind) };
+}
+
 export function parseSkinConfig(raw: unknown): PlayerSkinPreset | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Record<string, unknown>;
   // Full preset from Model Editor publish
   if (o.kind === 'player_skin') {
-    const attachments = Array.isArray(o.attachments) ? (o.attachments as SkinAttachment[]) : [];
+    const attachments = Array.isArray(o.attachments)
+      ? (o.attachments as SkinAttachment[]).map(packWeaponAttachment)
+      : [];
     if (!attachments.length) return null;
     const primarySlot = (o.primarySlot as SkinAttachSlot) || attachments[0]?.slot || 'hat';
     return {
@@ -603,7 +630,7 @@ export function parseSkinConfig(raw: unknown): PlayerSkinPreset | null {
   }
   // Inventory equip sometimes stores { attachments, primarySlot } without kind
   if (Array.isArray(o.attachments) && o.attachments.length) {
-    const attachments = o.attachments as SkinAttachment[];
+    const attachments = (o.attachments as SkinAttachment[]).map(packWeaponAttachment);
     const primarySlot = (o.primarySlot as SkinAttachSlot) || attachments[0]?.slot || 'hat';
     return {
       id: String(o.id || 'skin'),
@@ -628,12 +655,19 @@ export function flattenEquippedSkinsMap(
 ): SkinAttachment[] {
   if (!equipped || typeof equipped !== 'object') return [];
   const byKey = new Map<string, SkinAttachment>();
-  for (const [slotKey, cfg] of Object.entries(equipped)) {
+  // The old single 'skin_weapon' key sorts first, so per-type slots win over it.
+  const entries = Object.entries(equipped).sort(([a], [b]) => a.localeCompare(b));
+  for (const [slotKey, cfg] of entries) {
     if (!isSkinCosmeticSlot(slotKey)) continue;
     const preset = parseSkinConfig(cfg);
     if (!preset?.attachments?.length) continue;
     for (const att of preset.attachments) {
-      byKey.set(attachmentKey(att), att);
+      const finishFor = finishClassOfAttachment(att);
+      if (finishFor) {
+        byKey.set(`finish:${finishFor}`, { ...att, finishFor, weapon: undefined });
+      } else {
+        byKey.set(attachmentKey(att), att);
+      }
     }
   }
   return Array.from(byKey.values());

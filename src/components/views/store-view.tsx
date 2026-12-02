@@ -25,6 +25,8 @@ import {
   isFireSaleActive,
   SHOP_SORTS,
   SHOP_TABS,
+  shopSubGroup,
+  shopSubGroups,
   sortShopItems,
   type ShopSortId,
   type ShopTabId,
@@ -71,6 +73,7 @@ export default function StoreView({
   const [isLoading, setIsLoading] = useState(true);
   const [buyingId, setBuyingId] = useState<string | null>(null);
   const [tab, setTab] = useState<ShopTabId>('all');
+  const [group, setGroup] = useState('all');
   const [sort, setSort] = useState<ShopSortId>('popular');
   const [crates, setCrates] = useState<CaseDto[]>([]);
   const [cratesLoading, setCratesLoading] = useState(true);
@@ -178,9 +181,15 @@ export default function StoreView({
     }
   }, [visibleTabs, tab]);
 
+  const groups = useMemo(() => shopSubGroups(items, tab), [items, tab]);
+  const activeGroup = groups.some((g) => g.id === group) ? group : 'all';
+
   const displayed = useMemo(() => {
-    return sortShopItems(filterByShopTab(items, tab), sort);
-  }, [items, tab, sort]);
+    const inTab = filterByShopTab(items, tab);
+    const filtered =
+      activeGroup === 'all' ? inTab : inTab.filter((i) => shopSubGroup(i) === activeGroup);
+    return sortShopItems(filtered, sort);
+  }, [items, tab, sort, activeGroup]);
 
   const buy = async (item: CatalogItem) => {
     setBuyingId(item.id);
@@ -357,6 +366,28 @@ export default function StoreView({
               ))}
             </TabsList>
           </Tabs>
+
+          {groups.length > 1 && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Skin type">
+              {[{ id: 'all', label: 'All types', count: 0 }, ...groups].map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  aria-pressed={activeGroup === g.id}
+                  onClick={() => setGroup(g.id)}
+                  className={cn(
+                    'rounded-md border px-3 py-1 text-xs font-semibold transition-colors',
+                    activeGroup === g.id
+                      ? 'border-primary/50 bg-primary/20 text-primary'
+                      : 'border-slate-700/40 bg-slate-800/40 text-slate-300 hover:text-white'
+                  )}
+                >
+                  {g.label}
+                  {g.count > 0 && <span className="ml-1 opacity-60">{g.count}</span>}
+                </button>
+              ))}
+            </div>
+          )}
 
           {displayed.length === 0 ? (
             <Card className="bg-slate-800/40 border-slate-700/30">

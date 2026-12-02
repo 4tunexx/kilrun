@@ -7,8 +7,19 @@
 export const TICK_RATE_HZ = 30;
 export const TICK_DT_MS = 1000 / TICK_RATE_HZ;
 
-/** Horizontal capsule radius — match visual CapsuleGeometry(0.35). */
+/** Combat / trigger radius: hit detection, zones, hazards. */
 export const PLAYER_RADIUS = 0.35;
+/**
+ * Radius that collides with the world (walls, floors, ledges). Fitted to the
+ * visible avatar (head and feet reach ~0.22 from centre at 1.75 m tall) so the
+ * body stops at the mesh instead of a hand's width short of it.
+ */
+export const PLAYER_BODY_RADIUS = 0.25;
+/**
+ * Outward growth of solid colliders, only so abutting pieces overlap instead of
+ * leaving a float-precision seam. Anything visible here reads as an invisible wall.
+ */
+export const COLLISION_SEAM_SKIN = 0.005;
 /** Match visual avatar height (~1.8) with a slightly shorter collision capsule. */
 export const PLAYER_HEIGHT = 1.7;
 

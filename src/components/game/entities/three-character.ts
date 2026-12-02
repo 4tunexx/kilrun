@@ -1,7 +1,8 @@
+import { packWeaponAttachment } from '@/lib/player-skins';
 import * as THREE from 'three';
 import type { NetPlayerState } from '../net/types';
-import type { EditorEntity, PlayerAnimBindings, PlayerAnimSlot } from '../editor/map-document';
-import { PLAYER_ANIM_MATCH, pickBestClipName, sanitizePlayerBindings, suggestPlayerBindings } from '../editor/map-document';
+import type { EditorEntity, MapWeaponGrip } from '../editor/map-document';
+import { resolvePlayerBindings } from '../editor/map-document';
 import { loadPlayerAvatar, fitAvatarLikeEditor } from '../editor/player-avatar';
 import {
   computeLocomotionFacingYaw,
@@ -11,10 +12,14 @@ import {
   applySkinAttachments,
   clearSkinAttachments,
   tickSkinAttachments,
+  weaponSwayAngles,
   type WeaponSwayOpts,
 } from '../editor/skin-attachments';
 import { resolveModelSrc } from '../editor/model-scan';
-import { splitTrackName } from '../editor/mixamo-import';
+import { PlayerAnimController } from './player-anim-controller';
+import { DRAWN_LINGER_MS, gripFor, prepareHeldWeapon, type WeaponGrip } from './weapon-grip';
+import { GroundMotion } from './player-anim-select';
+import type { WeaponStance, WeaponStanceSetting } from '@shared/weapon-stance';
 import type { SkinAttachment } from '@/lib/player-skins';
 import { PLAYER_RADIUS } from '@shared/sim-constants';
 import { BODY_COLOR_NONE } from '@/lib/body-colors';
@@ -31,38 +36,6 @@ import {
   type WeaponProcAnimSettings,
   type WeaponProcAnimState,
 } from './weapon-procedural-anim';
-
-/**
- * Pack rig (Rigify DEF-*) bones that make up the upper body: chest and above,
- * shoulders, arms, hands, fingers. Excludes hips/lower-spine and legs so a
- * filtered clip can play on a second mixer layered over full-body locomotion
- * without touching leg bones.
- */
-const UPPER_BODY_BONE_PATTERN =
-  /^DEF-(spine\.00[2-6]|shoulder|upper_arm|forearm|hand\.|thumb|f_index|f_middle|f_ring|f_pinky)/i;
-
-/** Keep only the tracks driving upper-body bones, for layered playback. */
-function filterClipToUpperBody(clip: THREE.AnimationClip): THREE.AnimationClip {
-  const tracks = clip.tracks.filter((t) => {
-    const parsed = splitTrackName(t.name);
-    return parsed ? UPPER_BODY_BONE_PATTERN.test(parsed.boneName) : false;
-  });
-  return new THREE.AnimationClip(`${clip.name || 'clip'}__upper`, clip.duration, tracks);
-}
-
-function pickClip(
-  clips: THREE.AnimationClip[],
-  slot: PlayerAnimSlot
-): THREE.AnimationClip | null {
-  const spec = PLAYER_ANIM_MATCH[slot];
-  const name = pickBestClipName(
-    clips.map((c) => c.name || '(unnamed)'),
-    spec.keys,
-    { exclude: spec.exclude, allowDeath: slot === 'die' }
-  );
-  if (!name) return null;
-  return clips.find((c) => (c.name || '(unnamed)') === name) ?? null;
-}
 
 /** Hide collision / preview meshes so only one visible skinned body remains. */
 function pruneExtraMeshes(root: THREE.Object3D) {
@@ -96,6 +69,8 @@ function pruneExtraMeshes(root: THREE.Object3D) {
 }
 
 export interface CharacterAvatarOptions {
+  /** Map's Model Studio weapon placements. */
+  weaponGrips?: Record<string, MapWeaponGrip>;
   /** Map player entity — drives custom GLB + clip bindings. */
   avatarEntity?: EditorEntity | null;
   /** Purchased/equipped shop skins only (map editor skins are ignored in live play). */
@@ -106,9 +81,7 @@ export interface CharacterAvatarOptions {
 
 export class ThreeCharacter {
   public readonly root = new THREE.Group();
-  private mixer: THREE.AnimationMixer | null = null;
-  private actions = new Map<string, THREE.AnimationAction>();
-  private current = '';
+  private anim: PlayerAnimController | null = null;
   private displayPos = new THREE.Vector3();
   private targetPos = new THREE.Vector3();
   private hasTarget = false;
@@ -116,19 +89,16 @@ export class ThreeCharacter {
   private facing = 0;
   private loaded = false;
   private disposed = false;
-  private bindings: PlayerAnimBindings = {};
-  private wasGrounded = true;
-  private landUntil = 0;
   private attackUntil = 0;
-  /** Second mixer layered over the main one — arms/spine only (reload/aim/equip). */
-  private upperMixer: THREE.AnimationMixer | null = null;
-  private upperActions = new Map<string, THREE.AnimationAction>();
-  private currentUpper = '';
-  private blendSec = 0.18;
-  /** Map-authored custom moves — bound at load, played by CustomMoveDef.id. */
-  private customMoveDefs: CustomMoveDef[] = [];
-  private customMoveActions = new Map<string, THREE.AnimationAction>();
+  /** Stance of the equipped weapon and how it sits in the hand. */
+  private weaponStance: WeaponStance = 'unarmed';
+  private weaponGrip: WeaponGrip | null = null;
+  private weaponBackPosition: [number, number, number] | undefined;
+  private motion = new GroundMotion();
+  private seenReloadEndsAt = 0;
+  private seenHealth: number | null = null;
   private currentCustomMove = '';
+  private blendSec = 0.18;
   private avatarOpts: CharacterAvatarOptions;
   private avatarScene: THREE.Object3D | null = null;
   private skinTime = 0;
@@ -179,7 +149,11 @@ export class ThreeCharacter {
 
   constructor(_username: string, isLocal: boolean, avatar?: CharacterAvatarOptions) {
     this.isLocal = isLocal;
-    this.avatarOpts = avatar ?? {};
+    // Weapon finishes are applied by whoever equips the weapon; they are not
+    // weapons or body parts of their own.
+    this.avatarOpts = avatar
+      ? { ...avatar, equippedSkins: avatar.equippedSkins?.filter((s) => !s.finishFor) }
+      : {};
     this.hasPremiumFullBody = Boolean(
       avatar?.equippedSkins?.some(
         (s) => s.slot === 'fullbody' || (s as { equipSlot?: string }).equipSlot === 'fullbody'
@@ -223,7 +197,7 @@ export class ThreeCharacter {
       // Avatar base: always the pack default. Fullbody costumes layer OVER it
       // via applySkinAttachments (never replace / hide the default body).
       // Body-slot meshes may hide the default after a successful rebind.
-      const { scene, animations, clipNames, isDefaultMannequin } =
+      const { scene, animations, isDefaultMannequin } =
         await loadPlayerAvatar(entity, null);
       if (this.disposed) return;
 
@@ -252,6 +226,25 @@ export class ThreeCharacter {
       this.avatarScene = scene;
       this.blendSec = Math.max(0, (entity?.animation?.blendMs ?? 120) / 1000);
 
+      const bindings = resolvePlayerBindings(
+        entity?.playerAnims,
+        animations.map((c) => c.name || '(unnamed)')
+      );
+      // Built before skins attach, so the bones are still at their bind pose.
+      this.anim = new PlayerAnimController(scene, animations, bindings, {
+        blendSec: this.blendSec,
+        customMoves: this.avatarOpts.customMoves,
+      });
+      const weaponIndex = allSkins.findIndex((s) => s.slot === 'weapon');
+      if (weaponIndex >= 0) {
+        const att = packWeaponAttachment(allSkins[weaponIndex]!);
+        const url = resolveModelSrc(att.model, att.customModelUrl);
+        const authored = gripFor(this.avatarOpts, url);
+        if (authored) this.applyAuthoredGrip(authored);
+        allSkins[weaponIndex] = this.prepareWeapon(att, att.weapon?.stance, authored);
+        this.avatarOpts.equippedSkins = allSkins;
+      }
+
       // Layer equipped skins (fullbody overlays + clothing + body swaps).
       if (allSkins.length > 0) {
         await applySkinAttachments(scene, allSkins);
@@ -270,97 +263,6 @@ export class ThreeCharacter {
         });
       }
 
-      this.mixer = new THREE.AnimationMixer(scene);
-      const byName = new Map(animations.map((c) => [c.name || '(unnamed)', c]));
-
-      const authoredRaw =
-        entity?.playerAnims && Object.keys(entity.playerAnims).length > 0
-          ? entity.playerAnims
-          : suggestPlayerBindings(clipNames);
-      const authored = sanitizePlayerBindings(authoredRaw, clipNames);
-      this.bindings = authored;
-
-      const boundClipUuids = new Set<string>();
-      const looksLikeIdleWalkRun = (name: string) =>
-        name === authored.idle || name === authored.walk || name === authored.run;
-
-      const bindSlot = (slot: PlayerAnimSlot, loop = true, optional = false) => {
-        if (!this.mixer) return;
-        let clipName = authored[slot];
-        // Stale auto-bind stuffed Idle into slide/land/flip — that shares one
-        // mixer action with locomotion and hitch-restarts Run after the burst.
-        if (
-          clipName &&
-          (slot === 'slide' || slot === 'flip' || slot === 'land' || slot === 'crouch') &&
-          looksLikeIdleWalkRun(clipName)
-        ) {
-          clipName = undefined;
-        }
-        if (slot === 'slide' && clipName && !/slid/i.test(clipName)) clipName = undefined;
-        if (slot === 'flip' && clipName && !/flip/i.test(clipName)) clipName = undefined;
-        let clip = clipName ? byName.get(clipName) : undefined;
-        if (!clip) clip = pickClip(animations, slot) ?? undefined;
-        if (!clip && !optional && animations[0]) clip = animations[0];
-        if (!clip) return;
-        let clipToUse = clip;
-        if (boundClipUuids.has(clip.uuid)) {
-          clipToUse = clip.clone();
-          clipToUse.name = `${clip.name}__${slot}`;
-        }
-        boundClipUuids.add(clip.uuid);
-        const action = this.mixer.clipAction(clipToUse);
-        action.enabled = true;
-        action.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
-        action.clampWhenFinished = !loop;
-        this.actions.set(slot, action);
-      };
-
-      bindSlot('idle');
-      bindSlot('walk');
-      bindSlot('run');
-      bindSlot('jump', false);
-      bindSlot('fall');
-      bindSlot('land', false, true);
-      bindSlot('crouch', true, true);
-      bindSlot('slide', true, true);
-      bindSlot('flip', false, true);
-      bindSlot('strafe_left', true, true);
-      bindSlot('strafe_right', true, true);
-      bindSlot('back', true, true);
-      bindSlot('attack', false, true);
-      bindSlot('punch', false, true);
-      bindSlot('die', false, true);
-
-      this.upperMixer = new THREE.AnimationMixer(scene);
-      const bindUpperSlot = (slot: 'reload' | 'aim' | 'equip', loop: boolean) => {
-        if (!this.upperMixer) return;
-        const clipName = authored[slot];
-        const clip = clipName ? byName.get(clipName) : undefined;
-        if (!clip) return;
-        const filtered = filterClipToUpperBody(clip);
-        if (!filtered.tracks.length) return;
-        const action = this.upperMixer.clipAction(filtered);
-        action.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
-        action.clampWhenFinished = !loop;
-        this.upperActions.set(slot, action);
-      };
-      bindUpperSlot('reload', false);
-      bindUpperSlot('aim', true);
-      bindUpperSlot('equip', false);
-
-      this.customMoveDefs = this.avatarOpts.customMoves ?? [];
-      for (const move of this.customMoveDefs) {
-        const clip = move.clipName ? byName.get(move.clipName) : undefined;
-        if (!clip || !this.mixer) continue;
-        const action = this.mixer.clipAction(clip);
-        action.enabled = true;
-        action.setLoop(THREE.LoopOnce, 1);
-        action.clampWhenFinished = true;
-        this.customMoveActions.set(move.id, action);
-      }
-
-      this.actions.get('idle')?.reset().play();
-      this.current = 'idle';
       this.loaded = true;
       this.root.visible = true;
     } catch (err) {
@@ -379,97 +281,50 @@ export class ThreeCharacter {
     }
   }
 
-  private play(name: string, loop = true) {
-    if (!this.actions.has(name)) {
-      if (name !== 'idle' && this.actions.has('idle')) {
-        this.play('idle', true);
-      }
-      return;
-    }
-    if (name === this.current) return;
-    const next = this.actions.get(name)!;
-    const prev = this.actions.get(this.current);
-    next.reset();
-    next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
-    next.clampWhenFinished = !loop;
-    const blend =
-      this.current === 'slide' || this.current === 'flip' || name === 'slide' || name === 'flip'
-        ? Math.max(this.blendSec, 0.22)
-        : this.blendSec;
-    if (prev) prev.fadeOut(blend);
-    next.fadeIn(blend).play();
-    this.current = name;
-  }
-
   /** Play weapon / punch swing (client visual — combat damage is server-side). */
   public triggerAttack(style: 'attack' | 'punch' = 'attack') {
-    const slot = style === 'punch' && this.actions.has('punch') ? 'punch' : 'attack';
-    const fallback = this.actions.has(slot) ? slot : this.actions.has('punch') ? 'punch' : null;
-    if (!fallback) return;
-    const clipDuration = this.actions.get(fallback)!.getClip().duration;
-    this.attackUntil = performance.now() + (clipDuration > 0 ? clipDuration * 1000 : 480);
-    this.play(fallback, false);
+    this.attackUntil = performance.now() + DRAWN_LINGER_MS;
+    if (!this.anim) return;
+    const weapon = (this.avatarOpts.equippedSkins ?? []).find((s) => s.slot === 'weapon');
+    this.anim.setStance(this.weaponStance);
+    this.anim.triggerAttack(style, weapon?.weapon?.cooldownMs);
   }
 
-  /** Play a map-authored custom move's clip (full-body one-shot, like attack/flip).
-   *  Called for every character (local + remote) as their server-authoritative
-   *  activeMoveId changes, so its sound trigger below covers everyone the
-   *  same way weapon-fire/hit sounds already do — unlike jump/land/flip/slide,
-   *  custom moves aren't client-predicted, so there's no earlier local-only
-   *  hook to play this from (see kilrun-engine.tsx). */
-  private playCustomMove(id: string) {
-    if (this.currentCustomMove === id) return;
-    const action = this.customMoveActions.get(id);
-    if (!action) return;
-    const prevLoco = this.actions.get(this.current);
-    if (prevLoco) prevLoco.fadeOut(this.blendSec);
-    if (this.currentCustomMove) this.customMoveActions.get(this.currentCustomMove)?.fadeOut(this.blendSec);
-    action.reset().fadeIn(this.blendSec).play();
-    this.currentCustomMove = id;
-    this.current = '';
-    playSound(customMoveSoundKey(id));
+  /** Arms-only reload pose over locomotion. Returns how long it runs (ms). */
+  public triggerReload(durationMs?: number): number {
+    return this.anim?.triggerReload(durationMs) ?? 0;
   }
 
-  /**
-   * Play an upper-body-only one-shot (reload/equip) — legs keep running the
-   * normal locomotion state machine underneath. Returns clip duration in ms.
-   */
-  private playUpperOneShot(slot: 'reload' | 'equip'): number {
-    const action = this.upperActions.get(slot);
-    if (!action) return 0;
-    if (this.currentUpper && this.currentUpper !== slot) {
-      this.upperActions.get(this.currentUpper)?.fadeOut(this.blendSec);
-    }
-    action.reset().fadeIn(this.blendSec).play();
-    this.currentUpper = slot;
-    return action.getClip().duration * 1000;
-  }
-
-  /** Upper-body reload pose — plays over locomotion instead of freezing the character. */
-  public triggerReload(): number {
-    return this.playUpperOneShot('reload');
-  }
-
-  /** Upper-body draw/equip pose (weapon switch). */
+  /** Arms-only draw pose (weapon switch), when a take is bound to Equip. */
   public triggerEquip(): number {
-    return this.playUpperOneShot('equip');
+    return this.anim?.triggerEquip() ?? 0;
   }
 
-  /** Hold/release the upper-body aim pose (ADS) — blends with legs, no fixed duration. */
-  public setAiming(active: boolean) {
-    const action = this.upperActions.get('aim');
-    if (!action) return;
-    if (active) {
-      if (!action.isRunning()) action.reset().fadeIn(this.blendSec).play();
-      this.currentUpper = 'aim';
-    } else if (this.currentUpper === 'aim') {
-      action.fadeOut(this.blendSec);
-      this.currentUpper = '';
-    }
+  /** Carry poses of a Model Studio grip (the hand offset travels with the grip). */
+  private applyAuthoredGrip(authored: MapWeaponGrip) {
+    const scale: [number, number, number] = [authored.scale, authored.scale, authored.scale];
+    this.weaponHoldPose = { position: [0, 0, 0], rotation: authored.rotation, scale };
+    this.weaponBackPose = authored.backPosition
+      ? { position: authored.backPosition, rotation: authored.backRotation ?? authored.rotation, scale }
+      : null;
+    this.weaponBackPosition = authored.backPosition;
+    this.weaponCarryDrawn = null;
+  }
+
+  private prepareWeapon(
+    att: SkinAttachment,
+    stanceOverride?: WeaponStanceSetting,
+    authored?: MapWeaponGrip
+  ): SkinAttachment {
+    const held = prepareHeldWeapon(att, this.anim, stanceOverride, authored);
+    this.weaponStance = held.stance;
+    this.weaponGrip = held.grip;
+    return held.att;
   }
 
   /** Brief muzzle flash + optional weapon push-back (local feel). */
   public pulseMuzzle(kickZ = 0.06) {
+    this.attackUntil = performance.now() + DRAWN_LINGER_MS;
     if (!this.avatarScene) return;
     if (!this.muzzleLight) {
       this.muzzleLight = new THREE.PointLight(0xffcc88, 0, 2.5, 2);
@@ -569,17 +424,21 @@ export class ThreeCharacter {
     a.py = a.pz = a.rx = a.rz = 0;
   }
 
-  /** Add this frame's procedural offsets on top of carry pose + sway. */
-  private applyProceduralWeapon() {
-    const holder = this.findWeaponHolder();
-    if (!holder) return;
+  private proceduralOffsets() {
     const weapon = (this.avatarOpts.equippedSkins ?? []).find((s) => s.slot === 'weapon');
-    const o = computeWeaponProcOffsets(
+    return computeWeaponProcOffsets(
       this.weaponProcState,
       performance.now(),
       weapon?.weapon?.kind ?? 'hitscan',
       this.weaponProcSettings
     );
+  }
+
+  /** Add this frame's procedural offsets on top of carry pose + sway. */
+  private applyProceduralWeapon() {
+    const holder = this.findWeaponHolder();
+    if (!holder) return;
+    const o = this.proceduralOffsets();
     if (!o.py && !o.pz && !o.rx && !o.rz) return;
     holder.position.y += o.py;
     holder.position.z += o.pz;
@@ -635,6 +494,7 @@ export class ThreeCharacter {
   }
 
   public playWeaponFireClip() {
+    this.attackUntil = performance.now() + DRAWN_LINGER_MS;
     const name = this.weaponClipNames.fire || 'fire';
     if (
       !this.playWeaponClip(name, false) &&
@@ -679,6 +539,8 @@ export class ThreeCharacter {
       reloadClip?: string;
       idleClip?: string;
       equipClip?: string;
+      /** Weapon Editor override for the body animation set. */
+      stance?: WeaponStanceSetting;
       holdPosition?: [number, number, number];
       holdRotation?: [number, number, number];
       holdScale?: [number, number, number];
@@ -694,12 +556,14 @@ export class ThreeCharacter {
     // Match shop skin overrides VP texture; otherwise keep prior / VP texture.
     const pending = this.pendingWeaponSkin;
     this.pendingWeaponSkin = null;
-    const textureUrl = combat?.textureUrl || prevWeapon?.textureUrl || pending?.textureUrl;
+    // A skin only stays on across re-equips of the very same model.
+    const sameModel = prevWeapon?.customModelUrl === modelUrl ? prevWeapon : undefined;
+    const textureUrl = combat?.textureUrl || sameModel?.textureUrl || pending?.textureUrl;
     // An explicit `null` clears the design; undefined keeps the current skin.
     const weaponSkinDesign =
       combat?.skinDesign === null
         ? undefined
-        : combat?.skinDesign ?? prevWeapon?.weaponSkinDesign ?? pending?.design;
+        : combat?.skinDesign ?? sameModel?.weaponSkinDesign ?? pending?.design;
     const hasHold = !!(combat?.holdPosition || combat?.holdRotation || combat?.holdScale);
     const hasBack = !!(combat?.backPosition || combat?.backRotation || combat?.backScale);
     // No Weapon Editor pose on this map: grip the weapon on the actual hand
@@ -722,7 +586,7 @@ export class ThreeCharacter {
         }
       : null;
     this.weaponCarryDrawn = null;
-    const weaponAtt: SkinAttachment = {
+    let weaponAtt: SkinAttachment = {
       id: `shop-weapon-${Date.now()}`,
       slot: 'weapon',
       customModelUrl: modelUrl,
@@ -747,6 +611,13 @@ export class ThreeCharacter {
           }
         : undefined,
     };
+    this.weaponBackPosition = combat?.backPosition;
+    const authored = gripFor(this.avatarOpts, modelUrl);
+    if (authored) this.applyAuthoredGrip(authored);
+    weaponAtt = this.prepareWeapon(weaponAtt, combat?.stance, authored);
+    // A freshly bought weapon starts drawn long enough to be seen in hand.
+    this.attackUntil = performance.now() + DRAWN_LINGER_MS;
+    this.anim?.cancelReload();
     const rest = (this.avatarOpts.equippedSkins ?? []).filter((s) => s.slot !== 'weapon');
     const next = [...rest, weaponAtt];
     this.avatarOpts.equippedSkins = next;
@@ -810,6 +681,7 @@ export class ThreeCharacter {
     this.avatarOpts.equippedSkins = next;
     await applySkinAttachments(this.avatarScene, next);
     if (this.disposed) return;
+    this.weaponCarryDrawn = null; // re-attached: re-apply the carry pose
     this.rebindWeaponMixer({
       fire: nextWeapon.weapon?.fireClip,
       reload: nextWeapon.weapon?.reloadClip,
@@ -881,59 +753,20 @@ export class ThreeCharacter {
 
     this.root.position.copy(this.displayPos);
 
-    // Weapon kick recovery (visual only)
-    this.weaponKick += (this.weaponKickTarget - this.weaponKick) * Math.min(1, dt * 18);
-    this.weaponKickTarget *= Math.max(0, 1 - dt * 10);
-    if (this.avatarScene && Math.abs(this.weaponKick) > 0.0005) {
-      this.avatarScene.position.z = -this.weaponKick;
-    } else if (this.avatarScene) {
-      this.avatarScene.position.z = 0;
+    this.motion.track(this.displayPos.x, this.displayPos.z, dt);
+
+    const reloadEndsAt = player.reloadEndsAt ?? 0;
+    const reloading = reloadEndsAt > Date.now();
+    if (reloading && reloadEndsAt !== this.seenReloadEndsAt) {
+      this.anim?.triggerReload(player.weaponReloadMs || reloadEndsAt - Date.now());
+    } else if (!reloading && this.seenReloadEndsAt) {
+      this.anim?.cancelReload();
     }
-    if (this.muzzleLight && performance.now() > this.muzzleUntil) {
-      this.muzzleLight.intensity = 0;
-    }
+    this.seenReloadEndsAt = reloading ? reloadEndsAt : 0;
 
-    const aimYaw = typeof cameraYaw === 'number' ? cameraYaw : player.cameraYaw;
-    const lookYaw =
-      typeof aimYaw === 'number' && Number.isFinite(aimYaw) ? aimYaw : this.facing;
-
-    // Match Map Editor Play Test:
-    // - mouse only orbits the camera while idle
-    // - body faces camera only while aiming (RMB / look-stick)
-    // - otherwise body faces walk direction (or keeps last yaw when standing still)
-    let wantYaw = this.isLocal ? this.root.rotation.y : this.facing;
-    if (aimHeld) {
-      wantYaw = lookYaw;
-    } else if (moveWish && Math.hypot(moveWish.fwd, moveWish.strafe) > 0.12) {
-      wantYaw = computeLocomotionFacingYaw(
-        lookYaw,
-        moveWish.fwd,
-        moveWish.strafe,
-        this.root.rotation.y
-      );
-    }
-
-    this.root.rotation.y = stepBodyYaw(
-      this.root.rotation.y,
-      wantYaw,
-      dt,
-      aimHeld ? 18 : this.speed > 1.2 ? 16 : 12
-    );
-    this.facing = this.root.rotation.y;
-
-    if (this.weaponBackPose) {
-      const reloading = (player.reloadEndsAt ?? 0) > Date.now();
-      const drawn =
-        !!aimHeld ||
-        reloading ||
-        performance.now() < this.attackUntil ||
-        this.weaponKickTarget > 0.002;
-      if (drawn !== this.weaponCarryDrawn) this.applyWeaponCarryPose(drawn);
-    }
-
-    const justLanded = !this.wasGrounded && player.isGrounded;
-    this.wasGrounded = player.isGrounded;
-    if (justLanded) this.landUntil = performance.now() + 280;
+    const hasBackCarry = this.weaponGrip ? !!this.weaponBackPosition : !!this.weaponBackPose;
+    const drawn = !hasBackCarry || !!aimHeld || reloading || performance.now() < this.attackUntil;
+    if (this.weaponBackPose && drawn !== this.weaponCarryDrawn) this.applyWeaponCarryPose(drawn);
 
     // Always show loaded mesh (die clip needs corpse visible)
     this.root.visible = this.loaded;
@@ -963,100 +796,68 @@ export class ThreeCharacter {
       });
     }
 
-    const wishFwd = moveWish?.fwd ?? 0;
-    const wishStrafe = moveWish?.strafe ?? 0;
-    // Remote players never receive moveWish (kilrun-engine.tsx only builds
-    // it from local input), so wishFwd/wishStrafe are always 0 for them —
-    // without the speed fallback, every remote player was permanently
-    // stuck in the idle pose while their (correctly interpolated) position
-    // visibly moved: legs never stepped, body just glided — "sliding."
-    // this.speed is derived from actual displayPos/targetPos motion, so it
-    // reflects real movement regardless of whether moveWish was supplied.
-    const moving =
-      Math.abs(wishFwd) + Math.abs(wishStrafe) > 0.05 || (!this.isLocal && this.speed > 0.35);
+    const gait = this.motion.gait(
+      this.root.rotation.y,
+      !!aimHeld,
+      moveWish?.fwd ?? 0,
+      moveWish?.strafe ?? 0
+    );
 
-    // Use EXACT state machine copied from animation-director.ts →
-    // updatePlayer() so Live matches behave 1:1 with Play Test.
     const activeCustomMoveId = player.customMoves?.activeMoveId ?? '';
-    if (this.currentCustomMove && this.currentCustomMove !== activeCustomMoveId) {
-      this.customMoveActions.get(this.currentCustomMove)?.fadeOut(this.blendSec);
-      this.currentCustomMove = '';
-    }
-    if (!player.isAlive) {
-      const slot = this.actions.has('die') ? 'die' : 'idle';
-      this.play(slot, false);
-    } else if (performance.now() < this.attackUntil) {
-      // attack / punch keeps playing until finished
-    } else if (player.isFlipping && this.actions.has('flip')) {
-      // Back flip briefly leaves the ground (small hop) — keep the flip
-      // pose instead of falling through to the jump/fall branch below.
-      this.play('flip', false);
-    } else if (activeCustomMoveId && this.customMoveActions.has(activeCustomMoveId)) {
-      this.playCustomMove(activeCustomMoveId);
-    } else if (performance.now() < this.landUntil && this.actions.has('land')) {
-      this.play('land', false);
-    } else if (!player.isGrounded) {
-      // Play Test: airborne AND any horizontal input => jump, else fall.
-      // vz threshold is NOT used — otherwise the anim flips to fall at apex
-      // (vz ~0 → negative) before player has visually left the ground.
-      this.play(moving || wishFwd !== 0 ? 'jump' : 'fall', false);
-    } else if (player.isSliding && this.actions.has('slide')) {
-      this.play('slide');
-    } else if (player.isCrouching) {
-      this.play('crouch');
-    } else if (moving) {
-      // Aim-hold: body faces camera, use directional strafe/back clips.
-      if (aimHeld) {
-        if (
-          Math.abs(wishStrafe) > Math.abs(wishFwd) + 0.15 &&
-          (wishStrafe < 0 ? this.actions.has('strafe_left') : this.actions.has('strafe_right'))
-        ) {
-          this.play(wishStrafe < 0 ? 'strafe_left' : 'strafe_right');
-        } else if (wishFwd < -0.5 && Math.abs(wishStrafe) < 0.35) {
-          this.play(this.actions.has('back') ? 'back' : player.isSprinting ? 'run' : 'walk');
-        } else {
-          this.play(player.isSprinting ? 'run' : 'walk');
-        }
-      } else {
-        // Play Test: yaw faces travel direction. Use dedicated back clip
-        // only for pure backpedal (S alone); otherwise walk/run based on sprint.
-        if (wishFwd < -0.5 && Math.abs(wishStrafe) < 0.35 && this.actions.has('back')) {
-          this.play('back');
-        } else {
-          this.play(player.isSprinting ? 'run' : 'walk');
-        }
-      }
-    } else {
-      this.play('idle');
+    if (activeCustomMoveId !== this.currentCustomMove) {
+      this.currentCustomMove = activeCustomMoveId;
+      // Custom moves aren't client-predicted, so this is the one place their
+      // sound plays — for the local player and remotes alike.
+      if (activeCustomMoveId) playSound(customMoveSoundKey(activeCustomMoveId));
     }
 
-    this.mixer?.update(dt);
-    this.upperMixer?.update(dt);
+    if (this.seenHealth !== null && player.health < this.seenHealth && player.isAlive) {
+      this.anim?.triggerHit();
+    }
+    this.seenHealth = player.health;
+
+    if (this.anim) {
+      // A holstered weapon leaves the hands free, so the body plays unarmed.
+      this.anim.setStance(drawn ? this.weaponStance : 'unarmed');
+      this.anim.update(dt, {
+        alive: player.isAlive,
+        ...gait,
+        sprint: !!player.isSprinting,
+        grounded: player.isGrounded,
+        crouch: !!player.isCrouching,
+        sliding: !!player.isSliding,
+        flipping: !!player.isFlipping,
+        aiming: !!aimHeld,
+        customMoveId: activeCustomMoveId,
+      });
+    }
     this.weaponMixer?.update(dt);
     this.skinTime += dt;
+    const sway = weaponSway ? { ...weaponSway, moving: gait.speed > 0.3 } : undefined;
     if (this.avatarScene) {
-      tickSkinAttachments(
-        this.avatarScene,
-        dt,
-        this.skinTime,
-        weaponSway ? { ...weaponSway, moving: this.speed > 0.3 } : undefined
-      );
+      tickSkinAttachments(this.avatarScene, dt, this.skinTime, this.weaponGrip ? undefined : sway);
     }
-    this.applyProceduralWeapon();
+    const holder = this.weaponGrip ? this.findWeaponHolder() : null;
+    if (holder && this.weaponGrip && this.anim) {
+      this.anim.placeWeapon(holder, {
+        drawn,
+        handOffset: this.weaponGrip.offset,
+        backPosition: this.weaponBackPosition,
+        proc: this.proceduralOffsets(),
+        sway: sway ? weaponSwayAngles(this.skinTime, sway) : null,
+      });
+    } else {
+      this.applyProceduralWeapon();
+    }
   }
 
   public destroy() {
     this.disposed = true;
-    this.mixer?.stopAllAction();
-    this.mixer = null;
-    this.upperMixer?.stopAllAction();
-    this.upperMixer = null;
-    this.upperActions.clear();
+    this.anim?.dispose();
+    this.anim = null;
     this.weaponMixer?.stopAllAction();
     this.weaponMixer = null;
     this.weaponActions.clear();
-    this.actions.clear();
-    this.customMoveActions.clear();
     // Equipped skin/weapon attachments live under avatarScene and own cloned
     // materials + textures (see clearSkinAttachments's doc comment) — never
     // freed on teardown before this, leaking one full material+texture set

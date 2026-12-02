@@ -42,7 +42,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { CATALOG_WEAPONS, resolveCatalogCombat } from '@/lib/weapon-catalog';
+import { CATALOG_WEAPONS } from '@/lib/weapon-catalog';
 import { weaponModelUnitScale } from '@shared/weapon-pack';
 import {
   DEFAULT_WEAPON_SKIN_DESIGN,
@@ -65,6 +65,7 @@ import { loadAnimatedPrefab } from './model-scan';
 import { ensureShopSettings, type MapDocument, type MapShopSkin } from './map-document';
 import { persistEditorImageFile } from '@/lib/engine/platform-client';
 import { defaultAttachment, skinConfigToJson, type PlayerSkinPreset } from '@/lib/player-skins';
+import { weaponClassForUrl, weaponSkinSlot } from '@/lib/weapon-skin-slots';
 
 type Tab = 'paint' | 'pattern' | 'finish' | 'stickers' | 'publish';
 type ShopMode = 'horde' | 'competitive' | 'deathrun';
@@ -364,6 +365,7 @@ export function WeaponSkinMaker({
   onPublishStore?: (payload: {
     itemName: string;
     itemSku: string;
+    cosmeticSlot: string;
     vpPrice: number;
     imageUrl?: string;
     cosmeticConfig: Record<string, unknown>;
@@ -862,9 +864,8 @@ export function WeaponSkinMaker({
             primitive: undefined,
             customModelUrl: weapon?.url,
             weaponSkinDesign: cloneWeaponSkinDesign(design),
-            // Keep the real weapon's combat (damage, ADS, aim overlay). The
-            // default attachment is melee, which would make the bought gun a club.
-            weapon: resolveCatalogCombat(weaponId),
+            // A finish: it paints the player's weapon and carries no stats.
+            weapon: undefined,
             attachMode: 'bone',
             bone: 'hand_r',
             position: [0, 0, 0],
@@ -872,16 +873,17 @@ export function WeaponSkinMaker({
             scale: [1, 1, 1],
           },
         ],
-        thumbnail: thumb && !thumb.startsWith('data:') ? thumb : undefined,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         shopPrice: vpPrice,
       };
       await onPublishStore({
         itemName: preset.name,
-        itemSku: `weapon_skin_${slug(preset.name)}_${weaponId}`,
+        itemSku: `weapon_skin_${slug(preset.name).slice(0, 40)}_${weaponId}`.slice(0, 80),
         vpPrice: Math.max(0, Math.round(vpPrice)),
-        imageUrl: preset.thumbnail,
+        // The server stores a data thumbnail as a hosted image.
+        imageUrl: thumb ?? undefined,
+        cosmeticSlot: weaponSkinSlot(weaponClassForUrl(weapon?.url) ?? 'rifle'),
         cosmeticConfig: skinConfigToJson(preset),
       });
     } finally {
@@ -1325,7 +1327,7 @@ export function WeaponSkinMaker({
                   Publish to VP Store
                 </Button>
                 <p className="text-[9px] text-white/35 leading-snug">
-                  Shows in the web Store under Skins. Buyers equip it from Inventory → Skins → Weapon.
+                  Shows in the web Store under Skins. Buyers equip it from Inventory → Weapons.
                 </p>
               </Section>
             )}

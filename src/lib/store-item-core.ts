@@ -130,9 +130,16 @@ export async function upsertStoreItemAsStaff(input: UpsertStoreItemInput) {
         }
       : {};
 
-  if (input.id) {
+  // Publishing the same skin again updates its listing instead of failing on
+  // the unique SKU.
+  const id =
+    input.id ??
+    (await prisma.storeItem.findUnique({ where: { itemSku: input.itemSku }, select: { id: true } }))
+      ?.id;
+
+  if (id) {
     return prisma.storeItem.update({
-      where: { id: input.id },
+      where: { id },
       data: {
         itemName: input.itemName,
         itemCategory: input.itemCategory,

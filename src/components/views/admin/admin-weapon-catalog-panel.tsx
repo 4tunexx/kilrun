@@ -11,6 +11,7 @@
  * route for the reference implementation).
  */
 
+import { WEAPON_PACK, weaponPackModelUrl } from '@shared/weapon-pack';
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Save, Swords } from 'lucide-react';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
@@ -29,6 +30,11 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import type { AimOverlayConfig, WeaponCombatKind, WeaponFireMode } from '@/lib/weapons';
+import {
+  resolveWeaponStance,
+  WEAPON_STANCE_OPTIONS,
+  type WeaponStanceSetting,
+} from '@shared/weapon-stance';
 
 type WeaponRecord = {
   id: string;
@@ -48,6 +54,7 @@ type WeaponRecord = {
     adsConeScale?: number;
     hipfireConeScale?: number;
     aimOverlay?: AimOverlayConfig;
+    stance?: WeaponStanceSetting;
   };
   modes: Array<'horde' | 'competitive' | 'deathrun'>;
   gripHint: string;
@@ -190,8 +197,43 @@ export function AdminWeaponCatalogPanel() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[11px]">Model URL</Label>
-                <Input value={w.modelUrl} onChange={(e) => patch(w.id, { modelUrl: e.target.value })} />
+                <Label className="text-[11px]">
+                  Animation stance (plays {resolveWeaponStance({ modelUrl: w.modelUrl, kind: w.kind, override: w.combat.stance })})
+                </Label>
+                <Select
+                  value={w.combat.stance ?? 'auto'}
+                  onValueChange={(v) =>
+                    patchCombat(w.id, {
+                      stance: v === 'auto' ? undefined : (v as WeaponStanceSetting),
+                    })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {WEAPON_STANCE_OPTIONS.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[11px]">Model</Label>
+                <Select value={w.modelUrl} onValueChange={(v) => patch(w.id, { modelUrl: v })}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Pick a weapon model" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {WEAPON_PACK.map((p) => (
+                      <SelectItem key={p.id} value={weaponPackModelUrl(p)}>
+                        {p.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">

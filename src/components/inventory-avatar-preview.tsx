@@ -4,10 +4,47 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { loadPlayerAvatar } from './game/editor/player-avatar';
-import { suggestPlayerBindings } from './game/editor/map-document';
+import {
+  DEFAULT_WEAPON_DEF,
+  GUN_HOLD_ROTATION,
+  resolvePlayerBindings,
+  weaponIsGunOriented,
+} from './game/editor/map-document';
+import { PlayerAnimController } from './game/entities/player-anim-controller';
+import { prepareHeldWeapon, type WeaponGrip } from './game/entities/weapon-grip';
+import type { WeaponStance } from '@shared/weapon-stance';
 import { applySkinAttachments, sanitizePackSkinMaterials, tickSkinAttachments } from './game/editor/skin-attachments';
 import { normalizeCharacter } from './game/renderer/asset-loader';
-import type { SkinAttachment } from '@/lib/player-skins';
+import { parseSkinConfig, type SkinAttachment } from '@/lib/player-skins';
+import { weaponClassOfItem, type WeaponItemRef } from '@/lib/weapon-skin-slots';
+
+/**
+ * Equipped skins plus, when a weapon item is being looked at, that weapon in
+ * the avatar's hand with its skin on.
+ */
+export function previewAttachmentsFor(
+  equipped: SkinAttachment[],
+  weaponItem: WeaponItemRef | null
+): SkinAttachment[] {
+  if (!weaponItem) return equipped;
+  const att = parseSkinConfig(weaponItem.cosmeticConfig)?.attachments.find(
+    (a) => a.slot === 'weapon'
+  );
+  if (!att) return equipped;
+  const url = att.customModelUrl ?? att.model;
+  const melee = weaponClassOfItem(weaponItem) === 'melee';
+  const held: SkinAttachment = {
+    ...att,
+    finishFor: undefined,
+    attachMode: 'body',
+    position: [...DEFAULT_WEAPON_DEF.holdPosition],
+    rotation: weaponIsGunOriented(melee ? 'melee' : 'hitscan', url)
+      ? [...GUN_HOLD_ROTATION]
+      : [...DEFAULT_WEAPON_DEF.holdRotation],
+    scale: [1, 1, 1],
+  };
+  return [...equipped.filter((a) => a.slot !== 'weapon'), held];
+}
 
 type Props = {
   className?: string;
@@ -130,7 +167,9 @@ export function InventoryAvatarPreview({
 
     const timer = new THREE.Timer();
     timer.connect(document);
-    let mixer: THREE.AnimationMixer | null = null;
+    let anim: PlayerAnimController | null = null;
+    let stance: WeaponStance = 'unarmed';
+    let grip: WeaponGrip | null = null;
     let avatarScene: THREE.Object3D | null = null;
     let skinsAppliedVersion = 0;
     let cancelled = false;
@@ -138,7 +177,17 @@ export function InventoryAvatarPreview({
 
     const reapplySkins = async (next: SkinAttachment[]) => {
       if (!avatarScene) return;
-      await applySkinAttachments(avatarScene, next);
+      const list = [...next];
+      stance = 'unarmed';
+      grip = null;
+      const i = list.findIndex((a) => a.slot === 'weapon' && !a.finishFor);
+      if (i >= 0) {
+        const held = prepareHeldWeapon(list[i]!, anim, list[i]!.weapon?.stance);
+        list[i] = held.att;
+        stance = held.stance;
+        grip = held.grip;
+      }
+      await applySkinAttachments(avatarScene, list);
       fixColorSpaces(avatarScene);
       sanitizePackSkinMaterials(avatarScene);
     };
@@ -166,33 +215,12 @@ export function InventoryAvatarPreview({
         sanitizePackSkinMaterials(loaded.scene);
         fixColorSpaces(loaded.scene);
 
-        const clips = loaded.animations;
-        mixer = new THREE.AnimationMixer(loaded.scene);
-        const byName = new Map(clips.map((c) => [c.name || '(unnamed)', c]));
-        const bindings = suggestPlayerBindings(loaded.clipNames ?? clips.map((c) => c.name || ''));
-        const desiredName =
-          defaultClipName?.trim() ||
-          bindings.idle ||
-          clips.find((c) => /idle/i.test(c.name || ''))?.name ||
-          clips.find((c) => /stand/i.test(c.name || ''))?.name ||
-          clips.find((c) => /breath/i.test(c.name || ''))?.name ||
-          null;
-        const pick = desiredName ? byName.get(desiredName) ?? null : null;
-        const fallback =
-          pick ||
-          clips.find((c) => /idle/i.test(c.name || '')) ||
-          clips.find((c) => /stand/i.test(c.name || '')) ||
-          clips.find((c) => /breath/i.test(c.name || '')) ||
-          clips.find((c) => /relax/i.test(c.name || '')) ||
-          clips[0] ||
-          null;
-        if (fallback) {
-          mixer.stopAllAction();
-          const action = mixer.clipAction(fallback);
-          action.setLoop(THREE.LoopRepeat, Infinity);
-          action.enabled = true;
-          action.play();
-        }
+        const names = loaded.animations.map((c) => c.name || '(unnamed)');
+        const bindings = resolvePlayerBindings(undefined, names);
+        const wanted = defaultClipName?.trim();
+        if (wanted && names.includes(wanted)) bindings.idle = wanted;
+        // Built before skins attach, so the bones are still at their bind pose.
+        anim = new PlayerAnimController(loaded.scene, loaded.animations, bindings);
 
         await reapplySkins([...attachmentsRef.current]);
       } catch (e) {
@@ -216,7 +244,29 @@ export function InventoryAvatarPreview({
       timer.update();
       const dt = Math.min(timer.getDelta(), 0.05);
       pivot.rotation.y += dt * spinRef.current;
-      mixer?.update(dt);
+      if (anim) {
+        anim.setStance(stance);
+        anim.update(dt, {
+          alive: true,
+          moving: false,
+          speed: 0,
+          fwd: 1,
+          right: 0,
+          sprint: false,
+          grounded: true,
+          crouch: false,
+          sliding: false,
+          flipping: false,
+          aiming: false,
+        });
+        let holder: THREE.Object3D | null = null;
+        if (grip) {
+          avatarScene?.traverse((o) => {
+            if (!holder && o.userData?.isWeaponSkin) holder = o;
+          });
+        }
+        if (holder && grip) anim.placeWeapon(holder, { drawn: true, handOffset: grip.offset });
+      }
       if (avatarScene) tickSkinAttachments(avatarScene, dt);
       const nextKey = JSON.stringify(attachmentsRef.current);
       if (nextKey !== prevAttachmentsKey.v) {
@@ -231,7 +281,7 @@ export function InventoryAvatarPreview({
       cancelled = true;
       cancelAnimationFrame(raf);
       if (reapplyTimer) clearTimeout(reapplyTimer);
-      mixer?.stopAllAction();
+      anim?.dispose();
       if (avatarScene) pivot.remove(avatarScene);
       ro.disconnect();
       timer.disconnect();

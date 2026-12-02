@@ -4,7 +4,7 @@
  */
 import { ObstacleState, PlatformState } from '../schema/RoomState.js';
 import type { SolidFxConfig } from '../../../shared/solid-fx.js';
-import { PLAYER_HEIGHT, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH } from './constants.js';
+import { PLAYER_BODY_RADIUS, PLAYER_HEIGHT, WORLD_HEIGHT, WORLD_WIDTH } from './constants.js';
 import {
   findSupportPad,
   resolveSolidPads,
@@ -186,7 +186,7 @@ export type SolidCollisionResult = CoreSolidResult;
 export function resolveSolidCollisions(
   pos: { x: number; y: number; z: number },
   platforms: Iterable<PlatformState>,
-  radius = PLAYER_RADIUS,
+  radius = PLAYER_BODY_RADIUS,
   height = PLAYER_HEIGHT,
   isGrounded = false
 ): SolidCollisionResult {

@@ -59,6 +59,8 @@ export interface WeaponCombatConfig {
   reserveAmmo?: number;
   /** Reload duration ms. */
   reloadMs?: number;
+  /** Body animation set while held (default: derived from the model). */
+  stance?: import('@shared/weapon-stance').WeaponStanceSetting;
   /** Clip name on the weapon GLB (optional). */
   fireClip?: string;
   /** Clip name on the weapon GLB for reload (optional). */
@@ -214,8 +216,9 @@ export function resolveWeaponCombat(
 }
 
 /** Pick the active weapon attachment from a skin list. */
-export function findWeaponAttachment<T extends { slot: string }>(
+export function findWeaponAttachment<T extends { slot: string; finishFor?: string }>(
   attachments: T[] | null | undefined
 ): T | undefined {
-  return attachments?.find((a) => a.slot === 'weapon');
+  // Finishes paint a weapon; they are not one.
+  return attachments?.find((a) => a.slot === 'weapon' && !a.finishFor);
 }

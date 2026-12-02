@@ -9,6 +9,9 @@ const created: Array<Record<string, unknown>> = [];
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     storeItem: {
+      findUnique: vi.fn(async ({ where }: { where: { itemSku: string } }) =>
+        where.itemSku === 'taken-sku' ? { id: 'existing' } : null
+      ),
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         created.push(data);
         return { id: 'new-item', ...data };
@@ -41,6 +44,14 @@ describe('upsertStoreItemAsStaff validation', () => {
   it('accepts a well-formed item', async () => {
     const { upsertStoreItemAsStaff } = await import('./store-item-core');
     await expect(upsertStoreItemAsStaff(validInput({ itemCategory: 'Other', vpPrice: 250 }))).resolves.toBeTruthy();
+  });
+
+  it('updates the listing when the SKU is published again', async () => {
+    const { upsertStoreItemAsStaff } = await import('./store-item-core');
+    await expect(
+      upsertStoreItemAsStaff(validInput({ itemCategory: 'Other', itemSku: 'taken-sku' }))
+    ).resolves.toMatchObject({ id: 'existing' });
+    expect(created).toHaveLength(0);
   });
 
   it('rejects a negative price', async () => {

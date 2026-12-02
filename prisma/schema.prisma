@@ -886,7 +886,7 @@ model SoundDefinition {
 /// default -> per-map override -> in-match runtime), same precedence as before.
 model WeaponDefinition {
   id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  /// Stable slug matching a CatalogWeaponId string (e.g. "pistol_001").
+  /// Stable slug matching a CatalogWeaponId string (e.g. "pack_pistol_1").
   key         String   @unique
   label       String
   modelUrl    String

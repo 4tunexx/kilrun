@@ -1,0 +1,705 @@
+/**
+ * Drives the player avatar's skeleton for both the live match and Play Test:
+ *
+ *  - one full-body take from the slot bindings (see player-anim-select.ts),
+ *  - an arms/torso override layered on top (weapon hold, reload, stab),
+ *  - the held weapon's transform, so it stays in the hand through every take.
+ */
+import * as THREE from 'three';
+import type { PlayerAnimBindings, PlayerAnimSlot } from '../editor/map-document';
+import type { WeaponStance } from '@shared/weapon-stance';
+import type { CustomMoveDef } from '@shared/custom-moves';
+import { FLIP_DURATION_MS } from '@shared/sim-constants';
+import { splitTrackName } from '../editor/mixamo-import';
+import { mixamoClipSpeed } from '@/lib/mixamo-anims';
+import {
+  effectiveStance,
+  reloadSlot,
+  selectPlayerAnim,
+  type AnimLayer,
+  type AnimSelectInput,
+} from './player-anim-select';
+
+/** spine.001 and everything above it: chest, head, arms, hands, fingers. */
+const UPPER_BODY_BONE = /^DEF-(spine\.?00[1-6]|shoulder|upper_?arm|forearm|hand|thumb|f_)/i;
+const UPPER_ROOT_BONE = /^DEF-spine\.?001$/i;
+
+/** The baked takes use the unscaled rig; the avatar is fitted to 1.75m. */
+const RIG_TO_WORLD = 1.09;
+const HEAVY_LAND_AIR_MS = 850;
+const SOFT_LAND_MS = 280;
+const CROUCH_TRANSITION_MS = 330;
+const HIT_MS = 450;
+/** Share of the damage take's torso motion that shows through. */
+const HIT_STRENGTH = 0.8;
+const FLINCH_BONE = /^DEF-spine\.?00[1-6]$/i;
+
+export interface PlayerAnimFrame {
+  alive: boolean;
+  moving: boolean;
+  speed: number;
+  fwd: number;
+  right: number;
+  sprint: boolean;
+  grounded: boolean;
+  crouch: boolean;
+  sliding: boolean;
+  flipping: boolean;
+  aiming: boolean;
+  /** Server-active custom move id ('' = none). */
+  customMoveId?: string;
+}
+
+export interface WeaponTransformPose {
+  /** Offset from the grip anchor (hand) or, holstered, the authored back position. */
+  position: [number, number, number];
+}
+
+export interface WeaponProcOffsets {
+  py: number;
+  pz: number;
+  rx: number;
+  rz: number;
+}
+
+interface UpperEntry {
+  key: string;
+  clip: THREE.AnimationClip;
+  samplers: Array<{ bone: THREE.Object3D; interpolant: THREE.Interpolant }>;
+  chest: { bone: THREE.Object3D; yaw: THREE.Quaternion } | null;
+  time: number;
+  loop: boolean;
+  rate: number;
+  weight: number;
+}
+
+/** `createInterpolant` exists on every KeyframeTrack but isn't in the typings. */
+function interpolantOf(track: THREE.KeyframeTrack): THREE.Interpolant {
+  return (track as unknown as { createInterpolant(): THREE.Interpolant }).createInterpolant();
+}
+
+const _q = new THREE.Quaternion();
+const _qa = new THREE.Quaternion();
+const _v = new THREE.Vector3();
+
+export class PlayerAnimController {
+  readonly mixer: THREE.AnimationMixer;
+  private clips = new Map<string, THREE.AnimationClip>();
+  private actions = new Map<string, THREE.AnimationAction>();
+  private current: THREE.AnimationAction | null = null;
+  private currentSlot: PlayerAnimSlot | 'custom' | '' = '';
+  private bones = new Map<string, THREE.Object3D>();
+  private bind = new Map<THREE.Object3D, { p: THREE.Vector3; q: THREE.Quaternion }>();
+
+  private upper: UpperEntry | null = null;
+  private upperPrev: UpperEntry | null = null;
+  private upperRestore = new Map<THREE.Object3D, THREE.Quaternion>();
+  private samplerCache = new Map<
+    THREE.AnimationClip,
+    Map<string, { p?: THREE.Interpolant; q?: THREE.Interpolant }>
+  >();
+  private stanceCache = new Map<WeaponStance, { chestYaw: number; hand: THREE.Quaternion } | null>();
+
+  private stance: WeaponStance = 'unarmed';
+  private attackUntil = 0;
+  private attackMs = 0;
+  private attackStyle: 'attack' | 'punch' = 'attack';
+  private reloadUntil = 0;
+  private reloadMs = 0;
+  private equipUntil = 0;
+  private hitUntil = 0;
+  private airSince = 0;
+  private wasGrounded = true;
+  private landUntil = 0;
+  private landKind: 'soft' | 'heavy' = 'soft';
+  private wasCrouch = false;
+  private crouchEvent: 'enter' | 'exit' | 'sprint' | null = null;
+  private crouchEventUntil = 0;
+
+  constructor(
+    private readonly root: THREE.Object3D,
+    clips: THREE.AnimationClip[],
+    private bindings: PlayerAnimBindings,
+    private readonly opts: {
+      blendSec?: number;
+      customMoves?: CustomMoveDef[] | null;
+      now?: () => number;
+    } = {}
+  ) {
+    for (const c of clips) this.clips.set(c.name || '(unnamed)', c);
+    root.traverse((o) => {
+      if (!o.name || this.bones.has(o.name)) return;
+      this.bones.set(o.name, o);
+      this.bind.set(o, { p: o.position.clone(), q: o.quaternion.clone() });
+    });
+    this.mixer = new THREE.AnimationMixer(root);
+    this.playBase({ slot: 'idle', loop: true }, 0);
+  }
+
+  private now(): number {
+    return this.opts.now ? this.opts.now() : performance.now();
+  }
+
+  private get blend(): number {
+    return this.opts.blendSec ?? 0.18;
+  }
+
+  private clipFor(slot: PlayerAnimSlot): THREE.AnimationClip | undefined {
+    const name = this.bindings[slot];
+    return name ? this.clips.get(name) : undefined;
+  }
+
+  has = (slot: PlayerAnimSlot): boolean => Boolean(this.clipFor(slot));
+
+  setStance(stance: WeaponStance) {
+    this.stance = stance;
+  }
+
+  /** Stance actually in effect (falls back to unarmed without matching takes). */
+  get activeStance(): WeaponStance {
+    return effectiveStance(this.stance, this.has);
+  }
+
+  get slot(): PlayerAnimSlot | 'custom' | '' {
+    return this.currentSlot;
+  }
+
+  get upperClipName(): string {
+    return this.upper?.clip.name ?? '';
+  }
+
+  get baseClipName(): string {
+    return this.current?.getClip().name ?? '';
+  }
+
+  isAttacking(): boolean {
+    return this.now() < this.attackUntil;
+  }
+
+  isReloading(): boolean {
+    return this.now() < this.reloadUntil;
+  }
+
+  triggerAttack(style: 'attack' | 'punch' = 'attack', cooldownMs = 350) {
+    const now = this.now();
+    const stance = this.activeStance;
+    if (stance === 'pistol' || stance === 'rifle') return;
+    // Don't restart a swing that is still mostly ahead of us.
+    if (now < this.attackUntil - this.attackMs * 0.35) return;
+    const clip =
+      stance === 'melee'
+        ? this.clipFor('melee_attack')
+        : (this.clipFor(style) ?? this.clipFor(style === 'punch' ? 'attack' : 'punch'));
+    if (!clip) return;
+    this.attackStyle = style;
+    this.attackMs =
+      stance === 'melee'
+        ? THREE.MathUtils.clamp(cooldownMs * 1.8, 550, 900)
+        : Math.max(200, clip.duration * 1000);
+    this.attackUntil = now + this.attackMs;
+    // Replay from the start even when the last swing used the same take.
+    if (this.currentSlot === 'melee_attack' || this.currentSlot === style) this.current?.reset().play();
+    if (this.upper?.clip === clip) this.upper.time = 0;
+  }
+
+  /** Returns how long the reload pose will run (0 = no take for this stance). */
+  triggerReload(durationMs?: number): number {
+    const clip = this.clipFor(reloadSlot(this.activeStance, this.has));
+    if (!clip) return 0;
+    this.reloadMs = durationMs && durationMs > 0 ? durationMs : clip.duration * 1000;
+    this.reloadUntil = this.now() + this.reloadMs;
+    if (this.upper?.clip === clip) this.upper.time = 0;
+    return this.reloadMs;
+  }
+
+  cancelReload() {
+    this.reloadUntil = 0;
+  }
+
+  /** Brief torso flinch on taking damage; arms and legs carry on. */
+  triggerHit() {
+    const now = this.now();
+    // Damage over time must not keep restarting it.
+    if (now < this.hitUntil || !this.clipFor('hit')) return;
+    this.hitUntil = now + HIT_MS;
+  }
+
+  private applyHit() {
+    const clip = this.clipFor('hit');
+    const left = this.hitUntil - this.now();
+    if (!clip || left <= 0) return;
+    const progress = THREE.MathUtils.clamp(1 - left / HIT_MS, 0, 1);
+    const weight = Math.sin(Math.PI * progress) * HIT_STRENGTH;
+    for (const [name, sampler] of this.samplersFor(clip)) {
+      const bone = this.bones.get(name);
+      if (!bone || !sampler.q || !FLINCH_BONE.test(name)) continue;
+      const start = new THREE.Quaternion().fromArray(sampler.q.evaluate(0) as unknown as number[]);
+      const at = _qa.fromArray(sampler.q.evaluate(progress * clip.duration) as unknown as number[]);
+      const delta = start.invert().multiply(at);
+      if (!this.upperRestore.has(bone)) this.upperRestore.set(bone, bone.quaternion.clone());
+      bone.quaternion.multiply(_q.identity().slerp(delta, weight));
+    }
+  }
+
+  triggerEquip(): number {
+    this.reloadUntil = 0;
+    this.attackUntil = 0;
+    const clip = this.clipFor('equip');
+    if (!clip) return 0;
+    this.equipUntil = this.now() + clip.duration * 1000;
+    return clip.duration * 1000;
+  }
+
+  update(dt: number, frame: PlayerAnimFrame) {
+    const now = this.now();
+    this.restoreUpper();
+
+    // ── Air / landing ──
+    if (!frame.grounded) {
+      if (this.wasGrounded || !this.airSince) this.airSince = now;
+    } else if (!this.wasGrounded) {
+      const air = now - this.airSince;
+      this.landKind = air >= HEAVY_LAND_AIR_MS && this.has('heavy_land') ? 'heavy' : 'soft';
+      const heavy = this.clipFor('heavy_land');
+      this.landUntil =
+        now + (this.landKind === 'heavy' && heavy ? heavy.duration * 1000 : SOFT_LAND_MS);
+    }
+    this.wasGrounded = frame.grounded;
+
+    // ── Crouch transitions ──
+    if (frame.crouch !== this.wasCrouch) {
+      this.wasCrouch = frame.crouch;
+      this.crouchEvent = frame.crouch ? 'enter' : frame.sprint && frame.moving ? 'sprint' : 'exit';
+      this.crouchEventUntil = now + CROUCH_TRANSITION_MS;
+    } else if (this.crouchEvent === 'exit' && frame.sprint && frame.moving && now < this.crouchEventUntil) {
+      this.crouchEvent = 'sprint';
+    }
+    if (now >= this.crouchEventUntil) this.crouchEvent = null;
+    if (!frame.alive) {
+      this.attackUntil = this.reloadUntil = this.equipUntil = this.landUntil = this.hitUntil = 0;
+    }
+
+    const input: AnimSelectInput = {
+      ...frame,
+      stance: this.stance,
+      airMs: frame.grounded ? 0 : now - this.airSince,
+      attacking: now < this.attackUntil ? this.attackStyle : null,
+      reloading: now < this.reloadUntil,
+      equipping: now < this.equipUntil,
+      landing: now < this.landUntil && frame.grounded ? this.landKind : null,
+      crouchTransition: this.crouchEvent,
+    };
+    const selection = selectPlayerAnim(input, this.has);
+
+    const custom = frame.customMoveId
+      ? this.opts.customMoves?.find((m) => m.id === frame.customMoveId)
+      : undefined;
+    const customClip = custom?.clipName ? this.clips.get(custom.clipName) : undefined;
+    if (customClip && frame.alive && !frame.flipping) {
+      this.crossfadeTo(this.actionFor(customClip, false), 'custom', this.blend);
+      this.setUpper(null, frame.speed);
+    } else {
+      this.playBase(selection.base, frame.speed);
+      this.setUpper(selection.upper, frame.speed);
+    }
+
+    this.mixer.update(dt);
+    this.applyUpper(dt);
+    this.applyHit();
+  }
+
+  // ── Base layer ──
+
+  private actionFor(clip: THREE.AnimationClip, loop: boolean): THREE.AnimationAction {
+    const key = `${clip.name}|${loop ? 'loop' : 'once'}`;
+    let action = this.actions.get(key);
+    if (!action) {
+      // A take used both looping and one-shot needs two independent actions.
+      const taken = this.actions.has(`${clip.name}|${loop ? 'once' : 'loop'}`);
+      action = this.mixer.clipAction(taken ? clip.clone() : clip);
+      action.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+      action.clampWhenFinished = !loop;
+      this.actions.set(key, action);
+    }
+    return action;
+  }
+
+  private rateFor(layer: AnimLayer, clip: THREE.AnimationClip, speed: number): number {
+    if (layer.fit) {
+      const ms =
+        layer.fit === 'attack'
+          ? this.attackMs
+          : layer.fit === 'reload'
+            ? this.reloadMs
+            : layer.fit === 'flip'
+              ? FLIP_DURATION_MS
+              : CROUCH_TRANSITION_MS;
+      return ms > 0 ? (clip.duration * 1000) / ms : 1;
+    }
+    let rate = 1;
+    if (layer.paced) {
+      const authored = mixamoClipSpeed(clip.name) * RIG_TO_WORLD;
+      if (authored > 0 && speed > 0.4) rate = THREE.MathUtils.clamp(speed / authored, 0.7, 1.7);
+    }
+    return layer.reverse ? -rate : rate;
+  }
+
+  private playBase(layer: AnimLayer, speed: number) {
+    const clip = this.clipFor(layer.slot) ?? this.clipFor('idle');
+    if (!clip) return;
+    const action = this.actionFor(clip, layer.loop);
+    const slow = layer.slot === 'slide' || layer.slot === 'flip' || this.currentSlot === 'slide';
+    this.crossfadeTo(action, layer.slot, slow ? Math.max(this.blend, 0.22) : this.blend);
+    action.timeScale = this.rateFor(layer, clip, speed);
+  }
+
+  private crossfadeTo(
+    next: THREE.AnimationAction,
+    slot: PlayerAnimSlot | 'custom',
+    blend: number
+  ) {
+    this.currentSlot = slot;
+    if (next === this.current) return;
+    const prev = this.current;
+    next.reset();
+    next.timeScale = 1;
+    if (prev) {
+      prev.fadeOut(blend);
+      next.fadeIn(blend);
+    }
+    next.play();
+    this.current = next;
+  }
+
+  // ── Arms / torso layer ──
+
+  /** Local transform of `node` in `clip` at `time` (bind pose where untracked). */
+  private sampleLocal(node: THREE.Object3D, clip: THREE.AnimationClip, time: number) {
+    const rest = this.bind.get(node);
+    const p = rest?.p.clone() ?? node.position.clone();
+    const q = rest?.q.clone() ?? node.quaternion.clone();
+    const sampled = this.samplersFor(clip).get(node.name);
+    if (sampled?.q) q.fromArray(sampled.q.evaluate(time) as unknown as number[]);
+    if (sampled?.p) p.fromArray(sampled.p.evaluate(time) as unknown as number[]);
+    return { p, q };
+  }
+
+  private samplersFor(clip: THREE.AnimationClip) {
+    let map = this.samplerCache.get(clip);
+    if (!map) {
+      map = new Map();
+      for (const track of clip.tracks) {
+        const parsed = splitTrackName(track.name);
+        if (!parsed || parsed.property === 'scale') continue;
+        const entry = map.get(parsed.boneName) ?? {};
+        entry[parsed.property === 'quaternion' ? 'q' : 'p'] = interpolantOf(track);
+        map.set(parsed.boneName, entry);
+      }
+      this.samplerCache.set(clip, map);
+    }
+    return map;
+  }
+
+  /** Transform of `bone` relative to the avatar root, as `clip` poses it. */
+  private samplePose(bone: THREE.Object3D, clip: THREE.AnimationClip, time: number) {
+    const chain: THREE.Object3D[] = [];
+    for (let n: THREE.Object3D | null = bone; n && n !== this.root; n = n.parent) chain.unshift(n);
+    const p = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    for (const node of chain) {
+      const local = this.sampleLocal(node, clip, time);
+      p.add(local.p.applyQuaternion(q));
+      q.multiply(local.q);
+    }
+    return { p, q };
+  }
+
+  private findBone(pattern: RegExp): THREE.Object3D | null {
+    for (const [name, node] of this.bones) if (pattern.test(name)) return node;
+    return null;
+  }
+
+  private get chestRoot() {
+    return this.findBone(UPPER_ROOT_BONE);
+  }
+  private get handR() {
+    return this.findBone(/^DEF-hand\.?R$/i);
+  }
+  private get handL() {
+    return this.findBone(/^DEF-hand\.?L$/i);
+  }
+  private get palmR() {
+    return this.findBone(/^DEF-f_middle\.?01\.?R$/i);
+  }
+  private get chest() {
+    return this.findBone(/^DEF-spine\.?003$/i);
+  }
+
+  private headingOf(clip: THREE.AnimationClip): number {
+    const chest = this.chestRoot;
+    if (!chest) return 0;
+    const fwd = _v.set(0, 0, 1).applyQuaternion(this.samplePose(chest, clip, 0).q);
+    return Math.atan2(fwd.x, fwd.z);
+  }
+
+  /**
+   * Reference pose of a stance: which way the torso faces and how the right
+   * hand is turned. A long gun's torso is rotated so the line from the trigger
+   * hand to the support hand — the barrel — points straight ahead.
+   */
+  private stanceReference(stance: WeaponStance) {
+    let ref = this.stanceCache.get(stance);
+    if (ref !== undefined) return ref;
+    ref = null;
+    const idle = stance === 'unarmed' ? undefined : this.clipFor(`${stance}_idle`);
+    const hand = this.handR;
+    if (idle && hand) {
+      let yaw = 0;
+      const other = this.handL;
+      if (stance === 'rifle' && other) {
+        const d = this.samplePose(other, idle, 0).p.sub(this.samplePose(hand, idle, 0).p);
+        if (Math.hypot(d.x, d.z) > 0.08) yaw = -Math.atan2(d.x, d.z);
+      }
+      const q = new THREE.Quaternion()
+        .setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
+        .multiply(this.samplePose(hand, idle, 0).q);
+      ref = { chestYaw: this.headingOf(idle) + yaw, hand: q };
+    }
+    this.stanceCache.set(stance, ref);
+    return ref;
+  }
+
+  private buildUpper(layer: AnimLayer, clip: THREE.AnimationClip): UpperEntry {
+    const samplers: UpperEntry['samplers'] = [];
+    let chest: UpperEntry['chest'] = null;
+    for (const track of clip.tracks) {
+      const parsed = splitTrackName(track.name);
+      if (!parsed || parsed.property !== 'quaternion' || !UPPER_BODY_BONE.test(parsed.boneName)) continue;
+      const bone = this.bones.get(parsed.boneName);
+      if (!bone) continue;
+      if (UPPER_ROOT_BONE.test(parsed.boneName)) {
+        // Keep the torso facing the way the stance does, whatever the hips are doing.
+        const ref = this.stanceReference(this.activeStance);
+        const yaw = ref ? ref.chestYaw - this.headingOf(clip) : 0;
+        chest = { bone, yaw: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw) };
+        continue;
+      }
+      samplers.push({ bone, interpolant: interpolantOf(track) });
+    }
+    return {
+      key: `${this.activeStance}|${layer.slot}|${clip.name}`,
+      clip,
+      samplers,
+      chest,
+      time: 0,
+      loop: layer.loop,
+      rate: 1,
+      weight: this.blend > 0 ? 0 : 1,
+    };
+  }
+
+  private setUpper(layer: AnimLayer | null, speed: number) {
+    const clip = layer ? this.clipFor(layer.slot) : undefined;
+    const key = layer && clip ? `${this.activeStance}|${layer.slot}|${clip.name}` : '';
+    if (key !== (this.upper?.key ?? '')) {
+      this.upperPrev = this.upper ?? this.upperPrev;
+      this.upper = layer && clip ? this.buildUpper(layer, clip) : null;
+    }
+    if (this.upper && layer && clip) this.upper.rate = this.rateFor(layer, clip, speed);
+  }
+
+  private applyUpper(dt: number) {
+    const step = this.blend > 0 ? dt / this.blend : 1;
+    if (this.upper) {
+      this.upper.weight = Math.min(1, this.upper.weight + step);
+      if (this.upperPrev) {
+        this.writeUpper(this.upperPrev, dt);
+        if (this.upper.weight >= 1) this.upperPrev = null;
+      }
+      this.writeUpper(this.upper, dt);
+    } else if (this.upperPrev) {
+      this.upperPrev.weight -= step;
+      if (this.upperPrev.weight <= 0) this.upperPrev = null;
+      else this.writeUpper(this.upperPrev, dt);
+    }
+  }
+
+  private writeUpper(entry: UpperEntry, dt: number) {
+    const duration = Math.max(entry.clip.duration, 1e-4);
+    entry.time += dt * entry.rate;
+    entry.time = entry.loop
+      ? ((entry.time % duration) + duration) % duration
+      : THREE.MathUtils.clamp(entry.time, 0, duration);
+
+    const chest = entry.chest;
+    if (chest?.bone.parent) {
+      const desired = chest.yaw.clone().multiply(this.samplePose(chest.bone, entry.clip, entry.time).q);
+      const parent = new THREE.Quaternion();
+      for (let n: THREE.Object3D | null = chest.bone.parent; n && n !== this.root; n = n.parent) {
+        parent.premultiply(n.quaternion);
+      }
+      this.blendBone(chest.bone, parent.invert().multiply(desired), entry.weight);
+    }
+    for (const s of entry.samplers) {
+      this.blendBone(s.bone, _qa.fromArray(s.interpolant.evaluate(entry.time) as unknown as number[]), entry.weight);
+    }
+  }
+
+  private blendBone(bone: THREE.Object3D, target: THREE.Quaternion, weight: number) {
+    if (!this.upperRestore.has(bone)) this.upperRestore.set(bone, bone.quaternion.clone());
+    bone.quaternion.slerp(target, weight);
+  }
+
+  /**
+   * Put overridden bones back before the mixer runs: it only rewrites a bone
+   * when its own value changes, so overrides would otherwise stick.
+   */
+  private restoreUpper() {
+    this.upperRestore.forEach((q, bone) => bone.quaternion.copy(q));
+    this.upperRestore.clear();
+  }
+
+  // ── Held weapon ──
+
+  private liveTransform(node: THREE.Object3D) {
+    this.root.updateWorldMatrix(true, false);
+    node.updateWorldMatrix(true, false);
+    const m = this.root.matrixWorld.clone().invert().multiply(node.matrixWorld);
+    const p = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    m.decompose(p, q, new THREE.Vector3());
+    return { p, q };
+  }
+
+  /** Transform of `bone` relative to the avatar root at the bind pose. */
+  private bindTransform(bone: THREE.Object3D) {
+    const chain: THREE.Object3D[] = [];
+    for (let n: THREE.Object3D | null = bone; n && n !== this.root; n = n.parent) chain.unshift(n);
+    const p = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    for (const node of chain) {
+      const b = this.bind.get(node);
+      p.add((b?.p ?? node.position).clone().applyQuaternion(q));
+      q.multiply(b?.q ?? node.quaternion);
+    }
+    return { p, q };
+  }
+
+  /** Right palm in avatar space at the bind pose. */
+  bindPalm(): [number, number, number] | null {
+    const palm = this.palmR;
+    const hand = this.handR;
+    if (!palm || !hand) return null;
+    return this.bindTransform(hand).p.lerp(this.bindTransform(palm).p, 0.6).toArray();
+  }
+
+  /**
+   * How the right hand is turned when the weapon points straight ahead. The
+   * reload take is a handgun one, so a long gun reads it against the handgun
+   * hold (faded with the take) or the barrel would swing out sideways.
+   */
+  private aimReference(): THREE.Quaternion | null {
+    const own = this.stanceReference(this.activeStance);
+    if (!own || this.activeStance !== 'rifle') return own?.hand ?? null;
+    const reloading = (entry: UpperEntry | null) => Boolean(entry?.key.includes('|reload|'));
+    const weight = reloading(this.upper)
+      ? this.upper!.weight
+      : reloading(this.upperPrev)
+        ? this.upper
+          ? 1 - this.upper.weight
+          : this.upperPrev!.weight
+        : 0;
+    const gun = weight > 0 ? this.stanceReference('pistol') : null;
+    if (!gun) return own.hand;
+    const torso = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 1, 0),
+      own.chestYaw - gun.chestYaw
+    );
+    return own.hand.clone().slerp(torso.multiply(gun.hand), weight);
+  }
+
+  /**
+   * Avatar-space transform for the drawn weapon: gripped in the right palm and
+   * turned by however far the hand has moved from the stance's reference pose.
+   * `offset` is the authored shift from the grip. Null without a stance take.
+   */
+  handTransform(offset: [number, number, number] = [0, 0, 0]) {
+    const ref = this.aimReference();
+    const hand = this.handR;
+    if (!ref || !hand) return null;
+    const live = this.liveTransform(hand);
+    const palm = this.palmR;
+    const grip = palm ? live.p.clone().lerp(this.liveTransform(palm).p, 0.6) : live.p.clone();
+    const turn = live.q.multiply(_q.copy(ref).invert());
+    grip.add(new THREE.Vector3(...offset).applyQuaternion(turn));
+    return { position: grip, quaternion: turn };
+  }
+
+  /** Avatar-space transform for a holstered weapon, riding the upper back. */
+  backTransform(authored: [number, number, number]) {
+    const chest = this.chest;
+    if (!chest) return null;
+    const rest = this.bindTransform(chest);
+    const live = this.liveTransform(chest);
+    const turn = live.q.multiply(rest.q.invert());
+    const position = new THREE.Vector3(...authored).sub(rest.p).applyQuaternion(turn).add(live.p);
+    return { position, quaternion: turn };
+  }
+
+  /** Inverse of backTransform: the authored back position that lands on `position`. */
+  backAuthored(position: THREE.Vector3): [number, number, number] | null {
+    const at = this.backTransform([0, 0, 0]);
+    const chest = this.chest;
+    if (!at || !chest) return null;
+    return position
+      .clone()
+      .sub(at.position)
+      .applyQuaternion(at.quaternion.invert())
+      .toArray() as [number, number, number];
+  }
+
+  /**
+   * Place a weapon holder (a child of the avatar root's attachment group) for
+   * this frame. Returns false when the avatar has no takes to drive it.
+   */
+  placeWeapon(
+    holder: THREE.Object3D,
+    opts: {
+      drawn: boolean;
+      /** Offset from the grip when drawn. */
+      handOffset?: [number, number, number];
+      /** Authored back-carry position (avatar space). */
+      backPosition?: [number, number, number];
+      proc?: WeaponProcOffsets | null;
+      sway?: { x: number; z: number } | null;
+    }
+  ): boolean {
+    const t =
+      opts.drawn || !opts.backPosition
+        ? this.handTransform(opts.handOffset)
+        : this.backTransform(opts.backPosition);
+    if (!t) return false;
+    const proc = opts.drawn ? opts.proc : null;
+    // A blade's swing comes from the stab take; don't swing it twice.
+    const swinging = this.activeStance === 'melee' && this.isAttacking();
+    if (proc && !swinging) {
+      t.position.add(_v.set(0, proc.py, proc.pz).applyQuaternion(t.quaternion));
+    }
+    const extraX = (proc && !swinging ? proc.rx : 0) + (opts.sway?.x ?? 0);
+    const extraZ = (proc && !swinging ? proc.rz : 0) + (opts.sway?.z ?? 0);
+    holder.position.copy(t.position);
+    holder.quaternion.copy(t.quaternion);
+    if (extraX || extraZ) {
+      holder.quaternion.multiply(_q.setFromEuler(new THREE.Euler(extraX, 0, extraZ)));
+    }
+    return true;
+  }
+
+  dispose() {
+    this.restoreUpper();
+    this.mixer.stopAllAction();
+    this.actions.clear();
+    this.upper = this.upperPrev = null;
+    this.current = null;
+  }
+}

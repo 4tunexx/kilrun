@@ -30,6 +30,7 @@
  */
 
 import * as THREE from 'three';
+import { isWeaponPackModelUrl } from '@shared/weapon-pack';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
@@ -80,7 +81,10 @@ async function resolveTextureSource(fbxUrl: string): Promise<TextureSource> {
       // the server to probe for — skip straight to the global atlas instead
       // of firing HEAD requests blob: URLs don't support (console noise,
       // never resolves true anyway).
-      if (fbxUrl.startsWith('blob:')) return { kind: 'global' as const, path: SHARED_SKIN_ATLAS };
+      // The weapon pack ships no texture files at all, so don't probe for them.
+      if (fbxUrl.startsWith('blob:') || isWeaponPackModelUrl(fbxUrl)) {
+        return { kind: 'global' as const, path: SHARED_SKIN_ATLAS };
+      }
       const sibling = siblingPngPath(fbxUrl);
       const folder = folderAtlasPath(fbxUrl);
       const [siblingOk, folderOk] = await Promise.all([urlExists(sibling), urlExists(folder)]);

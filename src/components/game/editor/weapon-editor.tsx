@@ -34,7 +34,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { persistEditorImageFile, persistEditorModelFile } from '@/lib/engine/platform-client';
+import { persistEditorImageFile } from '@/lib/engine/platform-client';
 import {
   DEFAULT_WEAPON_DEF,
   GUN_HOLD_ROTATION,
@@ -45,13 +45,15 @@ import {
   weaponIsGunOriented,
 } from './map-document';
 import { loadPlayerAvatar } from './player-avatar';
+import { WeaponPreviewRig } from './weapon-preview-rig';
+import { stanceForWeapon } from '../entities/weapon-grip';
+import { WEAPON_STANCE_OPTIONS, type WeaponStanceSetting } from '@shared/weapon-stance';
 import { normalizeCharacter } from '../renderer/asset-loader';
-import { PROTOTYPE_MODELS, modelUrl } from './prototype-catalog';
 import { CATALOG_WEAPONS } from '@/lib/weapon-catalog';
 import { resolveAimOverlay, type AimOverlayStyle } from '@/lib/weapons';
+import { packWeaponDef } from './map-document';
 import { isWeaponPackModelUrl, weaponModelUnitScale } from '@shared/weapon-pack';
 import { loadAnimatedPrefab } from './model-scan';
-import { findBone } from './skin-attachments';
 import { isFbxUrl } from '../renderer/asset-loader-fbx';
 import {
   computeWeaponProcOffsets,
@@ -61,17 +63,8 @@ import {
 
 type Tab = 'model' | 'hold' | 'back' | 'combat' | 'recoil' | 'sway' | 'anims' | 'shop';
 
-const WEAPON_MODELS = [
-  ...PROTOTYPE_MODELS.filter(
-    (m) => m.startsWith('weapon-') || m.includes('sword') || m.includes('shield')
-  ),
-  ...CATALOG_WEAPONS.map((w) => w.id),
-];
-
-function weaponModelSrc(id: string): string {
-  const cat = CATALOG_WEAPONS.find((w) => w.id === id);
-  if (cat) return cat.modelUrl;
-  return modelUrl(id);
+function weaponDefSrc(def: MapWeaponDef): string | null {
+  return packWeaponDef(def).customModelUrl ?? null;
 }
 
 // ── Shared field components ─────────────────────────────────────────────────
@@ -198,7 +191,7 @@ export function WeaponEditor({
 
   // Merge stored def with defaults
   const [def, setDefRaw] = useState<MapWeaponDef>(() => {
-    const merged: MapWeaponDef = { ...DEFAULT_WEAPON_DEF, ...mapDoc.weaponDef };
+    const merged: MapWeaponDef = packWeaponDef({ ...DEFAULT_WEAPON_DEF, ...mapDoc.weaponDef });
     // Same hold migration the match applies (old left-side default → right hand,
     // guns on the sword tilt → pointing forward), so the editor shows what plays.
     const pose = resolveWeaponHoldPose(
@@ -216,8 +209,6 @@ export function WeaponEditor({
     setDirty(true);
   }, []);
 
-  const fileRef = useRef<HTMLInputElement>(null);
-
   // ── Three.js preview ────────────────────────────────────────────────────────
   const sceneRef = useRef<THREE.Scene | null>(null);
   const weaponGroupRef = useRef<THREE.Group | null>(null);
@@ -231,17 +222,24 @@ export function WeaponEditor({
   const pitchRef = useRef(0.15);
   const dragRef = useRef<{ x: number; y: number } | null>(null);
   const procStateRef = useRef(createWeaponProcAnimState());
+  const rigRef = useRef<WeaponPreviewRig | null>(null);
+  const tabRef = useRef<Tab>('model');
+  tabRef.current = tab;
   const basePoseRef = useRef<{ p: [number, number, number]; r: [number, number, number] } | null>(null);
   const previewProc = useCallback((action: 'fire' | 'reload' | 'equip') => {
     const now = performance.now();
     const s = procStateRef.current;
-    if (action === 'fire') s.fireAt = now;
-    else if (action === 'equip') s.equipAt = now;
+    const current = defRef.current;
+    if (action === 'fire') {
+      s.fireAt = now;
+      rigRef.current?.attack(current, weaponDefSrc(current));
+    } else if (action === 'equip') s.equipAt = now;
     else {
       s.reloadAt = now;
       // Catalog picks spread their combat (incl. reloadMs) into the def.
       const ms = Number((defRef.current as { reloadMs?: number }).reloadMs);
       s.reloadMs = Number.isFinite(ms) && ms > 0 ? ms : 1600;
+      rigRef.current?.reload(s.reloadMs);
     }
   }, []);
 
@@ -301,36 +299,34 @@ export function WeaponEditor({
     playerGroup.add(torso, head, handSphere, backSphere);
     scene.add(playerGroup);
 
-    // Load real avatar if available
-    void (async () => {
-      const playerEnt = mapDoc.entities.find((e) => e.kind === 'player');
-      if (playerEnt) {
-        try {
-          const avatar = await loadPlayerAvatar(playerEnt);
-          if (avatar?.scene && sceneRef.current) {
-            // Same 1.75m planted fit as the live match, so hold poses tuned
-            // here land on the same hand in game.
-            normalizeCharacter(avatar.scene, 1.75);
-            playerGroup.remove(...playerGroup.children);
-            playerGroup.add(avatar.scene);
-            // Yellow marker = the rig's real right hand (not a guessed point).
-            const hand = findBone(avatar.scene, ['hand_r', 'righthand', 'hand.r', 'right_hand']);
-            if (hand) {
-              playerGroup.updateMatrixWorld(true);
-              handSphere.position.copy(playerGroup.worldToLocal(hand.getWorldPosition(new THREE.Vector3())));
-              playerGroup.add(handSphere, backSphere);
-            }
-          }
-        } catch {
-          // keep placeholder
-        }
-      }
-    })();
-
     // Weapon mesh group
     const weaponGroup = new THREE.Group();
     scene.add(weaponGroup);
     weaponGroupRef.current = weaponGroup;
+
+    // The map's avatar (or the default pack player), posed like in game.
+    void (async () => {
+      const playerEnt = mapDoc.entities.find((e) => e.kind === 'player') ?? null;
+      try {
+        const avatar = await loadPlayerAvatar(playerEnt);
+        if (!avatar?.scene || sceneRef.current !== scene) return;
+        // Same 1.75m planted fit as the live match, so hold poses tuned
+        // here land on the same hand in game.
+        normalizeCharacter(avatar.scene, 1.75);
+        playerGroup.remove(...playerGroup.children);
+        playerGroup.add(avatar.scene);
+        rigRef.current = new WeaponPreviewRig(
+          avatar.scene,
+          avatar.animations,
+          playerEnt?.playerAnims,
+          weaponGroup,
+          scene
+        );
+        playerGroup.add(handSphere);
+      } catch {
+        // keep placeholder
+      }
+    })();
 
     // Load initial weapon model
     void loadWeaponModel(defRef.current, weaponGroup).then((clips) => {
@@ -370,13 +366,17 @@ export function WeaponEditor({
       // Procedural fire / reload / equip preview — same curves as the match.
       const base = basePoseRef.current;
       const wgNow = weaponGroupRef.current;
-      if (base && wgNow) {
-        const o = computeWeaponProcOffsets(
-          procStateRef.current,
-          performance.now(),
-          defRef.current.kind,
-          resolveWeaponProcAnim(defRef.current.procAnim)
-        );
+      const now = defRef.current;
+      const o = computeWeaponProcOffsets(
+        procStateRef.current,
+        performance.now(),
+        now.kind,
+        resolveWeaponProcAnim(now.procAnim)
+      );
+      const rig = rigRef.current;
+      const held = rig?.update(dt, now, weaponDefSrc(now), tabRef.current === 'back', o);
+      if (rig) rig.handPoint(handSphere.position);
+      if (!held && base && wgNow) {
         wgNow.position.set(base.p[0], base.p[1] + o.py, base.p[2] + o.pz);
         wgNow.rotation.set(base.r[0] + o.rx, base.r[1], base.r[2] + o.rz);
       }
@@ -401,6 +401,8 @@ export function WeaponEditor({
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      rigRef.current?.dispose();
+      rigRef.current = null;
       renderer.dispose();
       if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement);
       sceneRef.current = null;
@@ -554,7 +556,7 @@ export function WeaponEditor({
 
         {/* Panel content */}
         <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3 min-h-0">
-          {tab === 'model' && <ModelTab def={def} patch={patch} fileRef={fileRef} />}
+          {tab === 'model' && <ModelTab def={def} patch={patch} />}
           {tab === 'hold' && <HoldTab def={def} patch={patch} />}
           {tab === 'back' && <BackTab def={def} patch={patch} />}
           {tab === 'combat' && <CombatTab def={def} patch={patch} />}
@@ -592,28 +594,6 @@ export function WeaponEditor({
             {dirty ? 'Save to Map •' : 'Saved'}
           </Button>
         </div>
-
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".glb,.gltf"
-          className="hidden"
-          onChange={async (e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            e.target.value = '';
-            try {
-              const url = await persistEditorModelFile(file);
-              patch({ customModelUrl: url, model: undefined });
-            } catch (err) {
-              toast({
-                title: 'Model upload failed',
-                description: err instanceof Error ? err.message : 'Link live game, then try again.',
-                variant: 'destructive',
-              });
-            }
-          }}
-        />
       </div>
 
       {/* ── 3D Preview ──────────────────────────────────────────────── */}
@@ -661,11 +641,9 @@ export function WeaponEditor({
 function ModelTab({
   def,
   patch,
-  fileRef,
 }: {
   def: MapWeaponDef;
   patch: (p: Partial<MapWeaponDef>) => void;
-  fileRef: React.RefObject<HTMLInputElement | null>;
 }) {
   const { toast } = useToast();
   const texRef = React.useRef<HTMLInputElement>(null);
@@ -682,57 +660,27 @@ function ModelTab({
         />
       </Section>
 
-      <Section title="Model Source" accent="amber">
-        <div className="flex gap-2 mb-2">
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            className="flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-[11px] text-white/70 hover:bg-white/10 transition-colors"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            Upload GLB
-          </button>
-          {def.customModelUrl && (
-            <button
-              type="button"
-              onClick={() => patch({ customModelUrl: undefined, model: 'weapon-sword' })}
-              className="flex items-center gap-1.5 rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-1.5 text-[11px] text-rose-300 hover:bg-rose-500/20"
-            >
-              <X className="w-3.5 h-3.5" />
-              Remove
-            </button>
-          )}
-        </div>
-        {def.customModelUrl && !CATALOG_WEAPONS.some((w) => w.modelUrl === def.customModelUrl) ? (
-          <p className="text-[10px] text-emerald-300/80 truncate">
-            Custom GLB loaded ({Math.round(def.customModelUrl.length / 1024)}kb)
-          </p>
-        ) : (
-          <>
-            <p className="text-[10px] text-white/40 mb-1">Or choose catalog model:</p>
-            <input
-              type="search"
-              value={modelQuery}
-              onChange={(e) => setModelQuery(e.target.value)}
-              placeholder="Search weapons…"
-              className="w-full mb-1.5 rounded bg-black/40 border border-white/10 px-2 py-1 text-[11px] text-white/80"
-              aria-label="Search weapon models"
-            />
-            <div className="grid grid-cols-2 gap-1 max-h-56 overflow-y-auto">
-              {WEAPON_MODELS.filter((m) => {
-                const q = modelQuery.trim().toLowerCase();
-                if (!q) return true;
-                const label = CATALOG_WEAPONS.find((w) => w.id === m)?.label ?? m;
-                return label.toLowerCase().includes(q) || m.toLowerCase().includes(q);
-              }).map((m) => {
-                const cat = CATALOG_WEAPONS.find((w) => w.id === m);
-                return (
+      <Section title="Weapon Model" accent="amber">
+        <input
+          type="search"
+          value={modelQuery}
+          onChange={(e) => setModelQuery(e.target.value)}
+          placeholder="Search weapons…"
+          className="w-full mb-1.5 rounded bg-black/40 border border-white/10 px-2 py-1 text-[11px] text-white/80"
+          aria-label="Search weapon models"
+        />
+        <div className="grid grid-cols-2 gap-1 max-h-56 overflow-y-auto">
+          {CATALOG_WEAPONS.filter((w) => {
+            const q = modelQuery.trim().toLowerCase();
+            return !q || w.label.toLowerCase().includes(q) || w.id.toLowerCase().includes(q);
+          }).map((cat) => {
+            return (
                 <button
-                  key={m}
+                  key={cat.id}
                   type="button"
                   onClick={() => {
-                    const kind = cat?.kind ?? def.kind;
-                    const url = cat ? cat.modelUrl : undefined;
+                    const kind = cat.kind;
+                    const url = cat.modelUrl;
                     // Re-orient only while the hold rotation is still a default
                     // (never clobber a rotation the author tuned by hand).
                     const r = def.holdRotation;
@@ -742,11 +690,12 @@ function ModelTab({
                         r[1] === GUN_HOLD_ROTATION[1] &&
                         r[2] === GUN_HOLD_ROTATION[2]);
                     patch({
-                      model: m,
+                      model: cat.id,
                       customModelUrl: url,
-                      name: cat?.label ?? def.name,
+                      name: cat.label,
                       kind,
-                      ...(cat?.combat ?? {}),
+                      ...cat.combat,
+                      stance: cat.combat.stance,
                       ...(isDefaultTilt
                         ? {
                             holdRotation: weaponIsGunOriented(kind, url)
@@ -757,18 +706,16 @@ function ModelTab({
                     });
                   }}
                   className={`rounded-lg border px-2 py-1.5 text-[10px] text-left transition-colors ${
-                    def.model === m || def.customModelUrl === cat?.modelUrl
+                    def.model === cat.id || (!def.model && def.customModelUrl === cat.modelUrl)
                       ? 'border-amber-400/60 bg-amber-500/20 text-amber-100'
                       : 'border-white/10 text-white/55 hover:bg-white/5'
                   }`}
                 >
-                  {cat ? cat.label : m}
+                  {cat.label}
                 </button>
                 );
-              })}
-            </div>
-          </>
-        )}
+          })}
+        </div>
       </Section>
 
       <Section title="Weapon Texture" accent="amber">
@@ -852,9 +799,27 @@ function HoldTab({
         Studio weapon attachments still apply on top when a skin is equipped.
       </div>
       <p className="text-[10px] text-white/40 leading-snug">
-        Active hold position — where the weapon sits in the right hand during gameplay.
-        The yellow sphere in the preview shows this point.
+        Active hold position — where the weapon sits in the right hand during gameplay. The
+        weapon follows the hand through every animation; Position shifts it from the grip.
       </p>
+      <label className="block text-[10px] text-white/50">
+        Animation stance
+        <select
+          className="mt-0.5 w-full rounded bg-black/40 border border-white/10 px-1.5 py-1 text-[11px] text-white/80"
+          value={def.stance ?? 'auto'}
+          onChange={(e) => patch({ stance: e.target.value as WeaponStanceSetting })}
+        >
+          {WEAPON_STANCE_OPTIONS.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+        <span className="mt-0.5 block text-white/35">
+          Playing now:{' '}
+          {stanceForWeapon({ modelUrl: weaponDefSrc(def), kind: def.kind, override: def.stance })}
+        </span>
+      </label>
       <Section title="Position" accent="amber">
         <Vec3Row
           label="Position (character space)"
@@ -886,9 +851,9 @@ function HoldTab({
         </button>
       </Section>
       <p className="text-[10px] text-white/35 leading-snug">
-        Tip: the yellow marker is the player&apos;s real right hand (default hold [-0.30, 0.74,
-        0.14]). Guns point forward at rotation [0, -90, 0]. Same sizes and placement as the live
-        match.
+        Tip: the yellow marker is the player&apos;s right hand. Leaving the default hold [-0.30,
+        0.74, 0.14] seats the grip in the palm. Guns point forward at rotation [0, -90, 0]. Same
+        sizes and placement as the live match.
       </p>
     </div>
   );
@@ -1470,7 +1435,7 @@ async function loadWeaponModel(
     });
   }
 
-  const src = def.customModelUrl ?? (def.model ? weaponModelSrc(def.model) : null);
+  const src = weaponDefSrc(def);
   if (!src) {
     // Default placeholder: sword blade shape
     const mat = new THREE.MeshStandardMaterial({ color: 0xc0c8d0, metalness: 0.8, roughness: 0.2 });

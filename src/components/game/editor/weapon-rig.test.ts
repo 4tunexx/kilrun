@@ -9,7 +9,7 @@ import {
   weaponDefAttachment,
   weaponIsGunOriented,
 } from './map-document';
-import { weaponModelUnitScale, WEAPON_PACK_UNIT_SCALE, CATALOG_GLB_WEAPON_SCALE } from '@shared/weapon-pack';
+import { weaponModelUnitScale, WEAPON_PACK_UNIT_SCALE } from '@shared/weapon-pack';
 
 function rig(names: string[]) {
   const root = new THREE.Group();
@@ -79,9 +79,9 @@ describe('weapon hold pose resolution', () => {
 });
 
 describe('weapon sizing', () => {
-  it('scales pack FBX and catalog GLBs, leaves custom uploads alone', () => {
+  it('scales pack FBX models, leaves other files alone', () => {
     expect(weaponModelUnitScale('/game/weapons/Weapons/Pistol/Pistol_1.fbx')).toBe(WEAPON_PACK_UNIT_SCALE);
-    expect(weaponModelUnitScale('https://x.test/game/weapons/rifle_001.glb?v=2')).toBe(CATALOG_GLB_WEAPON_SCALE);
+    expect(weaponModelUnitScale('https://x.test/game/weapons/Weapons/Bayonet/Bayonet.fbx?v=2')).toBe(WEAPON_PACK_UNIT_SCALE);
     expect(weaponModelUnitScale('/uploads/my-gun.glb')).toBe(1);
     expect(weaponModelUnitScale(undefined)).toBe(1);
   });

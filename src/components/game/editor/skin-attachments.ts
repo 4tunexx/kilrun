@@ -3,6 +3,7 @@
  * (primitives with materials/textures, or catalog / uploaded GLBs).
  * Positions are character-local (feet at y=0) so editor "On body" matches gameplay.
  */
+import { packWeaponAttachment } from '@/lib/player-skins';
 import * as THREE from 'three';
 import type {
   SkinAttachment,
@@ -567,7 +568,8 @@ export async function buildSkinPartMesh(att: SkinAttachment): Promise<THREE.Obje
       att.sculpt
     );
   } else {
-    const src = resolveModelSrc(att.model, att.customModelUrl);
+    const shown = packWeaponAttachment(att);
+    const src = resolveModelSrc(shown.model, shown.customModelUrl);
     if (!src) {
       primary = await buildPrim('box', { width: 0.3, height: 0.3, depth: 0.3 }, att, `prim_${attachmentKey(att)}`);
     } else {
@@ -886,7 +888,10 @@ async function attachOne(
     // bottom of the magazine — measured after the hold rotation is applied.
     root.updateMatrixWorld(true);
     const b = new THREE.Box3().setFromObject(root);
-    if (!b.isEmpty()) root.position.y -= b.min.y + (b.max.y - b.min.y) * 0.3;
+    if (!b.isEmpty()) {
+      root.position.y -= b.min.y + (b.max.y - b.min.y) * 0.3;
+      root.position.z += (b.max.z - b.min.z) * (att.gripAlong ?? 0);
+    }
   }
   holder.add(root);
   if (followsPlayerSkeleton) {
@@ -901,8 +906,10 @@ async function attachOne(
 
 export async function applySkinAttachments(
   avatarRoot: THREE.Object3D,
-  attachments: SkinAttachment[]
+  allAttachments: SkinAttachment[]
 ): Promise<void> {
+  // Weapon finishes paint whatever is held; they add nothing to the body.
+  const attachments = allAttachments.filter((a) => !a.finishFor);
   clearSkinAttachments(avatarRoot);
   const generation = attachmentGeneration.get(avatarRoot) ?? 0;
   const isCurrent = () => attachmentGeneration.get(avatarRoot) === generation;
@@ -963,6 +970,16 @@ export interface WeaponSwayOpts {
   moving: boolean;
 }
 
+/** Idle weapon sway rotation (radians) at time `t`; null when disabled. */
+export function weaponSwayAngles(t: number, sway: WeaponSwayOpts): { x: number; z: number } | null {
+  if (!sway.enabled) return null;
+  const amp =
+    THREE.MathUtils.degToRad(Math.max(0, sway.amplitudeDeg)) *
+    (sway.moving ? Math.max(1, sway.moveMult) : 1);
+  const freq = Math.max(0.05, sway.speedHz) * Math.PI * 2;
+  return { x: Math.sin(t * freq) * amp, z: Math.sin(t * freq * 0.6 + 1.3) * amp * 0.6 };
+}
+
 /**
  * Soft sway for cloth / cape parts, plus idle weapon sway (CombatSettings
  * swayEnabled/swayAmplitudeDeg/swaySpeedHz/swayMoveMult) — call each frame
@@ -987,14 +1004,11 @@ export function tickSkinAttachments(
       o.rotation.x = baseX + Math.sin(t * 1.6 + o.id * 0.7) * amp * 0.55;
     }
     if (weaponSway?.enabled && o.userData?.isWeaponSkin) {
-      const ampRad =
-        THREE.MathUtils.degToRad(Math.max(0, weaponSway.amplitudeDeg)) *
-        (weaponSway.moving ? Math.max(1, weaponSway.moveMult) : 1);
-      const freq = Math.max(0.05, weaponSway.speedHz) * Math.PI * 2;
+      const angles = weaponSwayAngles(t, weaponSway)!;
       const baseZ = typeof o.userData.baseRotZ === 'number' ? o.userData.baseRotZ : 0;
       const baseX = typeof o.userData.baseRotX === 'number' ? o.userData.baseRotX : 0;
-      o.rotation.x = baseX + Math.sin(t * freq) * ampRad;
-      o.rotation.z = baseZ + Math.sin(t * freq * 0.6 + 1.3) * ampRad * 0.6;
+      o.rotation.x = baseX + angles.x;
+      o.rotation.z = baseZ + angles.z;
     }
   });
   void dt;

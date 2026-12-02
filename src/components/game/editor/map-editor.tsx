@@ -194,7 +194,7 @@ import {
 } from './prefab-storage';
 import { setLastPrefabScale } from './prefab-defaults';
 import { formatValidationSummary, validateMapForPublish } from './map-validate';
-import { MAX_MESH_COLLISION_PADS, needsMeshCollisionBake } from './mesh-voxelize';
+import { MAX_MESH_COLLISION_PADS, meshCollisionBakeKeyFor, needsMeshCollisionBake } from './mesh-voxelize';
 import { isCsgDeleteResult, isCsgEligible, subtractEntities, unionEntities, intersectEntities } from './csg-tools';
 import { DualJoystick } from '../input/dual-joystick';
 import { JoystickOverlay } from '../ui/joystick-overlay';
@@ -917,7 +917,7 @@ export function MapEditor({
     setSidebarOpen(true);
   };
 
-  const publishToMatch = () => {
+  const publishToMatch = async () => {
     const latest = apiRef.current?.getDoc() ?? doc;
     const issues = validateMapForPublish(latest);
     const errs = issues.filter((i) => i.level === 'error');
@@ -935,6 +935,8 @@ export function MapEditor({
       );
       if (!ok) return;
     }
+    // The live match collides with whatever is saved, so fit it first.
+    if (!(await bakeAllSolidMeshCollision(PLAY_TEST_MESH_BAKE_OPTS))) return;
     persist({ skipCloudSync: true });
     setActivePlayMapIdForMode(gameMode, mapId);
     setActivePlayId(mapId);
@@ -2254,7 +2256,9 @@ export function MapEditor({
       (e) =>
         resolveCollideMaterial(e) === 'solid' &&
         !isHammerSolidEntity(e) &&
-        (e.model || e.customModelUrl) &&
+        // Only things that really collide and have a model file to fit.
+        entityExportsAsPlatform(e) &&
+        meshCollisionBakeKeyFor(e) !== null &&
         // force: the "Fix Solid Collision" button, which must re-bake even
         // up-to-date props. Otherwise bake only what has no pads or whose pads
         // came from a different model / older voxelizer.
@@ -2285,7 +2289,7 @@ export function MapEditor({
     if (fail) {
       toast({
         title: 'Some mesh collision could not be fitted',
-        description: `Play Test was stopped to avoid inaccurate or invisible collision on ${fail} prop${fail === 1 ? '' : 's'}. ${firstError}`,
+        description: `Stopped to avoid inaccurate or invisible collision on ${fail} prop${fail === 1 ? '' : 's'}. ${firstError}`,
         variant: 'destructive',
       });
     } else if (!opts?.silent) {
@@ -2926,7 +2930,7 @@ export function MapEditor({
           isLiveHere={isLiveHere}
           cloudActive={Boolean(cloudActive)}
           liveMismatch={cloudActive ? liveCloudMismatchMessage(doc.name, cloudActive) : ''}
-          onPublish={publishToMatch}
+          onPublish={() => void publishToMatch()}
           dirty={dirty}
           bakingAllMesh={bakingAllMesh}
           onFixCollision={() => void bakeAllSolidMeshCollision({ force: true })}

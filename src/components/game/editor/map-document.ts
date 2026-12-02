@@ -1,3 +1,10 @@
+import {
+  packWeaponFor,
+  packWeaponId,
+  packWeaponUrl,
+  RETIRED_WEAPON_ALIASES,
+  weaponPackModelUrl,
+} from '@shared/weapon-pack';
 import type { SkinAttachment } from '@/lib/player-skins';
 import type { KilrunMode } from '@/lib/game-modes';
 import { normalizeKilrunMode, resolveModeBase } from '@/lib/game-modes';
@@ -303,16 +310,36 @@ export type PlayerAnimSlot =
   | 'punch'
   | 'reload'
   | 'aim'
-  | 'equip';
+  | 'equip'
+  | 'crouch_walk'
+  | 'crouch_enter'
+  | 'crouch_exit'
+  | 'crouch_sprint'
+  | 'heavy_land'
+  | 'pistol_idle'
+  | 'pistol_walk'
+  | 'pistol_run'
+  | 'rifle_idle'
+  | 'rifle_walk'
+  | 'rifle_run'
+  | 'melee_idle'
+  | 'melee_attack'
+  | 'rifle_reload'
+  | 'hit';
 
 export const PLAYER_ANIM_SLOTS: { id: PlayerAnimSlot; label: string; hint?: string }[] = [
   { id: 'idle', label: 'Idle', hint: 'Standing still' },
-  { id: 'walk', label: 'Walk / Forward', hint: 'Moving forward' },
+  { id: 'walk', label: 'Walk / Forward', hint: 'Normal movement speed' },
   { id: 'run', label: 'Run / Sprint', hint: 'Sprint held' },
   { id: 'jump', label: 'Jump', hint: 'Leaving the ground' },
   { id: 'fall', label: 'Fall / Air', hint: 'In air, not jumping up' },
   { id: 'land', label: 'Land', hint: 'Touching down after a fall' },
-  { id: 'crouch', label: 'Crouch', hint: 'Ctrl / C held' },
+  { id: 'crouch', label: 'Crouch Idle', hint: 'Ctrl / C held, standing still' },
+  { id: 'crouch_walk', label: 'Crouch Walk', hint: 'Moving while crouched' },
+  { id: 'crouch_enter', label: 'Crouch Down', hint: 'Plays once when crouching from standing' },
+  { id: 'crouch_exit', label: 'Stand Up', hint: 'Plays once when releasing crouch' },
+  { id: 'crouch_sprint', label: 'Crouch → Sprint', hint: 'Plays once when sprinting out of a crouch' },
+  { id: 'heavy_land', label: 'Heavy Landing', hint: 'Touching down after a long fall' },
   { id: 'slide', label: 'Slide', hint: 'Slide key / crouch while sprinting' },
   { id: 'flip', label: 'Back Flip', hint: 'V key — grounded acrobatic hop, costs energy' },
   { id: 'strafe_left', label: 'Strafe Left (A)' },
@@ -325,6 +352,8 @@ export const PLAYER_ANIM_SLOTS: { id: PlayerAnimSlot; label: string; hint?: stri
     label: 'Reload',
     hint: 'Upper-body only — plays over locomotion while reloading',
   },
+  { id: 'rifle_reload', label: 'Rifle · Reload', hint: 'Long guns; falls back to Reload when empty' },
+  { id: 'hit', label: 'Hit Reaction', hint: 'Torso flinch layered on whatever is playing' },
   {
     id: 'aim',
     label: 'Aim / ADS',
@@ -335,7 +364,38 @@ export const PLAYER_ANIM_SLOTS: { id: PlayerAnimSlot; label: string; hint?: stri
     label: 'Equip / Draw',
     hint: 'Upper-body only — plays once when switching weapons',
   },
+  { id: 'pistol_idle', label: 'Pistol · Idle', hint: 'Pistols and SMGs, standing' },
+  { id: 'pistol_walk', label: 'Pistol · Move', hint: 'Pistols and SMGs, normal movement' },
+  { id: 'pistol_run', label: 'Pistol · Sprint', hint: 'Legs while sprinting; arms stay on Pistol Move' },
+  { id: 'rifle_idle', label: 'Rifle · Idle', hint: 'Rifles, shotguns and snipers, standing' },
+  { id: 'rifle_walk', label: 'Rifle · Walk', hint: 'Slow movement; its arms are used at every speed' },
+  { id: 'rifle_run', label: 'Rifle · Sprint', hint: 'Legs while sprinting; arms stay on Rifle Walk' },
+  { id: 'melee_idle', label: 'Melee · Idle', hint: 'Knife / blade held, standing' },
+  { id: 'melee_attack', label: 'Melee · Attack', hint: 'Stab / swing with a melee weapon' },
   { id: 'die', label: 'Die / Eliminated', hint: 'Plays once on death' },
+];
+
+/**
+ * Slots filled purely by name. Unlike locomotion these never fall back to a
+ * generic clip — without a matching take the behaviour is simply skipped.
+ */
+export const OPTIONAL_ANIM_SLOTS: PlayerAnimSlot[] = [
+  'reload',
+  'crouch_walk',
+  'crouch_enter',
+  'crouch_exit',
+  'crouch_sprint',
+  'heavy_land',
+  'pistol_idle',
+  'pistol_walk',
+  'pistol_run',
+  'rifle_idle',
+  'rifle_walk',
+  'rifle_run',
+  'melee_idle',
+  'melee_attack',
+  'rifle_reload',
+  'hit',
 ];
 
 export type PlayerAnimBindings = Partial<Record<PlayerAnimSlot, string>>;
@@ -379,34 +439,55 @@ export const PLAYER_ANIM_MATCH: Record<
 > = {
   idle: {
     keys: ['idle', 'stand', 'breath'],
-    exclude: ['jump', 'dance', 'win', 'attack', 'damage', 'fight'],
+    exclude: ['jump', 'dance', 'win', 'attack', 'damage', 'fight', 'crouch', 'pistol', 'rifle', 'knife'],
   },
-  walk: { keys: ['walk', 'walking'], exclude: ['jump', 'attack', 'dance'] },
+  walk: {
+    keys: ['jog', 'walk', 'walking'],
+    exclude: ['jump', 'attack', 'dance', 'crouch', 'pistol', 'rifle'],
+  },
   run: {
-    keys: ['run', 'sprint', 'running'],
-    exclude: ['jump', 'boost', 'slide', 'start', 'end', 'middle'],
+    keys: ['sprint', 'run', 'running'],
+    exclude: ['jump', 'boost', 'slide', 'start', 'end', 'middle', 'crouch', 'pistol', 'rifle', 'tumble'],
   },
-  jump: { keys: ['jump', 'hop', 'leap'], exclude: ['end', 'middle'] },
+  jump: { keys: ['jump', 'hop', 'leap'], exclude: ['end', 'middle', 'down'] },
   fall: { keys: ['fall', 'falling', 'air'], exclude: ['idle', 'attack'] },
-  land: { keys: ['land', 'landing'] },
-  crouch: { keys: ['crouch', 'sneak', 'duck'] },
+  land: { keys: ['land', 'landing'], exclude: ['hard'] },
+  crouch: {
+    keys: ['crouch', 'sneak', 'duck'],
+    exclude: ['walk', 'enter', 'exit', 'sprint', 'to '],
+  },
   slide: { keys: ['slide', 'sliding', 'slid'], exclude: ['strafe'] },
-  flip: { keys: ['flip', 'backflip', 'back_flip', 'back flip'] },
+  flip: { keys: ['back flip', 'backflip', 'back_flip', 'flip'], exclude: ['front'] },
   strafe_left: {
-    keys: ['strafe_l', 'strafe left', 'left'],
+    keys: ['strafe left', 'strafe_l', 'left'],
     exclude: ['attack', 'hand', 'punch', 'damage'],
   },
   strafe_right: {
-    keys: ['strafe_r', 'strafe right', 'right'],
+    keys: ['strafe right', 'strafe_r', 'right'],
     exclude: ['attack', 'hand', 'punch', 'damage', 'heavy'],
   },
   back: { keys: ['back', 'backward', 'reverse'], exclude: ['flip'] },
   attack: { keys: ['attack', 'slash', 'swing', 'shoot', 'fire'] },
-  punch: { keys: ['punch', 'jab', 'melee', 'hit'] },
+  punch: { keys: ['punch', 'jab', 'melee', 'hit'], exclude: ['idle', 'reaction'] },
   die: { keys: ['die', 'death', 'dead', 'elim'] },
-  reload: { keys: ['reload'] },
+  reload: { keys: ['reload'], exclude: ['rifle'] },
   aim: { keys: ['aim', 'ads'] },
   equip: { keys: ['equip', 'draw'] },
+  crouch_walk: { keys: ['crouch walk', 'crouched walking', 'crouchwalk'] },
+  crouch_enter: { keys: ['crouch enter', 'standing to crouched'] },
+  crouch_exit: { keys: ['crouch exit', 'crouched to standing'] },
+  crouch_sprint: { keys: ['crouch to sprint', 'crouched to sprinting'] },
+  heavy_land: { keys: ['heavy impact', 'hard landing'] },
+  pistol_idle: { keys: ['pistol idle'] },
+  pistol_walk: { keys: ['pistol run', 'pistol walk'] },
+  pistol_run: { keys: ['pistol sprint', 'sprint'], exclude: ['crouch', 'rifle'] },
+  rifle_idle: { keys: ['rifle idle'] },
+  rifle_walk: { keys: ['rifle walk', 'walk with rifle'] },
+  rifle_run: { keys: ['rifle sprint', 'sprint'], exclude: ['crouch', 'pistol'] },
+  melee_idle: { keys: ['knife idle', 'melee idle', 'sword idle'] },
+  melee_attack: { keys: ['knife stab', 'stabbing', 'stab'] },
+  rifle_reload: { keys: ['rifle reload', 'long gun reload'] },
+  hit: { keys: ['hit reaction', 'damage_body', 'damage'] },
 };
 
 /**
@@ -483,7 +564,40 @@ export function suggestPlayerBindings(clips: string[]): PlayerAnimBindings {
     attack: pick('attack') ?? pick('punch') ?? idle,
     punch: pick('punch') ?? pick('attack') ?? idle,
     die: pick('die') ?? idle,
+    ...(Object.fromEntries(
+      OPTIONAL_ANIM_SLOTS.map((slot) => [slot, pick(slot)] as const).filter(([, clip]) => clip)
+    ) as PlayerAnimBindings),
   };
+}
+
+/**
+ * Bindings saved before the weapon / movement set existed carry the old
+ * auto-picks. Move those onto the new takes and fill the new slots; anything
+ * the author chose by hand is left alone.
+ */
+function upgradeLegacyBindings(
+  bindings: PlayerAnimBindings,
+  suggested: PlayerAnimBindings
+): PlayerAnimBindings {
+  if (!suggested.pistol_idle || bindings.pistol_idle) return { ...bindings };
+  const next: PlayerAnimBindings = { ...bindings };
+  if (next.walk === 'Walk') next.walk = suggested.walk;
+  if (next.run === 'Run') next.run = suggested.run;
+  const refill: PlayerAnimSlot[] = [
+    ...OPTIONAL_ANIM_SLOTS,
+    'crouch',
+    'fall',
+    'flip',
+    'strafe_left',
+    'strafe_right',
+  ];
+  for (const slot of refill) {
+    const current = next[slot];
+    // Stale auto-binds parked Idle (or the jump take) in slots with no clip.
+    const placeholder = !current || current === next.idle || current === next.jump;
+    if (placeholder && suggested[slot]) next[slot] = suggested[slot];
+  }
+  return next;
 }
 
 /** Fix stale auto-binds (Jump run end as Run, Idle stuffed into Slide, etc.). */
@@ -492,7 +606,7 @@ export function sanitizePlayerBindings(
   clipNames: string[]
 ): PlayerAnimBindings {
   const suggested = suggestPlayerBindings(clipNames);
-  const next: PlayerAnimBindings = { ...bindings };
+  const next = upgradeLegacyBindings(bindings, suggested);
   (['idle', 'walk', 'run', 'jump'] as const).forEach((slot) => {
     const name = next[slot];
     const spec = PLAYER_ANIM_MATCH[slot];
@@ -512,6 +626,58 @@ export function sanitizePlayerBindings(
     else delete next.back;
   }
   return next;
+}
+
+/** Slots whose take plays once and holds, rather than looping. */
+export const ONE_SHOT_SLOTS: PlayerAnimSlot[] = [
+  'die',
+  'land',
+  'heavy_land',
+  'jump',
+  'flip',
+  'crouch_enter',
+  'crouch_exit',
+  'crouch_sprint',
+  'hit',
+  'rifle_reload',
+];
+
+/**
+ * Bindings the game actually plays: the author's valid picks over fresh
+ * suggestions. Used by the live match, Play Test and the Player Model studio.
+ */
+export function resolvePlayerBindings(
+  authored: PlayerAnimBindings | undefined,
+  clipNames: string[]
+): PlayerAnimBindings {
+  const next = suggestPlayerBindings(clipNames);
+  if (!authored || Object.keys(authored).length === 0) return next;
+  const clean = sanitizePlayerBindings(authored, clipNames);
+  const locomotion = [clean.idle, clean.walk, clean.run];
+  for (const slot of Object.keys(clean) as PlayerAnimSlot[]) {
+    const name = clean[slot];
+    if (!name || !clipNames.includes(name)) continue;
+    // Stale auto-binds stuffed Idle/Walk/Run into one-shot and crouch slots;
+    // sharing that action with locomotion hitches the run after the burst.
+    const oneOff = slot === 'slide' || slot === 'flip' || slot === 'land' || slot === 'crouch';
+    if (oneOff && locomotion.includes(name)) continue;
+    next[slot] = name;
+  }
+  return next;
+}
+
+/** How one weapon model sits on the avatar, on top of the automatic grip. */
+export interface MapWeaponGrip {
+  /** Shift from the palm (avatar space, metres). */
+  offset: [number, number, number];
+  /** Model rotation in the hand (degrees). */
+  rotation: [number, number, number];
+  scale: number;
+  /** Holstered placement; omit to keep the weapon in hand when not drawn. */
+  backPosition?: [number, number, number];
+  backRotation?: [number, number, number];
+  /** Animation set; omit to derive it from the model. */
+  stance?: import('@shared/weapon-stance').WeaponStanceSetting;
 }
 
 /** First player avatar entity on the map (if any). */
@@ -1344,13 +1510,15 @@ export interface MapWeaponDef {
   reloadClip?: string;
   /** Equip/draw anim clip name (played on weapon mesh when switching to it). */
   equipClip?: string;
+  /** Body animation set while this weapon is held (default: from the model). */
+  stance?: import('@shared/weapon-stance').WeaponStanceSetting;
   /** Procedural recoil / swing / reload / draw for weapons without clips. */
   procAnim?: Partial<import('../entities/weapon-procedural-anim').WeaponProcAnimSettings>;
 }
 
 export const DEFAULT_WEAPON_DEF: MapWeaponDef = {
   name: 'Weapon',
-  model: 'weapon-sword',
+  model: 'pack_bayonet',
   kind: 'melee',
   damage: 20,
   range: 2.4,
@@ -1375,16 +1543,30 @@ export const DEFAULT_WEAPON_DEF: MapWeaponDef = {
  * texture). Used by Play Test when the avatar has no Model Editor weapon
  * skin, so a weapon built only in the Weapon Editor is still held + usable.
  */
-export function weaponDefAttachment(def: MapWeaponDef): SkinAttachment | null {
-  const catUrl = def.model ? CATALOG_WEAPONS.find((w) => w.id === def.model)?.modelUrl : undefined;
-  const customModelUrl = def.customModelUrl || catUrl;
-  if (!customModelUrl && !def.model) return null;
+/**
+ * A map weapon saved against a retired or uploaded model, moved onto the
+ * weapon pack. Returns the same object when nothing needs to change.
+ */
+export function packWeaponDef<T extends Partial<MapWeaponDef>>(def: T): T {
+  const ref = def.customModelUrl || def.model;
+  if (!ref) return def;
+  const wanted = packWeaponId(ref);
+  const listed = CATALOG_WEAPONS.find((w) => w.id === wanted || w.modelUrl === ref);
+  if (listed && def.model === listed.id && def.customModelUrl === listed.modelUrl) return def;
+  if (listed) return { ...def, model: listed.id, customModelUrl: listed.modelUrl };
+  const pack = packWeaponFor(ref, def.kind);
+  return { ...def, model: pack.id, customModelUrl: packWeaponUrl(ref, def.kind) };
+}
+
+export function weaponDefAttachment(raw: MapWeaponDef): SkinAttachment | null {
+  const def = packWeaponDef(raw);
+  const customModelUrl = def.customModelUrl;
+  if (!customModelUrl) return null;
   const extra = def as MapWeaponDef & { magSize?: number; reserveAmmo?: number; reloadMs?: number };
   const kind = def.kind === 'cosmetic' ? 'cosmetic' : def.kind === 'hitscan' ? 'hitscan' : 'melee';
   return {
     id: 'map_weapon',
     slot: 'weapon',
-    model: customModelUrl ? undefined : def.model,
     customModelUrl,
     textureUrl: def.textureUrl,
     attachMode: 'body',
@@ -1580,38 +1762,18 @@ export function defaultShopItems(): MapShopItem[] {
   return CATALOG_WEAPONS.filter((w) => w.modes.length > 0).map(
     (cat, i) => {
       const c = resolveCatalogCombat(cat.id);
-      const fireMode = c.fireMode ?? (cat.id.includes('rifle') && !cat.id.includes('sniper') ? 'auto' : 'semi');
+      const fireMode = c.fireMode ?? 'semi';
       const pack = findWeaponPackDef(cat.id);
       return {
         id: cat.id,
         label: cat.label,
-        description: pack
-          ? pack.description
-          : cat.id === 'sniper_rifle_001'
-            ? 'Bolt-action · ADS zoom · one shot'
-            : cat.id === 'shotgun_001'
-              ? `${c.pellets ?? 8} pellets · close range`
-              : cat.id === 'rifle_001'
-                ? 'Full-auto SMG-style'
-                : cat.kind === 'melee'
-                  ? 'Melee'
-                  : 'Semi-auto',
+        description: pack?.description ?? (cat.kind === 'melee' ? 'Melee' : 'Custom variant'),
         kind: cat.kind === 'melee' ? 'melee' : 'hitscan',
         damage: c.damage,
         range: c.range,
         cooldownMs: c.cooldownMs,
         coneRadians: c.coneRadians ?? 0.18,
-        shopPrice: pack
-          ? pack.shopPrice
-          : cat.id === 'pistol_001' || cat.id === 'axe_001' || cat.id === 'knife_001'
-            ? 0
-            : cat.id === 'sniper_rifle_001'
-              ? 350
-              : cat.id === 'shotgun_001'
-                ? 250
-                : cat.id === 'rifle_001'
-                  ? 150
-                  : 100,
+        shopPrice: pack?.shopPrice ?? 100,
         modelUrl: cat.modelUrl,
         catalogId: cat.id,
         textureUrl: undefined,
@@ -1719,6 +1881,36 @@ export function defaultShopPowerUps(): MapShopPowerUp[] {
   ];
 }
 
+/**
+ * Saved shop lists from before the weapon pack carry retired entries. Each one
+ * becomes its pack replacement, or is dropped when the list already has it.
+ */
+function packShopEntries(items: unknown[]): unknown[] {
+  const idOf = (it: unknown) => String((it as { id?: unknown } | null)?.id ?? '');
+  const taken = new Set(items.map(idOf).filter((id) => !RETIRED_WEAPON_ALIASES[id]));
+  const out: unknown[] = [];
+  for (const it of items) {
+    const id = idOf(it);
+    const next = RETIRED_WEAPON_ALIASES[id];
+    if (!next) {
+      out.push(it);
+      continue;
+    }
+    if (taken.has(next)) continue;
+    taken.add(next);
+    const pack = findWeaponPackDef(next)!;
+    out.push({
+      ...(it as object),
+      id: next,
+      catalogId: next,
+      label: pack.label,
+      description: pack.description,
+      modelUrl: weaponPackModelUrl(pack),
+    });
+  }
+  return out;
+}
+
 export function sanitizeShopItem(raw: unknown, index = 0): MapShopItem | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Partial<MapShopItem>;
@@ -1729,7 +1921,7 @@ export function sanitizeShopItem(raw: unknown, index = 0): MapShopItem | null {
     (m): m is 'horde' | 'competitive' | 'deathrun' =>
       m === 'horde' || m === 'competitive' || m === 'deathrun'
   );
-  const catalogId = typeof o.catalogId === 'string' ? o.catalogId : undefined;
+  const catalogId = typeof o.catalogId === 'string' ? packWeaponId(o.catalogId) : undefined;
   const fromCat = catalogId ? resolveCatalogCombat(catalogId) : null;
   const fireRaw = String(o.fireMode || fromCat?.fireMode || (kind === 'melee' ? 'semi' : 'semi'));
   const fireMode: 'auto' | 'semi' | 'bolt' =
@@ -1754,7 +1946,8 @@ export function sanitizeShopItem(raw: unknown, index = 0): MapShopItem | null {
       fromCat?.coneRadians ?? 0.25
     ),
     shopPrice: clampShopNum(o.shopPrice, 0, 99999, 0),
-    modelUrl: typeof o.modelUrl === 'string' && o.modelUrl ? o.modelUrl : undefined,
+    modelUrl:
+      typeof o.modelUrl === 'string' && o.modelUrl ? packWeaponUrl(o.modelUrl, kind) : undefined,
     catalogId,
     textureUrl: typeof o.textureUrl === 'string' && o.textureUrl ? o.textureUrl : undefined,
     fireMode,
@@ -1888,7 +2081,7 @@ export function ensureShopSettings(doc: MapDocument | null | undefined): MapShop
   ).sort((a, b) => a.sortOrder - b.sortOrder);
 
   if (raw?.items && Array.isArray(raw.items) && raw.items.length > 0) {
-    const items = raw.items
+    const items = packShopEntries(raw.items)
       .map((it, i) => sanitizeShopItem(it, i))
       .filter((it): it is MapShopItem => !!it)
       .sort((a, b) => a.sortOrder - b.sortOrder);
@@ -1898,7 +2091,7 @@ export function ensureShopSettings(doc: MapDocument | null | undefined): MapShop
   }
   // Seed from map weaponDef if present as an extra enabled item on top of defaults.
   const items = defaultShopItems();
-  const wd = doc?.weaponDef;
+  const wd = doc?.weaponDef ? packWeaponDef(doc.weaponDef) : undefined;
   if (wd && (wd.name || wd.model || wd.customModelUrl)) {
     const customId = 'map_weapon';
     if (!items.some((i) => i.id === customId)) {
@@ -2014,6 +2207,10 @@ export interface MapDocument {
   combatSettings?: Partial<CombatSettings>;
   /** Custom weapon definition authored in the Weapon Editor. */
   weaponDef?: Partial<MapWeaponDef>;
+  /** Body-part selections saved in Model Studio. */
+  boneGroups?: { id: string; label: string; bones: string[] }[];
+  /** Per-model placement authored in Model Studio → Attach (key: model path). */
+  weaponGrips?: Record<string, MapWeaponGrip>;
   /** Custom movement abilities authored in Player Model Studio → Moves tab. */
   customMoves?: CustomMoveDef[];
   /**

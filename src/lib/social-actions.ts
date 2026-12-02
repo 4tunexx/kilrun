@@ -1,6 +1,7 @@
 'use server';
 
 import { auth } from '@/auth';
+import { finishClassOfItem, weaponSkinSlot, type WeaponSkinClass } from '@/lib/weapon-skin-slots';
 import { prisma } from '@/lib/prisma';
 import { Prisma } from '@/generated/prisma';
 import type { BannerConfig } from '@/lib/banner';
@@ -1613,6 +1614,89 @@ export async function getMyEquippedSkinAttachments(): Promise<SkinAttachment[]> 
   return flattenEquippedSkinsMap(map);
 }
 
+/**
+ * Finishes equipped before the per-type slots existed sit in 'skin_weapon',
+ * where equipping a held weapon would knock them off. Move them to their type.
+ */
+async function migrateLegacyFinishes(userId: string) {
+  const legacy = await prisma.inventoryItem.findMany({
+    where: { userId, isEquipped: true, cosmeticSlot: 'skin_weapon' },
+    select: { id: true, cosmeticSlot: true, cosmeticConfig: true },
+  });
+  const finishes = legacy.flatMap((item) => {
+    const weaponClass = finishClassOfItem(item);
+    return weaponClass ? [{ item, slot: weaponSkinSlot(weaponClass) }] : [];
+  });
+  if (!finishes.length) return;
+  const row = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { equippedSkins: true },
+  });
+  const map =
+    row?.equippedSkins && typeof row.equippedSkins === 'object'
+      ? { ...(row.equippedSkins as Record<string, unknown>) }
+      : {};
+  for (const { item, slot } of finishes) {
+    await prisma.inventoryItem.update({ where: { id: item.id }, data: { cosmeticSlot: slot } });
+    map[slot] = item.cosmeticConfig;
+  }
+  if (finishClassOfItem({ cosmeticSlot: 'skin_weapon', cosmeticConfig: map.skin_weapon })) {
+    delete map.skin_weapon;
+  }
+  await prisma.user.update({
+    where: { id: userId },
+    data: { equippedSkins: map as Prisma.InputJsonValue },
+  });
+}
+
+/** One finish per weapon type; every type can be worn at the same time. */
+async function equipWeaponFinish(
+  userId: string,
+  item: { id: string; itemName: string; cosmeticConfig: unknown },
+  weaponClass: WeaponSkinClass
+) {
+  const targetSlot = weaponSkinSlot(weaponClass);
+  const equipped = await prisma.inventoryItem.findMany({
+    where: { userId, isEquipped: true, cosmeticSlot: { startsWith: 'skin_weapon' } },
+    select: { id: true, cosmeticSlot: true, cosmeticConfig: true },
+  });
+  const replaced = equipped.filter(
+    (o) => o.id !== item.id && finishClassOfItem(o) === weaponClass
+  );
+  if (replaced.length) {
+    await prisma.inventoryItem.updateMany({
+      where: { id: { in: replaced.map((o) => o.id) } },
+      data: { isEquipped: false },
+    });
+  }
+  await prisma.inventoryItem.update({
+    where: { id: item.id },
+    data: { isEquipped: true, cosmeticSlot: targetSlot },
+  });
+  const prev = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { equippedSkins: true },
+  });
+  const map =
+    prev?.equippedSkins && typeof prev.equippedSkins === 'object'
+      ? { ...(prev.equippedSkins as Record<string, unknown>) }
+      : {};
+  for (const key of Object.keys(map)) {
+    if (finishClassOfItem({ cosmeticSlot: key, cosmeticConfig: map[key] }) === weaponClass) {
+      delete map[key];
+    }
+  }
+  map[targetSlot] = item.cosmeticConfig ?? { itemName: item.itemName };
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      equippedSkins: map as Prisma.InputJsonValue,
+      cosmeticEquipCount: { increment: 1 },
+    },
+  });
+  await processWebsiteAction(userId, 'cosmetics_equipped');
+}
+
 /** Equips a cosmetic (banner / frame / nickname / skin), unequipping clashes when confirmed. */
 export async function equipInventoryItem(
   inventoryItemId: string,
@@ -1623,6 +1707,12 @@ export async function equipInventoryItem(
   if (!item || item.userId !== user.id) throw new Error('Item not found');
   if (!item.cosmeticSlot) throw new Error('This item cannot be equipped');
 
+  const finishClass = finishClassOfItem(item);
+  if (finishClass) {
+    await equipWeaponFinish(user.id, item, finishClass);
+    return { ok: true as const };
+  }
+
   if (isSkinCosmeticSlot(item.cosmeticSlot)) {
     const {
       previewSkinEquipClash,
@@ -1631,6 +1721,7 @@ export async function equipInventoryItem(
       cosmeticSlotForKind,
     } = await import('@/lib/skin-equip-rules');
 
+    await migrateLegacyFinishes(user.id);
     const owned = await prisma.inventoryItem.findMany({
       where: { userId: user.id, isEquipped: true },
       select: {
@@ -1670,7 +1761,8 @@ export async function equipInventoryItem(
           (o) =>
             o.id !== item.id &&
             o.cosmeticSlot &&
-            isSkinCosmeticSlot(o.cosmeticSlot)
+            isSkinCosmeticSlot(o.cosmeticSlot) &&
+            !finishClassOfItem(o)
         ));
 
     if (needsConfirm && !opts?.confirmClearClashes) {
@@ -1704,11 +1796,12 @@ export async function equipInventoryItem(
 
     if (wipeAllOtherSkins) {
       // Full-body is exclusive — clear every other equipped skin_* row.
+      // Weapon finishes stay on: they aren't part of the body.
       await prisma.inventoryItem.updateMany({
         where: {
           userId: user.id,
           isEquipped: true,
-          id: { not: item.id },
+          id: { in: owned.filter((o) => o.id !== item.id && !finishClassOfItem(o)).map((o) => o.id) },
           cosmeticSlot: { startsWith: 'skin_' },
         },
         data: { isEquipped: false },
@@ -1744,7 +1837,13 @@ export async function equipInventoryItem(
         : {};
     if (wipeAllOtherSkins) {
       for (const key of Object.keys(map)) {
-        if (isSkinCosmeticSlot(key) && key !== targetSlot) delete map[key];
+        if (
+          isSkinCosmeticSlot(key) &&
+          key !== targetSlot &&
+          !finishClassOfItem({ cosmeticSlot: key, cosmeticConfig: map[key] })
+        ) {
+          delete map[key];
+        }
       }
     } else {
       for (const s of slotsToWipe) delete map[s];

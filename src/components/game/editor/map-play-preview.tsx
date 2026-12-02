@@ -12,6 +12,7 @@ import {
   ensureSolidFx,
   DEFAULT_WEAPON_DEF,
   resolveWeaponHoldPose,
+  type MapWeaponGrip,
   weaponDefAttachment,
   weaponIsGunOriented,
 } from './map-document';
@@ -30,8 +31,7 @@ import {
   entityExportsAsPlatform,
   isHammerSolidEntity,
   isInvisibleMarkerKind,
-  suggestPlayerBindings,
-  sanitizePlayerBindings,
+  resolvePlayerBindings,
 } from './map-document';
 import { loadAnimatedPrefab, resolveModelSrc } from './model-scan';
 import { AnimationDirector } from './animation-director';
@@ -121,7 +121,17 @@ import { applyTeamTint } from '@/lib/premium-skin-config';
 import { BODY_COLOR_RED, BODY_COLOR_BLUE } from '@/lib/body-colors';
 import { updateFollowCamera } from '../renderer/three-world';
 import { createBloomComposer } from '../renderer/bloom-composer';
-import { applySkinAttachments, tickSkinAttachments } from './skin-attachments';
+import { applySkinAttachments, tickSkinAttachments, weaponSwayAngles } from './skin-attachments';
+import { PlayerAnimController } from '../entities/player-anim-controller';
+import { GroundMotion } from '../entities/player-anim-select';
+import {
+  DRAWN_LINGER_MS,
+  gripFor,
+  mapStanceFor,
+  prepareHeldWeapon,
+  type WeaponGrip,
+} from '../entities/weapon-grip';
+import type { WeaponStance } from '@shared/weapon-stance';
 import { applyArmsOnlyMeshVisibility } from '../entities/arms-only';
 import {
   findWeaponAttachment,
@@ -173,17 +183,21 @@ import {
 
 const SHOW_COLLISION_DEBUG = false;
 
+function findWeaponHolder(root: THREE.Object3D): THREE.Object3D | null {
+  const hits: THREE.Object3D[] = [];
+  root.traverse((o) => {
+    if (o.userData?.isWeaponSkin) hits.push(o);
+  });
+  return hits[0] ?? null;
+}
+
 function applyWeaponSlotPose(
   root: THREE.Object3D,
   position: [number, number, number],
   rotation: [number, number, number],
   scale: [number, number, number]
 ) {
-  const hits: THREE.Object3D[] = [];
-  root.traverse((o) => {
-    if (o.userData?.isWeaponSkin) hits.push(o);
-  });
-  const holder = hits[0];
+  const holder = findWeaponHolder(root);
   if (!holder) return;
   holder.position.set(...position);
   const mesh =
@@ -775,8 +789,15 @@ export function MapPlayPreview({
     let lastFootstepAt = 0;
     let wasInvisibleForMaterial = false;
     let lastCustomMoveId = '';
-    let landUntil = 0;
     let meleeUntil = 0;
+    let drawnUntil = 0;
+    let animHp: number | null = null;
+    // Same animation controller and weapon grip as the live match.
+    let playAnim: PlayerAnimController | null = null;
+    let playStance: WeaponStance = 'unarmed';
+    let playGrip: WeaponGrip | null = null;
+    let playAuthoredGrip: MapWeaponGrip | undefined;
+    const playMotion = new GroundMotion();
     let recoilPitch = 0;
     let shakeAmp = 0;
     let weaponKick = 0;
@@ -793,7 +814,6 @@ export function MapPlayPreview({
     const playProcSettings = resolveWeaponProcAnim(playWepDef?.procAnim);
     let lastHpForShake = hpLocal;
     const avatarEntity = getMapPlayerAvatar(playDoc) ?? null;
-    let avatarBindings = avatarEntity?.playerAnims;
     let worldReady = false;
 
     const resize = () => {
@@ -835,6 +855,26 @@ export function MapPlayPreview({
         // replace the whole avatar (it stays over the default model).
         const loaded = await loadPlayerAvatar(avatarEntity, null);
         if (disposed) return;
+        const avatarBindings = resolvePlayerBindings(avatarEntity?.playerAnims, loaded.clipNames);
+        // Built before skins attach, so the bones are still at their bind pose.
+        playAnim = new PlayerAnimController(loaded.scene, loaded.animations, avatarBindings, {
+          customMoves: playDoc.customMoves,
+        });
+        const weaponIndex = previewAttachments.findIndex((a) => a.slot === 'weapon');
+        if (weaponIndex >= 0) {
+          const att = previewAttachments[weaponIndex]!;
+          const url = resolveModelSrc(att.model, att.customModelUrl);
+          playAuthoredGrip = gripFor(playDoc, url);
+          const held = prepareHeldWeapon(
+            att,
+            playAnim,
+            mapStanceFor(playDoc.weaponDef, url) ?? att.weapon?.stance,
+            playAuthoredGrip
+          );
+          previewAttachments[weaponIndex] = held.att;
+          playStance = held.stance;
+          playGrip = held.grip;
+        }
         if (previewAttachments.length) {
           await applySkinAttachments(loaded.scene, previewAttachments);
           if (disposed) return;
@@ -859,12 +899,6 @@ export function MapPlayPreview({
         playerRoot = root;
         playerBaseScale = avatarAuthoredScale(avatarEntity);
         playerId = avatarEntity?.id ?? '__play_avatar__';
-        director.register(playerId, root, loaded.animations);
-        if (!avatarBindings || Object.keys(avatarBindings).length === 0) {
-          avatarBindings = suggestPlayerBindings(loaded.clipNames);
-        } else {
-          avatarBindings = sanitizePlayerBindings(avatarBindings, loaded.clipNames);
-        }
         if (avatarEntity) {
           if (!avatarEntity.playerAnims || Object.keys(avatarEntity.playerAnims).length === 0) {
             avatarEntity.playerAnims = avatarBindings;
@@ -1824,7 +1858,6 @@ export function MapPlayPreview({
         if (justLandedVis) playSound('land');
         else if (wasGrounded && !body.isGrounded && body.vz > 0.5) playMoveSfx('jump');
         wasGrounded = body.isGrounded;
-        if (justLandedVis) landUntil = performance.now() + 280;
         if (hpLocal <= 0 && wasAliveForSound) playSound('player_death');
         wasAliveForSound = hpLocal > 0;
 
@@ -1865,6 +1898,7 @@ export function MapPlayPreview({
           reloadEndsAt = now + reloadMs;
           playProc.reloadAt = performance.now();
           playProc.reloadMs = reloadMs;
+          playAnim?.triggerReload(reloadMs);
           playWeaponReloadSfx(wepDef?.model);
         }
         wasReloadHeld = reloadHeld;
@@ -1884,6 +1918,9 @@ export function MapPlayPreview({
               if (magSize > 0 && !unlimited) mag = Math.max(0, mag - 1);
               playWeaponFireSfx(wepDef?.model, combat.kind);
               if (combat.kind === 'melee') meleeUntil = now + 500;
+              drawnUntil = performance.now() + DRAWN_LINGER_MS;
+              playAnim?.setStance(playStance);
+              playAnim?.triggerAttack(combat.attackStyle ?? 'attack', combat.cooldownMs);
               const kickDeg = wepDef?.recoilKickDeg || combatFeel.recoilKickDeg || 2;
               recoilPitch += (kickDeg * Math.PI) / 180;
               shakeAmp = Math.max(shakeAmp, combatFeel.shakeOnFire ?? 0.015);
@@ -1957,39 +1994,75 @@ export function MapPlayPreview({
           setAmmoUi(nextAmmo);
         }
 
-        if (wepDef) {
-          const procNow = performance.now();
-          const proc = computeWeaponProcOffsets(playProc, procNow, combat.kind, playProcSettings);
-          const procActive = proc.py !== 0 || proc.pz !== 0 || proc.rx !== 0 || proc.rz !== 0;
-          const drawn = aimNow || attackThisFrame || now < meleeUntil || procActive;
+        const proc = computeWeaponProcOffsets(
+          playProc,
+          performance.now(),
+          combat.kind,
+          playProcSettings
+        );
+        const drawn =
+          (!!playGrip && !wepDef?.backPosition) ||
+          aimNow ||
+          (reloadEndsAt > 0 && now < reloadEndsAt) ||
+          performance.now() < drawnUntil;
+        if (wepDef && playAuthoredGrip && playGrip) {
+          const grip = playAuthoredGrip;
+          applyWeaponSlotPose(
+            playerRoot,
+            [0, 0, 0],
+            drawn ? grip.rotation : (grip.backRotation ?? grip.rotation),
+            [grip.scale, grip.scale, grip.scale]
+          );
+        } else if (wepDef) {
           const [hx, hy, hz] = drawn ? wepDef.holdPosition : wepDef.backPosition;
           const [rx, ry, rz] = drawn ? wepDef.holdRotation : wepDef.backRotation;
           const RAD2DEG = 180 / Math.PI;
+          // With a hand grip the position and procedural motion are applied
+          // after the body is posed; only rotation / scale matter here.
+          const move = drawn && !playGrip;
           applyWeaponSlotPose(
             playerRoot,
-            drawn ? [hx, hy + proc.py, hz + weaponKick + proc.pz] : [hx, hy, hz],
-            drawn ? [rx + proc.rx * RAD2DEG, ry, rz + proc.rz * RAD2DEG] : [rx, ry, rz],
+            move ? [hx, hy + proc.py, hz + weaponKick + proc.pz] : [hx, hy, hz],
+            move ? [rx + proc.rx * RAD2DEG, ry, rz + proc.rz * RAD2DEG] : [rx, ry, rz],
             drawn ? wepDef.holdScale : wepDef.backScale
           );
         }
 
-        director.updatePlayer(playerId, avatarBindings ?? avatarEntity?.playerAnims, {
-          moving: Math.abs(moveX) + Math.abs(moveY) > 0.05,
-          sprint,
-          grounded: body.isGrounded,
-          crouch,
-          sliding: scratch.slideMs > 0,
-          flipping: scratch.flipMs > 0,
-          moveX: wishStrafe,
-          moveZ: wishFwd,
-          alive: hpLocal > 0,
-          justLanded: performance.now() < landUntil,
-          attack: attackThisFrame,
-          attackStyle: combat.attackStyle ?? 'attack',
-          customMoveClipName: scratch.customMoveActiveId
-            ? (playDoc.customMoves ?? []).find((m) => m.id === scratch.customMoveActiveId)?.clipName
-            : undefined,
-        });
+        playMotion.track(playerRoot.position.x, playerRoot.position.z, frameDt);
+        const gait = playMotion.gait(bodyYaw, aimNow, wishFwd, wishStrafe);
+        if (playAnim) {
+          if (animHp !== null && hpLocal < animHp && hpLocal > 0) playAnim.triggerHit();
+          animHp = hpLocal;
+          playAnim.setStance(drawn || !playGrip ? playStance : 'unarmed');
+          playAnim.update(frameDt, {
+            alive: hpLocal > 0,
+            ...gait,
+            sprint,
+            grounded: body.isGrounded,
+            crouch,
+            sliding: scratch.slideMs > 0,
+            flipping: scratch.flipMs > 0,
+            aiming: aimNow,
+            customMoveId: scratch.customMoveActiveId,
+          });
+          const holder = playGrip ? findWeaponHolder(playerRoot) : null;
+          if (holder && playGrip) {
+            const feel = ensureCombatSettings(playDoc);
+            playAnim.placeWeapon(holder, {
+              drawn,
+              handOffset: playGrip.offset,
+              backPosition: playAuthoredGrip ? playAuthoredGrip.backPosition : wepDef?.backPosition,
+              proc: { ...proc, pz: proc.pz + weaponKick },
+              sway: weaponSwayAngles(now * 0.001, {
+                enabled: feel.swayEnabled,
+                amplitudeDeg: feel.swayAmplitudeDeg,
+                speedHz: feel.swaySpeedHz,
+                moveMult: feel.swayMoveMult,
+                moving: gait.speed > 0.3,
+              }),
+            });
+          }
+        }
       }
 
       director.evaluateTriggers(playDoc.entities, playerPos, interactPulse, colliding);
@@ -2003,7 +2076,7 @@ export function MapPlayPreview({
       if (playerRoot) {
         const swayCombat = ensureCombatSettings(playDoc);
         tickSkinAttachments(playerRoot, frameDt, now * 0.001, {
-          enabled: swayCombat.swayEnabled,
+          enabled: swayCombat.swayEnabled && !playGrip,
           amplitudeDeg: swayCombat.swayAmplitudeDeg,
           speedHz: swayCombat.swaySpeedHz,
           moveMult: swayCombat.swayMoveMult,
@@ -2037,6 +2110,7 @@ export function MapPlayPreview({
       if (document.pointerLockElement) document.exitPointerLock?.();
       envHandle.dispose();
       director.clear();
+      playAnim?.dispose();
       solidFxDirector.clear();
       // Every entity mesh here mixes uniquely-created geometry (hammer
       // solids, placeholders, the fallback capsule, floor, ghost) with

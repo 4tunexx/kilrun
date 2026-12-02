@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { EditorEntity, EntityAnimation, PlayerAnimBindings, PlayerAnimSlot } from './map-document';
+import type { EditorEntity, EntityAnimation } from './map-document';
 
 /**
  * Owns AnimationMixers for placed entities and decides which clip to play
@@ -164,89 +164,6 @@ export class AnimationDirector {
       }
     }
     return false;
-  }
-
-  updatePlayer(
-    entityId: string,
-    bindings: PlayerAnimBindings | undefined,
-    state: {
-      moving: boolean;
-      sprint: boolean;
-      grounded: boolean;
-      crouch: boolean;
-      /** Slide burst active (CombatSettings slideEnabled — crouch while sprinting). */
-      sliding?: boolean;
-      /** Back-flip burst active (V key). */
-      flipping?: boolean;
-      moveX: number; // -1 left … +1 right (camera relative wish)
-      moveZ: number; // -1 back … +1 forward
-      /** When false, play die once. */
-      alive?: boolean;
-      /** Rising edge of grounded after air time. */
-      justLanded?: boolean;
-      /** One-shot weapon / punch swing this frame. */
-      attack?: boolean;
-      /** Prefer attack vs punch clip. */
-      attackStyle?: 'attack' | 'punch';
-      /** Map-authored custom move clip currently active (raw clip name, not
-       * a PlayerAnimSlot — bypasses `bindings` entirely). Empty = none. */
-      customMoveClipName?: string;
-    }
-  ) {
-    if (!bindings) return;
-    if (state.alive === false) {
-      const clip = bindings.die || bindings.idle;
-      this.play(entityId, clip, false);
-      return;
-    }
-    // Let attack / punch finish before locomotion takes over
-    {
-      const curName = this.current.get(entityId);
-      const attackClips = [bindings.attack, bindings.punch].filter(Boolean) as string[];
-      if (curName && attackClips.includes(curName) && !state.attack) {
-        const action = this.actions.get(entityId)?.get(curName);
-        if (action?.isRunning()) {
-          const dur = action.getClip()?.duration ?? 0.4;
-          if (action.time < dur * 0.92) return;
-        }
-      }
-    }
-    if (state.customMoveClipName) {
-      this.play(entityId, state.customMoveClipName, false);
-      return;
-    }
-    if (state.attack) {
-      const style = state.attackStyle ?? 'attack';
-      const clip =
-        (style === 'punch'
-          ? bindings.punch || bindings.attack
-          : bindings.attack || bindings.punch) || bindings.idle;
-      this.play(entityId, clip, false);
-      return;
-    }
-    let slot: PlayerAnimSlot = 'idle';
-    if (state.flipping && bindings.flip) {
-      slot = 'flip';
-    } else if (state.justLanded && bindings.land) {
-      slot = 'land';
-    } else if (!state.grounded) {
-      slot = state.moveZ !== 0 || state.moving ? 'jump' : 'fall';
-    } else if (state.sliding && bindings.slide) {
-      slot = 'slide';
-    } else if (state.crouch) {
-      slot = 'crouch';
-    } else if (state.moving) {
-      // Body yaw faces travel (see locomotion-facing). Prefer walk/run;
-      // only use dedicated back clip for pure backpedal (S alone).
-      if (state.moveZ < -0.5 && Math.abs(state.moveX ?? 0) < 0.35) {
-        slot = bindings.back ? 'back' : state.sprint ? 'run' : 'walk';
-      } else {
-        slot = state.sprint ? 'run' : 'walk';
-      }
-    }
-    const clip = bindings[slot] || bindings.idle;
-    const loop = slot !== 'land' && slot !== 'jump' && slot !== 'flip';
-    this.play(entityId, clip, loop);
   }
 
   /**

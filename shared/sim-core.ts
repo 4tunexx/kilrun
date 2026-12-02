@@ -51,8 +51,8 @@ import {
   MAX_FALL_SPEED,
   MAX_GROUND_SPEED,
   MELEE_MOVE_MULT,
+  PLAYER_BODY_RADIUS,
   PLAYER_HEIGHT,
-  PLAYER_RADIUS,
   SLIDE_COOLDOWN_MS,
   SLIDE_DURATION_MS,
   SLIDE_ENERGY_COST,
@@ -164,6 +164,17 @@ export function padTopZAt(pad: CorePad, x: number, y: number): number {
 }
 
 /**
+ * Distance test between the player's round footprint and a pad rectangle, in
+ * pad-local space. `dx`/`dy` are how far the centre sits outside each face, so
+ * both being > 0 means the closest point is a corner.
+ */
+function footprintGap(lx: number, ly: number, pad: CorePad) {
+  const dx = Math.max(0, Math.abs(lx) - pad.width / 2);
+  const dy = Math.max(0, Math.abs(ly) - pad.depth / 2);
+  return { dx, dy, dist: dx > 0 && dy > 0 ? Math.hypot(dx, dy) : Math.max(dx, dy) };
+}
+
+/**
  * Highest pad at or under the feet, else the lowest overlapping step we could
  * climb onto. Preferring "at/under feet" avoids the ramp hop you get from a
  * plain highest-wins search, while the climb fallback stops a lower pad from
@@ -174,18 +185,15 @@ export function findSupportPad<T extends CorePad>(
   y: number,
   z: number,
   pads: Iterable<T>,
-  radius: number = PLAYER_RADIUS,
+  radius: number = PLAYER_BODY_RADIUS,
   maxSnapDown: number = LAND_SNAP_SLOW
 ): CoreSupportHit<T> | null {
   let bestBelow: CoreSupportHit<T> | null = null;
   let bestClimb: CoreSupportHit<T> | null = null;
   for (const pad of pads) {
     if (!padBlocksMovement(pad)) continue;
-    const halfW = pad.width / 2;
-    const halfD = pad.depth / 2;
     const { lx, ly } = toPadLocal(x, y, pad.x, pad.y, pad.rotYaw || 0);
-    if (lx < -halfW - radius || lx > halfW + radius) continue;
-    if (ly < -halfD - radius || ly > halfD + radius) continue;
+    if (footprintGap(lx, ly, pad).dist > radius) continue;
     const topZ = pad.z + (pad.slopeGradX || 0) * lx + (pad.slopeGradY || 0) * ly;
     if (z < topZ - maxSnapDown || z > topZ + 0.55) continue;
     if (topZ <= z + 0.05) {
@@ -239,7 +247,7 @@ export function tryLedgeAssistPads<T extends CorePad>(
 export function resolveSolidPads<T extends CorePad>(
   pos: { x: number; y: number; z: number },
   pads: Iterable<T>,
-  radius: number = PLAYER_RADIUS,
+  radius: number = PLAYER_BODY_RADIUS,
   height: number = PLAYER_HEIGHT,
   isGrounded = false
 ): CoreSolidResult {
@@ -249,52 +257,66 @@ export function resolveSolidPads<T extends CorePad>(
   let wallNormalX = 0;
   let wallNormalY = 0;
 
+  const solids: T[] = [];
   for (const pad of pads) {
-    if (!padBlocksMovement(pad)) continue;
-    if (pad.topOnly) continue;
-    const boxH = padBoxHeight(pad);
-    const topZ = pad.z;
-    const bottomZ = topZ - boxH;
+    if (padBlocksMovement(pad) && !pad.topOnly) solids.push(pad);
+  }
 
-    const halfW = pad.width / 2 + radius;
-    const halfD = pad.depth / 2 + radius;
-    const yaw = pad.rotYaw || 0;
-    const { lx, ly } = toPadLocal(x, y, pad.x, pad.y, yaw);
-    if (Math.abs(lx) >= halfW || Math.abs(ly) >= halfD) continue;
+  // Faces first, corners second: where two pieces abut, the face push already
+  // clears the neighbour's corner, so the player slides across the join instead
+  // of snagging on it.
+  for (const cornerPass of [false, true]) {
+    for (const pad of solids) {
+      const yaw = pad.rotYaw || 0;
+      const { lx, ly } = toPadLocal(x, y, pad.x, pad.y, yaw);
+      const gap = footprintGap(lx, ly, pad);
+      const atCorner = gap.dx > 0 && gap.dy > 0;
+      if (atCorner !== cornerPass || gap.dist >= radius) continue;
 
-    if (isGrounded && boxH <= LAND_STEP_CLIMB && z >= topZ - LAND_STEP_CLIMB) {
-      if (z < topZ) z = topZ;
-      continue;
+      const boxH = padBoxHeight(pad);
+      const topZ = pad.z;
+      const bottomZ = topZ - boxH;
+
+      if (isGrounded && boxH <= LAND_STEP_CLIMB && z >= topZ - LAND_STEP_CLIMB) {
+        if (z < topZ) z = topZ;
+        continue;
+      }
+
+      const playerBottom = z;
+      const playerTop = z + height;
+      if (playerTop <= bottomZ + COLLISION_SKIN || playerBottom >= topZ - COLLISION_SKIN) {
+        continue;
+      }
+
+      const halfW = pad.width / 2;
+      const halfD = pad.depth / 2;
+      const signX = Math.sign(lx || 1);
+      const signY = Math.sign(ly || 1);
+      let outLx = lx;
+      let outLy = ly;
+      let nLx = 0;
+      let nLy = 0;
+      if (atCorner) {
+        // Round footprint: slide around the corner along the radial direction.
+        nLx = (signX * gap.dx) / gap.dist;
+        nLy = (signY * gap.dy) / gap.dist;
+        outLx = signX * halfW + nLx * radius;
+        outLy = signY * halfD + nLy * radius;
+      } else if (halfW + radius - Math.abs(lx) < halfD + radius - Math.abs(ly)) {
+        outLx = signX * (halfW + radius);
+        nLx = signX;
+      } else {
+        outLy = signY * (halfD + radius);
+        nLy = signY;
+      }
+      touchingWall = true;
+      const world = fromPadLocal(outLx, outLy, pad.x, pad.y, yaw);
+      x = world.x;
+      y = world.y;
+      const nWorld = fromPadLocal(nLx, nLy, 0, 0, yaw);
+      wallNormalX = nWorld.x;
+      wallNormalY = nWorld.y;
     }
-
-    const playerBottom = z;
-    const playerTop = z + height;
-    if (playerTop <= bottomZ + COLLISION_SKIN || playerBottom >= topZ - COLLISION_SKIN) {
-      continue;
-    }
-
-    const pushX = halfW - Math.abs(lx);
-    const pushY = halfD - Math.abs(ly);
-    touchingWall = true;
-    let outLx = lx;
-    let outLy = ly;
-    let nLx = 0;
-    let nLy = 0;
-    if (pushX < pushY) {
-      const sign = Math.sign(lx || 1);
-      outLx = sign * halfW;
-      nLx = sign;
-    } else {
-      const sign = Math.sign(ly || 1);
-      outLy = sign * halfD;
-      nLy = sign;
-    }
-    const world = fromPadLocal(outLx, outLy, pad.x, pad.y, yaw);
-    x = world.x;
-    y = world.y;
-    const nWorld = fromPadLocal(nLx, nLy, 0, 0, yaw);
-    wallNormalX = nWorld.x;
-    wallNormalY = nWorld.y;
   }
 
   return { x, y, z, touchingWall, wallNormalX, wallNormalY };
@@ -312,7 +334,7 @@ export function clampAscendingZ<T extends CorePad>(
   fromZ: number,
   toZ: number,
   pads: Iterable<T>,
-  radius: number = PLAYER_RADIUS,
+  radius: number = PLAYER_BODY_RADIUS,
   height: number = PLAYER_HEIGHT
 ): number {
   if (toZ <= fromZ) return toZ;
@@ -321,10 +343,8 @@ export function clampAscendingZ<T extends CorePad>(
     if (!padBlocksMovement(pad) || pad.topOnly) continue;
     const bottomZ = pad.z - padBoxHeight(pad);
     if (bottomZ <= fromZ + height) continue; // no headroom to protect at the start
-    const halfW = pad.width / 2 + radius;
-    const halfD = pad.depth / 2 + radius;
     const { lx, ly } = toPadLocal(x, y, pad.x, pad.y, pad.rotYaw || 0);
-    if (Math.abs(lx) >= halfW || Math.abs(ly) >= halfD) continue;
+    if (footprintGap(lx, ly, pad).dist >= radius) continue;
     if (bottomZ < clamped + height) {
       clamped = Math.min(clamped, bottomZ - height - COLLISION_SKIN);
     }
@@ -585,11 +605,11 @@ export function stepSim(
     body.y,
     body.z,
     pads,
-    PLAYER_RADIUS,
+    PLAYER_BODY_RADIUS,
     wasGroundedLastTick ? LAND_STEP_DESCEND : LAND_SNAP_SLOW
   );
   if (!support && wasGroundedLastTick && body.vz >= -0.5) {
-    support = findSupportPad(body.x, body.y, body.z, pads, PLAYER_RADIUS, LAND_STEP_CLIMB);
+    support = findSupportPad(body.x, body.y, body.z, pads, PLAYER_BODY_RADIUS, LAND_STEP_CLIMB);
   }
   if (!support) {
     const nudged = tryLedgeAssistPads(body.x, body.y, body.z, pads);
@@ -601,11 +621,11 @@ export function stepSim(
         body.y,
         body.z,
         pads,
-        PLAYER_RADIUS,
+        PLAYER_BODY_RADIUS,
         wasGroundedLastTick ? LAND_STEP_DESCEND : LAND_SNAP_SLOW
       );
       if (!support && wasGroundedLastTick && body.vz >= -0.5) {
-        support = findSupportPad(body.x, body.y, body.z, pads, PLAYER_RADIUS, LAND_STEP_CLIMB);
+        support = findSupportPad(body.x, body.y, body.z, pads, PLAYER_BODY_RADIUS, LAND_STEP_CLIMB);
       }
     }
   }
@@ -881,23 +901,23 @@ export function stepSim(
     scratch.velY += (support.pad.conveyorDirY ?? 0) * spd;
   }
 
-  body.x = clampCore(body.x + scratch.velX * dt, bounds.minX + PLAYER_RADIUS, bounds.maxX - PLAYER_RADIUS);
-  body.y = clampCore(body.y + scratch.velY * dt, bounds.minY + PLAYER_RADIUS, bounds.maxY - PLAYER_RADIUS);
+  body.x = clampCore(body.x + scratch.velX * dt, bounds.minX + PLAYER_BODY_RADIUS, bounds.maxX - PLAYER_BODY_RADIUS);
+  body.y = clampCore(body.y + scratch.velY * dt, bounds.minY + PLAYER_BODY_RADIUS, bounds.maxY - PLAYER_BODY_RADIUS);
   const beforePushX = body.x;
   const beforePushY = body.y;
-  const pushed = resolveSolidPads(body, pads, PLAYER_RADIUS, PLAYER_HEIGHT, body.isGrounded);
+  const pushed = resolveSolidPads(body, pads, PLAYER_BODY_RADIUS, PLAYER_HEIGHT, body.isGrounded);
   body.z = pushed.z;
-  body.x = clampCore(pushed.x, bounds.minX + PLAYER_RADIUS, bounds.maxX - PLAYER_RADIUS);
-  body.y = clampCore(pushed.y, bounds.minY + PLAYER_RADIUS, bounds.maxY - PLAYER_RADIUS);
+  body.x = clampCore(pushed.x, bounds.minX + PLAYER_BODY_RADIUS, bounds.maxX - PLAYER_BODY_RADIUS);
+  body.y = clampCore(pushed.y, bounds.minY + PLAYER_BODY_RADIUS, bounds.maxY - PLAYER_BODY_RADIUS);
   if (Math.abs(body.x - beforePushX) > 1e-5) scratch.velX = 0;
   if (Math.abs(body.y - beforePushY) > 1e-5) scratch.velY = 0;
   scratch.touchingWallX = pushed.touchingWall ? pushed.wallNormalX : 0;
   scratch.touchingWallY = pushed.touchingWall ? pushed.wallNormalY : 0;
 
   if (body.isGrounded) {
-    let post = findSupportPad(body.x, body.y, body.z, pads, PLAYER_RADIUS, LAND_STEP_DESCEND);
+    let post = findSupportPad(body.x, body.y, body.z, pads, PLAYER_BODY_RADIUS, LAND_STEP_DESCEND);
     if (!post) {
-      post = findSupportPad(body.x, body.y, body.z, pads, PLAYER_RADIUS, LAND_STEP_CLIMB);
+      post = findSupportPad(body.x, body.y, body.z, pads, PLAYER_BODY_RADIUS, LAND_STEP_CLIMB);
     }
     if (post) {
       support = post;
@@ -924,18 +944,18 @@ export function stepSim(
 
     const baseSnap = body.vz < -4 ? LAND_SNAP_FAST : LAND_SNAP_SLOW;
     const softSnap = body.vz > -2 ? Math.max(baseSnap, LAND_STEP_CLIMB) : baseSnap;
-    let land = findSupportPad(body.x, body.y, body.z, pads, PLAYER_RADIUS, softSnap);
+    let land = findSupportPad(body.x, body.y, body.z, pads, PLAYER_BODY_RADIUS, softSnap);
     if (!land && body.vz >= -0.5) {
-      land = findSupportPad(body.x, body.y, body.z, pads, PLAYER_RADIUS, LAND_STEP_CLIMB);
+      land = findSupportPad(body.x, body.y, body.z, pads, PLAYER_BODY_RADIUS, LAND_STEP_CLIMB);
     }
     if (!land) {
       const nudged = tryLedgeAssistPads(body.x, body.y, body.z, pads);
       if (nudged) {
         body.x = nudged.x;
         body.y = nudged.y;
-        land = findSupportPad(body.x, body.y, body.z, pads, PLAYER_RADIUS, softSnap);
+        land = findSupportPad(body.x, body.y, body.z, pads, PLAYER_BODY_RADIUS, softSnap);
         if (!land && body.vz >= -0.5) {
-          land = findSupportPad(body.x, body.y, body.z, pads, PLAYER_RADIUS, LAND_STEP_CLIMB);
+          land = findSupportPad(body.x, body.y, body.z, pads, PLAYER_BODY_RADIUS, LAND_STEP_CLIMB);
         }
       }
     }
@@ -968,7 +988,7 @@ export function stepSim(
   }
 
   if (body.isGrounded) {
-    const under = findSupportPad(body.x, body.y, body.z, pads, PLAYER_RADIUS, LAND_STEP_DESCEND);
+    const under = findSupportPad(body.x, body.y, body.z, pads, PLAYER_BODY_RADIUS, LAND_STEP_DESCEND);
     scratch.supportPadId = under ? padIdOf(under.pad) : null;
   } else {
     scratch.supportPadId = null;

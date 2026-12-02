@@ -88,7 +88,7 @@ async function main() {
     });
   }
 
-  // Seed the 8 original catalog weapons as isCore=true rows so the global
+  // Seed the weapon pack as isCore=true rows so the global
   // Weapon Catalog admin panel / dynamic loader has real data from day one.
   // Idempotent: only CREATES rows that don't exist yet — never overwrites an
   // admin's already-tuned stats on a re-run.

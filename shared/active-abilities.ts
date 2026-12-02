@@ -17,7 +17,7 @@ import {
   type AbilitySlotKind,
 } from './power-definitions.js';
 import { resolveSolidPads, type CorePad } from './sim-core.js';
-import { PLAYER_HEIGHT, PLAYER_RADIUS } from './sim-constants.js';
+import { PLAYER_HEIGHT, PLAYER_BODY_RADIUS } from './sim-constants.js';
 
 export type ActiveAbilityKey =
   | 'visibility'
@@ -88,7 +88,7 @@ function clampTeleportToSolids(
     const t = i / steps;
     const x = fromX + dx * t;
     const y = fromY + dy * t;
-    const resolved = resolveSolidPads({ x, y, z }, pads, PLAYER_RADIUS, PLAYER_HEIGHT, false);
+    const resolved = resolveSolidPads({ x, y, z }, pads, PLAYER_BODY_RADIUS, PLAYER_HEIGHT, false);
     if (resolved.touchingWall) break;
     safeX = x;
     safeY = y;

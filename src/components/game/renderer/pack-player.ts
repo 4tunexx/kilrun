@@ -15,6 +15,7 @@ import {
   buildPackClips,
   makeBoneResolver,
 } from '@/lib/unity-anim';
+import { buildMixamoClips, loadMixamoAnimsFile } from '@/lib/mixamo-anims';
 
 /** Default everywhere — gameplay colors are material tints on this mesh. */
 export const DEFAULT_PACK_PLAYER_URL = '/game/skins/bodies/Body_Blue_001.fbx';
@@ -78,10 +79,14 @@ export async function loadPackPlayerPrefab(opts?: {
   modelUrl: string;
 }> {
   const modelUrl = opts?.modelUrl || DEFAULT_PACK_PLAYER_URL;
-  const [body, packFile] = await Promise.all([
+  const [body, packFile, mixamoFile] = await Promise.all([
     loadFbxModel(modelUrl),
     loadPackAnimsFile().catch((err) => {
       console.warn('[pack-player] pack-anims.json failed', err);
+      return null;
+    }),
+    loadMixamoAnimsFile().catch((err) => {
+      console.warn('[pack-player] mixamo-anims.json failed', err);
       return null;
     }),
   ]);
@@ -108,6 +113,11 @@ export async function loadPackPlayerPrefab(opts?: {
   }
   // Fallback: any clip embedded on the mesh (normally none for the pack).
   if (!animations.length) animations = body.animations ?? [];
+
+  // Weapon / movement takes from public/game/weapons/Animes (npm run anims:build).
+  if (mixamoFile) {
+    animations = [...animations, ...buildMixamoClips(mixamoFile, makeBoneResolver(scene))];
+  }
 
   return { scene, animations, modelUrl };
 }

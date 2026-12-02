@@ -1,5 +1,6 @@
 'use client';
 
+import { findWeaponPackDef, packWeaponFor, WEAPON_PACK, weaponPackModelUrl } from '@shared/weapon-pack';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
@@ -910,8 +911,34 @@ export function ModelSkinEditor({
         {/* Source mode */}
         <div>
           <p className="text-[10px] uppercase tracking-wider text-white/45 mb-1.5 flex items-center gap-1">
-            <Box className="w-3 h-3" /> Create / source
+            <Box className="w-3 h-3" /> {slot === 'weapon' ? 'Weapon' : 'Create / source'}
           </p>
+          {slot === 'weapon' ? (
+            <select
+              className="w-full rounded-lg bg-black/40 border border-white/10 px-2 py-1.5 text-xs"
+              aria-label="Weapon model"
+              value={packWeaponFor(activeAtt.customModelUrl || activeAtt.model || 'pack_bayonet').id}
+              onChange={(e) => {
+                const pick = findWeaponPackDef(e.target.value)!;
+                patchActive({
+                  model: undefined,
+                  customModelUrl: weaponPackModelUrl(pick),
+                  primitive: undefined,
+                  sculpt: undefined,
+                  textureUrl: undefined,
+                  material: undefined,
+                  color: undefined,
+                });
+              }}
+            >
+              {WEAPON_PACK.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <>
           <div className="flex gap-1 mb-2">
             {(
               [
@@ -1240,6 +1267,8 @@ export function ModelSkinEditor({
               e.target.value = '';
             }}
           />
+            </>
+          )}
         </div>
 
         {/* Material */}
@@ -1848,8 +1877,8 @@ function WeaponCombatPanel({
         ))}
       </div>
       <p className="text-[9px] text-white/35 leading-snug">
-        Bind Attack / Punch clips on the Player Model studio. Catalog: weapon-sword /
-        weapon-shield, or upload a static GLB.
+        Bind Attack / Punch clips on the Player Model studio. Weapons come from the
+        weapon pack; paint them in the Weapon Skin Maker.
       </p>
     </div>
   );

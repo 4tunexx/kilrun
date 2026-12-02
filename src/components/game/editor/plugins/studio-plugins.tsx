@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import {
+  Clapperboard,
   Eye,
   Keyboard,
   Paintbrush,
@@ -18,6 +19,7 @@ import { CombatEditor } from '../combat-editor';
 import { ControlsPanel } from '../controls-panel';
 import { MapShopPanel } from '../map-shop-panel';
 import { ModelSkinEditor } from '../model-skin-editor';
+import { ModelStudio } from '../model-studio/model-studio';
 import { PlayerModelStudio } from '../player-model-studio';
 import { PowerEditor } from '../power-editor';
 import { SoundBoardEditor } from '../sound-board-editor';
@@ -122,7 +124,7 @@ function renderSkins(brains: MapEditorBrains) {
             });
             toast({
               title: 'Skin published to shop',
-              description: `${payload.itemName} is now in Skins.`,
+              description: `${payload.itemName} is now in ${payload.itemCategory === 'Weapon Skins' ? 'Weapon Skins' : 'Character Skins'}.`,
             });
           } catch (e: unknown) {
             const msg = e instanceof Error ? e.message : 'Publish failed';
@@ -135,6 +137,29 @@ function renderSkins(brains: MapEditorBrains) {
         <p>Model Editor needs a player avatar first.</p>
         <Button size="sm" onClick={() => openModelEditor()}>
           Create avatar & open
+        </Button>
+      </div>
+    )
+  );
+}
+
+function renderModelStudio(brains: MapEditorBrains) {
+  const { playerAvatar, closeStudioPanels, patchEntityById, doc, mutateLiveDoc, openPlayerStudio } = brains;
+  return wrap(
+    playerAvatar ? (
+      <ModelStudio
+        key={brains.mapId}
+        entity={playerAvatar}
+        doc={doc}
+        onPatchEntity={(patch) => patchEntityById(playerAvatar.id, patch)}
+        onChangeDoc={mutateLiveDoc}
+        onClose={closeStudioPanels}
+      />
+    ) : (
+      <div className="p-4 space-y-3 text-sm text-white/70">
+        <p>Model Studio needs a player avatar first.</p>
+        <Button size="sm" onClick={() => openPlayerStudio()}>
+          Create Player Model
         </Button>
       </div>
     )
@@ -164,6 +189,15 @@ export const studioPlugins: MapEditorPlugin[] = [
     order: 80,
     studio: NEEDS_PLAYER,
     render: renderPlayer,
+  },
+  {
+    id: 'modelStudio',
+    slot: 'sidebar',
+    label: 'Model Studio',
+    icon: Clapperboard,
+    order: 85,
+    studio: NEEDS_PLAYER,
+    render: renderModelStudio,
   },
   {
     id: 'skins',
@@ -219,16 +253,16 @@ export const studioPlugins: MapEditorPlugin[] = [
               await adminSyncDatabaseSchema().catch(() => null);
               await adminUpsertStoreItem({
                 itemName: payload.itemName,
-                itemCategory: 'Skins',
+                itemCategory: 'Weapon Skins',
                 itemSku: payload.itemSku,
                 vpPrice: payload.vpPrice,
                 imageUrl: payload.imageUrl,
-                cosmeticSlot: 'skin_weapon',
+                cosmeticSlot: payload.cosmeticSlot,
                 cosmeticConfig: payload.cosmeticConfig,
               });
               brains.toast({
                 title: 'Weapon skin published to store',
-                description: `${payload.itemName} is now in Skins.`,
+                description: `${payload.itemName} is now in Weapon Skins.`,
               });
             } catch (e: unknown) {
               brains.toast({

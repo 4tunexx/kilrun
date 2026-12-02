@@ -30,6 +30,8 @@ import type {
 } from './map-document';
 import {
   PLAYER_ANIM_SLOTS,
+  ONE_SHOT_SLOTS,
+  resolvePlayerBindings,
   ensureAnimation,
   suggestPlayerBindings,
 } from './map-document';
@@ -265,8 +267,11 @@ export function PlayerModelStudio({
           prevClips.length !== loaded.clipNames.length ||
           prevClips.some((c, i) => c !== loaded.clipNames[i]);
         const bindingsEmpty = !entity.playerAnims || Object.keys(entity.playerAnims).length === 0;
-        if (clipsChanged || (bindingsEmpty && patch.playerAnims)) {
-          onChange(patch);
+        // Maps saved before the newer takes existed show what actually plays.
+        const resolved = resolvePlayerBindings(patch.playerAnims, loaded.clipNames);
+        const bindingsChanged = JSON.stringify(resolved) !== JSON.stringify(entity.playerAnims ?? {});
+        if (clipsChanged || (bindingsEmpty && patch.playerAnims) || bindingsChanged) {
+          onChange({ ...patch, playerAnims: resolved });
         }
         setClipCount(loaded.clipNames.length);
 
@@ -277,7 +282,7 @@ export function PlayerModelStudio({
         applyExtraBones(loaded.scene, entity.playerExtraBones);
         applyPlayerMeshEdits(loaded.scene, entity.playerMeshEdits);
         refreshLists();
-        const idleClip = (patch.playerAnims ?? bindings).idle ?? loaded.clipNames[0];
+        const idleClip = resolved.idle ?? loaded.clipNames[0];
         if (idleClip) previewRef.current.playClip(idleClip, true);
       } catch (err) {
         console.warn('[PlayerModelStudio]', err);
@@ -358,7 +363,7 @@ export function PlayerModelStudio({
     const clip = bindings[slot] || bindings.idle;
     if (!clip) return;
     setPreviewSlot(slot);
-    const loop = slot !== 'die' && slot !== 'land' && slot !== 'jump';
+    const loop = !ONE_SHOT_SLOTS.includes(slot);
     previewRef.current?.playClip(clip, loop);
   };
 

@@ -10,6 +10,7 @@
  * (`SoundDefinition` model) only stores which uploaded file, if any, is
  * bound to each event key — see src/lib/sound-definitions.ts.
  */
+import { findWeaponPackDef, packWeaponId, WEAPON_PACK, weaponPackModelUrl } from './weapon-pack';
 
 export type SoundEventCategory =
   | 'Movement'
@@ -136,8 +137,18 @@ export type WeaponSfxFamily = 'pistol' | 'rifle' | 'smg' | 'shotgun' | 'sniper' 
 
 /** Infer a Sound Board weapon family from a catalog id or model path. */
 export function weaponSfxFamily(weaponId: string | null | undefined): WeaponSfxFamily | null {
-  const id = (weaponId ?? '').toLowerCase();
+  let id = (weaponId ?? '').toLowerCase();
   if (!id) return null;
+  // Pack ids are abbreviated (pack_ar_4, pack_bayonet): read their category.
+  const ref = packWeaponId(weaponId!);
+  const pack =
+    findWeaponPackDef(ref) ?? WEAPON_PACK.find((w) => ref.split('?')[0]!.endsWith(weaponPackModelUrl(w)));
+  if (pack) {
+    if (pack.category === 'melee') return 'knife';
+    if (pack.id.includes('revolver')) return 'revolver';
+    return pack.category;
+  }
+  id = id.replace(/_001$/, '');
   if (id.includes('sniper')) return 'sniper';
   if (id.includes('shotgun')) return 'shotgun';
   if (id.includes('revolver')) return 'revolver';

@@ -1,0 +1,181 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { resolveWeaponStance } from '@shared/weapon-stance';
+import { PLAYER_ANIM_SLOTS, resolvePlayerBindings } from '../editor/map-document';
+import { GroundMotion, selectPlayerAnim, type AnimSelectInput } from './player-anim-select';
+import { resolveWeaponGrip, stanceForWeapon } from './weapon-grip';
+
+const clipNames: string[] = ['pack-anims', 'mixamo-anims'].flatMap((file) =>
+  (
+    JSON.parse(readFileSync(`public/game/skins/anim/${file}.json`, 'utf8')) as {
+      clips: { name: string }[];
+    }
+  ).clips.map((c) => c.name)
+);
+const bindings = resolvePlayerBindings(undefined, clipNames);
+const has = (slot: keyof typeof bindings) => Boolean(bindings[slot]);
+
+const idle: AnimSelectInput = {
+  alive: true,
+  stance: 'unarmed',
+  moving: false,
+  speed: 0,
+  fwd: 1,
+  right: 0,
+  sprint: false,
+  grounded: true,
+  airMs: 0,
+  crouch: false,
+  sliding: false,
+  flipping: false,
+  aiming: false,
+  attacking: null,
+  reloading: false,
+  equipping: false,
+  landing: null,
+  crouchTransition: null,
+};
+const select = (over: Partial<AnimSelectInput>) => selectPlayerAnim({ ...idle, ...over }, has);
+
+describe('installed animation set', () => {
+  it('binds the new takes to their gameplay slots', () => {
+    expect(bindings).toMatchObject({
+      walk: 'Jog',
+      run: 'Sprint',
+      crouch: 'Crouch',
+      crouch_walk: 'Crouch Walk',
+      flip: 'Back Flip',
+      heavy_land: 'Heavy Impact',
+      reload: 'Reload',
+      pistol_idle: 'Pistol Idle',
+      pistol_walk: 'Pistol Run',
+      pistol_run: 'Sprint',
+      rifle_run: 'Sprint',
+      rifle_idle: 'Rifle Idle',
+      rifle_walk: 'Rifle Walk',
+      melee_idle: 'Knife Idle',
+      melee_attack: 'Knife Stab',
+      slide: 'Slide',
+      land: 'Land',
+      hit: 'Damage_body',
+      rifle_reload: 'Rifle Reload',
+    });
+    // The new knife cut is offered for binding, never auto-picked over others.
+    expect(clipNames).toContain('Knife Swipe');
+    expect(Object.values(bindings)).not.toContain('Knife Swipe');
+  });
+
+  it('only binds clips that exist, for slots the editor offers', () => {
+    const slots = new Set(PLAYER_ANIM_SLOTS.map((s) => s.id));
+    for (const [slot, clip] of Object.entries(bindings).filter(([, name]) => name)) {
+      expect(slots.has(slot as never)).toBe(true);
+      expect(clipNames).toContain(clip);
+    }
+  });
+
+  it('upgrades bindings saved before the weapon set, keeping hand picks', () => {
+    const old = resolvePlayerBindings({ idle: 'Idle', walk: 'Walk', run: 'Run', die: 'Dance' }, clipNames);
+    expect(old).toMatchObject({ walk: 'Jog', run: 'Sprint', die: 'Dance', reload: 'Reload' });
+  });
+});
+
+describe('selectPlayerAnim', () => {
+  it('idles in the stance of the held weapon', () => {
+    expect(select({ stance: 'pistol' }).base.slot).toBe('pistol_idle');
+    expect(select({ stance: 'rifle' }).base.slot).toBe('rifle_idle');
+    expect(select({ stance: 'melee' }).base.slot).toBe('melee_idle');
+    expect(select({}).base.slot).toBe('idle');
+  });
+
+  it('never swings the whole body when firing a gun', () => {
+    for (const stance of ['pistol', 'rifle'] as const) {
+      const s = select({ stance, attacking: 'attack' });
+      expect(s.base.slot).toBe(`${stance}_idle`);
+    }
+  });
+
+  it('stabs with the full body standing, and with the arms while moving', () => {
+    expect(select({ stance: 'melee', attacking: 'attack' }).base.slot).toBe('melee_attack');
+    const moving = select({ stance: 'melee', attacking: 'attack', moving: true, speed: 5 });
+    expect(moving.base.slot).toBe('walk');
+    expect(moving.upper?.slot).toBe('melee_attack');
+  });
+
+  it('keeps the legs running under a reload', () => {
+    const s = select({ stance: 'rifle', reloading: true, moving: true, speed: 5 });
+    expect(s.base.slot).toBe('walk');
+    expect(s.upper?.slot).toBe('rifle_reload');
+  });
+
+  it('crouches, backpedals, strafes, lands hard and dies', () => {
+    expect(select({ crouch: true, moving: true, speed: 2 }).base.slot).toBe('crouch_walk');
+    const back = select({ moving: true, speed: 4, fwd: -1 }).base;
+    expect(back.slot === 'back' || back.reverse).toBe(true);
+    expect(select({ moving: true, speed: 4, aiming: true, fwd: 0, right: -1 }).base.slot).toBe(
+      'strafe_left'
+    );
+    expect(select({ landing: 'heavy' }).base.slot).toBe('heavy_land');
+    expect(select({ alive: false, stance: 'rifle' })).toMatchObject({
+      base: { slot: 'die' },
+      upper: null,
+    });
+  });
+
+  it('slides without a walk cycle and lets running carry through a landing', () => {
+    const sliding = { sliding: true, moving: true, speed: 8, crouch: true };
+    expect(select(sliding).base.slot).toBe('slide');
+    expect(selectPlayerAnim({ ...idle, ...sliding }, (s) => s === 'crouch').base.slot).toBe(
+      'crouch'
+    );
+    expect(select({ ...sliding, stance: 'rifle' }).upper).not.toBeNull();
+    expect(select({ landing: 'soft' }).base.slot).toBe('land');
+    expect(select({ landing: 'soft', moving: true, speed: 5 }).base.slot).toBe('walk');
+  });
+
+  it('keeps pistols on their own reload take', () => {
+    const withTake = resolvePlayerBindings(undefined, clipNames);
+    expect(withTake).toMatchObject({ reload: 'Reload', rifle_reload: 'Rifle Reload' });
+    const has = (slot: keyof typeof withTake) => Boolean(withTake[slot]);
+    const pick = (stance: 'rifle' | 'pistol') =>
+      selectPlayerAnim({ ...idle, stance, reloading: true }, has).upper?.slot;
+    expect(pick('rifle')).toBe('rifle_reload');
+    expect(pick('pistol')).toBe('reload');
+  });
+
+  it('falls back to unarmed on an avatar without weapon takes', () => {
+    const s = selectPlayerAnim({ ...idle, stance: 'rifle' }, (slot) => slot === 'idle');
+    expect(s).toMatchObject({ base: { slot: 'idle' }, upper: null });
+  });
+});
+
+describe('GroundMotion', () => {
+  it('reads travel relative to the body and ignores teleports', () => {
+    const motion = new GroundMotion();
+    motion.track(0, 0, 1 / 60);
+    for (let i = 1; i <= 60; i++) motion.track(0, -i * (4 / 60), 1 / 60);
+    const gait = motion.gait(0, false, 0, 0);
+    expect(gait.moving).toBe(true);
+    expect(gait.fwd).toBeCloseTo(-1);
+    motion.track(500, 500, 1 / 60);
+    expect(motion.speed).toBeLessThan(4.1);
+  });
+});
+
+describe('weapon stance and grip', () => {
+  it('derives the stance from the model, with overrides on top', () => {
+    expect(resolveWeaponStance({ modelUrl: '/game/weapons/pistol_001.glb' })).toBe('pistol');
+    expect(resolveWeaponStance({ modelUrl: '/game/weapons/knife_001.glb' })).toBe('melee');
+    expect(resolveWeaponStance({ modelUrl: '/game/weapons/shotgun_001.glb' })).toBe('rifle');
+    expect(stanceForWeapon({ modelUrl: '/game/weapons/pistol_001.glb', override: 'rifle' })).toBe(
+      'rifle'
+    );
+    expect(resolveWeaponStance({ kind: 'cosmetic' })).toBe('unarmed');
+  });
+
+  it('seats the default hold in the palm and keeps small authored shifts', () => {
+    expect(resolveWeaponGrip([-0.3, 0.74, 0.14], 'pistol').seatInPalm).toBe(true);
+    const moved = resolveWeaponGrip([-0.3, 0.84, 0.14], 'pistol');
+    expect(moved.seatInPalm).toBe(false);
+    expect(moved.offset[1]).toBeCloseTo(0.1);
+  });
+});

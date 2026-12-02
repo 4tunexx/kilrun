@@ -38,14 +38,13 @@ import { useToast } from '@/hooks/use-toast';
 import { persistEditorImageFile } from '@/lib/engine/platform-client';
 
 const QUICK_PRESETS = [
-  { id: 'pistol_001', label: 'Pistol' },
-  { id: 'rifle_001', label: 'SMG / Rifle' },
-  { id: 'shotgun_001', label: 'Shotgun' },
-  { id: 'sniper_rifle_001', label: 'Sniper' },
-  { id: 'axe_001', label: 'Axe' },
-  { id: 'baseball_bat_001', label: 'Bat' },
-  { id: 'hockey_stick_001', label: 'Hockey Stick' },
-  { id: 'knife_001', label: 'Knife' },
+  { id: 'pack_pistol_1', label: 'Pistol' },
+  { id: 'pack_revolver_1', label: 'Revolver' },
+  { id: 'pack_smg_2', label: 'SMG' },
+  { id: 'pack_ar_4', label: 'Rifle' },
+  { id: 'pack_shotgun_2', label: 'Shotgun' },
+  { id: 'pack_sniper_1', label: 'Sniper' },
+  { id: 'pack_bayonet', label: 'Bayonet' },
 ] as const;
 
 function downloadUrl(url: string, filename: string) {

@@ -1,3 +1,4 @@
+import { packWeaponUrl } from '../../../shared/weapon-pack.js';
 import { isUnlimitedAmmoActive } from './active-abilities.js';
 
 /**
@@ -42,11 +43,11 @@ export const DEFAULT_WEAPON: SanitizedWeapon = {
 };
 
 /** Strip data: URLs — remotes only receive public /http paths. */
-export function publicWeaponModelUrl(url: unknown): string {
+export function publicWeaponModelUrl(url: unknown, kind?: string): string {
   if (typeof url !== 'string' || !url.trim()) return '';
   const s = url.trim();
   if (s.startsWith('data:')) return '';
-  return s.slice(0, 512);
+  return packWeaponUrl(s.slice(0, 512), kind);
 }
 
 type WeaponPlayerFields = {
@@ -88,7 +89,7 @@ export function applySanitizedWeaponToPlayer(
   player.weaponHipfireConeScale = weapon.hipfireConeScale;
   if (opts?.weaponId) player.weaponId = opts.weaponId;
   if (opts?.modelUrl !== undefined) {
-    player.weaponModelUrl = publicWeaponModelUrl(opts.modelUrl);
+    player.weaponModelUrl = publicWeaponModelUrl(opts.modelUrl, weapon.kind);
   }
 
   const mag =
@@ -332,7 +333,11 @@ export function extractWeaponFromSkinsJson(skinsJson: string): SanitizedWeapon {
     const atts = JSON.parse(skinsJson || '[]');
     if (!Array.isArray(atts)) return { ...DEFAULT_WEAPON };
     const weapon = atts.find(
-      (a) => a && typeof a === 'object' && (a as { slot?: string }).slot === 'weapon'
+      (a) =>
+        a &&
+        typeof a === 'object' &&
+        (a as { slot?: string }).slot === 'weapon' &&
+        !(a as { finishFor?: string }).finishFor
     ) as { weapon?: unknown } | undefined;
     if (!weapon?.weapon) return { ...DEFAULT_WEAPON };
     return sanitizeWeaponCombat(weapon.weapon);

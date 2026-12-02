@@ -20,6 +20,21 @@ Runtime never reads `model_skins/`. That folder is an optional **local source** 
 
 ---
 
+## Mixamo movement and weapon takes (public/game/weapons/Animes)
+
+Drop an FBX exported on the same DEF rig into that folder and run `npm run anims:build`.
+It strips root motion and writes `public/game/skins/anim/mixamo-anims.json`; per-file
+recipes (names, trims, loops) live in `scripts/build-mixamo-anims.mjs`.
+
+- Weapon stance (`shared/weapon-stance.ts`): pistol, rifle, melee or unarmed, derived from the
+  model. Override per map in Weapon Editor > Hold, or globally in Admin > weapon catalog.
+- Selection is in `entities/player-anim-select.ts`; `entities/player-anim-controller.ts` drives
+  the skeleton and the held weapon for the match, Play Test, Weapon Editor and inventory preview.
+- Weapon skins are equipped per weapon type (`src/lib/weapon-skin-slots.ts`). A Skin Maker finish
+  paints whatever weapon of that type the player holds and never changes combat stats.
+
+---
+
 ## How player animation works today
 
 ```
@@ -241,3 +256,12 @@ table + track retarget, unit tested) and the Import tab in
 2. Server-authoritative damage from equipped weapon skins everywhere (partially there).  
 3. Weapon-only VFX clips (muzzle flash / reload) without replacing Attack.  
 4. Gate or remove `/anim-test` once conversion is forever frozen.
+
+### Stand-ins and drop-in takes
+
+`Slide`, `Land` and `Rifle Idle` are derived by the build script. A hit reaction
+layers the torso motion of the `Hit Reaction` slot (default `Damage_body`) over
+whatever is playing. To replace a stand-in or add a missing take, save an FBX on
+the pack rig into `public/game/weapons/Animes/` under one of these names and run
+`npm run anims:build`: `Rifle Idle`, `Rifle Run`, `Rifle Reload`, `Crouch Idle`,
+`Walking Backwards`, `Strafe Right`, `Slide`, `Landing`, `Hit Reaction`.

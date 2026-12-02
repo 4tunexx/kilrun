@@ -1,14 +1,12 @@
 /**
- * "Bake mesh collision" — approximates an arbitrary (possibly concave/hollow)
- * mesh as a small set of axis-aligned boxes that actually follow its real
- * shape, instead of the single bounding box every Solid prop gets by
- * default. The engine has no general triangle-mesh physics solver (see
- * prefab-storage.ts), so this is the practical middle ground: sample the
- * mesh on a voxel grid using ray-parity containment tests (needs a closed/
- * manifold mesh to be reliable — most catalog props are), then greedily
- * merge filled cells into a compact box list. An arch's open doorway or a
- * curved wall's hollow interior comes out as empty space instead of solid
- * air, without requiring a full mesh-collision runtime.
+ * "Bake mesh collision": approximates an arbitrary (possibly concave/hollow)
+ * mesh as a compact set of axis-aligned boxes that follow its visible shape.
+ * The engine has no triangle-mesh physics solver (see prefab-storage.ts), so
+ * the mesh is sampled on a grid and filled cells are merged into boxes.
+ *
+ * The grid is not uniform: its lines are placed on the mesh's own flat faces,
+ * so walls, door frames, windows, steps and floors come out exact. Only sloped
+ * and curved surfaces are approximated, by cells of roughly size / resolution.
  *
  * Output pads use the same local-space convention as `EditorEntity.csgPads`
  * (world units at entity.scale === 1, relative to entity.position) so they
@@ -17,6 +15,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { COLLISION_SEAM_SKIN } from '@shared/sim-constants';
 import type { CsgLocalPad, EditorEntity } from './map-document';
 import { resolveModelSrc } from './model-scan';
 import { loadGltf } from '../renderer/asset-loader';
@@ -31,8 +30,10 @@ export interface VoxelizeOptions {
   maxPads?: number;
 }
 
+const DEFAULT_RESOLUTION = 24;
+
 /** Default cap per Solid — enough for an arch/doorway, cheap on the server. */
-export const MAX_MESH_COLLISION_PADS = 48;
+export const MAX_MESH_COLLISION_PADS = 64;
 
 /**
  * Bump this whenever a change here would produce different pads for the same
@@ -40,14 +41,14 @@ export const MAX_MESH_COLLISION_PADS = 48;
  * `EditorEntity.meshCollisionBakeKey` stops matching, so existing maps quietly
  * re-bake at the current accuracy on their next Play Test.
  */
-export const VOXELIZER_VERSION = 3;
+export const VOXELIZER_VERSION = 4;
 
 /** Clamp exactly as voxelizeGeometryToPads does, so the key records the
  * options the bake actually ran with rather than what was requested. */
 function effectiveVoxelizeOptions(opts?: VoxelizeOptions) {
   return {
     maxPads: Math.max(4, opts?.maxPads ?? MAX_MESH_COLLISION_PADS),
-    resolution: Math.max(2, Math.min(32, opts?.resolution ?? 16)),
+    resolution: Math.max(2, Math.min(32, opts?.resolution ?? DEFAULT_RESOLUTION)),
   };
 }
 
@@ -78,27 +79,110 @@ export function needsMeshCollisionBake(e: EditorEntity, opts?: VoxelizeOptions):
   return e.meshCollisionBakeKey !== key;
 }
 
-/** A non-axis-aligned direction avoids degenerate axis-aligned ray hits
- * (grazing exactly along a box face/edge) that break the parity count. */
-const PROBE_DIR = new THREE.Vector3(0.998, 0.0537, 0.0261).normalize();
+/** Non-axis-aligned probes avoid grazing hits along box faces and edges. */
+const PROBES = [
+  new THREE.Vector3(0.998, 0.0537, 0.0261).normalize(),
+  new THREE.Vector3(-0.0413, 0.0291, 0.998).normalize(),
+  new THREE.Vector3(0.0317, -0.998, -0.0523).normalize(),
+];
 
 /** Some catalog GLBs export duplicate coincident triangles per face (seen on
- * wall-doorway-garage: every real surface crossing produces two raycast hits
- * at the exact same distance) — that doubles every crossing and makes the
- * ray-parity count always even, so containment could never register as
- * "inside" no matter the point. Collapse hits within EPS of each other (the
- * same physical surface) into one crossing before taking parity. */
+ * wall-doorway-garage); hits this close together with the same facing are one
+ * surface. */
 const DUPLICATE_HIT_EPS = 1e-4;
-function isPointInside(bvh: MeshBVH, point: THREE.Vector3): boolean {
-  const ray = new THREE.Ray(point, PROBE_DIR);
-  const hits = bvh.raycast(ray, THREE.DoubleSide);
-  if (hits.length === 0) return false;
+
+/**
+ * Winding count along one ray: +1 leaving a surface, -1 entering. Unlike plain
+ * odd/even parity this stays right where a model is built from overlapping
+ * closed parts (a frame sunk into a wall).
+ */
+function windingAlong(bvh: MeshBVH, point: THREE.Vector3, dir: THREE.Vector3): number {
+  const hits = bvh.raycast(new THREE.Ray(point, dir), THREE.DoubleSide);
+  if (hits.length === 0) return 0;
   hits.sort((a, b) => a.distance - b.distance);
-  let crossings = 1;
-  for (let i = 1; i < hits.length; i++) {
-    if (hits[i].distance - hits[i - 1].distance > DUPLICATE_HIT_EPS) crossings++;
+  const surfaces: Array<{ d: number; out: boolean; into: boolean }> = [];
+  for (const hit of hits) {
+    const facing = hit.face?.normal.dot(dir) ?? 0;
+    let surface = surfaces[surfaces.length - 1];
+    if (!surface || hit.distance - surface.d > DUPLICATE_HIT_EPS) {
+      surface = { d: hit.distance, out: false, into: false };
+      surfaces.push(surface);
+    }
+    if (facing > 0) surface.out = true;
+    else if (facing < 0) surface.into = true;
   }
-  return crossings % 2 === 1;
+  // Double-sided surfaces carry no direction (every doorway frame in the
+  // catalog is built this way): fall back to counting crossings.
+  if (surfaces.some((s) => s.out && s.into)) return surfaces.length % 2;
+  return surfaces.reduce((sum, s) => sum + (s.out ? 1 : s.into ? -1 : 0), 0);
+}
+
+/** Majority vote of three probes, so a small hole in a mesh can't flip a cell. */
+function isPointInside(bvh: MeshBVH, point: THREE.Vector3): boolean {
+  const first = windingAlong(bvh, point, PROBES[0]) !== 0;
+  const second = windingAlong(bvh, point, PROBES[1]) !== 0;
+  if (first === second) return first;
+  return windingAlong(bvh, point, PROBES[2]) !== 0;
+}
+
+type Axis = 0 | 1 | 2;
+
+/** Coordinates of the mesh's flat faces on one axis, largest area first. */
+function facePlanes(tris: Float32Array, axis: Axis): number[] {
+  const areas = new Map<number, number>();
+  const u = (axis + 1) % 3;
+  const v = (axis + 2) % 3;
+  for (let i = 0; i < tris.length; i += 9) {
+    const p = tris[i + axis];
+    if (Math.abs(tris[i + 3 + axis] - p) > 5e-4 || Math.abs(tris[i + 6 + axis] - p) > 5e-4) continue;
+    const area =
+      Math.abs(
+        (tris[i + 3 + u] - tris[i + u]) * (tris[i + 6 + v] - tris[i + v]) -
+          (tris[i + 6 + u] - tris[i + u]) * (tris[i + 3 + v] - tris[i + v])
+      ) / 2;
+    const key = Math.round(p * 1000);
+    areas.set(key, (areas.get(key) ?? 0) + area);
+  }
+  return [...areas.entries()].sort((a, b) => b[1] - a[1]).map(([key]) => key / 1000);
+}
+
+/** Grid lines for one axis: the mesh's own faces, then even fill between them. */
+function gridLines(tris: Float32Array, axis: Axis, min: number, max: number, cell: number): number[] {
+  const lines = [min, max];
+  const closest = Math.min(cell * 0.35, 0.02);
+  for (const p of facePlanes(tris, axis)) {
+    if (lines.length >= 40) break;
+    if (p <= min || p >= max) continue;
+    if (lines.every((l) => Math.abs(l - p) >= closest)) lines.push(p);
+  }
+  lines.sort((a, b) => a - b);
+  const out = [lines[0]];
+  for (let i = 1; i < lines.length; i++) {
+    const from = lines[i - 1];
+    const span = lines[i] - from;
+    const parts = Math.max(1, Math.ceil(span / cell - 0.05));
+    for (let k = 1; k <= parts; k++) out.push(from + (span * k) / parts);
+  }
+  return out;
+}
+
+/** A flat sheet (floor decal, plane) has no inside: test its outline instead. */
+function insideSheet(tris: Float32Array, point: THREE.Vector3, thin: Axis): boolean {
+  const u = (thin + 1) % 3;
+  const v = (thin + 2) % 3;
+  const pu = point.getComponent(u);
+  const pv = point.getComponent(v);
+  for (let i = 0; i < tris.length; i += 9) {
+    const side = (a: number, b: number) =>
+      (tris[i + b + u] - tris[i + a + u]) * (pv - tris[i + a + v]) -
+      (tris[i + b + v] - tris[i + a + v]) * (pu - tris[i + a + u]);
+    const d0 = side(0, 3);
+    const d1 = side(3, 6);
+    const d2 = side(6, 0);
+    if (Math.abs(d0) + Math.abs(d1) + Math.abs(d2) < 1e-9) continue;
+    if ((d0 >= 0 && d1 >= 0 && d2 >= 0) || (d0 <= 0 && d1 <= 0 && d2 <= 0)) return true;
+  }
+  return false;
 }
 
 interface Cell {
@@ -214,64 +298,78 @@ function voxelizeAtResolution(
   if (maxDim <= 1e-6) return [];
   const cell = maxDim / resolution;
 
-  const nx = Math.max(1, Math.min(resolution * 2, Math.round(size.x / cell)));
-  const ny = Math.max(1, Math.min(resolution * 2, Math.round(size.y / cell)));
-  const nz = Math.max(1, Math.min(resolution * 2, Math.round(size.z / cell)));
-  const cellX = size.x / nx;
-  const cellY = size.y / ny;
-  const cellZ = size.z / nz;
+  // Work on a private copy: building the BVH reorders the index buffer.
+  const soup = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+  const tris = new Float32Array(soup.getAttribute('position').count * 3);
+  const position = soup.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    tris[i * 3] = position.getX(i);
+    tris[i * 3 + 1] = position.getY(i);
+    tris[i * 3 + 2] = position.getZ(i);
+  }
 
-  const bvh = new MeshBVH(geometry);
+  const extents = [size.x, size.y, size.z];
+  const thinAxis = extents.findIndex((e) => e < 1e-3);
+  const sheet = thinAxis < 0 ? null : (thinAxis as Axis);
+  const lines = ([0, 1, 2] as Axis[]).map((axis) =>
+    axis === sheet
+      ? [box.min.getComponent(axis), box.max.getComponent(axis)]
+      : gridLines(tris, axis, box.min.getComponent(axis), box.max.getComponent(axis), cell)
+  );
+  const [xs, ys, zs] = lines;
+  const nx = xs.length - 1;
+  const ny = ys.length - 1;
+  const nz = zs.length - 1;
+
+  const bvh = new MeshBVH(soup);
   const occ = new Uint8Array(nx * ny * nz);
   const idx = (x: number, y: number, z: number) => (z * ny + y) * nx + x;
   const p = new THREE.Vector3();
   for (let zi = 0; zi < nz; zi++) {
     for (let yi = 0; yi < ny; yi++) {
       for (let xi = 0; xi < nx; xi++) {
+        // A hair off centre so samples don't land exactly on diagonal faces.
         p.set(
-          box.min.x + (xi + 0.5) * cellX,
-          box.min.y + (yi + 0.5) * cellY,
-          box.min.z + (zi + 0.5) * cellZ
+          xs[xi] + (xs[xi + 1] - xs[xi]) * 0.5013,
+          ys[yi] + (ys[yi + 1] - ys[yi]) * 0.4987,
+          zs[zi] + (zs[zi + 1] - zs[zi]) * 0.5007
         );
-        if (isPointInside(bvh, p)) occ[idx(xi, yi, zi)] = 1;
+        const filled = sheet === null ? isPointInside(bvh, p) : insideSheet(tris, p, sheet);
+        if (filled) occ[idx(xi, yi, zi)] = 1;
       }
     }
   }
-
-  const boxes = mergeOccupancyToBoxes(occ, nx, ny, nz);
-  // Adjacent merged boxes meet at an exact shared face (zero overlap) — at
-  // that seam, floating-point rounding in the player-vs-box overlap test
-  // can land a hair outside both boxes and the player slips through. Grow
-  // every box by a small skin on all sides so neighbors overlap instead of
-  // just touching. Also floor each half-extent instead of dropping thin
-  // slivers outright — a thin sliver dropped from bookkeeping is a real
-  // hole in the collision shape, not a harmless rounding artifact.
-  //
-  // Y gets a much smaller skin than X/Z: the topmost voxel layer's +Y face
-  // IS the surface the player stands on, so padding it the same 0.03 as the
-  // horizontal seam margin directly floats every baked prop's standing
-  // height by 3cm (visible, and it stacked with a since-removed height
-  // floor in localPadsToSimPads to make short baked props float noticeably
-  // more). Y-skin only actually needs to close seams BETWEEN vertically
-  // stacked voxel layers, which tolerate a much smaller margin than the
-  // horizontal seam case.
-  const SKIN = 0.03;
-  const Y_SKIN = 0.01;
-  const pads: CsgLocalPad[] = [];
-  for (const b of boxes) {
-    const hx = Math.max(0.02, ((b.x1 - b.x0) * cellX) / 2) + SKIN;
-    const hy = Math.max(0.02, ((b.y1 - b.y0) * cellY) / 2) + Y_SKIN;
-    const hz = Math.max(0.02, ((b.z1 - b.z0) * cellZ) / 2) + SKIN;
-    pads.push({
-      cx: box.min.x + b.x0 * cellX + ((b.x1 - b.x0) * cellX) / 2,
-      cy: box.min.y + b.y0 * cellY + ((b.y1 - b.y0) * cellY) / 2,
-      cz: box.min.z + b.z0 * cellZ + ((b.z1 - b.z0) * cellZ) / 2,
-      hx,
-      hy,
-      hz,
-    });
+  // A model with no enclosed volume at all (an open shell, a single curved
+  // sheet) collides where its surface is.
+  if (!occ.includes(1)) {
+    const probe = new THREE.Box3();
+    const identity = new THREE.Matrix4();
+    for (let zi = 0; zi < nz; zi++) {
+      for (let yi = 0; yi < ny; yi++) {
+        for (let xi = 0; xi < nx; xi++) {
+          probe.min.set(xs[xi], ys[yi], zs[zi]);
+          probe.max.set(xs[xi + 1], ys[yi + 1], zs[zi + 1]);
+          probe.expandByScalar(-1e-4);
+          if (bvh.intersectsBox(probe, identity)) occ[idx(xi, yi, zi)] = 1;
+        }
+      }
+    }
   }
-  return pads;
+  soup.dispose();
+
+  // Adjacent boxes get a hair of overlap so nothing slips through the seam.
+  // Keep it tiny: any visible growth is an invisible wall (or, on +Y, a
+  // character hovering above the surface).
+  const SKIN = COLLISION_SEAM_SKIN;
+  const Y_SKIN = 0.002;
+  return mergeOccupancyToBoxes(occ, nx, ny, nz).map((b) => ({
+    cx: (xs[b.x0] + xs[b.x1]) / 2,
+    cy: (ys[b.y0] + ys[b.y1]) / 2,
+    cz: (zs[b.z0] + zs[b.z1]) / 2,
+    hx: Math.max(0.005, (xs[b.x1] - xs[b.x0]) / 2) + SKIN,
+    hy: Math.max(0.005, (ys[b.y1] - ys[b.y0]) / 2) + Y_SKIN,
+    hz: Math.max(0.005, (zs[b.z1] - zs[b.z0]) / 2) + SKIN,
+  }));
 }
 
 /** Voxelize local (pre-entity-transform) geometry into a compact box list. */
@@ -283,7 +381,7 @@ export function voxelizeGeometryToPads(
   let resolution = startResolution;
   let pads = voxelizeAtResolution(geometry, resolution);
   while (pads.length > maxPads && resolution > 6) {
-    resolution = Math.max(6, Math.floor(resolution * 0.7));
+    resolution = Math.max(6, Math.floor(resolution * 0.8));
     pads = voxelizeAtResolution(geometry, resolution);
   }
   return compactCollisionPads(pads, maxPads);

@@ -131,7 +131,7 @@ describe('stepPlatformer (Foundry feel)', () => {
       );
     }
     // Wall surface at x=2.1; capsule radius 0.35 → center rests at ~2.45
-    expect(body.x).toBeCloseTo(2.45, 2);
+    expect(body.x).toBeCloseTo(2.35, 2);
     // Must be able to stand closer than the old inflated 0.35-thick pad + 0.4 radius (~2.575)
     expect(body.x).toBeLessThan(2.5);
   });
@@ -212,8 +212,8 @@ describe('stepPlatformer (Foundry feel)', () => {
         bounds
       );
     }
-    // Rotated surface at x = wall.x + depth/2 = 4, plus capsule radius 0.35.
-    expect(body.x).toBeCloseTo(4.35, 1);
+    // Rotated surface at x = wall.x + depth/2 = 4, plus the body radius 0.25.
+    expect(body.x).toBeCloseTo(4.25, 1);
     expect(body.x).toBeGreaterThan(4);
   });
 

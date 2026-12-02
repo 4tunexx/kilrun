@@ -1,0 +1,421 @@
+'use client';
+
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  DEFAULT_WEAPON_DEF,
+  resolvePlayerBindings,
+  type MapWeaponGrip,
+} from '../map-document';
+import { gripFor, mapStanceFor, weaponGripKey } from '../../entities/weapon-grip';
+import type { PlayerAnimFrame } from '../../entities/player-anim-controller';
+import type { WeaponStance, WeaponStanceSetting } from '@shared/weapon-stance';
+import { IDLE_FRAME, type GizmoTool } from './studio-viewport';
+import { studioWeapons, weaponAttachment, weaponFor, type StudioWeapon } from './weapon-list';
+import { Btn, fieldClass, NumberField, Section, type StudioContext } from './studio-ui';
+
+type PoseId = 'idle' | 'walk' | 'sprint' | 'back' | 'crouch' | 'slide' | 'jump' | 'aim' | 'reload' | 'attack' | 'holstered';
+
+const POSES: [PoseId, string][] = [
+  ['idle', 'Standing'],
+  ['walk', 'Walking'],
+  ['sprint', 'Sprinting'],
+  ['back', 'Backwards'],
+  ['crouch', 'Crouched'],
+  ['slide', 'Sliding'],
+  ['jump', 'Airborne'],
+  ['aim', 'Aiming'],
+  ['reload', 'Reloading'],
+  ['attack', 'Attacking'],
+  ['holstered', 'Holstered'],
+];
+
+const FRAMES: Record<PoseId, Partial<PlayerAnimFrame>> = {
+  idle: {},
+  walk: { moving: true, speed: 4 },
+  sprint: { moving: true, speed: 6.8, sprint: true },
+  back: { moving: true, speed: 3, fwd: -1 },
+  crouch: { crouch: true },
+  slide: { sliding: true, moving: true, speed: 7 },
+  jump: { grounded: false },
+  aim: { aiming: true },
+  reload: {},
+  attack: {},
+  holstered: {},
+};
+
+const TOOLS: [GizmoTool, string, string][] = [
+  ['weapon-move', 'Move', 'g'],
+  ['weapon-rotate', 'Rotate', 'r'],
+  ['weapon-scale', 'Scale', 's'],
+];
+
+/** Inspector for where an attached weapon model ends up on the avatar. */
+export function AttachMode({ ctx }: { ctx: StudioContext }) {
+  const { vp, avatar, entity, doc } = ctx;
+  const bindings = useMemo(
+    () => resolvePlayerBindings(entity.playerAnims, avatar.clipNames),
+    [entity.playerAnims, avatar.clipNames]
+  );
+  const [custom, setCustom] = useState<StudioWeapon[]>([]);
+  const weapons = useMemo(() => [...custom, ...studioWeapons(doc)], [custom, doc]);
+  const [url, setUrl] = useState(() => weapons[0]?.url ?? '');
+  const weapon = weapons.find((w) => w.url === url) ?? weapons[0];
+  const saved = gripFor(doc, weapon?.url);
+
+  const [draft, setDraft] = useState<MapWeaponGrip | null>(null);
+  const [tool, setTool] = useState<GizmoTool>('weapon-move');
+  const [poseId, setPoseId] = useState<PoseId>('idle');
+  const [paused, setPaused] = useState(false);
+  const [search, setSearch] = useState('');
+  const [customUrl, setCustomUrl] = useState('');
+  const [stance, setStance] = useState<WeaponStance>('unarmed');
+  const [ready, setReady] = useState(0);
+  const [reseat, setReseat] = useState(0);
+
+  const mapStance = weapon ? mapStanceFor(doc.weaponDef, weapon.url) : undefined;
+  const defaults = (): MapWeaponGrip => {
+    const att = weapon ? weaponAttachment(doc, weapon) : null;
+    return { offset: [0, 0, 0], rotation: att?.rotation ?? [0, 0, 0], scale: att?.scale[0] ?? 1 };
+  };
+  const grip = draft ?? saved ?? null;
+  const values = grip ?? defaults();
+  const drawn = poseId !== 'holstered';
+  const dirty = draft !== null;
+
+  const gripRef = useRef(values);
+  gripRef.current = values;
+  const live = useRef({ poseId, paused, drawn });
+  live.current = { poseId, paused, drawn };
+  const repeatAt = useRef(0);
+
+  const change = (patch: Partial<MapWeaponGrip>, settle = true) => {
+    const next = { ...gripRef.current, ...patch };
+    gripRef.current = next;
+    setDraft(next);
+    vp.setGrip(next, live.current.drawn);
+    if (settle) setReseat((n) => n + 1);
+  };
+
+  useEffect(() => {
+    vp.setView('angle');
+    return () => {
+      vp.setSelection([], 'rotate');
+      vp.stopSim();
+    };
+  }, [vp]);
+
+  useEffect(() => vp.setSelection([], tool), [vp, tool]);
+
+  const bindingKey = JSON.stringify(bindings);
+  useEffect(() => {
+    vp.startSim(
+      bindings,
+      {
+        frame: () => ({ ...IDLE_FRAME, ...FRAMES[live.current.poseId] }),
+        paused: () => live.current.paused,
+        drawn: () => live.current.drawn,
+      },
+      0.12
+    );
+    setReady((n) => n + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vp, bindingKey, avatar.clips]);
+
+  // Re-attach (and re-seat) after the model, its values or the pose change.
+  useEffect(() => {
+    if (!weapon || !ready) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void vp
+        .setWeapon(weaponAttachment(doc, weapon), mapStance, grip ? gripRef.current : undefined)
+        .then((resolved) => {
+          if (cancelled) return;
+          setStance(resolved);
+          if (grip) vp.setGrip(gripRef.current, live.current.drawn);
+        });
+    }, 120);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vp, weapon?.url, ready, reseat, Boolean(grip), mapStance]);
+
+  useEffect(() => {
+    if (grip) vp.setGrip(gripRef.current, drawn);
+    repeatAt.current = 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawn, poseId]);
+
+  const choose = (next: string) => {
+    if (next === weapon?.url) return;
+    if (dirty && !window.confirm(`Discard the unsaved placement of “${weapon?.label}”?`)) return;
+    setDraft(null);
+    setUrl(next);
+  };
+
+  const store = (urls: string[], value: MapWeaponGrip | null) => {
+    ctx.saveDoc((d) => {
+      const grips = { ...(d.weaponGrips ?? {}) };
+      for (const u of urls) {
+        if (value) grips[weaponGripKey(u)] = value;
+        else delete grips[weaponGripKey(u)];
+      }
+      return { ...d, weaponGrips: grips };
+    });
+  };
+
+  const save = () => {
+    if (!weapon) return;
+    store([weapon.url], gripRef.current);
+    setDraft(null);
+    ctx.notify('Placement saved', `${weapon.label} now sits like this in Play Test and matches.`);
+  };
+
+  const copyToType = () => {
+    if (!weapon) return;
+    const same = weapons.filter((w) => w.stance === weapon.stance);
+    if (!window.confirm(`Use this placement on all ${same.length} ${weapon.stance} weapons?`)) return;
+    store(
+      same.map((w) => w.url),
+      gripRef.current
+    );
+    setDraft(null);
+    ctx.notify('Placement copied', `${same.length} weapons updated.`);
+  };
+
+  const reset = () => {
+    if (!weapon) return;
+    if (saved && !window.confirm('Remove the saved placement and use the automatic grip?')) return;
+    if (saved) store([weapon.url], null);
+    setDraft(null);
+    setReseat((n) => n + 1);
+  };
+
+  useLayoutEffect(() => {
+    ctx.handlers.current = {
+      frame: (dt) => {
+        const id = live.current.poseId;
+        if ((id !== 'reload' && id !== 'attack') || live.current.paused) return;
+        repeatAt.current -= dt;
+        if (repeatAt.current > 0) return;
+        const controller = vp.animController();
+        if (!controller) return;
+        if (id === 'reload') repeatAt.current = (controller.triggerReload() || 1500) / 1000 + 0.4;
+        else {
+          controller.triggerAttack(stance === 'unarmed' ? 'punch' : 'attack', 600);
+          repeatAt.current = 1.4;
+        }
+      },
+      key: (e, down) => {
+        if (!down) return false;
+        const k = e.key.toLowerCase();
+        if ((e.ctrlKey || e.metaKey) && k === 's') save();
+        else if (e.ctrlKey || e.metaKey) return false;
+        else if (k === ' ') setPaused((p) => !p);
+        else {
+          const hit = TOOLS.find((t) => t[2] === k);
+          if (!hit) return false;
+          setTool(hit[0]);
+        }
+        return true;
+      },
+      onGrip: (patch) => change(patch, false),
+      onGestureEnd: () => setReseat((n) => n + 1),
+    };
+  });
+
+  const vector = (
+    label: string,
+    value: [number, number, number],
+    step: number,
+    apply: (v: [number, number, number]) => void
+  ) => (
+    <>
+      <p className="text-[10px] text-white/45">{label}</p>
+      <div className="grid grid-cols-3 gap-1">
+        {value.map((v, i) => (
+          <NumberField
+            key={i}
+            label={'xyz'[i]!}
+            value={v}
+            step={step}
+            onChange={(n) => {
+              const next = [...value] as [number, number, number];
+              next[i] = n;
+              apply(next);
+            }}
+          />
+        ))}
+      </div>
+    </>
+  );
+
+  const listed = weapons.filter((w) => `${w.label} ${w.group}`.toLowerCase().includes(search.toLowerCase()));
+
+  return (
+    <>
+      <aside className="overflow-y-auto border-r border-white/10 [grid-area:left]">
+        <Section title="Weapon models">
+          <input className={fieldClass} placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <div className="flex gap-1">
+            <input
+              className={fieldClass}
+              placeholder="Model URL (.glb / .fbx)"
+              value={customUrl}
+              onChange={(e) => setCustomUrl(e.target.value)}
+            />
+            <Btn
+              disabled={!/^(\/|https?:\/\/).+\.(glb|gltf|fbx)(\?.*)?$/i.test(customUrl.trim())}
+              onClick={() => {
+                const next = customUrl.trim();
+                const name = decodeURIComponent(next.split('?')[0]!.split('/').pop()!);
+                setCustom((c) => [weaponFor(next, name, 'Added'), ...c.filter((w) => w.url !== next)]);
+                setDraft(null);
+                setUrl(next);
+                setCustomUrl('');
+              }}
+            >
+              Add
+            </Btn>
+          </div>
+        </Section>
+        <ul className="p-1">
+          {listed.map((w) => (
+            <li key={w.url}>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  choose(w.url);
+                }}
+                className={`flex w-full justify-between gap-1 rounded px-1.5 py-1 text-left text-[11px] ${
+                  w.url === weapon?.url ? 'bg-amber-400/20 text-amber-100' : 'text-white/80 hover:bg-white/10'
+                }`}
+              >
+                <span className="truncate">{w.label}</span>
+                <span className="shrink-0 text-[9px] text-white/35">
+                  {gripFor(doc, w.url) ? <b className="text-emerald-300">placed</b> : w.group}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </aside>
+
+      <div className="space-y-1.5 border-t border-white/10 p-2 [grid-area:bottom]">
+        <div className="flex flex-wrap gap-1">
+          {POSES.map(([id, label]) => (
+            <Btn key={id} active={poseId === id} onClick={() => setPoseId(id)}>
+              {label}
+            </Btn>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-1">
+          <Btn active={paused} onClick={() => setPaused(!paused)} title="Space">
+            {paused ? '▶ Resume' : '❚❚ Freeze pose'}
+          </Btn>
+          <span className="text-[10px] text-white/40">
+            Check each pose: this uses the same attachment code as the match.
+          </span>
+        </div>
+      </div>
+
+      <aside className="overflow-y-auto border-l border-white/10 [grid-area:right]">
+        <Section title={weapon?.label ?? 'No weapon'}>
+          <p className="text-[10px] text-white/40">
+            {saved ? 'Custom placement saved on this map.' : 'Automatic grip (nothing saved yet).'}
+          </p>
+          <label className="block text-[10px] text-white/55">
+            Animation set
+            <select
+              className={fieldClass}
+              value={values.stance ?? 'auto'}
+              onChange={(e) => change({ stance: e.target.value as WeaponStanceSetting })}
+            >
+              <option value="auto">Automatic ({stance})</option>
+              <option value="pistol">Pistol / SMG</option>
+              <option value="rifle">Long gun</option>
+              <option value="melee">Melee</option>
+            </select>
+          </label>
+          {stance === 'unarmed' && (
+            <p className="text-[10px] text-amber-300">
+              This model isn’t recognised as a weapon type. Pick an animation set to hold it.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-1">
+            {TOOLS.map(([id, label, key]) => (
+              <Btn key={id} active={tool === id} onClick={() => setTool(id)} title={key.toUpperCase()}>
+                {label}
+              </Btn>
+            ))}
+            <Btn onClick={() => vp.setView('hand')}>Zoom to weapon</Btn>
+          </div>
+        </Section>
+
+        {drawn ? (
+          <Section title="In hand">
+            {vector('Offset from palm (m)', values.offset, 0.01, (offset) => change({ offset }))}
+            {vector('Rotation (degrees)', values.rotation, 5, (rotation) => change({ rotation }))}
+          </Section>
+        ) : (
+          <Section title="Holstered">
+            {values.backPosition ? (
+              <>
+                {vector('Position on back', values.backPosition, 0.02, (backPosition) => change({ backPosition }))}
+                {vector('Rotation (degrees)', values.backRotation ?? values.rotation, 5, (backRotation) =>
+                  change({ backRotation })
+                )}
+                <Btn onClick={() => change({ backPosition: undefined, backRotation: undefined })}>
+                  Keep in hand instead
+                </Btn>
+              </>
+            ) : (
+              <>
+                <p className="text-[10px] text-white/45">This weapon stays in the hand when not in use.</p>
+                <Btn
+                  onClick={() =>
+                    change({
+                      // Clear of the chunky pack body, so it can be seen and adjusted.
+                      backPosition: [0, DEFAULT_WEAPON_DEF.backPosition[1], -0.3],
+                      backRotation: [...DEFAULT_WEAPON_DEF.backRotation],
+                    })
+                  }
+                >
+                  Carry on the back
+                </Btn>
+              </>
+            )}
+          </Section>
+        )}
+
+        <Section title="Size">
+          <NumberField
+            label="×"
+            value={values.scale}
+            step={0.05}
+            onChange={(v) => v >= 0.1 && v <= 6 && change({ scale: v })}
+          />
+        </Section>
+
+        <Section title="Save">
+          <div className="flex flex-wrap gap-1">
+            <Btn active={dirty} disabled={!dirty} onClick={save} title="Ctrl+S">
+              Save placement
+            </Btn>
+            <Btn disabled={!dirty} onClick={() => (setDraft(null), setReseat((n) => n + 1))}>
+              Discard
+            </Btn>
+            <Btn disabled={!grip} onClick={copyToType}>
+              Apply to all {weapon?.stance} weapons
+            </Btn>
+            <Btn danger disabled={!saved && !dirty} onClick={reset}>
+              Reset to automatic
+            </Btn>
+          </div>
+        </Section>
+      </aside>
+    </>
+  );
+}

@@ -2283,7 +2283,7 @@ export default function AdminView({
                   disabled={busyKey === 'create-item'}
                   onClick={() =>
                     runAction('create-item', async () => {
-                      if (itemForm.itemCategory === 'Skins') {
+                      if (itemForm.itemCategory === 'Skins' || itemForm.itemCategory === 'Weapon Skins') {
                         toast({
                           title: 'Use Cosmetics Studio → Skins',
                           description:

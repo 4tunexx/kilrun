@@ -33,6 +33,6 @@ describe('deathrun weapon shop', () => {
 
   it('does not change horde/competitive filtering for deathrun-only items', () => {
     const ids = shopItemsForMode(null, 'horde').map((i) => i.id);
-    expect(ids).toContain('pistol_001');
+    expect(ids).toContain('pack_pistol_1');
   });
 });

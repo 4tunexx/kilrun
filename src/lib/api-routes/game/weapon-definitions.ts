@@ -8,7 +8,11 @@ import {
   recordToRowData,
   invalidateWeaponDefinitionsCache,
 } from '@/lib/weapon-definitions';
-import { STATIC_FALLBACK_WEAPONS, type CatalogWeaponDef } from '@/lib/weapon-catalog';
+import {
+  isAllowedCatalogWeapon,
+  STATIC_FALLBACK_WEAPONS,
+  type CatalogWeaponDef,
+} from '@/lib/weapon-catalog';
 
 export const runtime = 'nodejs';
 
@@ -63,10 +67,14 @@ function validateRecord(body: unknown): { ok: true; record: CatalogWeaponDef } |
   const modes: WeaponMode[] = Array.isArray(b.modes)
     ? (b.modes as unknown[]).filter((m): m is WeaponMode => VALID_MODES.includes(String(m)))
     : ['horde', 'competitive'];
+  const modelUrl = String(b.modelUrl ?? '');
+  if (!isAllowedCatalogWeapon({ id, modelUrl })) {
+    return { ok: false, error: 'Weapons must use a model from the weapon pack' };
+  }
   const record: CatalogWeaponDef = {
     id,
     label,
-    modelUrl: String(b.modelUrl ?? ''),
+    modelUrl,
     kind: kind as CatalogWeaponDef['kind'],
     combat: (b.combat ?? {}) as CatalogWeaponDef['combat'],
     modes: modes.length ? modes : (['horde', 'competitive'] as WeaponMode[]),
@@ -80,8 +88,8 @@ function validateRecord(body: unknown): { ok: true; record: CatalogWeaponDef } |
   return { ok: true, record };
 }
 
-/** Create a new custom weapon (the original 8 are seeded core rows; this is
- * for future expansion — most admin edits will be PATCHes to core weapons). */
+/** Create a variant of a pack weapon (pack weapons themselves are seeded core
+ * rows; most admin edits are PATCHes to those). */
 export async function POST(req: NextRequest) {
   const admin = await requireAdmin();
   if (!admin) return NextResponse.json({ ok: false, error: 'Forbidden' }, { status: 403 });
@@ -116,7 +124,10 @@ export async function PATCH(req: NextRequest) {
   }
   const key = String((body as Record<string, unknown>).id ?? (body as Record<string, unknown>).key);
   const existing = await prisma.weaponDefinition.findUnique({ where: { key } });
-  if (!existing) return NextResponse.json({ ok: false, error: 'Weapon not found' }, { status: 404 });
+  const builtIn = STATIC_FALLBACK_WEAPONS.find((w) => w.id === key);
+  if (!existing && !builtIn) {
+    return NextResponse.json({ ok: false, error: 'Weapon not found' }, { status: 404 });
+  }
 
   const validated = validateRecord({ ...(body as Record<string, unknown>), id: key });
   if (!validated.ok) return NextResponse.json({ ok: false, error: validated.error }, { status: 400 });
@@ -124,7 +135,7 @@ export async function PATCH(req: NextRequest) {
   const data = recordToRowData(validated.record);
   // isCore / id are immutable for core weapons once seeded — admins can
   // retune numbers but not repurpose or delete a core weapon's identity.
-  const updateData = existing.isCore
+  const updateData = existing?.isCore ?? !!builtIn
     ? {
         label: data.label,
         modelUrl: data.modelUrl,
@@ -138,7 +149,12 @@ export async function PATCH(req: NextRequest) {
       }
     : { ...data, isCore: false };
 
-  const updated = await prisma.weaponDefinition.update({ where: { key }, data: updateData });
+  // A pack weapon that hasn't been seeded yet is created on its first edit.
+  const updated = existing
+    ? await prisma.weaponDefinition.update({ where: { key }, data: updateData })
+    : await prisma.weaponDefinition.create({
+        data: { ...data, isCore: true, sortOrder: builtIn!.sortOrder ?? 0 },
+      });
   invalidateWeaponDefinitionsCache();
   await loadWeaponDefinitions({ force: true });
   return NextResponse.json({ ok: true, weapon: updated });

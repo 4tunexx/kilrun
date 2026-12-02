@@ -242,7 +242,11 @@ export async function adminPublishAssetToShop(
     where: { itemSku: sku },
     create: {
       itemName,
-      itemCategory: asset.category === 'fullbody' ? 'Skins' : 'Cosmetics',
+      itemCategory: asset.equipSlot?.startsWith('skin_weapon')
+        ? 'Weapon Skins'
+        : asset.category === 'fullbody'
+          ? 'Skins'
+          : 'Cosmetics',
       itemSku: sku,
       vpPrice,
       imageUrl: asset.thumbnailUrl ?? asset.previewUrl ?? undefined,

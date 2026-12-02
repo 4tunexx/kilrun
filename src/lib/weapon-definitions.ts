@@ -3,7 +3,7 @@
  * the global weapon catalog in `src/lib/weapon-catalog.ts`. Every server-side
  * consumer (API routes, server actions) should call `loadWeaponDefinitions()`
  * — it's cached for a short TTL, and on any DB error it falls back to the
- * static 8-weapon catalog so a Mongo hiccup can never break gameplay.
+ * static weapon pack so a Mongo hiccup can never break gameplay.
  *
  * Mirrors `src/lib/power-definitions.ts` exactly (same shape, same caching,
  * same fallback guarantees) — see that file for the reference pattern.
@@ -12,6 +12,7 @@
 import { prisma } from '@/lib/prisma';
 import {
   applyDynamicWeaponDefinitions,
+  CATALOG_WEAPONS,
   STATIC_FALLBACK_WEAPONS,
   type CatalogWeaponDef,
 } from '@/lib/weapon-catalog';
@@ -94,8 +95,9 @@ export async function loadWeaponDefinitions(opts?: { force?: boolean }): Promise
       applyDynamicWeaponDefinitions(STATIC_FALLBACK_WEAPONS);
       return STATIC_FALLBACK_WEAPONS;
     }
-    const records = rows.map((r) => rowToRecord(r as unknown as WeaponDefinitionRow));
-    applyDynamicWeaponDefinitions(records);
+    applyDynamicWeaponDefinitions(rows.map((r) => rowToRecord(r as unknown as WeaponDefinitionRow)));
+    // Hand out the merged list: retired rows dropped, every pack weapon present.
+    const records = CATALOG_WEAPONS.map((w) => ({ ...w }));
     cache = { at: now, records };
     return records;
   } catch (err) {

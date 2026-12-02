@@ -64,8 +64,18 @@ import {
 import { getSiteSettings } from '@/lib/progression-actions';
 import { resolveShopImageUrl } from '@/lib/shop-images';
 import { resolveShopTab, type ShopTabId } from '@/lib/shop-catalog';
+import {
+  finishClassOfItem,
+  isWeaponItem,
+  WEAPON_SKIN_CLASSES,
+  weaponClassFromSlot,
+  weaponClassOfItem,
+  weaponSkinClassLabel,
+  weaponSkinSlot,
+  type WeaponSkinClass,
+} from '@/lib/weapon-skin-slots';
 import type { SkinAttachment } from '@/lib/player-skins';
-import { InventoryAvatarPreview } from './inventory-avatar-preview';
+import { InventoryAvatarPreview, previewAttachmentsFor } from './inventory-avatar-preview';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
@@ -73,7 +83,7 @@ import { HubLoadingState } from '@/components/ui/hub-loading-state';
 type InventoryRow = Awaited<ReturnType<typeof getMyInventory>>[number];
 type SortMode = 'newest' | 'oldest' | 'name' | 'value';
 
-type PageTabId = 'skins' | 'cosmetics' | 'powers' | 'crates';
+type PageTabId = 'skins' | 'weapons' | 'cosmetics' | 'powers' | 'crates';
 type SubTabId = ShopTabId | 'equipped';
 
 const PAGE_TABS: { id: PageTabId; label: string; includes: ShopTabId[] }[] = [
@@ -81,6 +91,11 @@ const PAGE_TABS: { id: PageTabId; label: string; includes: ShopTabId[] }[] = [
     id: 'skins',
     label: 'Skins',
     includes: ['skins'],
+  },
+  {
+    id: 'weapons',
+    label: 'Weapons',
+    includes: ['weapons'],
   },
   {
     id: 'cosmetics',
@@ -104,7 +119,7 @@ const PAGE_TABS: { id: PageTabId; label: string; includes: ShopTabId[] }[] = [
 const EQUIP_SLOTS: {
   key: string;
   label: string;
-  accepts: Array<'skin' | 'banner' | 'frame' | 'nickname' | 'perk' | 'boost' | 'emote' | 'other'>;
+  accepts: Array<'weapon' | 'skin' | 'banner' | 'frame' | 'nickname' | 'perk' | 'boost' | 'emote' | 'other'>;
   side: 'left' | 'right';
   cosmeticSlot?: string;
   icon?: 'head' | 'torso' | 'legs' | 'boots' | 'gloves' | 'back' | 'weapon' | 'extras' | 'banner' | 'frame' | 'nickname' | 'emote' | 'other';
@@ -156,14 +171,6 @@ const EQUIP_SLOTS: {
     side: 'right',
     cosmeticSlot: 'skin_back',
     icon: 'back',
-  },
-  {
-    key: 'weapon',
-    label: 'Weapon',
-    accepts: ['skin'],
-    side: 'left',
-    cosmeticSlot: 'skin_weapon',
-    icon: 'weapon',
   },
   {
     key: 'extras',
@@ -219,6 +226,27 @@ const COSMETIC_EQUIP_SLOTS: (typeof EQUIP_SLOTS)[number][] = [
   },
 ];
 
+/** The held-weapon skin, then one paint finish per weapon type (applied
+ * whenever that type is in hand). */
+const WEAPON_EQUIP_SLOTS: (typeof EQUIP_SLOTS)[number][] = [
+  {
+    key: 'weapon',
+    label: 'Held weapon',
+    accepts: ['weapon'],
+    side: 'left',
+    cosmeticSlot: 'skin_weapon',
+    icon: 'weapon',
+  },
+  ...WEAPON_SKIN_CLASSES.map((c, i): (typeof EQUIP_SLOTS)[number] => ({
+    key: weaponSkinSlot(c.id),
+    label: c.label,
+    accepts: ['weapon'],
+    side: i % 2 ? 'left' : 'right',
+    cosmeticSlot: weaponSkinSlot(c.id),
+    icon: 'other',
+  })),
+];
+
 const POWER_EQUIP_SLOTS: (typeof EQUIP_SLOTS)[number][] = [
   {
     key: 'perk',
@@ -237,6 +265,7 @@ const POWER_EQUIP_SLOTS: (typeof EQUIP_SLOTS)[number][] = [
 ];
 
 function equipSlotsForPage(page: PageTabId): (typeof EQUIP_SLOTS)[number][] {
+  if (page === 'weapons') return WEAPON_EQUIP_SLOTS;
   if (page === 'cosmetics') return COSMETIC_EQUIP_SLOTS;
   if (page === 'powers') return POWER_EQUIP_SLOTS;
   return EQUIP_SLOTS;
@@ -257,9 +286,10 @@ type PendingQuantityAction = {
 };
 
 const CATEGORY_BY_KIND: Record<
-  'skin' | 'banner' | 'frame' | 'nickname' | 'perk' | 'boost' | 'emote' | 'other',
+  'weapon' | 'skin' | 'banner' | 'frame' | 'nickname' | 'perk' | 'boost' | 'emote' | 'other',
   ShopTabId
 > = {
+  weapon: 'weapons',
   skin: 'skins',
   banner: 'banners',
   frame: 'frames',
@@ -271,6 +301,7 @@ const CATEGORY_BY_KIND: Record<
 };
 
 function inventoryKind(item: InventoryRow):
+  | 'weapon'
   | 'skin'
   | 'banner'
   | 'frame'
@@ -283,6 +314,7 @@ function inventoryKind(item: InventoryRow):
   if (slot === 'banner') return 'banner';
   if (slot === 'frame') return 'frame';
   if (slot === 'nickname') return 'nickname';
+  if (isWeaponItem(item)) return 'weapon';
   if (slot.startsWith('skin_') || slot === 'skin') return 'skin';
   const cat = resolveShopTab(item);
   if (cat === 'perks') return 'perk';
@@ -295,9 +327,18 @@ function itemForEquipSlot(
   slot: (typeof EQUIP_SLOTS)[number],
   items: InventoryRow[]
 ): InventoryRow | null {
+  const weaponClass = weaponClassFromSlot(slot.cosmeticSlot);
+  if (weaponClass) {
+    // Includes finishes equipped before the per-type slots existed.
+    return items.find((i) => i.isEquipped && finishClassOfItem(i) === weaponClass) ?? null;
+  }
   if (slot.cosmeticSlot) {
     const direct = items.find(
-      (i) => i.isEquipped && i.cosmeticSlot === slot.cosmeticSlot
+      (i) =>
+        i.isEquipped &&
+        i.cosmeticSlot === slot.cosmeticSlot &&
+        // Old finishes under the shared key show in their weapon-type slot.
+        !finishClassOfItem(i)
     );
     if (direct) return direct;
   }
@@ -572,6 +613,7 @@ export function InventoryDrawer({
   const [unboxResult, setUnboxResult] = useState<CaseOpenResultDto | null>(null);
   const [slots, setSlots] = useState<{ used: number; cap: number } | null>(null);
   const [equipmentExpanded, setEquipmentExpanded] = useState(true);
+  const [weaponFilter, setWeaponFilter] = useState<WeaponSkinClass | 'all'>('all');
   const { toast } = useToast();
 
   const resellRate = invCfg.resellRate > 0 ? invCfg.resellRate : INVENTORY_RESELL_RATE;
@@ -654,7 +696,9 @@ export function InventoryDrawer({
             ? 'Frames'
             : inc === 'nickname'
               ? 'Nickname'
-              : inc === 'skins'
+              : inc === 'weapons'
+                ? 'Weapon Skins'
+                : inc === 'skins'
                 ? 'Skins'
                 : inc === 'perks'
                   ? 'Perks'
@@ -682,6 +726,9 @@ export function InventoryDrawer({
       list = list.filter((i) => pageKinds.has(CATEGORY_BY_KIND[inventoryKind(i)]));
     } else {
       list = items.filter((i) => resolveShopTab(i) === subTab);
+      if (subTab === 'weapons' && weaponFilter !== 'all') {
+        list = list.filter((i) => weaponClassOfItem(i) === weaponFilter);
+      }
     }
     return [...list].sort((a, b) => {
       switch (sort) {
@@ -695,7 +742,7 @@ export function InventoryDrawer({
           return new Date(b.acquiredAt).getTime() - new Date(a.acquiredAt).getTime();
       }
     });
-  }, [items, subTab, sort, pageIncludes]);
+  }, [items, subTab, sort, pageIncludes, weaponFilter]);
 
   const selectedItem = useMemo(
     () => (selectedItemId ? items.find((i) => i.id === selectedItemId) ?? null : null),
@@ -1090,6 +1137,35 @@ export function InventoryDrawer({
                 </TabsList>
               </Tabs>
 
+              {pageTab === 'weapons' && subTab === 'weapons' && (
+                <div className="flex flex-wrap gap-1.5 shrink-0" role="group" aria-label="Weapon type">
+                  {[{ id: 'all' as const, label: 'All weapons' }, ...WEAPON_SKIN_CLASSES].map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      aria-pressed={weaponFilter === c.id}
+                      onClick={() => setWeaponFilter(c.id)}
+                      className={cn(
+                        'rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                        weaponFilter === c.id
+                          ? 'border-primary/50 bg-primary/20 text-primary'
+                          : 'border-slate-700/40 bg-slate-800/40 text-slate-300 hover:text-white'
+                      )}
+                    >
+                      {c.label}
+                      <span className="ml-1 opacity-60">
+                        {
+                          items.filter(
+                            (i) =>
+                              isWeaponItem(i) && (c.id === 'all' || weaponClassOfItem(i) === c.id)
+                          ).length
+                        }
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <div
                 onDragOver={(e) => {
                   if (!invCfg.enableDragDrop) return;
@@ -1136,8 +1212,8 @@ export function InventoryDrawer({
                   className={cn(
                     'mt-2 grid gap-2 md:gap-3',
                     !equipmentExpanded && 'hidden',
-                    pageTab === 'skins'
-                      ? 'grid-cols-4 md:grid-cols-8'
+                    pageTab === 'skins' || pageTab === 'weapons'
+                      ? 'grid-cols-4 md:grid-cols-7'
                       : pageTab === 'cosmetics'
                         ? 'grid-cols-3 sm:grid-cols-5'
                         : 'grid-cols-2 sm:grid-cols-2'
@@ -1194,7 +1270,19 @@ export function InventoryDrawer({
                             </div>
                           </div>
                         ) : (
-                          <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-500 group-hover:text-primary/80">
+                          <div
+                            className={cn(
+                              'absolute inset-0 flex flex-col items-center justify-center text-slate-500 group-hover:text-primary/80',
+                              weaponClassFromSlot(slot.cosmeticSlot) && 'cursor-pointer'
+                            )}
+                            onClick={() => {
+                              // An empty weapon slot lists the skins that fit it.
+                              const weaponClass = weaponClassFromSlot(slot.cosmeticSlot);
+                              if (!weaponClass) return;
+                              setSubTab('weapons');
+                              setWeaponFilter(weaponClass);
+                            }}
+                          >
                             <SlotIcon slot={slot} />
                             <p className="mt-1.5 text-[10px] uppercase tracking-[0.12em] opacity-70">
                               {slot.label}
@@ -1244,7 +1332,7 @@ export function InventoryDrawer({
                         const kind = inventoryKind(item);
                         const draggable =
                           invCfg.enableDragDrop &&
-                          ['skin', 'banner', 'frame', 'nickname'].includes(kind);
+                          ['weapon', 'skin', 'banner', 'frame', 'nickname'].includes(kind);
                         const isSelected = selectedItemId === item.id;
                         return (
                           <Card
@@ -1297,7 +1385,9 @@ export function InventoryDrawer({
                                 )}
                               </div>
                               <p className="text-[10px] text-slate-400 capitalize truncate">
-                                {item.itemCategory}
+                                {weaponClassOfItem(item)
+                                  ? `${weaponSkinClassLabel(weaponClassOfItem(item)!)} skin`
+                                  : item.itemCategory}
                               </p>
                               <div className="flex flex-wrap gap-1 pt-1">
                                 {item.cosmeticSlot &&
@@ -1487,7 +1577,14 @@ export function InventoryDrawer({
                   <InventoryAvatarPreview
                     key={`${invCfg.previewModelUrl}|${invCfg.previewClipName}`}
                     className="absolute inset-0"
-                    attachments={skinsLoad}
+                    attachments={previewAttachmentsFor(
+                      skinsLoad,
+                      pageTab === 'weapons'
+                        ? selectedItem && isWeaponItem(selectedItem)
+                          ? selectedItem
+                          : (items.find((i) => i.isEquipped && finishClassOfItem(i)) ?? null)
+                        : null
+                    )}
                     modelUrl={invCfg.previewModelUrl || null}
                     defaultClipName={invCfg.previewClipName || undefined}
                     spinSpeed={invCfg.previewSpinSpeed}
@@ -1497,7 +1594,9 @@ export function InventoryDrawer({
                       {invCfg.previewModelUrl.trim() ? 'Custom model' : 'Default model'}
                     </span>
                     <span className="px-2 py-1 rounded-md bg-black/40 border border-slate-700/40">
-                      {invCfg.previewClipName.trim() || 'Idle'} · Equipped skins
+                      {pageTab === 'weapons'
+                        ? 'Weapon preview'
+                        : `${invCfg.previewClipName.trim() || 'Idle'} · Equipped skins`}
                     </span>
                   </div>
                 </div>

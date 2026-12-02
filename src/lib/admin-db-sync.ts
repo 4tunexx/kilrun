@@ -492,7 +492,7 @@ export async function adminSyncDatabaseSchema(): Promise<AdminDbSyncResult> {
     const before = await prisma.weaponDefinition.count();
     steps.push(`WeaponDefinition collection verified (count=${before})`);
 
-    // Idempotent: only CREATES the 8 core catalog weapons if missing (e.g.
+    // Idempotent: only CREATES the pack weapons if missing (e.g.
     // first sync after this deploy, or a fresh Mongo). Never overwrites an
     // admin's already-tuned stats — matches PowerDefinition's seed behavior.
     let created = 0;

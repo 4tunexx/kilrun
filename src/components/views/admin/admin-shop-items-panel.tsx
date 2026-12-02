@@ -60,6 +60,7 @@ const UNLOCK_LABEL: Record<string, string> = {
 
 const QUICK_CATEGORIES = [
   'Skins',
+  'Weapon Skins',
   'Cosmetics',
   'Profile Banner',
   'Avatar Frame',

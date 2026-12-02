@@ -1,12 +1,15 @@
 /**
  * Storefront category tabs, sorting, and fire-sale helpers.
  */
+import { isWeaponItem, WEAPON_SKIN_CLASSES, weaponClassOfItem } from '@/lib/weapon-skin-slots';
+
 export type ShopTabId =
   | 'fire'
   | 'banners'
   | 'frames'
   | 'nickname'
   | 'skins'
+  | 'weapons'
   | 'perks'
   | 'boosts'
   | 'emotes'
@@ -21,7 +24,8 @@ export const SHOP_TABS: { id: ShopTabId; label: string }[] = [
   { id: 'banners', label: 'Banners' },
   { id: 'frames', label: 'Avatar Frames' },
   { id: 'nickname', label: 'Nickname Effects' },
-  { id: 'skins', label: 'Skins' },
+  { id: 'skins', label: 'Character Skins' },
+  { id: 'weapons', label: 'Weapon Skins' },
   { id: 'perks', label: 'Perks' },
   { id: 'boosts', label: 'Boosts' },
   { id: 'emotes', label: 'Emotes' },
@@ -44,6 +48,7 @@ export type StoreItemLike = {
   fireSaleEndsAt?: Date | string | null;
   createdAt?: Date | string | null;
   id?: string;
+  cosmeticConfig?: unknown;
 };
 
 /** Normalize free-form category / slot into a shop tab. */
@@ -52,18 +57,58 @@ export function resolveShopTab(item: StoreItemLike): Exclude<ShopTabId, 'fire' |
   if (slot === 'banner') return 'banners';
   if (slot === 'frame') return 'frames';
   if (slot === 'nickname') return 'nickname';
+  if (isWeaponItem(item)) return 'weapons';
   if (slot === 'skin' || slot.startsWith('skin_')) return 'skins';
 
   const cat = (item.itemCategory || '').toLowerCase();
   if (cat.includes('banner')) return 'banners';
   if (cat.includes('frame')) return 'frames';
   if (cat.includes('nickname') || cat.includes('nick')) return 'nickname';
+  if (cat.includes('weapon')) return 'weapons';
   if (cat.includes('skin') || cat.includes('hat') || cat.includes('outfit')) return 'skins';
   if (cat.includes('perk')) return 'perks';
   if (cat.includes('boost') || cat.includes('xp')) return 'boosts';
   if (cat.includes('emote')) return 'emotes';
   if (cat.includes('cosmetic')) return 'other';
   return 'other';
+}
+
+const CHARACTER_GROUPS: { id: string; label: string; slots: string[] }[] = [
+  { id: 'full', label: 'Full body', slots: ['skin_fullbody', 'skin_body'] },
+  {
+    id: 'head',
+    label: 'Head',
+    slots: ['skin_hat', 'skin_hair', 'skin_glasses', 'skin_eyebrow', 'skin_mustache', 'skin_face'],
+  },
+  { id: 'outfit', label: 'Outfit', slots: ['skin_torso', 'skin_pants', 'skin_boots', 'skin_gloves'] },
+  { id: 'extra', label: 'Extras', slots: ['skin_back', 'skin_tail', 'skin_horn', 'skin_addon'] },
+];
+
+/** Second-level filter inside the character and weapon skin tabs. */
+export function shopSubGroup(item: StoreItemLike): string {
+  if (resolveShopTab(item) === 'weapons') return weaponClassOfItem(item) ?? 'other';
+  const slot = (item.cosmeticSlot || '').toLowerCase();
+  return CHARACTER_GROUPS.find((g) => g.slots.includes(slot))?.id ?? 'other';
+}
+
+/** Chips for a skin tab: only groups that actually have items. */
+export function shopSubGroups<T extends StoreItemLike>(
+  items: T[],
+  tab: ShopTabId
+): { id: string; label: string; count: number }[] {
+  if (tab !== 'skins' && tab !== 'weapons') return [];
+  const groups = [
+    ...(tab === 'weapons' ? WEAPON_SKIN_CLASSES : CHARACTER_GROUPS),
+    { id: 'other', label: 'Other' },
+  ];
+  const inTab = filterByShopTab(items, tab);
+  return groups
+    .map((g) => ({
+      id: g.id as string,
+      label: g.label,
+      count: inTab.filter((i) => shopSubGroup(i) === g.id).length,
+    }))
+    .filter((g) => g.count > 0);
 }
 
 export function isFireSaleActive(item: StoreItemLike, now = new Date()): boolean {

@@ -6,6 +6,7 @@
  * - Head pieces can clash (helmet vs glasses/hair); the UI confirms before clearing.
  */
 import { isSkinCosmeticSlot } from '@/lib/player-skins';
+import { finishClassOfItem } from '@/lib/weapon-skin-slots';
 
 export type SkinEquipKind =
   | 'fullbody'
@@ -104,6 +105,8 @@ function configPrimarySlot(cfg: unknown): string | null {
 export function resolveSkinEquipKind(item: SkinEquipItemRef): SkinEquipKind | null {
   const slot = item.cosmeticSlot || '';
   if (!isSkinCosmeticSlot(slot) && !configPrimarySlot(item.cosmeticConfig)) return null;
+  // Decided by slot first: weapon names like "Hatchet" or "Capital" are not hats.
+  if (slot.startsWith('skin_weapon')) return 'weapon';
 
   const name = `${item.itemName || ''} ${item.itemSku || ''}`.toLowerCase();
   const primary = (configPrimarySlot(item.cosmeticConfig) || '').toLowerCase();
@@ -224,7 +227,8 @@ export function previewSkinEquipClash(
     fullBodyExclusive: false,
     silentSlotsToClear: [],
   };
-  if (!incomingKind) return empty;
+  // Weapon finishes only ever replace a finish of the same weapon type.
+  if (!incomingKind || finishClassOfItem(incoming)) return empty;
 
   const incomingHelmet = incomingKind === 'hat' && isHelmetItem(incoming);
   const slots = new Set<string>();
@@ -234,7 +238,7 @@ export function previewSkinEquipClash(
   let fullBodyExclusive = incomingKind === 'fullbody';
 
   for (const eq of equippedItems) {
-    if (!eq.isEquipped) continue;
+    if (!eq.isEquipped || finishClassOfItem(eq)) continue;
     if (eq.id && incoming.id && eq.id === incoming.id) continue;
     const eqKind = resolveSkinEquipKind(eq);
     if (!eqKind) continue;

@@ -82,6 +82,6 @@ describe('weaponSfxFamily', () => {
     expect(weaponSfxFamily('shotgun_001')).toBe('shotgun');
     expect(weaponSfxFamily('sniper_rifle_001')).toBe('sniper');
     expect(weaponSfxFamily('knife_001')).toBe('knife');
-    expect(weaponSfxFamily('axe_001')).toBeNull();
+    expect(weaponSfxFamily('axe_001')).toBe('knife');
   });
 });

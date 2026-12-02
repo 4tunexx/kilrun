@@ -43,9 +43,9 @@ export default function activate(Kilrun) {
   });
 
   Kilrun.weapons.register({
-    id: 'plugin_pulse_bat',
-    label: 'Pulse Bat (plugin)',
-    modelUrl: '/game/weapons/baseball_bat_001.glb',
+    id: 'plugin_pulse_blade',
+    label: 'Pulse Blade (plugin)',
+    modelUrl: '/game/weapons/Weapons/Bayonet/Bayonet.fbx',
     kind: 'melee',
     combat: { kind: 'melee', damage: 42, range: 2.4, cooldownMs: 480 },
     modes: ['horde', 'competitive'],
@@ -54,8 +54,8 @@ export default function activate(Kilrun) {
   });
 
   Kilrun.shop.registerItem({
-    id: 'plugin_pulse_bat',
-    label: 'Pulse Bat (plugin)',
+    id: 'plugin_pulse_blade',
+    label: 'Pulse Blade (plugin)',
     description: 'Example plugin melee — buy in Horde / Competitive',
     kind: 'melee',
     damage: 42,
@@ -63,8 +63,8 @@ export default function activate(Kilrun) {
     cooldownMs: 480,
     coneRadians: 0.5,
     shopPrice: 120,
-    modelUrl: '/game/weapons/baseball_bat_001.glb',
-    catalogId: 'plugin_pulse_bat',
+    modelUrl: '/game/weapons/Weapons/Bayonet/Bayonet.fbx',
+    catalogId: 'plugin_pulse_blade',
     enabled: true,
     modes: ['horde', 'competitive'],
     sortOrder: 80,

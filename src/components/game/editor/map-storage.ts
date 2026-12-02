@@ -1,3 +1,4 @@
+import { packWeaponDef } from './map-document';
 import type { MapDocument, MapEnvironment } from './map-document';
 import { createEmptyMap, ensureEnvironment, generateId, getMapGameMode } from './map-document';
 import type { KilrunMode } from '@/lib/game-modes';
@@ -280,6 +281,7 @@ function normalizeMapDocument(doc: MapDocument): MapDocument {
     doc.gridSize = 1;
   }
   if (!Array.isArray(doc.entities)) doc.entities = [];
+  if (doc.weaponDef) doc.weaponDef = packWeaponDef(doc.weaponDef);
   return doc;
 }
 

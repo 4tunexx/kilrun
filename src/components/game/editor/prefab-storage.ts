@@ -17,7 +17,8 @@ import {
 import type { KilrunMode } from '@/lib/game-modes';
 import { normalizeKilrunMode } from '@/lib/game-modes';
 import { resolveCatalogFootprint } from './prototype-catalog';
-import { LAND_STEP_CLIMB } from '@shared/sim-constants';
+import { COLLISION_SEAM_SKIN, LAND_STEP_CLIMB } from '@shared/sim-constants';
+import { defaultSizeForHammer, hammerShapeCollisionPads, isHammerPrimitive } from './hammer-shapes';
 
 const PREFAB_KEY = 'kilrun.prefabs.v1';
 export const ACTIVE_PLAY_MAP_KEY = 'kilrun.activePlayMapId.v1';
@@ -431,7 +432,7 @@ function entityToPad(e: EditorEntity): SimPlatformBlueprint {
   // neighboring pieces always overlap slightly instead of only touching.
   // Top-only floors/pads keep their exact footprint (standability, not a
   // seam concern).
-  const SEAM_SKIN = 0.03;
+  const SEAM_SKIN = COLLISION_SEAM_SKIN;
   const sizeX = Math.max(minXZ, rawX) + (topOnly ? 0 : SEAM_SKIN * 2);
   const sizeY = Math.max(0.12, rawY);
   const sizeZ = Math.max(minXZ, rawZ) + (topOnly ? 0 : SEAM_SKIN * 2);
@@ -621,6 +622,56 @@ function solidPadKind(e: EditorEntity): SimPlatformKind {
   return 'solid';
 }
 
+/**
+ * Tightest sim footprint around local points of a rotated entity: a box turned
+ * with the object (along its most horizontal axis). A world-axis box around a
+ * ramp or tilted block that is also turned 45° is mostly empty space the player
+ * can't walk into.
+ */
+function orientedFootprint(
+  origin: [number, number, number],
+  rotDeg: [number, number, number],
+  points: Array<[number, number, number]>
+) {
+  const ax = rotateLocalXYZ([1, 0, 0], rotDeg);
+  const az = rotateLocalXYZ([0, 0, 1], rotDeg);
+  const yaw =
+    Math.hypot(az[0], az[2]) >= Math.hypot(ax[0], ax[2])
+      ? Math.atan2(az[0], az[2])
+      : Math.atan2(-ax[2], ax[0]);
+  const sin = Math.sin(yaw);
+  const cos = Math.cos(yaw);
+  const lo = [Infinity, Infinity, Infinity];
+  const hi = [-Infinity, -Infinity, -Infinity];
+  for (const p of points) {
+    const [x, y, z] = rotateLocalXYZ(p, rotDeg);
+    const local = [x * sin + z * cos, x * cos - z * sin, origin[1] + y];
+    for (let i = 0; i < 3; i++) {
+      lo[i] = Math.min(lo[i], local[i]);
+      hi[i] = Math.max(hi[i], local[i]);
+    }
+  }
+  const along = (lo[0] + hi[0]) / 2;
+  const across = (lo[1] + hi[1]) / 2;
+  return {
+    // sim x = three z, sim y = three x
+    x: origin[2] + along * cos - across * sin,
+    y: origin[0] + along * sin + across * cos,
+    width: hi[0] - lo[0],
+    depth: hi[1] - lo[1],
+    rotYaw: yaw,
+    minY: lo[2],
+    maxY: hi[2],
+  };
+}
+
+/** A world-space height gradient (sim x, y) expressed in a pad turned by `yaw`. */
+function slopeInPadFrame(gradX: number, gradY: number, yaw: number) {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  return { slopeGradX: gradX * c + gradY * s, slopeGradY: -gradX * s + gradY * c };
+}
+
 function accumulateWorldAabb(
   origin: [number, number, number],
   rotDeg: [number, number, number],
@@ -648,21 +699,22 @@ function accumulateWorldAabb(
 }
 
 /** Full-volume sim pad from a world AABB. Tops may be clamped below `topY`. */
-function volumePadFromWorldAabb(
-  aabb: ReturnType<typeof accumulateWorldAabb>,
+function volumePadFromFootprint(
+  box: ReturnType<typeof orientedFootprint>,
   kind: SimPlatformKind,
   topY: number
 ): SimPlatformBlueprint | null {
-  const height = topY - aabb.minY;
+  const height = topY - box.minY;
   if (!(height > 0.06)) return null;
-  const SEAM = kind === 'solid' ? 0.03 : 0;
+  const SEAM = kind === 'solid' ? COLLISION_SEAM_SKIN : 0;
   return {
-    x: (aabb.minZ + aabb.maxZ) / 2,
-    y: (aabb.minX + aabb.maxX) / 2,
+    x: box.x,
+    y: box.y,
     z: topY,
-    width: Math.max(0.08, aabb.maxZ - aabb.minZ) + SEAM * 2,
-    depth: Math.max(0.08, aabb.maxX - aabb.minX) + SEAM * 2,
+    width: Math.max(0.04, box.width) + SEAM * 2,
+    depth: Math.max(0.04, box.depth) + SEAM * 2,
     height,
+    rotYaw: box.rotYaw,
     kind,
   };
 }
@@ -702,12 +754,12 @@ function sliceBoxVolumePads(
         topFace.push([sx, topLocalY, sz]);
       }
     }
-    const aabb = accumulateWorldAabb(origin, rotDeg, body);
+    const box = orientedFootprint(origin, rotDeg, body);
     let walkTop = Infinity;
     for (const p of topFace) {
       walkTop = Math.min(walkTop, origin[1] + rotateLocalXYZ(p, rotDeg)[1]);
     }
-    const pad = volumePadFromWorldAabb(aabb, kind, Math.min(aabb.maxY, walkTop));
+    const pad = volumePadFromFootprint(box, kind, Math.min(box.maxY, walkTop));
     if (pad) pads.push(pad);
   }
   return pads;
@@ -795,17 +847,24 @@ function isTiltedRampSolid(e: EditorEntity): boolean {
 /** 90° wall / 180° flip: full mesh AABB, not a walk-over slab. */
 function rotatedSolidToSimPads(e: EditorEntity): SimPlatformBlueprint[] {
   const base = entityToPad(e);
-  const vol = entityFxVolume(e);
+  const { sizeX, sizeY, sizeZ } = entityScaledSize(e);
+  // Meshes are bottom-aligned on their pivot, so the box hangs off it too.
+  const corners: Array<[number, number, number]> = [];
+  for (const x of [-sizeX / 2, sizeX / 2])
+    for (const y of [0, sizeY])
+      for (const z of [-sizeZ / 2, sizeZ / 2]) corners.push([x, y, z]);
+  const box = orientedFootprint(e.position, entityEulerDeg(e), corners);
+  const skin = base.topOnly ? 0 : COLLISION_SEAM_SKIN * 2;
   return [
     {
       ...base,
-      x: vol.x,
-      y: vol.y,
-      z: vol.z,
-      width: vol.width,
-      depth: vol.depth,
-      height: Math.max(0.12, vol.height),
-      rotYaw: 0,
+      x: box.x,
+      y: box.y,
+      z: box.maxY,
+      width: Math.max(0.05, box.width) + skin,
+      depth: Math.max(0.05, box.depth) + skin,
+      height: Math.max(0.12, box.maxY - box.minY),
+      rotYaw: box.rotYaw,
       slopeGradX: undefined,
       slopeGradY: undefined,
       topOnly: isHammerSolidEntity(e) ? undefined : base.topOnly,
@@ -865,12 +924,12 @@ function wedgePrimitiveToSimPads(e: EditorEntity): SimPlatformBlueprint[] {
         walkPts.push(slopeFacingUp ? [sx, slopeY, sz] : [sx, 0, sz]);
       }
     }
-    const aabb = accumulateWorldAabb(origin, rotDeg, body);
+    const box = orientedFootprint(origin, rotDeg, body);
     let walkTop = Infinity;
     for (const p of walkPts) {
       walkTop = Math.min(walkTop, ey + rotateLocalXYZ(p, rotDeg)[1]);
     }
-    const pad = volumePadFromWorldAabb(aabb, kind, Math.min(aabb.maxY, walkTop));
+    const pad = volumePadFromFootprint(box, kind, Math.min(box.maxY, walkTop));
     if (pad) volume.push(pad);
   }
 
@@ -885,32 +944,26 @@ function wedgePrimitiveToSimPads(e: EditorEntity): SimPlatformBlueprint[] {
   const gThreeX = Math.abs(det) > 1e-6 ? (ay * bz - by * az) / det : 0;
   const gThreeZ = Math.abs(det) > 1e-6 ? (ax * by - bx * ay) / det : 0;
 
-  let minThreeX = Infinity, maxThreeX = -Infinity;
-  let minThreeZ = Infinity, maxThreeZ = -Infinity;
-  for (const sy of [0, fullY]) {
-    for (const sx of [-halfX, halfX]) {
-      for (const sz of [-halfZ, halfZ]) {
-        const [rx, , rz] = rotateLocalXYZ([sx, sy, sz], rotDeg);
-        minThreeX = Math.min(minThreeX, ex + rx);
-        maxThreeX = Math.max(maxThreeX, ex + rx);
-        minThreeZ = Math.min(minThreeZ, ez + rz);
-        maxThreeZ = Math.max(maxThreeZ, ez + rz);
-      }
-    }
-  }
+  // Footprint of the sloped face itself, turned with the object.
+  const face = orientedFootprint(origin, rotDeg, [
+    [-halfX, 0, -halfZ],
+    [halfX, 0, -halfZ],
+    [-halfX, fullY, halfZ],
+    [halfX, fullY, halfZ],
+  ]);
 
   return [
     {
-      x: (minThreeZ + maxThreeZ) / 2,
-      y: (minThreeX + maxThreeX) / 2,
+      x: face.x,
+      y: face.y,
       z: ey + dy0,
-      width: Math.max(0.4, maxThreeZ - minThreeZ),
-      depth: Math.max(0.4, maxThreeX - minThreeX),
+      width: Math.max(0.1, face.width),
+      depth: Math.max(0.1, face.depth),
+      rotYaw: face.rotYaw,
       kind,
       topOnly: true,
       height: 0.3,
-      slopeGradX: gThreeZ,
-      slopeGradY: gThreeX,
+      ...slopeInPadFrame(gThreeZ, gThreeX, face.rotYaw),
     },
     ...volume,
   ];
@@ -984,27 +1037,13 @@ export function rampEntityToSimPads(e: EditorEntity, _steps = 24): SimPlatformBl
   // rather than divide by ~0.
   const gThreeX = Math.abs(det) > 1e-6 ? (ay * bz - by * az) / det : 0;
   const gThreeZ = Math.abs(det) > 1e-6 ? (ax * by - bx * ay) / det : 0;
-  // Sim convention: x=three.z, y=three.x, z(height)=three.y (see threeToSim).
-  const slopeGradX = gThreeZ;
-  const slopeGradY = gThreeX;
-
-  // Footprint: axis-aligned bounding box of all 8 corners (top+bottom),
-  // same technique already used elsewhere for rotated solids — a single
-  // honest AABB is fine for the walkable-region check, only the HEIGHT
-  // needs to be exact (handled above), not the footprint shape.
-  let minThreeX = Infinity, maxThreeX = -Infinity;
-  let minThreeZ = Infinity, maxThreeZ = -Infinity;
-  for (const sy of [yMin, yMax]) {
-    for (const sx of [-halfX, halfX]) {
-      for (const sz of [-halfZ, halfZ]) {
-        const [rx, , rz] = rotateLocalXYZ([sx, sy, sz], rotDeg);
-        minThreeX = Math.min(minThreeX, ex + rx);
-        maxThreeX = Math.max(maxThreeX, ex + rx);
-        minThreeZ = Math.min(minThreeZ, ez + rz);
-        maxThreeZ = Math.max(maxThreeZ, ez + rz);
-      }
-    }
-  }
+  // Footprint of the walkable face itself, turned with the object.
+  const face = orientedFootprint([ex, ey, ez], rotDeg, [
+    [-halfX, topLocalY, -halfZ],
+    [halfX, topLocalY, -halfZ],
+    [-halfX, topLocalY, halfZ],
+    [halfX, topLocalY, halfZ],
+  ]);
   const centerThreeY = ey + dy0;
   const alongZ = wrapDeltaDeg(rotDeg[0]) >= wrapDeltaDeg(rotDeg[2]);
   const volume = sliceBoxVolumePads(
@@ -1021,19 +1060,19 @@ export function rampEntityToSimPads(e: EditorEntity, _steps = 24): SimPlatformBl
 
   return [
     {
-      x: (minThreeZ + maxThreeZ) / 2,
-      y: (minThreeX + maxThreeX) / 2,
+      x: face.x,
+      y: face.y,
       z: centerThreeY,
-      width: Math.max(0.4, maxThreeZ - minThreeZ),
-      depth: Math.max(0.4, maxThreeX - minThreeX),
+      width: Math.max(0.1, face.width),
+      depth: Math.max(0.1, face.depth),
+      rotYaw: face.rotYaw,
       kind,
       // Walkable slope stays topOnly so resolveSolids doesn't treat the
       // sloped AABB as a vertical wall. Volume slices below fill the mesh
       // so a thick tilted solid isn't a walk-through.
       topOnly: true,
       height: 0.3,
-      slopeGradX,
-      slopeGradY,
+      ...slopeInPadFrame(gThreeZ, gThreeX, face.rotYaw),
     },
     ...volume,
   ];
@@ -1052,28 +1091,26 @@ function localPadsToSimPads(e: EditorEntity, pads: CsgLocalPad[]): SimPlatformBl
   const sx = Math.abs(e.scale[0]);
   const sy = Math.abs(e.scale[1]);
   const sz = Math.abs(e.scale[2]);
-  const kind = solidPadKind(e);
+  const traits = Object.fromEntries(
+    Object.entries(inheritedPadTraits(e)).filter(([, v]) => v !== undefined)
+  ) as ReturnType<typeof inheritedPadTraits>;
   const yawOnly = pitchRollNearZero(rotDeg);
   const cos = Math.cos(baseYaw);
   const sin = Math.sin(baseYaw);
-  const SEAM_SKIN = kind === 'solid' ? 0.03 : 0;
+  const SEAM_SKIN = solidPadKind(e) === 'solid' ? COLLISION_SEAM_SKIN : 0;
   return pads.map((p) => {
     const lcx = p.cx * sx;
     const lcy = p.cy * sy;
     const lcz = p.cz * sz;
-    const hx0 = Math.max(0.05, p.hx * sx);
-    const hy = Math.max(0.02, p.hy * sy);
-    const hz0 = Math.max(0.05, p.hz * sz);
+    const hx0 = Math.max(0.01, p.hx * sx);
+    const hy = Math.max(0.005, p.hy * sy);
+    const hz0 = Math.max(0.01, p.hz * sz);
     if (yawOnly) {
       const wx = ex + (lcx * cos + lcz * sin);
       const wz = ez + (-lcx * sin + lcz * cos);
       const wy = ey + lcy;
-      // Baked boxes (mesh-voxelize / CSG) built before the seam-skin fix have
-      // their old exact-touching half-extents cached on the entity forever —
-      // re-baking is the only way to change the stored pads, but every map
-      // must work without that manual step. Pad here, at the final sim-pad
-      // conversion every baked pad (fresh or years-old) always passes
-      // through, so old saved maps get the fix for free.
+      // Exactly-touching boxes need a hair of overlap. Added here so pads
+      // cached on old saved maps get it too.
       const hx = hx0 + SEAM_SKIN;
       const hz = hz0 + SEAM_SKIN;
       // resolveSolids keys off an explicit topOnly flag instead of height —
@@ -1087,14 +1124,14 @@ function localPadsToSimPads(e: EditorEntity, pads: CsgLocalPad[]): SimPlatformBl
         width: hz * 2,
         depth: hx * 2,
         height: hy * 2,
-        kind,
+        ...traits,
         rotYaw: baseYaw + (p.yaw ?? 0),
         entityId: e.id,
       };
     }
     // Pitch/roll (Flip, stand-up) must rotate the baked boxes with the mesh.
-    // Yaw-only OBB can't represent that, so take the world AABB of the 8
-    // corners — still a full-volume solid, never a walk-through slab.
+    // Yaw-only boxes can't lean, so take the tightest upright box around the
+    // 8 corners — still a full-volume solid, never a walk-through slab.
     const padYaw = p.yaw ?? 0;
     const pc = Math.cos(padYaw);
     const ps = Math.sin(padYaw);
@@ -1108,18 +1145,42 @@ function localPadsToSimPads(e: EditorEntity, pads: CsgLocalPad[]): SimPlatformBl
         }
       }
     }
-    const aabb = accumulateWorldAabb([ex, ey, ez], rotDeg, corners);
+    const box = orientedFootprint([ex, ey, ez], rotDeg, corners);
     return {
-      x: (aabb.minZ + aabb.maxZ) / 2,
-      y: (aabb.minX + aabb.maxX) / 2,
-      z: aabb.maxY,
-      width: Math.max(0.05, aabb.maxZ - aabb.minZ) + SEAM_SKIN * 2,
-      depth: Math.max(0.05, aabb.maxX - aabb.minX) + SEAM_SKIN * 2,
-      height: Math.max(0.05, aabb.maxY - aabb.minY),
-      kind,
+      x: box.x,
+      y: box.y,
+      z: box.maxY,
+      width: Math.max(0.02, box.width) + SEAM_SKIN * 2,
+      depth: Math.max(0.02, box.depth) + SEAM_SKIN * 2,
+      height: Math.max(0.01, box.maxY - box.minY),
+      rotYaw: box.rotYaw,
+      ...traits,
       entityId: e.id,
     };
   });
+}
+
+function hammerEntityShapePads(e: EditorEntity): CsgLocalPad[] | undefined {
+  if (!isHammerSolidEntity(e) || !isHammerPrimitive(e.primitive)) return undefined;
+  const size = resolveCatalogFootprint(e) ?? defaultSizeForHammer(e.primitive);
+  return hammerShapeCollisionPads(e.primitive, [size[0], size[1], size[2]]);
+}
+
+/** What a multi-box collider must keep from the single-box pad it replaces. */
+function inheritedPadTraits(e: EditorEntity) {
+  const pad = entityToPad(e);
+  return {
+    kind: pad.kind,
+    boost: pad.boost,
+    conveyorSpeed: pad.conveyorSpeed,
+    conveyorDirX: pad.conveyorDirX,
+    conveyorDirY: pad.conveyorDirY,
+    motionPeriodMs: pad.motionPeriodMs,
+    motionPhaseMs: pad.motionPhaseMs,
+    motionAmpX: pad.motionAmpX,
+    motionAmpY: pad.motionAmpY,
+    motionAmpZ: pad.motionAmpZ,
+  };
 }
 
 function entityToCollisionPads(e: EditorEntity): SimPlatformBlueprint[] {
@@ -1129,6 +1190,10 @@ function entityToCollisionPads(e: EditorEntity): SimPlatformBlueprint[] {
   if (isInvisibleMarkerKind(e.kind) && e.kind !== 'checkpoint') return [];
   if (resolveCollideMaterial(e) === 'walkthrough') return [];
   if (e.csgOp && e.csgPads) return localPadsToSimPads(e, e.csgPads);
+  // Round, pointed and hollow Hammer shapes are fitted here from the shape
+  // itself, so maps saved before a shape had its own collider get it too.
+  const shapePads = hammerEntityShapePads(e);
+  if (shapePads) return localPadsToSimPads(e, shapePads);
   // "Bake mesh collision" result on a catalog prop (see mesh-voxelize.ts) —
   // a voxel-approximated multi-box fit to the real mesh, so a concave/hollow
   // shape (an arch, a doorway opening) doesn't collide as its full bounding

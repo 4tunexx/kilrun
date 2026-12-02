@@ -42,6 +42,8 @@ import {
   pendingImpactCue,
 } from './effects/impact-sfx';
 import { ThreeCharacter } from './entities/three-character';
+import { mapStanceFor } from './entities/weapon-grip';
+import { findWeaponFinish } from '@/lib/weapon-skin-slots';
 import { ThreeMap } from './entities/three-map';
 import { CustomMapOverlay } from './entities/custom-map-overlay';
 import {
@@ -1007,6 +1009,7 @@ export default function KilrunEngine({
         // Local: purchased/equipped. Remotes: synced loadout from join.
         equippedSkins: isLocal ? equippedSkinsRef.current : remoteSkins,
         customMoves: customDocRef.current?.customMoves,
+        weaponGrips: customDocRef.current?.weaponGrips,
       });
       if (typeof netPlayer?.bodyColorIndex === 'number') {
         view.setBodyColor(netPlayer.bodyColorIndex);
@@ -1465,7 +1468,17 @@ export default function KilrunEngine({
             const shopSkin = skinId
               ? shopSkinsForMode(customDocRef.current, shopMode).find((s) => s.id === skinId)
               : undefined;
-            const skinDesign = shopSkin?.design;
+            // A bought buy-menu skin wins; otherwise the player's own finish
+            // for this weapon type.
+            const owned = shopSkin
+              ? undefined
+              : findWeaponFinish(
+                  isLocal && equippedSkinsRef.current?.length
+                    ? equippedSkinsRef.current
+                    : parseEquippedSkinsJson(player.equippedSkinsJson),
+                  modelUrl
+                );
+            const skinDesign = shopSkin?.design ?? owned?.weaponSkinDesign;
             // Design skins carry a thumbnail in textureUrl — never paint that on.
             const skinTex = skinDesign ? undefined : shopSkin?.textureUrl;
             if (modelUrl && !modelUrl.startsWith('data:')) {
@@ -1497,6 +1510,7 @@ export default function KilrunEngine({
                 reloadClip: mapWep?.reloadClip,
                 idleClip: mapWep?.idleClip,
                 equipClip: mapWep?.equipClip,
+                stance: mapStanceFor(mapWep, modelUrl),
                 holdPosition: pose?.holdPosition,
                 holdRotation: pose?.holdRotation,
                 holdScale: pose?.holdScale,
@@ -1721,11 +1735,9 @@ export default function KilrunEngine({
           connectionRef.current?.sendReload();
           playWeaponReloadSfx(localState?.weaponId);
           const localView = localSessionId ? characters.get(localSessionId) : undefined;
-          // Upper-body reload pose if the avatar has one; the weapon itself
-          // plays its reload clip, or the procedural tilt/mag-jiggle when it
-          // has none (replaces the old full-body punch fallback, which read
-          // as an attack rather than a reload).
-          localView?.triggerReload();
+          // The weapon plays its reload clip, or the procedural tilt/mag-jiggle
+          // when it has none. The body's reload pose follows the synced
+          // reloadEndsAt, the same way for local and remote players.
           const reloadMs = localState?.weaponReloadMs;
           if (
             !mapWeaponDef?.reloadClip ||
@@ -2190,8 +2202,14 @@ export default function KilrunEngine({
                     textureUrl: equippedSkin?.design
                       ? preset.textureUrl
                       : equippedSkin?.textureUrl || preset.textureUrl,
-                    skinDesign: equippedSkin?.design ?? null,
+                    skinDesign:
+                      equippedSkin?.design ??
+                      (equippedSkin
+                        ? null
+                        : (findWeaponFinish(equippedSkinsRef.current, preset.modelUrl)
+                            ?.weaponSkinDesign ?? null)),
                     procAnim: customDocRef.current?.weaponDef?.procAnim,
+                    stance: mapStanceFor(customDocRef.current?.weaponDef, preset.modelUrl),
                     ...(resolveWeaponHoldPose(
                       customDocRef.current?.weaponDef,
                       weaponIsGunOriented(preset.kind, preset.modelUrl)
