@@ -1,6 +1,20 @@
 import { playSound } from './soundboard';
 import { playFootstepSfx, playMoveSfx, playWeaponFireSfx, playWeaponReloadSfx } from './weapon-sfx';
 import { monsterLocomotionSfx } from './impact-sfx';
+import { FOOTSTEP_SPRINT_MS, FOOTSTEP_WALK_MS } from './movement-sfx';
+import { customMoveSoundKey } from '@shared/custom-moves';
+
+/** Powers whose start is heard by others (their cooldown is synced). */
+export const REMOTE_POWER_KEYS = [
+  'visibility',
+  'fly',
+  'hook',
+  'berserk',
+  'bullet',
+  'thunder',
+  'backflip',
+] as const;
+export type RemotePowerKey = (typeof REMOTE_POWER_KEYS)[number];
 
 export type SpatialListener = { x: number; y: number; z: number };
 
@@ -22,6 +36,11 @@ export type RemoteAudioPlayer = {
   ammoInMag?: number;
   reloadEndsAt?: number;
   attackSeq?: number;
+  weaponCooldownMs?: number;
+  weaponFireMode?: string;
+  weaponReloadMs?: number;
+  ability?: Partial<Record<`${RemotePowerKey}CooldownEndsAt`, number>>;
+  customMoves?: { activeMoveId?: string };
 };
 
 export type RemoteSfxPrev = {
@@ -41,6 +60,8 @@ export type RemoteSfxPrev = {
   lastFootAt: number;
   weaponId: string;
   attackSeq: number;
+  cooldowns: number[];
+  customMoveId: string;
 };
 
 export type MonsterSfxPrev = {
@@ -59,6 +80,9 @@ export type SpatialCueKind =
   | 'crouch'
   | 'sprint'
   | 'jump'
+  | 'double_jump'
+  | 'power'
+  | 'custom_move'
   | 'land'
   | 'hit_taken'
   | 'death'
@@ -73,6 +97,11 @@ export type SpatialCue = {
   weaponId?: string;
   weaponKind?: string;
   count?: number;
+  /** Automatic fire: time between shots. */
+  autoCooldownMs?: number;
+  reloadMs?: number;
+  /** Sound event for power / custom move cues. */
+  eventKey?: string;
 };
 
 const NEAR_UNITS = 6;
@@ -113,7 +142,13 @@ function snapshotPlayer(player: RemoteAudioPlayer, lastFootAt = 0): RemoteSfxPre
     lastFootAt,
     weaponId: player.weaponId ?? '',
     attackSeq: player.attackSeq ?? 0,
+    cooldowns: cooldownsOf(player),
+    customMoveId: player.customMoves?.activeMoveId ?? '',
   };
+}
+
+function cooldownsOf(player: RemoteAudioPlayer): number[] {
+  return REMOTE_POWER_KEYS.map((key) => player.ability?.[`${key}CooldownEndsAt`] ?? 0);
 }
 
 /**
@@ -142,7 +177,9 @@ export function collectRemotePlayerCues(
   const ammo = player.ammoInMag ?? 0;
   const weaponId = player.weaponId ?? '';
   const attackSeq = player.attackSeq ?? 0;
-  if (player.isAlive && magSize > 0 && weaponId === prev.weaponId) {
+  const autoCooldownMs =
+    player.weaponFireMode === 'auto' ? player.weaponCooldownMs || undefined : undefined;
+  if (player.isAlive && magSize > 0 && weaponId === prev.weaponId && ammo < prev.ammo) {
     const dropped = prev.ammo - ammo;
     if (dropped > 0) {
       push({
@@ -151,6 +188,7 @@ export function collectRemotePlayerCues(
         weaponId: player.weaponId,
         weaponKind: player.weaponKind,
         count: Math.min(dropped, 3),
+        autoCooldownMs,
       });
     }
   } else if (player.isAlive && attackSeq > prev.attackSeq) {
@@ -160,12 +198,13 @@ export function collectRemotePlayerCues(
       weaponId: player.weaponId,
       weaponKind: player.weaponKind,
       count: Math.min(attackSeq - prev.attackSeq, 3),
+      autoCooldownMs,
     });
   }
 
   const reloadEndsAt = player.reloadEndsAt ?? 0;
   if (reloadEndsAt > prev.reloadEndsAt && reloadEndsAt > now) {
-    push({ kind: 'reload', volume, weaponId: player.weaponId });
+    push({ kind: 'reload', volume, weaponId: player.weaponId, reloadMs: player.weaponReloadMs });
   }
 
   if (prev.isAlive && !player.isAlive) {
@@ -192,14 +231,32 @@ export function collectRemotePlayerCues(
 
   if (prev.isGrounded && !player.isGrounded && (player.vz ?? 0) > 0.5) {
     push({ kind: 'jump', volume });
+  } else if (
+    !prev.isGrounded &&
+    !player.isGrounded &&
+    (player.vz ?? 0) > 3 &&
+    (player.vz ?? 0) - prev.vz > 4
+  ) {
+    // A fresh upward kick in mid-air: second jump or wall jump.
+    push({ kind: 'double_jump', volume });
   } else if (!prev.isGrounded && player.isGrounded) {
     push({ kind: 'land', volume });
+  }
+
+  cooldownsOf(player).forEach((until, i) => {
+    if (player.isAlive && until > (prev.cooldowns[i] ?? 0) && until > now) {
+      push({ kind: 'power', volume, eventKey: `power_${REMOTE_POWER_KEYS[i]}` });
+    }
+  });
+  const moveId = player.customMoves?.activeMoveId ?? '';
+  if (moveId && moveId !== prev.customMoveId) {
+    push({ kind: 'custom_move', volume, eventKey: customMoveSoundKey(moveId) });
   }
 
   let lastFootAt = prev.lastFootAt;
   if (player.isAlive && player.isGrounded) {
     const horiz = Math.hypot(player.x - prev.x, player.y - prev.y);
-    const interval = player.isSprinting ? 280 : 420;
+    const interval = player.isSprinting ? FOOTSTEP_SPRINT_MS : FOOTSTEP_WALK_MS;
     if (horiz > 0.08 && now - lastFootAt > interval) {
       lastFootAt = now;
       push({ kind: 'footstep', volume });
@@ -234,19 +291,24 @@ export function collectRemoteMonsterCues(
   return { cues, next: { x: monster.x, y: monster.y, z, lastFootAt } };
 }
 
-export function playSpatialCues(cues: SpatialCue[]): void {
+/** `voice` names who is making these sounds, so one body's repeats replace each
+ * other without cutting off yours or anyone else's. */
+export function playSpatialCues(cues: SpatialCue[], voice?: string): void {
   for (const cue of cues) {
-    const opts = { volume: cue.volume };
+    const opts = { volume: cue.volume, voice };
     switch (cue.kind) {
       case 'fire': {
         const n = Math.max(1, cue.count ?? 1);
         for (let i = 0; i < n; i++) {
-          playWeaponFireSfx(cue.weaponId, cue.weaponKind ?? 'hitscan', opts);
+          playWeaponFireSfx(cue.weaponId, cue.weaponKind ?? 'hitscan', {
+            ...opts,
+            autoCooldownMs: cue.autoCooldownMs,
+          });
         }
         break;
       }
       case 'reload':
-        playWeaponReloadSfx(cue.weaponId, opts);
+        playWeaponReloadSfx(cue.weaponId, { ...opts, durationMs: cue.reloadMs });
         break;
       case 'footstep':
         playFootstepSfx(undefined, opts);
@@ -268,6 +330,13 @@ export function playSpatialCues(cues: SpatialCue[]): void {
         break;
       case 'land':
         playSound('land', opts);
+        break;
+      case 'double_jump':
+        playSound('double_jump', opts);
+        break;
+      case 'power':
+      case 'custom_move':
+        if (cue.eventKey) playSound(cue.eventKey, opts);
         break;
       case 'hit_taken':
         playSound('hit_taken', opts);

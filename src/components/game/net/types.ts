@@ -69,6 +69,8 @@ export interface NetPlayerState {
     /** CustomMoveDef.id -> cooldown-ends-at timestamp. Real object is a
      * Colyseus MapSchema<number> — use .get(id), not bracket access. */
     cooldownEndsAt: { get(key: string): number | undefined };
+    /** Zoomed in. Absent on a game server from before it was synced. */
+    isAiming?: boolean;
   };
   isReady: boolean;
   kp?: number;

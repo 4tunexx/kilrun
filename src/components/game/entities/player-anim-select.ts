@@ -107,6 +107,8 @@ export function selectPlayerAnim(input: AnimSelectInput, has: Has): AnimSelectio
     upper = { slot: 'melee_attack', loop: false, fit: 'attack' };
   } else if (input.equipping && has('equip')) {
     upper = { slot: 'equip', loop: false };
+  } else if (input.aiming && stance !== 'melee' && has(`${stance}_aim`)) {
+    upper = { slot: `${stance}_aim`, loop: true };
   } else if (input.aiming && has('aim')) {
     upper = { slot: 'aim', loop: true };
   } else if (onFoot && stance === 'melee') {

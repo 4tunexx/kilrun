@@ -24,9 +24,26 @@ import type { WeaponStance, WeaponStanceSetting } from '@shared/weapon-stance';
 import { mirrorPose, parseTrackId, swapSide, trackId, type Pose } from './anim-doc';
 import { withMirrored } from './bone-groups';
 
-export type GizmoTool = 'rotate' | 'reach' | 'move' | 'weapon-move' | 'weapon-rotate' | 'weapon-scale';
+export type GizmoTool =
+  | 'rotate'
+  | 'reach'
+  | 'move'
+  /** Drag both hands (and whatever they hold) together. */
+  | 'hold'
+  | 'weapon-move'
+  | 'weapon-rotate'
+  | 'weapon-scale';
 
-export type CameraView = 'front' | 'side' | 'back' | 'top' | 'angle' | 'hand';
+export type CameraView = 'front' | 'side' | 'back' | 'top' | 'angle' | 'face' | 'hand';
+
+/** A weapon shown in the hands while a pose is being edited. */
+export interface PoseWeapon {
+  att: SkinAttachment;
+  stance?: WeaponStanceSetting;
+  authored?: MapWeaponGrip;
+}
+
+const SIDES = ['L', 'R'] as const;
 
 export interface ViewportEvents {
   /** Clicked or box-selected bones. */
@@ -113,6 +130,13 @@ export class StudioViewport {
   private authored: MapWeaponGrip | null = null;
   private weaponStance: WeaponStance = 'unarmed';
   private weaponVersion = 0;
+  /** Pose editing with a weapon: a controller used only to place it. */
+  private prop: { controller: PlayerAnimController; stance: WeaponStance; grip: WeaponGrip } | null = null;
+  private bindings: PlayerAnimBindings = {};
+  private supportLock = false;
+  /** World transforms of both hands, and the drag proxy, as a drag began. */
+  private handsStart: { proxy: THREE.Vector3; hands: Map<string, { p: THREE.Vector3; q: THREE.Quaternion }> } | null =
+    null;
   private showFingers = false;
   private raf = 0;
   private last = performance.now();
@@ -163,6 +187,7 @@ export class StudioViewport {
         this.dragStart = new Map(
           [...this.bones].map(([name, bone]) => [name, bone.quaternion.clone()])
         );
+        this.handsStart = this.readHands();
         this.events.onGestureStart();
       } else this.events.onGestureEnd();
     });
@@ -186,6 +211,7 @@ export class StudioViewport {
     const loaded = await loadPlayerAvatar(entity);
     if (version !== this.loadVersion) return null;
     this.stopSim();
+    this.clearPoseWeapon();
     if (this.avatar) this.actor.remove(this.avatar);
     normalizeCharacter(loaded.scene, 1.75);
     this.avatar = loaded.scene;
@@ -325,6 +351,7 @@ export class StudioViewport {
   ) {
     if (!this.avatar) return null;
     this.stopSim();
+    this.clearPoseWeapon();
     this.resetBones();
     this.sim = source;
     this.controller = new PlayerAnimController(this.avatar, this.clips, bindings, {
@@ -343,6 +370,59 @@ export class StudioViewport {
     this.grip = null;
     if (this.avatar) void applySkinAttachments(this.avatar, []);
     this.resetBones();
+  }
+
+  // ── Weapon while posing ──
+
+  /**
+   * Hold a weapon while editing a pose: it rides the right hand with the same
+   * maths as the match, and the body is turned the way the game turns it.
+   */
+  async setPoseWeapon(weapon: PoseWeapon | null, bindings: PlayerAnimBindings) {
+    this.clearPoseWeapon();
+    const avatar = this.avatar;
+    if (!avatar || !weapon) return 'unarmed' as WeaponStance;
+    const version = this.weaponVersion;
+    this.bindings = bindings;
+    this.resetBones();
+    const controller = new PlayerAnimController(avatar, this.clips, bindings);
+    const held = prepareHeldWeapon(weapon.att, controller, weapon.stance, weapon.authored);
+    await applySkinAttachments(avatar, [held.att]);
+    if (version !== this.weaponVersion || !held.grip) {
+      controller.dispose();
+      return held.stance;
+    }
+    controller.setStance(held.stance);
+    this.prop = { controller, stance: held.stance, grip: held.grip };
+    this.actor.rotation.y = controller.stanceTwist();
+    return held.stance;
+  }
+
+  /** The stance's own idle is being edited: aim the weapon by the new version. */
+  refreshPoseReference(edited: THREE.AnimationClip) {
+    if (!this.prop || !this.avatar) return;
+    this.prop.controller.dispose();
+    this.resetBones();
+    const clips = [...this.clips.filter((c) => c.name !== edited.name), edited];
+    const controller = new PlayerAnimController(this.avatar, clips, this.bindings);
+    controller.setStance(this.prop.stance);
+    this.prop = { ...this.prop, controller };
+    this.actor.rotation.y = controller.stanceTwist();
+  }
+
+  private clearPoseWeapon() {
+    this.weaponVersion++;
+    if (!this.prop) return;
+    this.prop.controller.dispose();
+    this.prop = null;
+    this.actor.rotation.y = 0;
+    if (this.avatar) void applySkinAttachments(this.avatar, []);
+    this.resetBones();
+  }
+
+  /** Keep the left hand where it is on the weapon while the right side is posed. */
+  setSupportLock(on: boolean) {
+    this.supportLock = on;
   }
 
   /** Put a weapon in the avatar's hand exactly as the match would. */
@@ -412,6 +492,11 @@ export class StudioViewport {
         target = this.tool === 'weapon-move' ? this.proxy : this.weaponMesh();
         mode = this.tool === 'weapon-move' ? 'translate' : this.tool === 'weapon-scale' ? 'scale' : 'rotate';
       }
+    } else if (this.tool === 'hold') {
+      if (!this.sim && this.handBone('R')) {
+        target = this.proxy;
+        mode = 'translate';
+      }
     } else if (bone && !this.sim) {
       if (this.tool === 'reach' && canReach(this.selected)) {
         target = this.proxy;
@@ -437,9 +522,11 @@ export class StudioViewport {
     if (this.dragging || !this.avatar) return;
     const source = this.tool.startsWith('weapon')
       ? this.weaponHolder()
-      : this.selected
-        ? this.bones.get(this.selected)
-        : null;
+      : this.tool === 'hold'
+        ? this.handBone('R')
+        : this.selected
+          ? this.bones.get(this.selected)
+          : null;
     if (!source) return;
     this.avatar.updateMatrixWorld(true);
     this.proxy.position.copy(this.avatar.worldToLocal(source.getWorldPosition(new THREE.Vector3())));
@@ -448,12 +535,16 @@ export class StudioViewport {
   private gizmoChanged() {
     if (!this.dragging || !this.avatar) return;
     if (this.tool.startsWith('weapon')) return this.weaponDragged();
+    if (this.tool === 'hold') return this.handsDragged();
     const name = this.selected;
     const bone = name ? this.bones.get(name) : null;
     if (!name || !bone) return;
     if (this.tool === 'move' && canMove(name)) {
       return this.emit({ [trackId(name, 'position')]: bone.position.toArray() });
     }
+    // Start the locked arm from where it was so repeated moves don't drift.
+    const locking = this.supportLock && !/L$/.test(name);
+    if (locking) this.restoreArm('L');
     const reaching = this.tool === 'reach' && canReach(name);
     const driven = reaching
       ? this.reach(name, this.proxy.getWorldPosition(new THREE.Vector3())).map((j) => j.name)
@@ -480,16 +571,145 @@ export class StudioViewport {
       // Group rotate: every selected bone makes the same turn; with symmetry
       // the opposite side makes the mirrored one.
       const delta = turned(name);
-      const side = sideOf(name);
+      const nameSide = sideOf(name);
       const targets = this.symmetry ? withMirrored(this.selection, [...this.bones.keys()]) : this.selection;
       for (const target of targets) {
         const start = this.dragStart.get(target);
         if (target === name || !start) continue;
-        const flip = this.symmetry && side && sideOf(target) && sideOf(target) !== side;
+        const flip = this.symmetry && nameSide && sideOf(target) && sideOf(target) !== nameSide;
         write(target, start.clone().multiply(flip ? mirrored(delta) : delta));
       }
     }
+    // A hand holding the gun keeps its angle while dragged, so the gun stays
+    // aimed; the Rotate tool is how it gets tilted.
+    const side = reaching && this.prop ? sideOf(name) : null;
+    const was = side ? this.handsStart?.hands.get(side) : null;
+    if (was) {
+      this.actor.updateMatrixWorld(true);
+      bone.parent!.updateWorldMatrix(true, false);
+      write(name, bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(was.q));
+    }
+    if (locking && !this.symmetry) Object.assign(pose, this.followRightHand());
     this.emit(pose);
+  }
+
+  // ── Both hands ──
+
+  private handBone(side: 'L' | 'R') {
+    const pattern = new RegExp(`^DEF-hand\\.?${side}$`);
+    return [...this.bones.values()].find((b) => pattern.test(b.name)) ?? null;
+  }
+
+  private readHands() {
+    this.actor.updateMatrixWorld(true);
+    const hands = new Map<string, { p: THREE.Vector3; q: THREE.Quaternion }>();
+    for (const side of SIDES) {
+      const hand = this.handBone(side);
+      if (!hand) continue;
+      hands.set(side, {
+        p: hand.getWorldPosition(new THREE.Vector3()),
+        q: hand.getWorldQuaternion(new THREE.Quaternion()),
+      });
+    }
+    return { proxy: this.proxy.getWorldPosition(new THREE.Vector3()), hands };
+  }
+
+  /** Hands that travel with the hold: a blade only ever takes the right one. */
+  private holdingSides(): readonly ('L' | 'R')[] {
+    return this.prop?.stance === 'melee' ? ['R'] : SIDES;
+  }
+
+  private armOf(side: 'L' | 'R') {
+    const hand = this.handBone(side);
+    if (!hand) return [];
+    const upperAndFore = (reachChain(hand.name) ?? [])
+      .map((pattern) => [...this.bones.values()].find((b) => pattern.test(b.name)))
+      .filter((b): b is THREE.Object3D => Boolean(b));
+    return [...upperAndFore, hand];
+  }
+
+  private restoreArm(side: 'L' | 'R') {
+    for (const bone of this.armOf(side)) {
+      const start = this.dragStart.get(bone.name);
+      if (start) bone.quaternion.copy(start);
+    }
+    this.actor.updateMatrixWorld(true);
+  }
+
+  /** Put one hand at a world position with a world rotation; returns the keys. */
+  private solveHand(side: 'L' | 'R', at: THREE.Vector3, turned: THREE.Quaternion): Pose {
+    const hand = this.handBone(side);
+    if (!hand) return {};
+    this.reach(hand.name, at);
+    hand.parent!.updateWorldMatrix(true, false);
+    hand.quaternion.copy(hand.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(turned));
+    return Object.fromEntries(
+      this.armOf(side).map((b) => [trackId(b.name, 'quaternion'), b.quaternion.toArray()])
+    );
+  }
+
+  private handsDragged() {
+    const start = this.handsStart;
+    if (!start) return;
+    const shift = this.proxy.getWorldPosition(new THREE.Vector3()).sub(start.proxy);
+    const pose: Pose = {};
+    for (const side of this.holdingSides()) {
+      const was = start.hands.get(side);
+      if (!was) continue;
+      this.restoreArm(side);
+      Object.assign(pose, this.solveHand(side, was.p.clone().add(shift), was.q));
+    }
+    this.emit(pose);
+  }
+
+  /**
+   * Button-sized moves of the hold, in body space (+X left, +Y up, +Z ahead):
+   * shift both hands, or turn them (and the gun) about the right hand.
+   */
+  nudgeHands(change: { shift?: [number, number, number]; turn?: { axis: 'x' | 'y' | 'z'; degrees: number } }) {
+    if (!this.avatar || this.sim || this.dragging) return;
+    this.dragStart = new Map([...this.bones].map(([name, bone]) => [name, bone.quaternion.clone()]));
+    const start = this.readHands();
+    const right = start.hands.get('R');
+    if (!right) return;
+    const body = this.avatar.getWorldQuaternion(new THREE.Quaternion());
+    const shift = new THREE.Vector3(...(change.shift ?? [0, 0, 0])).applyQuaternion(body);
+    const turn = new THREE.Quaternion();
+    if (change.turn) {
+      const axis = new THREE.Vector3(
+        Number(change.turn.axis === 'x'),
+        Number(change.turn.axis === 'y'),
+        Number(change.turn.axis === 'z')
+      ).applyQuaternion(body);
+      turn.setFromAxisAngle(axis, rad(change.turn.degrees));
+    }
+    this.events.onGestureStart();
+    const pose: Pose = {};
+    for (const side of this.holdingSides()) {
+      const was = start.hands.get(side);
+      if (!was) continue;
+      this.restoreArm(side);
+      const at = was.p.clone().sub(right.p).applyQuaternion(turn).add(right.p).add(shift);
+      Object.assign(pose, this.solveHand(side, at, turn.clone().multiply(was.q)));
+    }
+    this.events.onPose(pose);
+    this.events.onGestureEnd();
+  }
+
+  private followRightHand(): Pose {
+    const right = this.handsStart?.hands.get('R');
+    const left = this.handsStart?.hands.get('L');
+    const hand = this.handBone('R');
+    if (!right || !left || !hand) return {};
+    this.actor.updateMatrixWorld(true);
+    const now = hand.getWorldQuaternion(new THREE.Quaternion());
+    const turn = now.multiply(right.q.clone().invert());
+    const at = left.p
+      .clone()
+      .sub(right.p)
+      .applyQuaternion(turn)
+      .add(hand.getWorldPosition(new THREE.Vector3()));
+    return this.solveHand('L', at, turn.clone().multiply(left.q));
   }
 
   private emit(pose: Pose) {
@@ -667,6 +887,10 @@ export class StudioViewport {
     if (view === 'back') from.set(0, 1.1, -3.6);
     if (view === 'side') from.set(-3.6, 1.1, 0);
     if (view === 'top') from.set(0, 4.4, 0.01);
+    if (view === 'face') {
+      target.y = 1.4;
+      from.set(0.75, 1.55, 1.35);
+    }
     const at = this.actor.position;
     target.add(at);
     from.add(at);
@@ -709,6 +933,10 @@ export class StudioViewport {
         if (dragWeapon) holder.position.copy(this.proxy.position);
       }
     }
+    if (this.prop && !this.sim) {
+      const holder = this.weaponHolder();
+      if (holder) this.prop.controller.placeWeapon(holder, { drawn: true, handOffset: this.prop.grip.offset });
+    }
     this.followProxy();
     this.attachGizmo();
     this.updateMarkers();
@@ -725,6 +953,7 @@ export class StudioViewport {
     this.box.remove();
     this.resizer.disconnect();
     this.controller?.dispose();
+    this.prop?.controller.dispose();
     this.gizmo.dispose();
     this.orbit.dispose();
     this.renderer.dispose();

@@ -173,3 +173,38 @@ describe('collectRemoteMonsterCues', () => {
     expect(flyMoved.cues.some((c) => c.kind === 'monster_fly')).toBe(true);
   });
 });
+
+describe('what others hear', () => {
+  const base = {
+    x: 0, y: 0, z: 0, vz: 0, health: 100, isAlive: true, isGrounded: true,
+    isSprinting: false, isSliding: false, isFlipping: false,
+  };
+  const listener = { x: 0, y: 0, z: 0 };
+
+  it('hears a second jump in mid-air', () => {
+    const air = { ...base, isGrounded: false, z: 1, vz: 0.5 };
+    const { next } = collectRemotePlayerCues(undefined, air, listener, 1000);
+    const { cues } = collectRemotePlayerCues(next, { ...air, vz: 8 }, listener, 1030);
+    expect(cues.map((c) => c.kind)).toContain('double_jump');
+  });
+
+  it('hears powers and custom moves start', () => {
+    const { next } = collectRemotePlayerCues(undefined, base, listener, 1000);
+    const { cues } = collectRemotePlayerCues(
+      next,
+      { ...base, ability: { flyCooldownEndsAt: 9000 }, customMoves: { activeMoveId: 'dash' } },
+      listener,
+      1030
+    );
+    expect(cues.map((c) => c.eventKey)).toEqual(['power_fly', 'custom_move_dash']);
+  });
+
+  it('keeps automatic shots short and still counts shots without ammo use', () => {
+    const gun = { ...base, weaponMagSize: 30, ammoInMag: 30, attackSeq: 0, weaponFireMode: 'auto', weaponCooldownMs: 100 };
+    const { next } = collectRemotePlayerCues(undefined, gun, listener, 1000);
+    const spent = collectRemotePlayerCues(next, { ...gun, ammoInMag: 29 }, listener, 1030);
+    expect(spent.cues.find((c) => c.kind === 'fire')?.autoCooldownMs).toBe(100);
+    const unlimited = collectRemotePlayerCues(next, { ...gun, attackSeq: 1 }, listener, 1030);
+    expect(unlimited.cues.some((c) => c.kind === 'fire')).toBe(true);
+  });
+});

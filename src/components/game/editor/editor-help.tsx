@@ -67,7 +67,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   {
     id: 'weapons-powers',
     title: 'Weapons, Powers, Sounds & Combat',
-    body: 'Beyond the map itself, the left rail has Weapon Editor, Power Editor, Sound Board, and Combat Editor. Weapon Editor and Combat Editor are per-map (only this map, save to apply). Power Editor and Sound Board are account-wide (every map, every mode, applies immediately) — both are labeled "Account-wide, not per-map" in their header.',
+    body: 'Beyond the map itself, the left rail has Weapon Editor, Power Editor, Sound Studio, and Combat Editor. Weapon Editor and Combat Editor are per-map (only this map, save to apply). Power Editor and Sound Studio are account-wide (every map, every mode, applies immediately) — both are labeled "Account-wide, not per-map" in their header.',
     tip: 'See the Help tab → "Weapons, Powers, Sounds & Combat" section for the full breakdown.',
     tab: 'help',
   },
@@ -181,9 +181,9 @@ export const HELP_SECTIONS: { id: string; title: string; paragraphs: string[] }[
     id: 'weapons-powers',
     title: 'Weapons, Powers, Sounds & Combat',
     paragraphs: [
-      'Four more tabs live in the left rail beyond the map itself — Weapon Editor, Power Editor, Sound Board, and Combat Editor. They are not entity properties, so nothing here shows up by placing an object.',
+      'Four more tabs live in the left rail beyond the map itself — Weapon Editor, Power Editor, Sound Studio, and Combat Editor. They are not entity properties, so nothing here shows up by placing an object.',
       'Weapon Editor and Combat Editor (including weapon sway, under Combat → Sway) are PER-MAP — changes only affect the map currently open, and only take effect for other people once you Save/publish that map.',
-      'Power Editor (skill-tree Powers) and Sound Board are ACCOUNT-WIDE — changes apply to every map, in every mode, immediately, not just the one you have open. Both panels are labeled "Account-wide, not per-map" in their header as a reminder.',
+      'Power Editor (skill-tree Powers) and Sound Studio are ACCOUNT-WIDE — changes apply to every map, in every mode, immediately, not just the one you have open. Both panels are labeled "Account-wide, not per-map" in their header as a reminder.',
       'If a weapon or power change "isn\'t showing up" on one map but is on another, that\'s the usual sign you changed something in the wrong scope — check which of the two categories above it falls into.',
     ],
   },

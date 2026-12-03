@@ -13,6 +13,9 @@ import {
 } from '../editor/skin-attachments';
 import { resolveModelSrc } from '../editor/model-scan';
 import { PlayerAnimController } from './player-anim-controller';
+import { createMuzzleFlash } from './muzzle-flash';
+import { shotKickStrength } from './weapon-procedural-anim';
+import { weaponSfxFamily } from '@shared/sound-events';
 import { DRAWN_LINGER_MS, gripFor, prepareHeldWeapon, type WeaponGrip } from './weapon-grip';
 import { GroundMotion } from './player-anim-select';
 import type { WeaponStance, WeaponStanceSetting } from '@shared/weapon-stance';
@@ -109,8 +112,8 @@ export class ThreeCharacter {
   public syncedWeaponId = '';
   private muzzleLight: THREE.PointLight | null = null;
   private muzzleUntil = 0;
-  private weaponKick = 0;
-  private weaponKickTarget = 0;
+  private muzzleFlash: THREE.Sprite | null = null;
+  private muzzlePending = false;
   private weaponHoldPose: {
     position: [number, number, number];
     rotation: [number, number, number];
@@ -318,18 +321,58 @@ export class ThreeCharacter {
     return held.att;
   }
 
-  /** Brief muzzle flash + optional weapon push-back (local feel). */
-  public pulseMuzzle(kickZ = 0.06) {
+  /**
+   * Everything a gun shot looks like, for you and for everyone watching you:
+   * muzzle flash, the weapon's own clip (or procedural kick) and body recoil.
+   */
+  public fireShot(opts: { fireClip?: string } = {}) {
     this.attackUntil = performance.now() + DRAWN_LINGER_MS;
-    if (!this.avatarScene) return;
-    if (!this.muzzleLight) {
-      this.muzzleLight = new THREE.PointLight(0xffcc88, 0, 2.5, 2);
-      this.muzzleLight.position.set(0.15, 1.2, 0.35);
-      this.root.add(this.muzzleLight);
+    if (!opts.fireClip || !this.playWeaponClip(opts.fireClip, false)) this.playWeaponFireClip();
+    const weapon = (this.avatarOpts.equippedSkins ?? []).find((s) => s.slot === 'weapon');
+    if (weapon?.weapon?.kind === 'melee' || this.weaponStance === 'melee') return;
+    // Placed during the next update, once the gun is where this frame shows it.
+    this.muzzlePending = true;
+    const family = weaponSfxFamily(weapon?.customModelUrl || weapon?.model || this.syncedWeaponId);
+    this.anim?.triggerShot(shotKickStrength(family));
+  }
+
+  private showMuzzleFlash() {
+    const holder = this.findWeaponHolder();
+    if (!holder) return;
+    if (!this.muzzleFlash) {
+      this.muzzleFlash = createMuzzleFlash();
+      this.root.add(this.muzzleFlash);
     }
-    this.muzzleLight.intensity = 2.4;
+    // The front end of the gun, whichever way the body faces.
+    this.root.updateWorldMatrix(true, true);
+    const box = new THREE.Box3().setFromObject(holder);
+    if (box.isEmpty()) return;
+    const ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(
+      this.root.getWorldQuaternion(new THREE.Quaternion())
+    );
+    const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+    const reach = Math.abs(ahead.x) * half.x + Math.abs(ahead.z) * half.z;
+    const tip = box.getCenter(new THREE.Vector3()).addScaledVector(ahead, reach + 0.04);
+    this.muzzleFlash.position.copy(this.root.worldToLocal(tip));
+    this.muzzleFlash.material.rotation = Math.random() * Math.PI * 2;
+    this.muzzleFlash.visible = true;
+    // A real light only for your own gun: one per body would stall the renderer.
+    if (this.isLocal) {
+      if (!this.muzzleLight) {
+        this.muzzleLight = new THREE.PointLight(0xffcc88, 0, 2.5, 2);
+        this.root.add(this.muzzleLight);
+      }
+      this.muzzleLight.position.copy(this.muzzleFlash.position);
+      this.muzzleLight.intensity = 2.4;
+    }
     this.muzzleUntil = performance.now() + 55;
-    this.weaponKickTarget = Math.max(this.weaponKickTarget, kickZ);
+  }
+
+  private fadeMuzzleFlash() {
+    if (!this.muzzleUntil || performance.now() < this.muzzleUntil) return;
+    this.muzzleUntil = 0;
+    if (this.muzzleFlash) this.muzzleFlash.visible = false;
+    if (this.muzzleLight) this.muzzleLight.intensity = 0;
   }
 
   /** Bind AnimationMixer to the hand weapon mesh (uses GLB clips if present). */
@@ -802,9 +845,10 @@ export class ThreeCharacter {
     const activeCustomMoveId = player.customMoves?.activeMoveId ?? '';
     if (activeCustomMoveId !== this.currentCustomMove) {
       this.currentCustomMove = activeCustomMoveId;
-      // Custom moves aren't client-predicted, so this is the one place their
-      // sound plays — for the local player and remotes alike.
-      if (activeCustomMoveId) playSound(customMoveSoundKey(activeCustomMoveId));
+      // Custom moves aren't client-predicted, so this is the one place your
+      // own plays.
+      // Others hear it from where this body is (see spatial-sfx).
+      if (activeCustomMoveId && this.isLocal) playSound(customMoveSoundKey(activeCustomMoveId));
     }
 
     if (this.seenHealth !== null && player.health < this.seenHealth && player.isAlive) {
@@ -828,6 +872,7 @@ export class ThreeCharacter {
       });
     }
     this.weaponMixer?.update(dt);
+    this.fadeMuzzleFlash();
     this.skinTime += dt;
     const sway = weaponSway ? { ...weaponSway, moving: gait.speed > 0.3 } : undefined;
     if (this.avatarScene) {
@@ -844,6 +889,10 @@ export class ThreeCharacter {
       });
     } else {
       this.applyProceduralWeapon();
+    }
+    if (this.muzzlePending) {
+      this.muzzlePending = false;
+      this.showMuzzleFlash();
     }
   }
 

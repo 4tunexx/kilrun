@@ -875,6 +875,12 @@ model SoundDefinition {
   /// Static noise gate threshold in dBFS — samples quieter than this (after
   /// the filters above) are silenced to clean up upload hiss/hum. null = off.
   noiseGateDb Float?
+  /// Fades at the start / end of the cropped clip, ms.
+  fadeInMs    Float?
+  fadeOutMs   Float?
+  /// Playback speed / pitch (null = 1) and random spread per play.
+  pitch       Float?
+  pitchJitter Float?
   updatedAt DateTime @updatedAt
 }
 

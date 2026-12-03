@@ -45,6 +45,7 @@ import {
   weaponIsGunOriented,
 } from './map-document';
 import { loadPlayerAvatar } from './player-avatar';
+import { playWeaponFireSfx, playWeaponReloadSfx } from '../effects/weapon-sfx';
 import { WeaponPreviewRig } from './weapon-preview-rig';
 import { stanceForWeapon } from '../entities/weapon-grip';
 import { WEAPON_STANCE_OPTIONS, type WeaponStanceSetting } from '@shared/weapon-stance';
@@ -232,6 +233,7 @@ export function WeaponEditor({
     if (action === 'fire') {
       s.fireAt = now;
       rigRef.current?.attack(current, weaponDefSrc(current));
+      playWeaponFireSfx(weaponDefSrc(current), current.kind);
     } else if (action === 'equip') s.equipAt = now;
     else {
       s.reloadAt = now;
@@ -239,6 +241,7 @@ export function WeaponEditor({
       const ms = Number((defRef.current as { reloadMs?: number }).reloadMs);
       s.reloadMs = Number.isFinite(ms) && ms > 0 ? ms : 1600;
       rigRef.current?.reload(s.reloadMs);
+      playWeaponReloadSfx(weaponDefSrc(current), { durationMs: s.reloadMs });
     }
   }, []);
 

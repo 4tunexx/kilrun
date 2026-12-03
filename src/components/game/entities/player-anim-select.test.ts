@@ -59,7 +59,11 @@ describe('installed animation set', () => {
       land: 'Land',
       hit: 'Damage_body',
       rifle_reload: 'Rifle Reload',
+      pistol_aim: 'Pistol Aim',
+      rifle_aim: 'Rifle Aim',
     });
+    // A gun's aim take must never become the empty-handed aim.
+    expect(bindings.aim ?? '').not.toMatch(/pistol|rifle/i);
     // The new knife cut is offered for binding, never auto-picked over others.
     expect(clipNames).toContain('Knife Swipe');
     expect(Object.values(bindings)).not.toContain('Knife Swipe');
@@ -99,6 +103,16 @@ describe('selectPlayerAnim', () => {
     const moving = select({ stance: 'melee', attacking: 'attack', moving: true, speed: 5 });
     expect(moving.base.slot).toBe('walk');
     expect(moving.upper?.slot).toBe('melee_attack');
+  });
+
+  it('raises the gun while zoomed in, standing or moving, until a reload', () => {
+    for (const stance of ['pistol', 'rifle'] as const) {
+      expect(select({ stance, aiming: true }).upper?.slot).toBe(`${stance}_aim`);
+      expect(select({ stance, aiming: true, moving: true, speed: 4 }).upper?.slot).toBe(`${stance}_aim`);
+      expect(select({ stance, aiming: true, reloading: true }).upper?.slot).toMatch(/reload/);
+    }
+    expect(select({ stance: 'melee', aiming: true }).upper?.slot).not.toMatch(/_aim/);
+    expect(select({ aiming: true }).upper?.slot ?? '').not.toMatch(/_aim/);
   });
 
   it('keeps the legs running under a reload', () => {

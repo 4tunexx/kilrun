@@ -95,7 +95,7 @@ async function handleSounds(req: NextRequest, method: string) {
       const result = await uploadSoundDefinition({
         eventKey,
         file,
-        volume: Number(form.get('volume')) || 1,
+        volume: Number(form.get('volume') ?? 1),
       });
       return engineJson(req, { ok: true, ...result });
     }
@@ -110,7 +110,7 @@ async function handleSounds(req: NextRequest, method: string) {
     }
     return engineJson(req, { ok: false, error: 'Method not allowed' }, 405);
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Sound Board request failed';
+    const message = err instanceof Error ? err.message : 'Sound Studio request failed';
     return engineJson(req, { ok: false, error: message }, staffStatus(message));
   }
 }

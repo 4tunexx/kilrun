@@ -1,26 +1,54 @@
 import { weaponSfxFamily } from '@shared/sound-events';
-import { playSound, playSoundOrFallback } from './soundboard';
+import { playSound, playSoundOrFallback, type PlayOpts } from './soundboard';
 
-type SfxOpts = { volume?: number };
+type SfxOpts = Pick<PlayOpts, 'volume' | 'voice'>;
+
+/** Longest one shot of an automatic weapon rings, so bursts stay crisp and stop
+ * when the trigger does, however long the bound clip is. */
+export function autoShotMaxMs(cooldownMs: number): number {
+  return Math.max(250, Math.min(600, cooldownMs * 3));
+}
+
+/** Weapons fed by a magazine get the "mag in" click near the end of a reload. */
+export function reloadHasMagazine(weaponId: string | null | undefined): boolean {
+  const family = weaponSfxFamily(weaponId);
+  return family !== 'shotgun' && family !== 'revolver' && family !== 'knife';
+}
+
+export const MAG_INSERT_AT = 0.65;
 
 export function playWeaponFireSfx(
   weaponId: string | null | undefined,
   kind: string,
-  opts?: SfxOpts
+  opts?: SfxOpts & {
+    /** Set for automatic fire: the weapon's time between shots. */
+    autoCooldownMs?: number;
+  }
 ): void {
+  const voice = opts?.voice ?? 'me';
+  const base: PlayOpts = { volume: opts?.volume, voice };
   if (kind === 'melee') {
-    playSound('melee_punch', opts);
+    playSound('melee_punch', base);
     return;
   }
   const family = weaponSfxFamily(weaponId);
-  playSoundOrFallback(family ? `weapon_fire_${family}` : 'weapon_fire', 'weapon_fire', opts);
-  if (family === 'sniper') playSound('weapon_sniper_drop', opts);
+  playSoundOrFallback(family ? `weapon_fire_${family}` : 'weapon_fire', 'weapon_fire', {
+    ...base,
+    maxMs: opts?.autoCooldownMs ? autoShotMaxMs(opts.autoCooldownMs) : undefined,
+  });
+  if (family === 'sniper') playSound('weapon_sniper_drop', base);
 }
 
-export function playWeaponReloadSfx(weaponId: string | null | undefined, opts?: SfxOpts): void {
+export function playWeaponReloadSfx(
+  weaponId: string | null | undefined,
+  opts?: SfxOpts & { durationMs?: number }
+): void {
   const family = weaponSfxFamily(weaponId);
-  playSoundOrFallback(family ? `weapon_reload_${family}` : 'weapon_reload', 'weapon_reload', opts);
-  playSound('weapon_insert_mag', opts);
+  const base: PlayOpts = { volume: opts?.volume, voice: opts?.voice };
+  playSoundOrFallback(family ? `weapon_reload_${family}` : 'weapon_reload', 'weapon_reload', base);
+  if (!reloadHasMagazine(weaponId)) return;
+  const delay = Math.max(0, (opts?.durationMs ?? 1600) * MAG_INSERT_AT);
+  setTimeout(() => playSound('weapon_insert_mag', base), delay);
 }
 
 export function playFootstepSfx(surface?: string | null, opts?: SfxOpts): void {

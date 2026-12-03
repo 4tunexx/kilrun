@@ -10,7 +10,7 @@ export interface DefaultSoundBinding {
   eventKey: string;
   /** Bundled kebab filename inside public/game/sounds/. */
   file: string;
-  /** Original pack filename, shown in the Sound Board. */
+  /** Original pack filename, shown in the Sound Studio. */
   fileName: string;
 }
 
@@ -33,7 +33,7 @@ function bind(eventKey: string, original: string): DefaultSoundBinding {
   return { eventKey, file: packFilenameToBundled(original), fileName: original };
 }
 
-/** One row per Sound Board event that ships with a pack clip. */
+/** One row per sound event that ships with a pack clip. */
 export const DEFAULT_SOUND_BINDINGS: DefaultSoundBinding[] = [
   bind('music_menu', 'mainmenu-music.mp3'),
   bind('music_ingame', 'ingame-music.mp3'),
@@ -96,7 +96,42 @@ export const DEFAULT_SOUND_BINDINGS: DefaultSoundBinding[] = [
   bind('chat_message', 'Notification-bell-delayed-ding.mp3'),
   bind('afk_warning', '30-sec-afk.mp3'),
   bind('afk_timeout', 'afk-50sec.mp3'),
+
+  // Events the pack has no dedicated clip for borrow the closest one, so
+  // nothing important is silent. Swap any of them in the Sound Studio.
+  bind('checkpoint', 'Notification-bell-delayed-ding.mp3'),
+  bind('finish_line', 'level-up.mp3'),
+  bind('button_press', 'press-menu.mp3'),
+  bind('teleport', 'Futuristic-swish-transition.mp3'),
+  bind('void_fall', 'lazers-anything-kill-player-anythingelse..mp3'),
+  bind('power_fly', 'Futuristic-swish-transition.mp3'),
+  bind('power_berserk', 'Large-beast-monster-growling.mp3'),
+  bind('power_thunder', 'Sniper-rifle-single-shot.mp3'),
+  bind('power_visibility', 'Futuristic-swish-transition.mp3'),
+  bind('power_bullet', 'pistol-insert-mag.mp3'),
+  bind('power_ready', 'Notification-bell-delayed-ding.mp3'),
+  bind('streak_first_blood', 'level-up.mp3'),
+  bind('streak_double_kill', 'level-up.mp3'),
+  bind('streak_triple_kill', 'level-up.mp3'),
+  bind('streak_multi_kill', 'level-up.mp3'),
+  bind('streak_mega_kill', 'level-up.mp3'),
+  bind('streak_monster_kill', 'level-up.mp3'),
+  bind('streak_unstoppable', 'level-up.mp3'),
+  bind('streak_rampage', 'level-up.mp3'),
+  bind('multi_kill_combo', 'level-up.mp3'),
+  bind('skill_point_spent', 'level-up.mp3'),
+  bind('match_countdown_tick', 'press-menu.mp3'),
+  bind('match_end', 'level-up.mp3'),
 ];
+
+/** The distinct clips that ship with the game. */
+export function packClips(): { file: string; fileName: string }[] {
+  const seen = new Map<string, string>();
+  for (const b of DEFAULT_SOUND_BINDINGS) if (!seen.has(b.file)) seen.set(b.file, b.fileName);
+  return Array.from(seen, ([file, fileName]) => ({ file, fileName })).sort((a, b) =>
+    a.file.localeCompare(b.file)
+  );
+}
 
 export function packBindingForEvent(eventKey: string): DefaultSoundBinding | undefined {
   return DEFAULT_SOUND_BINDINGS.find((b) => b.eventKey === eventKey);

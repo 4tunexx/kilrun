@@ -206,7 +206,9 @@ export function applyMovement(
   bounds: WorldBounds = DEFAULT_WORLD_BOUNDS,
   physOpts?: MovementPhysicsOpts
 ): void {
-  if (!player.isAlive || player.hasFinished) return;
+  const canAct = player.isAlive && !player.hasFinished;
+  player.customMoves.isAiming = canAct && Boolean(input.aimHeld);
+  if (!canAct) return;
 
   const nowMs = Date.now();
   player.cameraYaw = input.cameraYaw;

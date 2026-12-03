@@ -54,11 +54,11 @@ export function defaultCustomMove(): CustomMoveDef {
   };
 }
 
-/** Sound Board event key for a custom move's trigger sound — every move
+/** Sound Studio event key for a custom move's trigger sound — every move
  * gets one automatically (no per-move opt-in/typing a matching key needed),
  * mirroring how every custom move already auto-creates its own
  * PowerDefinition ("custom_move_<id>", see player-model-studio.tsx's
- * scheduleMovePowerSync). The Sound Board panel lists one row per move
+ * scheduleMovePowerSync). The Sound Studio panel lists one row per move
  * across every map under a "Custom Moves" category so an admin can bind a
  * clip immediately — silent (no-op) until one is uploaded. */
 export function customMoveSoundKey(moveId: string): string {

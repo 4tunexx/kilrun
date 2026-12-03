@@ -33,6 +33,9 @@ const HIT_MS = 450;
 /** Share of the damage take's torso motion that shows through. */
 const HIT_STRENGTH = 0.8;
 const FLINCH_BONE = /^DEF-spine\.?00[1-6]$/i;
+const SHOT_MS = 170;
+/** How far a shot throws the chest and the arms up and back, degrees. */
+const SHOT_KICK = { pistol: { chest: 1.2, arms: 5 }, rifle: { chest: 3.2, arms: 0 } };
 
 export interface PlayerAnimFrame {
   alive: boolean;
@@ -98,7 +101,10 @@ export class PlayerAnimController {
     THREE.AnimationClip,
     Map<string, { p?: THREE.Interpolant; q?: THREE.Interpolant }>
   >();
-  private stanceCache = new Map<WeaponStance, { chestYaw: number; hand: THREE.Quaternion } | null>();
+  private stanceCache = new Map<
+    WeaponStance,
+    { yaw: number; chestYaw: number; hand: THREE.Quaternion } | null
+  >();
 
   private stance: WeaponStance = 'unarmed';
   private attackUntil = 0;
@@ -108,6 +114,8 @@ export class PlayerAnimController {
   private reloadMs = 0;
   private equipUntil = 0;
   private hitUntil = 0;
+  private shotAt = -1e9;
+  private shotStrength = 1;
   private airSince = 0;
   private wasGrounded = true;
   private landUntil = 0;
@@ -216,6 +224,40 @@ export class PlayerAnimController {
     this.reloadUntil = 0;
   }
 
+  /** The body takes the recoil of a gun shot. `strength` 1 = a rifle or pistol. */
+  triggerShot(strength = 1) {
+    this.shotAt = this.now();
+    this.shotStrength = THREE.MathUtils.clamp(strength, 0, 2.5);
+  }
+
+  /** Turn a bone about the avatar's side-to-side axis (negative = muzzle up). */
+  private pitchBone(bone: THREE.Object3D, radians: number) {
+    const parent = new THREE.Quaternion();
+    for (let n: THREE.Object3D | null = bone.parent; n && n !== this.root; n = n.parent) {
+      parent.premultiply(n.quaternion);
+    }
+    const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), radians);
+    if (!this.upperRestore.has(bone)) this.upperRestore.set(bone, bone.quaternion.clone());
+    bone.quaternion.premultiply(parent.clone().invert().multiply(turn).multiply(parent));
+  }
+
+  private applyShot() {
+    const t = (this.now() - this.shotAt) / SHOT_MS;
+    const stance = this.activeStance;
+    if (t < 0 || t >= 1 || (stance !== 'pistol' && stance !== 'rifle')) return;
+    // Sharp kick, smooth settle.
+    const envelope = t < 0.22 ? t / 0.22 : Math.pow(1 - (t - 0.22) / 0.78, 2);
+    const amount = THREE.MathUtils.degToRad(envelope * this.shotStrength);
+    const kick = SHOT_KICK[stance];
+    const chest = this.chest;
+    if (chest) this.pitchBone(chest, -kick.chest * amount);
+    if (!kick.arms) return;
+    for (const side of ['L', 'R']) {
+      const arm = this.findBone(new RegExp(`^DEF-upper_?arm\\.?${side}$`, 'i'));
+      if (arm) this.pitchBone(arm, -kick.arms * amount);
+    }
+  }
+
   /** Brief torso flinch on taking damage; arms and legs carry on. */
   triggerHit() {
     const now = this.now();
@@ -277,6 +319,7 @@ export class PlayerAnimController {
     if (now >= this.crouchEventUntil) this.crouchEvent = null;
     if (!frame.alive) {
       this.attackUntil = this.reloadUntil = this.equipUntil = this.landUntil = this.hitUntil = 0;
+      this.shotAt = -1e9;
     }
 
     const input: AnimSelectInput = {
@@ -306,6 +349,7 @@ export class PlayerAnimController {
     this.mixer.update(dt);
     this.applyUpper(dt);
     this.applyHit();
+    this.applyShot();
   }
 
   // ── Base layer ──
@@ -463,10 +507,15 @@ export class PlayerAnimController {
       const q = new THREE.Quaternion()
         .setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
         .multiply(this.samplePose(hand, idle, 0).q);
-      ref = { chestYaw: this.headingOf(idle) + yaw, hand: q };
+      ref = { yaw, chestYaw: this.headingOf(idle) + yaw, hand: q };
     }
     this.stanceCache.set(stance, ref);
     return ref;
+  }
+
+  /** How far the game turns the torso so this stance's gun points ahead. */
+  stanceTwist(): number {
+    return this.stanceReference(this.activeStance)?.yaw ?? 0;
   }
 
   private buildUpper(layer: AnimLayer, clip: THREE.AnimationClip): UpperEntry {

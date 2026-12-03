@@ -53,7 +53,7 @@ const TIER_LABEL_TO_SOUND_EVENT: Record<string, string> = {
   Rampage: 'streak_rampage',
 };
 
-/** Sound Board event key for a tier label (see shared/sound-events.ts). */
+/** Sound Studio event key for a tier label (see shared/sound-events.ts). */
 export function getSoundEventForTierLabel(label: string): string | null {
   return TIER_LABEL_TO_SOUND_EVENT[label] ?? null;
 }

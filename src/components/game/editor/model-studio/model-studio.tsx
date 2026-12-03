@@ -16,7 +16,7 @@ import { AnimateMode, type AnimateKeep } from './animate-mode';
 import { AttachMode } from './attach-mode';
 import { PlayMode } from './play-mode';
 import { StudioViewport, type CameraView } from './studio-viewport';
-import { Btn, type ModeHandlers, type StudioContext } from './studio-ui';
+import { Btn, type ModeHandlers, type PoseRequest, type StudioContext } from './studio-ui';
 
 type Mode = 'animate' | 'play' | 'attach';
 
@@ -26,7 +26,7 @@ const MODES: [Mode, string][] = [
   ['attach', 'Weapon Attach'],
 ];
 
-const VIEWS: CameraView[] = ['angle', 'front', 'side', 'back', 'top', 'hand'];
+const VIEWS: CameraView[] = ['angle', 'front', 'side', 'back', 'top', 'face', 'hand'];
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
@@ -56,6 +56,7 @@ export function ModelStudio({
   const [notice, setNotice] = useState<{ title: string; description?: string } | null>(null);
   const handlers = useRef<ModeHandlers>({});
   const keep = useRef<AnimateKeep | null>(null);
+  const poseRequest = useRef<PoseRequest | null>(null);
 
   useEffect(() => {
     if (!host) return;
@@ -147,7 +148,28 @@ export function ModelStudio({
   }, []);
 
   const ctx: StudioContext | null =
-    vp && avatar ? { vp, avatar, entity, doc, saveEntity: onPatchEntity, saveDoc: onChangeDoc, handlers, notify } : null;
+    vp && avatar
+      ? {
+          vp,
+          avatar,
+          entity,
+          doc,
+          saveEntity: onPatchEntity,
+          saveDoc: onChangeDoc,
+          handlers,
+          notify,
+          poseWeapon: (request) => {
+            poseRequest.current = request;
+            handlers.current = {};
+            setMode('animate');
+          },
+          takePoseRequest: () => {
+            const request = poseRequest.current;
+            poseRequest.current = null;
+            return request;
+          },
+        }
+      : null;
 
   return createPortal(
     // Above the map editor overlay (z-9999), which this portals out of.

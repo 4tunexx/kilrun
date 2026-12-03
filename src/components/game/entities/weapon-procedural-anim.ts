@@ -52,6 +52,14 @@ export function resolveWeaponProcAnim(
   };
 }
 
+/** How hard a weapon family shoves the body, relative to a rifle or pistol. */
+export function shotKickStrength(family: string | null | undefined): number {
+  if (family === 'sniper' || family === 'shotgun') return 1.9;
+  if (family === 'revolver') return 1.6;
+  if (family === 'smg') return 0.65;
+  return 1;
+}
+
 export type WeaponProcAnimState = {
   fireAt: number;
   reloadAt: number;

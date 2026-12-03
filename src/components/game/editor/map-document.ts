@@ -325,6 +325,8 @@ export type PlayerAnimSlot =
   | 'melee_idle'
   | 'melee_attack'
   | 'rifle_reload'
+  | 'pistol_aim'
+  | 'rifle_aim'
   | 'hit';
 
 export const PLAYER_ANIM_SLOTS: { id: PlayerAnimSlot; label: string; hint?: string }[] = [
@@ -367,6 +369,8 @@ export const PLAYER_ANIM_SLOTS: { id: PlayerAnimSlot; label: string; hint?: stri
   { id: 'pistol_idle', label: 'Pistol · Idle', hint: 'Pistols and SMGs, standing' },
   { id: 'pistol_walk', label: 'Pistol · Move', hint: 'Pistols and SMGs, normal movement' },
   { id: 'pistol_run', label: 'Pistol · Sprint', hint: 'Legs while sprinting; arms stay on Pistol Move' },
+  { id: 'pistol_aim', label: 'Pistol · Aim', hint: 'Pistols and SMGs, arms raised while zoomed in' },
+  { id: 'rifle_aim', label: 'Rifle · Aim', hint: 'Long guns, brought up to the face while zoomed in' },
   { id: 'rifle_idle', label: 'Rifle · Idle', hint: 'Rifles, shotguns and snipers, standing' },
   { id: 'rifle_walk', label: 'Rifle · Walk', hint: 'Slow movement; its arms are used at every speed' },
   { id: 'rifle_run', label: 'Rifle · Sprint', hint: 'Legs while sprinting; arms stay on Rifle Walk' },
@@ -395,6 +399,8 @@ export const OPTIONAL_ANIM_SLOTS: PlayerAnimSlot[] = [
   'melee_idle',
   'melee_attack',
   'rifle_reload',
+  'pistol_aim',
+  'rifle_aim',
   'hit',
 ];
 
@@ -471,7 +477,7 @@ export const PLAYER_ANIM_MATCH: Record<
   punch: { keys: ['punch', 'jab', 'melee', 'hit'], exclude: ['idle', 'reaction'] },
   die: { keys: ['die', 'death', 'dead', 'elim'] },
   reload: { keys: ['reload'], exclude: ['rifle'] },
-  aim: { keys: ['aim', 'ads'] },
+  aim: { keys: ['aim', 'ads'], exclude: ['pistol', 'rifle'] },
   equip: { keys: ['equip', 'draw'] },
   crouch_walk: { keys: ['crouch walk', 'crouched walking', 'crouchwalk'] },
   crouch_enter: { keys: ['crouch enter', 'standing to crouched'] },
@@ -487,6 +493,8 @@ export const PLAYER_ANIM_MATCH: Record<
   melee_idle: { keys: ['knife idle', 'melee idle', 'sword idle'] },
   melee_attack: { keys: ['knife stab', 'stabbing', 'stab'] },
   rifle_reload: { keys: ['rifle reload', 'long gun reload'] },
+  pistol_aim: { keys: ['pistol aim', 'pistol aiming'] },
+  rifle_aim: { keys: ['rifle aim', 'rifle aiming'] },
   hit: { keys: ['hit reaction', 'damage_body', 'damage'] },
 };
 

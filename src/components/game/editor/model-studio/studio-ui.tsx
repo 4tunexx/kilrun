@@ -1,7 +1,8 @@
 'use client';
 
 import type { MutableRefObject, ReactNode } from 'react';
-import type { EditorEntity, MapDocument } from '../map-document';
+import type { EditorEntity, MapDocument, PlayerAnimSlot } from '../map-document';
+import type { StudioWeapon } from './weapon-list';
 import type { LoadedPlayerAvatar } from '../player-avatar';
 import type { StudioViewport, ViewportEvents } from './studio-viewport';
 
@@ -9,6 +10,12 @@ export interface ModeHandlers extends Partial<ViewportEvents> {
   frame?(dt: number): void;
   /** Return true when the key was used (stops the browser default). */
   key?(e: KeyboardEvent, down: boolean): boolean | void;
+}
+
+/** "Pose this" from the weapon screen: what Animate should open. */
+export interface PoseRequest {
+  weapon: StudioWeapon;
+  slot: PlayerAnimSlot;
 }
 
 export interface StudioContext {
@@ -20,6 +27,10 @@ export interface StudioContext {
   saveDoc(change: (doc: MapDocument) => MapDocument): void;
   handlers: MutableRefObject<ModeHandlers>;
   notify(title: string, description?: string): void;
+  /** Switch to Animate with this weapon in hand and that slot's take open. */
+  poseWeapon(request: PoseRequest): void;
+  /** Returns a pending request once. */
+  takePoseRequest(): PoseRequest | null;
 }
 
 export function Btn({

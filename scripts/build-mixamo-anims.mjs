@@ -96,6 +96,8 @@ const RECIPES = {
   'Rifle Idle.fbx': [{ name: 'Rifle Idle', loop: true }],
   'Rifle Run.fbx': [{ name: 'Rifle Sprint', loop: true }],
   'Rifle Reload.fbx': [{ name: 'Rifle Reload' }],
+  'Rifle Aim.fbx': [{ name: 'Rifle Aim', loop: true }],
+  'Pistol Aim.fbx': [{ name: 'Pistol Aim', loop: true }],
   'Crouch Idle.fbx': [{ name: 'Crouch', loop: true, override: true }],
   'Walking Backwards.fbx': [{ name: 'Walk Back', loop: true }],
   'Strafe Right.fbx': [{ name: 'Strafe Right', loop: true, override: true }],
@@ -245,19 +247,152 @@ function encodeTracks(tracks, times) {
   return out;
 }
 
-/** Two-handed rifle idle: pistol idle's breathing body with the rifle arms. */
-function deriveRifleIdle(clips) {
+/**
+ * Mixamo's moving gun takes carry the weapon at face height on the pack body,
+ * whose head is far bigger than a human's. Both arms are swung down on every
+ * frame. With `keepAngle` the hands hold their angle, so the gun still points
+ * the same way; without it the muzzle comes down with the arms.
+ */
+function lowerCarry(clips, rigFile, { name, drop, keepAngle }) {
+  const walk = clips.find((c) => c.name === name);
+  if (!walk || !fs.existsSync(rigFile)) return;
+  const pose = poser(walk, rigFile);
+  const sideways = new THREE.Vector3(1, 0, 0);
+  const frames = Math.max(...Object.values(walk.tracks).map((t) => t.t.length));
+  const times = Object.values(walk.tracks).find((t) => t.t.length === frames).t;
+  const changed = new Map();
+  for (let i = 0; i < frames; i++) {
+    for (const [name, track] of Object.entries(walk.tracks)) {
+      const dot = name.lastIndexOf('.');
+      const size = name.endsWith('.quaternion') ? 4 : 3;
+      const at = track.t.length === 1 ? 0 : i * size;
+      pose.node(name.slice(0, dot))?.[name.slice(dot + 1)].fromArray(track.v, at);
+    }
+    pose.rig.updateMatrixWorld(true);
+    for (const side of ['L', 'R']) {
+      const hand = pose.node(`DEF-hand${side}`);
+      const held = hand.getWorldQuaternion(new THREE.Quaternion());
+      pose.turn(`DEF-upper_arm${side}`, new THREE.Quaternion().setFromAxisAngle(sideways, drop[side]));
+      if (keepAngle) {
+        pose.turn(
+          `DEF-hand${side}`,
+          held.multiply(hand.getWorldQuaternion(new THREE.Quaternion()).invert())
+        );
+      }
+      for (const bone of [`DEF-upper_arm${side}`, `DEF-hand${side}`]) {
+        const list = changed.get(bone) ?? [];
+        list.push(pose.node(bone).quaternion.toArray());
+        changed.set(bone, list);
+      }
+    }
+  }
+  for (const [bone, list] of changed) {
+    Object.assign(walk.tracks, encodeTracks(new Map([[`${bone}.quaternion`, list]]), times));
+  }
+}
+
+/**
+ * Two-handed rifle idle: pistol idle's upright, breathing body holding the gun
+ * the way the rifle walk does. The walk leans forward, so its arm bones are
+ * matched by their direction in body space; copying their local rotations onto
+ * an upright torso swings the arms up over the face.
+ */
+function deriveRifleIdle(clips, rigFile) {
   const idle = clips.find((c) => c.name === 'Pistol Idle');
   const walk = clips.find((c) => c.name === 'Rifle Walk');
-  if (!idle || !walk) return null;
+  if (!idle || !walk || !fs.existsSync(rigFile)) return null;
+  const from = poser(walk, rigFile);
+  const to = poser(idle, rigFile);
   const tracks = { ...idle.tracks };
+  // Parents first: each bone is solved against the already-posed one above it.
+  for (const name of ['shoulder', 'upper_arm', 'forearm', 'hand'].flatMap((b) => [
+    `DEF-${b}L`,
+    `DEF-${b}R`,
+  ])) {
+    const want = from.node(name).getWorldQuaternion(new THREE.Quaternion());
+    const have = to.node(name).getWorldQuaternion(new THREE.Quaternion());
+    to.turn(name, want.multiply(have.invert()));
+    tracks[`${name}.quaternion`] = { t: [0], v: to.value(`${name}.quaternion`) };
+  }
   for (const [name, track] of Object.entries(walk.tracks)) {
-    if (!/^DEF-(shoulder|upper_arm|forearm|hand|thumb|f_)/.test(name)) continue;
-    const size = name.endsWith('.quaternion') ? 4 : 3;
-    tracks[name] = { t: [0], v: track.v.slice(0, size) };
+    if (/^DEF-(thumb|f_)/.test(name)) tracks[name] = { t: [0], v: firstFrame(name, track) };
   }
   return { ...idle, name: 'Rifle Idle', source: 'derived: Pistol Idle + Rifle Walk', tracks };
 }
+
+/** Bend one arm so the hand lands on `target` (body space), elbow towards `pole`. */
+function reach(pose, side, target, pole) {
+  const [upper, fore, hand] = ['upper_arm', 'forearm', 'hand'].map((b) => `DEF-${b}${side}`);
+  const shoulder = pose.worldP(pose.node(upper));
+  const a = shoulder.distanceTo(pose.worldP(pose.node(fore)));
+  const b = pose.worldP(pose.node(fore)).distanceTo(pose.worldP(pose.node(hand)));
+  const to = new THREE.Vector3(...target).sub(shoulder);
+  const d = THREE.MathUtils.clamp(to.length(), Math.abs(a - b) + 0.01, a + b - 0.002);
+  const along = to.normalize();
+  const out = new THREE.Vector3(...pole).addScaledVector(along, -along.dot(new THREE.Vector3(...pole))).normalize();
+  const cos = (a * a + d * d - b * b) / (2 * a * d);
+  const elbow = along.clone().multiplyScalar(cos * a).addScaledVector(out, Math.sin(Math.acos(cos)) * a);
+  const end = along.clone().multiplyScalar(d);
+  pose.aim(upper, fore, ...elbow.toArray());
+  pose.aim(fore, hand, ...end.sub(elbow).toArray());
+}
+
+/**
+ * Sights up to the face, for while the player is zoomed in. Torso, legs and
+ * breathing come from the stance's idle and the hands keep their angle, so the
+ * gun stays level; only the arms are re-solved onto the targets.
+ */
+function deriveAim(clips, rigFile, { name, from, bladed, hands }) {
+  const idle = clips.find((c) => c.name === from);
+  if (!idle || !fs.existsSync(rigFile)) return null;
+  const pose = poser(idle, rigFile);
+  const held = Object.fromEntries(
+    ['L', 'R'].map((s) => [s, pose.node(`DEF-hand${s}`).getWorldQuaternion(new THREE.Quaternion())])
+  );
+  // The game turns a long gun's torso until the hands line up with the barrel
+  // (see stanceReference); the targets are given in that turned body space.
+  const gap = pose.worldP(pose.node('DEF-handL')).sub(pose.worldP(pose.node('DEF-handR')));
+  const twist = new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(0, 1, 0),
+    bladed ? -Math.atan2(gap.x, gap.z) : 0
+  );
+  pose.turn('DEF-spine001', twist.clone());
+  for (const side of ['L', 'R']) {
+    reach(pose, side, hands[side].at, hands[side].elbow);
+    const hand = pose.node(`DEF-hand${side}`);
+    const want = twist.clone().multiply(held[side]);
+    pose.turn(`DEF-hand${side}`, want.multiply(hand.getWorldQuaternion(new THREE.Quaternion()).invert()));
+  }
+  const tracks = { ...idle.tracks };
+  for (const bone of ['upper_arm', 'forearm', 'hand'].flatMap((b) => [`DEF-${b}L`, `DEF-${b}R`])) {
+    tracks[`${bone}.quaternion`] = { t: [0], v: pose.value(`${bone}.quaternion`) };
+  }
+  return { ...idle, name, source: `derived: posed from ${from}`, tracks };
+}
+
+/** Where the hands go when aiming (body space on the unscaled rig, +X = left). */
+const AIM_POSES = [
+  {
+    // Arms out, sights level with the eyes. SMGs use this too.
+    name: 'Pistol Aim',
+    from: 'Pistol Idle',
+    bladed: false,
+    hands: {
+      R: { at: [-0.06, 1.35, 0.37], elbow: [-1, -0.6, 0] },
+      L: { at: [0.02, 1.32, 0.37], elbow: [1, -0.6, 0] },
+    },
+  },
+  {
+    // Stock at the shoulder, gun against the right cheek.
+    name: 'Rifle Aim',
+    from: 'Rifle Idle',
+    bladed: true,
+    hands: {
+      R: { at: [-0.19, 1.29, 0.16], elbow: [-1, -0.45, -0.2] },
+      L: { at: [-0.14, 1.31, 0.46], elbow: [0.5, -1, 0] },
+    },
+  },
+];
 
 /** A track's value on the first frame. */
 const firstFrame = (name, track) => track.v.slice(0, name.endsWith('.quaternion') ? 4 : 3);
@@ -478,10 +613,15 @@ function main() {
     }
   }
   const rigFile = path.join(SOURCE, 'Standing To Crouched.fbx');
+  // Rifle amounts are uneven to keep the two hands level with each other.
+  lowerCarry(clips, rigFile, { name: 'Rifle Walk', drop: { L: 0.15, R: 0.4 }, keepAngle: true });
+  // The pistol run also points upwards, which lowering the whole arm corrects.
+  lowerCarry(clips, rigFile, { name: 'Pistol Run', drop: { L: 0.28, R: 0.28 }, keepAngle: false });
   // In order: later stand-ins pose themselves from earlier ones.
   const derived = [
-    () => deriveRifleIdle(clips),
+    () => deriveRifleIdle(clips, rigFile),
     () => deriveRifleReload(clips, rigFile),
+    ...AIM_POSES.map((spec) => () => deriveAim(clips, rigFile, spec)),
     () => deriveKnifeSwipe(clips, rigFile),
     () => deriveSlide(clips, rigFile),
     () => deriveLand(clips),

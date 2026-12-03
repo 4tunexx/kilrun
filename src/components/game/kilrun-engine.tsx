@@ -16,15 +16,14 @@ import { SprintParticles } from './effects/sprint-particles';
 import { DamageNumberFx } from './effects/damage-numbers';
 import {
   playSound,
-  playLoopedSound,
-  stopLoopedSound,
   preloadSoundboard,
   applyPlayerMatchAudio,
   setMusicDuck,
   playIngameMusic,
   stopIngameMusic,
 } from './effects/soundboard';
-import { playFootstepSfx, playMoveSfx, playTrapHitSfx, playWeaponFireSfx, playWeaponReloadSfx, supportPadKind } from './effects/weapon-sfx';
+import { playMoveSfx, playTrapHitSfx, playWeaponFireSfx, playWeaponReloadSfx, supportPadKind } from './effects/weapon-sfx';
+import { MovementSounds } from './effects/movement-sfx';
 import {
   collectRemoteMonsterCues,
   collectRemotePlayerCues,
@@ -891,6 +890,7 @@ export default function KilrunEngine({
     let sendAccumulatorMs = 0;
     let shootHeld = false;
     let wasShootEdge = false;
+    let lastLocalShotAt = 0;
     let meleeUntil = 0;
     let interactPulse = false;
     /** Visual-only recoil (does not corrupt aimPitch sent to server). */
@@ -899,11 +899,7 @@ export default function KilrunEngine({
     let wasGroundedForShake = false;
     let lastHealthForShake: number | null = null;
     let wasAliveForDeathSound = true;
-    let wasSprintingForSound = false;
-    let wasSlidingForSound = false;
-    let wasFlippingForSound = false;
-    let wasCrouchingForSound = false;
-    let lastFootstepAt = 0;
+    const movementSounds = new MovementSounds();
     const remoteSfxPrev = new Map<string, RemoteSfxPrev>();
     const monsterSfxPrev = new Map<string, MonsterSfxPrev>();
     const liveButtons = playDoc ? mapDocToSimButtons(playDoc) : [];
@@ -1278,31 +1274,16 @@ export default function KilrunEngine({
           (predictedBody?.isGrounded ?? true) &&
           horizSpeed > 4.5;
         const sliding = predictedScratch.slideMs > 0;
-        // Loop the sprint sound for as long as sprinting stays true (instead
-        // of firing once on the rising edge) so it keeps playing while the
-        // player holds sprint, and stop it the moment sprinting ends.
-        if (sprinting && !wasSprintingForSound) {
-          playSound('sprint_burst');
-          playLoopedSound('sprint_start');
-        } else if (!sprinting && wasSprintingForSound) stopLoopedSound('sprint_start');
-        wasSprintingForSound = sprinting;
-        if (sliding && !wasSlidingForSound) playMoveSfx('slide');
-        wasSlidingForSound = sliding;
-        const flipping = predictedScratch.flipMs > 0;
-        if (flipping && !wasFlippingForSound) playSound('flip');
-        wasFlippingForSound = flipping;
-        const crouchNow = !frozen && inputManager.isCrouchPressed();
-        if (crouchNow && !wasCrouchingForSound) playMoveSfx('crouch');
-        wasCrouchingForSound = crouchNow;
-        if (
-          !frozen &&
-          (predictedBody?.isGrounded ?? localState?.isGrounded) &&
-          (wishFwd !== 0 || wishStrafe !== 0) &&
-          performance.now() - lastFootstepAt > (sprinting ? 280 : 420)
-        ) {
-          lastFootstepAt = performance.now();
-          playFootstepSfx(supportPadKind(predictedPads, predictedScratch.supportPadId));
-        }
+        movementSounds.tick({
+          moving: !frozen && (wishFwd !== 0 || wishStrafe !== 0) && localState?.isAlive !== false,
+          grounded: predictedBody?.isGrounded ?? localState?.isGrounded ?? true,
+          sprinting,
+          sliding,
+          flipping: predictedScratch.flipMs > 0,
+          crouching: !frozen && inputManager.isCrouchPressed(),
+          vz: predictedBody?.vz ?? localState?.vz ?? 0,
+          surface: supportPadKind(predictedPads, predictedScratch.supportPadId),
+        });
         const targetFx = sliding ? 1 : sprinting ? Math.min(1, horizSpeed / 9) : 0;
         const rate = targetFx > sprintFx ? 7 : 3.2;
         sprintFx += (targetFx - sprintFx) * Math.min(1, dt * rate);
@@ -1364,12 +1345,6 @@ export default function KilrunEngine({
         const groundedNow = predictedBody?.isGrounded ?? localState.isGrounded;
         if (!wasGroundedForShake && groundedNow) {
           shakeAmp = Math.max(shakeAmp, swayCombat.shakeOnLand ?? 0);
-          playSound('land');
-        }
-        // Left the ground with upward velocity = jumped (vs. walking off an
-        // edge, which leaves the ground with ~0 initial vz).
-        if (wasGroundedForShake && !groundedNow && (predictedBody?.vz ?? 0) > 0.5) {
-          playMoveSfx('jump');
         }
         wasGroundedForShake = groundedNow;
 
@@ -1530,11 +1505,13 @@ export default function KilrunEngine({
           const ammo = player.ammoInMag ?? -1;
           const seq = player.attackSeq ?? -1;
           const relEnds = player.reloadEndsAt ?? 0;
+          // Seen whatever the distance: animation never depends on the audio.
           if (
             (view.lastSeenAmmo >= 0 && ammo >= 0 && ammo < view.lastSeenAmmo) ||
             (view.lastSeenAttackSeq >= 0 && seq > view.lastSeenAttackSeq)
           ) {
-            view.playWeaponFireClip();
+            view.triggerAttack(player.weaponKind === 'melee' ? 'punch' : 'attack');
+            view.fireShot({ fireClip: customDocRef.current?.weaponDef?.fireClip });
           }
           if (relEnds > view.lastSeenReloadEndsAt && relEnds > Date.now()) {
             view.playWeaponReloadClip(player.weaponReloadMs || relEnds - Date.now());
@@ -1564,7 +1541,7 @@ export default function KilrunEngine({
           dt,
           isLocal ? cameraYaw : player.cameraYaw,
           isLocal && !frozen ? { fwd: wishFwd, strafe: wishStrafe } : undefined,
-          isLocal ? aimHeld : false,
+          isLocal ? aimHeld : !!player.customMoves?.isAiming,
           weaponSway
         );
         if (isLocal) {
@@ -1609,12 +1586,7 @@ export default function KilrunEngine({
               nowSfx
             );
             remoteSfxPrev.set(sessionId, next);
-            playSpatialCues(cues);
-            if (cues.some((c) => c.kind === 'fire')) {
-              characters
-                .get(sessionId)
-                ?.triggerAttack(player.weaponKind === 'melee' ? 'punch' : 'attack');
-            }
+            playSpatialCues(cues, sessionId);
           });
           for (const id of remoteSfxPrev.keys()) {
             if (!seenRemote.has(id)) remoteSfxPrev.delete(id);
@@ -1630,7 +1602,7 @@ export default function KilrunEngine({
               nowSfx
             );
             monsterSfxPrev.set(o.id, next);
-            playSpatialCues(cues);
+            playSpatialCues(cues, o.id);
           });
           for (const id of monsterSfxPrev.keys()) {
             if (!seenMon.has(id)) monsterSfxPrev.delete(id);
@@ -1731,9 +1703,16 @@ export default function KilrunEngine({
 
       if (!frozen) {
         const mapWeaponDef = customDocRef.current?.weaponDef;
-        if (inputManager.consumeReloadPulse()) {
-          connectionRef.current?.sendReload();
-          playWeaponReloadSfx(localState?.weaponId);
+        // Only a reload the server will accept makes noise and moves the arms.
+        const canReload =
+          (localState?.weaponMagSize ?? 0) > 0 &&
+          (localState?.ammoInMag ?? 0) < (localState?.weaponMagSize ?? 0) &&
+          (localState?.reserveAmmo ?? 0) > 0 &&
+          Date.now() >= (localState?.reloadEndsAt ?? 0);
+        const reloadPressed = inputManager.consumeReloadPulse();
+        if (reloadPressed) connectionRef.current?.sendReload();
+        if (reloadPressed && canReload) {
+          playWeaponReloadSfx(localState?.weaponId, { durationMs: localState?.weaponReloadMs });
           const localView = localSessionId ? characters.get(localSessionId) : undefined;
           // The weapon plays its reload clip, or the procedural tilt/mag-jiggle
           // when it has none. The body's reload pose follows the synced
@@ -1808,7 +1787,9 @@ export default function KilrunEngine({
           customDocRef.current ?? ({ combatSettings: {} } as MapDocument)
         );
         const canLocalFireVisual =
-          (localWep?.weaponMagSize ?? 0) <= 0 || (localWep?.ammoInMag ?? 1) > 0;
+          (localWep?.weaponMagSize ?? 0) <= 0 ||
+          (localWep?.ammoInMag ?? 1) > 0 ||
+          (localWep?.ability?.bulletEndsAt ?? 0) > Date.now();
         const reloading =
           (localWep?.reloadEndsAt ?? 0) > 0 &&
           Date.now() < (localWep?.reloadEndsAt ?? 0);
@@ -1817,14 +1798,23 @@ export default function KilrunEngine({
           // so holding an automatic weapon clicks once, not every frame.
           playSound('weapon_empty');
         }
-        if (edge && localSessionId && canLocalFireVisual && !reloading) {
+        // Automatic weapons keep firing while held, at the weapon's own rate —
+        // the same shots the server takes and everyone else sees.
+        const shotGapMs = localWep?.weaponCooldownMs || 350;
+        const sinceShot = performance.now() - lastLocalShotAt;
+        const fireTick = isAuto
+          ? shootNow && sinceShot >= shotGapMs
+          : edge && sinceShot >= shotGapMs * 0.9;
+        if (fireTick && localSessionId && canLocalFireVisual && !reloading) {
+          lastLocalShotAt = performance.now();
           const weaponAtt = findWeaponAttachment(equippedSkinsRef.current);
           const combat = resolveWeaponCombat(weaponAtt);
           const localView = characters.get(localSessionId);
           localView?.triggerAttack(combat.attackStyle ?? 'attack');
           playWeaponFireSfx(
             localWep?.weaponId,
-            combat.kind === 'melee' || localWep?.weaponKind === 'melee' ? 'melee' : combat.kind
+            combat.kind === 'melee' || localWep?.weaponKind === 'melee' ? 'melee' : combat.kind,
+            { autoCooldownMs: isAuto ? shotGapMs : undefined }
           );
           const isMelee = combat.kind === 'melee' || localWep?.weaponKind === 'melee';
           if (combat.kind !== 'cosmetic') {
@@ -1894,14 +1884,8 @@ export default function KilrunEngine({
           const kickDeg = mapWeaponDef?.recoilKickDeg || combatFeel.recoilKickDeg || 2;
           recoilPitch += (kickDeg * Math.PI) / 180;
           shakeAmp = Math.max(shakeAmp, combatFeel.shakeOnFire ?? 0.015);
-          localView?.pulseMuzzle(mapWeaponDef?.weaponKickZ || combatFeel.weaponKickZ || 0.06);
           // Prefer authored map weaponDef clip names, then attachment combat.
-          if (
-            !mapWeaponDef?.fireClip ||
-            !localView?.playWeaponClip(mapWeaponDef.fireClip, false)
-          ) {
-            localView?.playWeaponFireClip();
-          }
+          localView?.fireShot({ fireClip: mapWeaponDef?.fireClip });
           if (combat.kind === 'melee' || localWep?.weaponKind === 'melee') {
             meleeUntil = performance.now() + 500;
           }
@@ -1925,20 +1909,6 @@ export default function KilrunEngine({
         sendAccumulatorMs += dtMs;
         if (sendAccumulatorMs >= NETWORK_SEND_INTERVAL_MS && localState) {
           sendAccumulatorMs = 0;
-          if (
-            isAuto &&
-            shootNow &&
-            localSessionId &&
-            canLocalFireVisual &&
-            !reloading
-          ) {
-            const kickDeg = (mapWeaponDef?.recoilKickDeg || combatFeel.recoilKickDeg || 2) * 0.55;
-            recoilPitch += (kickDeg * Math.PI) / 180;
-            shakeAmp = Math.max(shakeAmp, (combatFeel.shakeOnFire ?? 0.015) * 0.7);
-            characters
-              .get(localSessionId)
-              ?.pulseMuzzle((mapWeaponDef?.weaponKickZ || combatFeel.weaponKickZ || 0.06) * 0.7);
-          }
           // Camera-relative: W into look, A = left, D = right (screen space).
           // Look flat (sin,cos) in Three XZ → sim; screen-right = (−cos, sin).
           const stick = inputManager.getMoveVector();
@@ -1982,7 +1952,7 @@ export default function KilrunEngine({
       window.clearInterval(syncTimer);
       hitFxConnection?.offHitFx();
       hitFxConnection?.offKillFeed();
-      stopLoopedSound('sprint_start');
+      movementSounds.stop();
       stopIngameMusic();
       if (document.pointerLockElement) document.exitPointerLock?.();
       characters.forEach((c) => c.destroy());

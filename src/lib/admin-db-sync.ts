@@ -530,7 +530,7 @@ export async function adminSyncDatabaseSchema(): Promise<AdminDbSyncResult> {
     );
   }
 
-  // Runtime verify + seed: SoundDefinition (Sound Board). Pack defaults
+  // Runtime verify + seed: SoundDefinition (Sound Studio). Pack defaults
   // fill missing event keys only — never overwrite volume/EQ/replaced clips.
   try {
     const before = await prisma.soundDefinition.count();
@@ -539,8 +539,8 @@ export async function adminSyncDatabaseSchema(): Promise<AdminDbSyncResult> {
     if (created > 0) invalidateSoundDefinitionsCache();
     steps.push(
       created > 0
-        ? `Seeded ${created} Sound Board clip(s) that were missing`
-        : 'All pack Sound Board bindings already present (no seeding needed)'
+        ? `Seeded ${created} Sound Studio clip(s) that were missing`
+        : 'All pack Sound Studio bindings already present (no seeding needed)'
     );
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'unknown error';

@@ -15,6 +15,13 @@ import { initialTestPlay, stepTestPlay } from './test-play';
 import { IDLE_FRAME } from './studio-viewport';
 import { studioWeapons, weaponAttachment } from './weapon-list';
 import { Btn, fieldClass, Section, type StudioContext } from './studio-ui';
+import { MovementSounds } from '../../effects/movement-sfx';
+import { playWeaponFireSfx, playWeaponReloadSfx } from '../../effects/weapon-sfx';
+import { playSound, preloadSoundboard } from '../../effects/soundboard';
+import { shotKickStrength } from '../../entities/weapon-procedural-anim';
+import { resolveWeaponCombat } from '@/lib/weapons';
+import { weaponSfxFamily } from '@shared/sound-events';
+import { customMoveSoundKey } from '@shared/custom-moves';
 
 const SLOT_GROUPS: [string, PlayerAnimSlot[]][] = [
   ['Movement', ['idle', 'walk', 'run', 'back', 'strafe_left', 'strafe_right']],
@@ -46,6 +53,7 @@ export function PlayMode({ ctx }: { ctx: StudioContext }) {
   const [toggles, setToggles] = useState({ forward: false, sprint: false, crouch: false, aim: false });
   const [preview, setPreview] = useState<string | null>(null);
   const [readout, setReadout] = useState({ base: '', upper: '', speed: 0 });
+  const [sound, setSound] = useState(true);
 
   const choices = weapons.filter((w) => w.stance === stance);
   const weapon = choices.find((w) => w.url === picked[stance]) ?? choices[0];
@@ -57,8 +65,47 @@ export function PlayMode({ ctx }: { ctx: StudioContext }) {
   const custom = useRef<{ id: string; until: number } | null>(null);
   const previewClip = useRef<{ clip: EditClip; time: number } | null>(null);
   const shown = useRef('');
-  const live = useRef({ toggles, drawn });
-  live.current = { toggles, drawn };
+  const live = useRef({ toggles, drawn, sound });
+  live.current = { toggles, drawn, sound };
+  const sounds = useRef(new MovementSounds());
+  const lastShotAt = useRef(0);
+  const wasAiming = useRef(false);
+
+  useEffect(() => {
+    preloadSoundboard();
+    const movement = sounds.current;
+    return () => movement.stop();
+  }, []);
+
+  /** One shot or swing, at the weapon's own rate: animation and sound. */
+  const fire = () => {
+    const controller = vp.animController();
+    if (!controller) return;
+    const combat = weapon && stance !== 'unarmed' ? resolveWeaponCombat(weaponAttachment(doc, weapon)) : null;
+    const gap = combat?.cooldownMs || 500;
+    if (performance.now() - lastShotAt.current < gap) return;
+    lastShotAt.current = performance.now();
+    setDrawn(true);
+    controller.triggerAttack(stance === 'unarmed' ? 'punch' : 'attack', gap);
+    if (stance === 'pistol' || stance === 'rifle') {
+      controller.triggerShot(shotKickStrength(weaponSfxFamily(weapon?.url)));
+    }
+    if (live.current.sound) {
+      playWeaponFireSfx(weapon?.url, !combat || stance === 'melee' ? 'melee' : combat.kind, {
+        autoCooldownMs: combat?.fireMode === 'auto' ? gap : undefined,
+      });
+    }
+  };
+
+  const reload = () => {
+    const ms = vp.animController()?.triggerReload();
+    if (ms && live.current.sound) playWeaponReloadSfx(weapon?.url, { durationMs: ms });
+  };
+
+  const customMove = (id: string, durationMs: number) => {
+    custom.current = { id, until: performance.now() + durationMs };
+    if (live.current.sound) playSound(customMoveSoundKey(id));
+  };
 
   useEffect(() => {
     vp.setSelection([], 'rotate');
@@ -106,12 +153,15 @@ export function PlayMode({ ctx }: { ctx: StudioContext }) {
   const act = (what: string) => {
     const controller = vp.animController();
     if (what === 'jump' || what === 'slide' || what === 'flip') edges.current[what] = true;
-    else if (what === 'attack') {
-      setDrawn(true);
-      controller?.triggerAttack(stance === 'unarmed' ? 'punch' : 'attack', 500);
-    } else if (what === 'reload') controller?.triggerReload();
-    else if (what === 'hit') controller?.triggerHit();
-    else if (what === 'die') sandbox.current.dead = !sandbox.current.dead;
+    else if (what === 'attack') fire();
+    else if (what === 'reload') reload();
+    else if (what === 'hit') {
+      controller?.triggerHit();
+      if (live.current.sound) playSound('hit_taken');
+    } else if (what === 'die') {
+      sandbox.current.dead = !sandbox.current.dead;
+      if (live.current.sound) playSound(sandbox.current.dead ? 'player_death' : 'respawn');
+    }
     else if (what === 'holster') setDrawn((d) => !d);
   };
 
@@ -149,6 +199,24 @@ export function PlayMode({ ctx }: { ctx: StudioContext }) {
     sandbox.current = result.state;
     const move = custom.current && performance.now() < custom.current.until ? custom.current.id : undefined;
     frame.current = { ...result.frame, customMoveId: move };
+    const f = result.frame;
+    if (live.current.sound) {
+      sounds.current.tick({
+        moving: f.moving,
+        grounded: f.grounded,
+        sprinting: f.sprint && f.moving && f.grounded,
+        sliding: f.sliding,
+        flipping: f.flipping,
+        crouching: f.crouch,
+        vz: result.state.vy,
+      });
+      if (f.aiming && !wasAiming.current) playSound('weapon_zoom');
+    } else sounds.current.stop();
+    wasAiming.current = f.aiming;
+    // Holding F keeps an automatic weapon firing, as it does in a match.
+    if (k.has('f') && weapon && stance !== 'unarmed') {
+      if (resolveWeaponCombat(weaponAttachment(doc, weapon)).fireMode === 'auto') fire();
+    }
     vp.setActor(result.state.x, result.state.y, result.state.z, yaw);
     const controller = vp.animController();
     if (controller) {
@@ -184,7 +252,7 @@ export function PlayMode({ ctx }: { ctx: StudioContext }) {
     else if (/^[1-4]$/.test(k)) pickStance(STANCES[Number(k) - 1]!);
     else {
       const move = doc.customMoves?.find((m) => m.key === k);
-      if (move) custom.current = { id: move.id, until: performance.now() + move.durationMs };
+      if (move) customMove(move.id, move.durationMs);
     }
     return true;
   };
@@ -337,8 +405,11 @@ export function PlayMode({ ctx }: { ctx: StudioContext }) {
               </Btn>
             ))}
           </div>
+          <Btn active={sound} onClick={() => setSound((s) => !s)} title="Hear the Sound Studio clips while testing">
+            {sound ? 'Sound on' : 'Sound off'}
+          </Btn>
           {stance !== 'unarmed' && stance !== 'melee' && (
-            <p className="text-[10px] text-white/40">Gun recoil is added by the match, so firing shows no take here.</p>
+            <p className="text-[10px] text-white/40">Hold F to keep an automatic weapon firing.</p>
           )}
         </Section>
         {(doc.customMoves?.length ?? 0) > 0 && (
@@ -347,7 +418,7 @@ export function PlayMode({ ctx }: { ctx: StudioContext }) {
               {doc.customMoves!.map((m) => (
                 <Btn
                   key={m.id}
-                  onClick={() => (custom.current = { id: m.id, until: performance.now() + m.durationMs })}
+                  onClick={() => customMove(m.id, m.durationMs)}
                 >
                   {m.name} ({m.key})
                 </Btn>

@@ -1,5 +1,5 @@
 /**
- * Client playback engine for the admin-uploaded Sound Board. Fetches the
+ * Client playback engine for the admin-uploaded Sound Studio. Fetches the
  * event->file map once (cached in-memory for the session) from
  * /api/admin/sound-definitions, then plays each event through the shared
  * Web Audio pipeline (src/lib/audio-fx.ts) — crop/EQ/noise-gate applied,
@@ -13,9 +13,21 @@
 import { getAudioContext, getProcessedBuffer, type SoundFxParams } from '@/lib/audio-fx';
 import { absolutizeSiteAssetUrl, publicSiteUrl } from '@/lib/engine/runtime';
 
-interface SoundEntry extends SoundFxParams {
+export interface SoundEntry extends SoundFxParams {
   fileUrl: string;
   volume: number;
+  /** Playback speed / pitch (1 = as recorded). */
+  pitch?: number | null;
+  /** Random pitch spread per play, so repeats don't sound machine-stamped. */
+  pitchJitter?: number | null;
+}
+
+export interface PlayOpts {
+  volume?: number;
+  /** Who is making the sound: a new one from the same voice cuts the old one. */
+  voice?: string;
+  /** Longest this play may last, with a short fade at the end. */
+  maxMs?: number;
 }
 
 let cache: Record<string, SoundEntry> = {};
@@ -37,7 +49,7 @@ const CACHE_TTL_MS = 15_000;
 // stops whatever's still playing for that exact event first) and a hard
 // playback-length ceiling, so this can't happen regardless of what's bound —
 // no admin re-upload/crop required.
-const CADENCE_EVENTS = new Set([
+export const CADENCE_EVENTS: ReadonlySet<string> = new Set([
   'footstep',
   'footstep_water',
   'footstep_ice',
@@ -53,8 +65,66 @@ const CADENCE_EVENTS = new Set([
   'flip',
   'sprint_burst',
 ]);
-const CADENCE_MAX_DURATION_S = 0.8;
-const cadenceVoices = new Map<string, AudioBufferSourceNode>();
+export const CADENCE_MAX_DURATION_S = 0.8;
+const VOICE_FADE_S = 0.06;
+/** One live source per voice slot: the next play in that slot replaces it. */
+const stealVoices = new Map<string, AudioBufferSourceNode>();
+/** Unsaved Sound Studio settings, heard instead of the saved ones. */
+const previews = new Map<string, SoundEntry>();
+type PlayListener = (play: { eventKey: string; seconds: number }) => void;
+const playListeners = new Set<PlayListener>();
+
+function entryFor(eventKey: string): SoundEntry | undefined {
+  return previews.get(eventKey) ?? cache[eventKey];
+}
+
+/** Sound Studio test play: hear draft settings before they are saved. */
+export function setSoundPreview(eventKey: string, entry: SoundEntry | null): void {
+  if (entry) previews.set(eventKey, entry);
+  else previews.delete(eventKey);
+}
+
+/** Told about every one-shot as it starts, with how long it will be heard. */
+export function subscribeSoundPlays(listener: PlayListener): () => void {
+  playListeners.add(listener);
+  return () => playListeners.delete(listener);
+}
+
+/** Dead air a recording starts with. Movement and gunfire must be heard on the
+ * beat they happen, so it is skipped unless the studio has cropped the start. */
+export function leadingSilenceSeconds(samples: ArrayLike<number>, sampleRate: number): number {
+  // -40 dBFS: below this is room noise, not the attack of a sound.
+  let i = 0;
+  while (i < samples.length && Math.abs(samples[i]!) < 0.01) i++;
+  if (i >= samples.length) return 0;
+  return Math.max(0, i / sampleRate - 0.005);
+}
+
+const leadCache = new WeakMap<AudioBuffer, number>();
+
+export function skippedLeadSeconds(
+  eventKey: string,
+  entry: Pick<SoundEntry, 'trimStartMs'>,
+  buffer: AudioBuffer
+): number {
+  if (entry.trimStartMs || !buffer.getChannelData) return 0;
+  if (!CADENCE_EVENTS.has(eventKey) && !eventKey.startsWith('weapon_fire')) return 0;
+  let lead = leadCache.get(buffer);
+  if (lead === undefined) {
+    lead = leadingSilenceSeconds(buffer.getChannelData(0), buffer.sampleRate);
+    leadCache.set(buffer, lead);
+  }
+  return lead;
+}
+
+export function playbackRate(
+  entry: { pitch?: number | null; pitchJitter?: number | null },
+  random = Math.random()
+): number {
+  const pitch = entry.pitch && Number.isFinite(entry.pitch) ? entry.pitch : 1;
+  const jitter = Math.max(0, Math.min(0.5, entry.pitchJitter ?? 0));
+  return Math.max(0.25, Math.min(4, pitch * (1 + (random * 2 - 1) * jitter)));
+}
 let masterVolume = 1;
 let sfxVolume = 1;
 let musicVolume = 1;
@@ -155,7 +225,7 @@ export function preloadSoundboard(): void {
 
 /** Invalidate the in-memory sound-definitions cache so the next playSound
  * (or preloadSoundboard) call re-fetches fresh data. Call this after an
- * admin edits/saves a sound definition (see sound-board-editor.tsx) so
+ * admin edits/saves a sound definition (see sound-studio.tsx) so
  * test-play doesn't keep using stale (e.g. un-cropped) audio. */
 export function refreshSoundboard(): void {
   loaded = false;
@@ -196,7 +266,7 @@ export function playLoopedSound(eventKey: string, opts?: { volume?: number }): v
   if (loopVoices.has(eventKey)) return;
   void ensureLoaded().then(async () => {
     if (loopVoices.has(eventKey)) return;
-    const entry = cache[eventKey];
+    const entry = entryFor(eventKey);
     if (!entry?.fileUrl) return;
     try {
       const ctx = getAudioContext();
@@ -206,6 +276,7 @@ export function playLoopedSound(eventKey: string, opts?: { volume?: number }): v
       const src = ctx.createBufferSource();
       src.buffer = buffer;
       src.loop = true;
+      if (src.playbackRate) src.playbackRate.value = playbackRate(entry, 0.5);
       const gain = ctx.createGain();
       const optsVolume = opts?.volume ?? 1;
       gain.gain.value = mixedVolume(optsVolume, entry.volume, busFor(eventKey));
@@ -265,33 +336,34 @@ export function stopIngameMusic(): void {
 export function playSoundOrFallback(
   eventKey: string,
   fallbackKey: string,
-  opts?: { volume?: number }
+  opts?: PlayOpts
 ): void {
   if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return;
   void ensureLoaded().then(() => {
-    playSound(cache[eventKey]?.fileUrl ? eventKey : fallbackKey, opts);
+    playSound(entryFor(eventKey)?.fileUrl ? eventKey : fallbackKey, opts);
   });
 }
 
 /** Fire-and-forget playback for a game-engine event (see
  * shared/sound-events.ts for valid keys). No-ops if nothing is bound. */
-export function playSound(eventKey: string, opts?: { volume?: number }): void {
+export function playSound(eventKey: string, opts?: PlayOpts): void {
   if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return;
   const isCadence = CADENCE_EVENTS.has(eventKey);
+  const slot = opts?.voice ? `${eventKey}|${opts.voice}` : isCadence ? eventKey : '';
   void ensureLoaded().then(async () => {
-    const entry = cache[eventKey];
+    const entry = entryFor(eventKey);
     if (!entry?.fileUrl) return;
     const active = activeVoices.get(eventKey) ?? 0;
-    if (!isCadence && active >= MAX_CONCURRENT_PER_EVENT) return;
+    if (!slot && active >= MAX_CONCURRENT_PER_EVENT) return;
     try {
       const ctx = getAudioContext();
       if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
       const buffer = await getProcessedBuffer(entry.fileUrl, entry);
-      if (isCadence) {
-        // Voice-steal: whatever's still playing for this exact cadence
-        // event gets cut off the instant a new trigger fires, so the same
-        // footstep/jump/etc. can never sound twice at once.
-        const prev = cadenceVoices.get(eventKey);
+      if (slot) {
+        // Voice-steal: whatever is still playing in this slot is cut off the
+        // instant a new trigger fires, so one body's footstep (or one gun's
+        // shot) never stacks on itself.
+        const prev = stealVoices.get(slot);
         if (prev) {
           try {
             prev.onended = null;
@@ -303,25 +375,43 @@ export function playSound(eventKey: string, opts?: { volume?: number }): void {
       }
       const src = ctx.createBufferSource();
       src.buffer = buffer;
+      const rate = playbackRate(entry);
+      if (src.playbackRate) src.playbackRate.value = rate;
       const gain = ctx.createGain();
-      gain.gain.value = mixedVolume(opts?.volume, entry.volume, busFor(eventKey));
+      const level = mixedVolume(opts?.volume, entry.volume, busFor(eventKey));
+      gain.gain.value = level;
       src.connect(gain).connect(ctx.destination);
-      if (isCadence) {
-        cadenceVoices.set(eventKey, src);
+      // Hard ceiling so an uncropped long clip can never ring out past a
+      // plausible foley length, no matter what the source file actually is.
+      const cap = Math.min(
+        isCadence ? CADENCE_MAX_DURATION_S : Infinity,
+        opts?.maxMs ? opts.maxMs / 1000 : Infinity
+      );
+      const lead = skippedLeadSeconds(eventKey, entry, buffer);
+      const full = (buffer.duration - lead) / rate;
+      const seconds = Math.min(full, cap);
+      if (slot) {
+        stealVoices.set(slot, src);
         src.onended = () => {
-          if (cadenceVoices.get(eventKey) === src) cadenceVoices.delete(eventKey);
+          if (stealVoices.get(slot) === src) stealVoices.delete(slot);
         };
-        // Hard ceiling so an uncropped long clip can never ring out past a
-        // plausible foley length, no matter what the source file actually is.
-        src.start();
-        src.stop(ctx.currentTime + Math.min(buffer.duration, CADENCE_MAX_DURATION_S));
       } else {
         activeVoices.set(eventKey, active + 1);
         src.onended = () => {
           activeVoices.set(eventKey, Math.max(0, (activeVoices.get(eventKey) ?? 1) - 1));
         };
-        src.start();
       }
+      if (lead) src.start(0, lead);
+      else src.start();
+      if (Number.isFinite(cap)) {
+        if (seconds < full && gain.gain.linearRampToValueAtTime) {
+          const end = ctx.currentTime + seconds;
+          gain.gain.setValueAtTime(level, Math.max(ctx.currentTime, end - VOICE_FADE_S));
+          gain.gain.linearRampToValueAtTime(0, end);
+        }
+        src.stop(ctx.currentTime + seconds);
+      }
+      for (const listener of playListeners) listener({ eventKey, seconds });
     } catch {
       // Never let audio playback break gameplay.
     }

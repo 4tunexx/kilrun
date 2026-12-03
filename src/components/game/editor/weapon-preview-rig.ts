@@ -7,6 +7,8 @@ import { resolvePlayerBindings, type MapWeaponDef, type PlayerAnimBindings } fro
 import { PlayerAnimController, type WeaponProcOffsets } from '../entities/player-anim-controller';
 import { resolveWeaponGrip, stanceForWeapon } from '../entities/weapon-grip';
 import type { WeaponStance } from '@shared/weapon-stance';
+import { shotKickStrength } from '../entities/weapon-procedural-anim';
+import { weaponSfxFamily } from '@shared/sound-events';
 
 const STANDING = {
   alive: true,
@@ -51,6 +53,9 @@ export class WeaponPreviewRig {
   attack(def: MapWeaponDef, modelUrl: string | null) {
     this.anim.setStance(this.stanceOf(def, modelUrl));
     this.anim.triggerAttack(def.attackStyle ?? 'attack', def.cooldownMs);
+    if (def.kind !== 'melee') {
+      this.anim.triggerShot(shotKickStrength(weaponSfxFamily(modelUrl)));
+    }
   }
 
   reload(durationMs: number) {

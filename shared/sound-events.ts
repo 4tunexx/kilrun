@@ -1,7 +1,7 @@
 /**
  * Canonical catalog of every sound-triggering event in the game engine.
  * Pure data — no Prisma/Next.js/Colyseus imports — so it's safe to import
- * from both the client (Sound Board dropdown, playback lookup) and the
+ * from both the client (Sound Studio dropdown, playback lookup) and the
  * Colyseus server (nothing here touches gameplay logic, but keeping the
  * event KEYS as the single source of truth avoids the client and any
  * future server-side trigger code drifting apart on event names).
@@ -135,7 +135,7 @@ export function getSoundEventCategories(): SoundEventCategory[] {
 
 export type WeaponSfxFamily = 'pistol' | 'rifle' | 'smg' | 'shotgun' | 'sniper' | 'revolver' | 'knife';
 
-/** Infer a Sound Board weapon family from a catalog id or model path. */
+/** Infer a Sound Studio weapon family from a catalog id or model path. */
 export function weaponSfxFamily(weaponId: string | null | undefined): WeaponSfxFamily | null {
   let id = (weaponId ?? '').toLowerCase();
   if (!id) return null;

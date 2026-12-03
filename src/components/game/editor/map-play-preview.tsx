@@ -21,7 +21,9 @@ import {
   computeWeaponProcOffsets,
   createWeaponProcAnimState,
   resolveWeaponProcAnim,
+  shotKickStrength,
 } from '../entities/weapon-procedural-anim';
+import { weaponSfxFamily } from '@shared/sound-events';
 import { PLAYER_HEIGHT, PLAYER_RADIUS, resolveWallJumpEnabled } from '@shared/sim-constants';
 import { isPlayerOverlappingObstacle } from '@shared/obstacle-hit';
 import { emitPlaytest, runEntityPluginScripts } from '@/lib/engine/plugin-sdk';
@@ -69,8 +71,6 @@ import { JoystickOverlay } from '../ui/joystick-overlay';
 import { detectTouchDevice } from '../utils/constants';
 import {
   playSound,
-  playLoopedSound,
-  stopLoopedSound,
   preloadSoundboard,
   applyPlayerMatchAudio,
   setMusicDuck,
@@ -79,7 +79,8 @@ import {
 } from '../effects/soundboard';
 import { pendingImpactCue } from '../effects/impact-sfx';
 import { DamageNumberFx } from '../effects/damage-numbers';
-import { playFootstepSfx, playMoveSfx, playTrapHitSfx, playWeaponFireSfx, playWeaponReloadSfx, supportPadKind } from '../effects/weapon-sfx';
+import { playMoveSfx, playTrapHitSfx, playWeaponFireSfx, playWeaponReloadSfx, supportPadKind } from '../effects/weapon-sfx';
+import { MovementSounds } from '../effects/movement-sfx';
 import { PauseMenu, useGameFullscreen } from '../ui/pause-menu';
 import { effectivePixelRatio, loadEditorPreferences } from './editor-preferences';
 import {
@@ -781,12 +782,8 @@ export function MapPlayPreview({
     let finishedLocal = false;
     let checkpoint: { x: number; y: number; z: number } | null = null;
     let wasGrounded = true;
-    let wasSprintingForSound = false;
-    let wasFlippingForSound = false;
-    let wasSlidingForSound = false;
-    let wasCrouchingForSound = false;
+    const movementSounds = new MovementSounds();
     let wasAliveForSound = true;
-    let lastFootstepAt = 0;
     let wasInvisibleForMaterial = false;
     let lastCustomMoveId = '';
     let meleeUntil = 0;
@@ -1267,27 +1264,16 @@ export function MapPlayPreview({
         wishStrafe += moveStick.x;
       }
       const sprintingNow = sprint && wasGrounded && (wishFwd !== 0 || wishStrafe !== 0);
-      if (sprintingNow && !wasSprintingForSound) {
-        playSound('sprint_burst');
-        playLoopedSound('sprint_start');
-      } else if (!sprintingNow && wasSprintingForSound) stopLoopedSound('sprint_start');
-      wasSprintingForSound = sprintingNow;
-      const flippingNow = scratch.flipMs > 0;
-      if (flippingNow && !wasFlippingForSound) playSound('flip');
-      wasFlippingForSound = flippingNow;
-      if (crouch && !wasCrouchingForSound) playMoveSfx('crouch');
-      wasCrouchingForSound = crouch;
-      const slidingNow = scratch.slideMs > 0;
-      if (slidingNow && !wasSlidingForSound) playMoveSfx('slide');
-      wasSlidingForSound = slidingNow;
-      if (
-        body.isGrounded &&
-        (wishFwd !== 0 || wishStrafe !== 0) &&
-        now - lastFootstepAt > (sprintingNow ? 280 : 420)
-      ) {
-        lastFootstepAt = now;
-        playFootstepSfx(supportPadKind(pads, scratch.supportPadId));
-      }
+      movementSounds.tick({
+        moving: wishFwd !== 0 || wishStrafe !== 0,
+        grounded: body.isGrounded,
+        sprinting: sprintingNow,
+        sliding: scratch.slideMs > 0,
+        flipping: scratch.flipMs > 0,
+        crouching: crouch,
+        vz: body.vz,
+        surface: supportPadKind(pads, scratch.supportPadId),
+      });
       if (scratch.customMoveActiveId && scratch.customMoveActiveId !== lastCustomMoveId) {
         playSound(customMoveSoundKey(scratch.customMoveActiveId));
       }
@@ -1854,9 +1840,6 @@ export function MapPlayPreview({
             }
           });
         }
-        const justLandedVis = justLanded;
-        if (justLandedVis) playSound('land');
-        else if (wasGrounded && !body.isGrounded && body.vz > 0.5) playMoveSfx('jump');
         wasGrounded = body.isGrounded;
         if (hpLocal <= 0 && wasAliveForSound) playSound('player_death');
         wasAliveForSound = hpLocal > 0;
@@ -1898,7 +1881,7 @@ export function MapPlayPreview({
           playProc.reloadAt = performance.now();
           playProc.reloadMs = reloadMs;
           playAnim?.triggerReload(reloadMs);
-          playWeaponReloadSfx(wepDef?.model);
+          playWeaponReloadSfx(wepDef?.model, { durationMs: reloadMs });
         }
         wasReloadHeld = reloadHeld;
 
@@ -1914,11 +1897,16 @@ export function MapPlayPreview({
               lastAttackAt = now;
               playProc.fireAt = performance.now();
               if (magSize > 0 && !unlimited) mag = Math.max(0, mag - 1);
-              playWeaponFireSfx(wepDef?.model, combat.kind);
+              playWeaponFireSfx(wepDef?.model, combat.kind, {
+                autoCooldownMs: fireMode === 'auto' ? effectiveCooldownMs : undefined,
+              });
               if (combat.kind === 'melee') meleeUntil = now + 500;
               drawnUntil = performance.now() + DRAWN_LINGER_MS;
               playAnim?.setStance(playStance);
               playAnim?.triggerAttack(combat.attackStyle ?? 'attack', combat.cooldownMs);
+              if (combat.kind !== 'melee') {
+                playAnim?.triggerShot(shotKickStrength(weaponSfxFamily(wepDef?.model)));
+              }
               const kickDeg = wepDef?.recoilKickDeg || combatFeel.recoilKickDeg || 2;
               recoilPitch += (kickDeg * Math.PI) / 180;
               shakeAmp = Math.max(shakeAmp, combatFeel.shakeOnFire ?? 0.015);
@@ -2093,7 +2081,7 @@ export function MapPlayPreview({
       disposed = true;
       cancelAnimationFrame(raf);
       damageFx.dispose();
-      stopLoopedSound('sprint_start');
+      movementSounds.stop();
       stopIngameMusic();
       ro.disconnect();
       window.removeEventListener('keydown', onKeyDown);

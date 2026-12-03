@@ -9,7 +9,7 @@ import { deleteSoundDefinition, patchSoundDefinition, uploadSoundDefinition } fr
 export const runtime = 'nodejs';
 
 /**
- * CRUD for the Sound Board's per-event uploaded clips (see
+ * CRUD for the Sound Studio's per-event uploaded clips (see
  * shared/sound-events.ts for the event catalog).
  *
  * GET is public/unauthenticated — the game client fetches this on match
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
     const result = await uploadSoundDefinition({
       eventKey,
       file,
-      volume: Number(form.get('volume')) || 1,
+      volume: Number(form.get('volume') ?? 1),
     });
     return NextResponse.json({ ok: true, ...result });
   } catch (err: unknown) {

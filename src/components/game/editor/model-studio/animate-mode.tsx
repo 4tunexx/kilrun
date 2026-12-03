@@ -49,11 +49,34 @@ import {
   type Pose,
 } from './anim-doc';
 import { bodyParts, pickBones, shortBoneName } from './bone-groups';
-import { canMove, canReach, type GizmoTool } from './studio-viewport';
+import { canMove, canReach, type GizmoTool, type PoseWeapon, type StudioViewport } from './studio-viewport';
+import { gripFor, mapStanceFor, stanceForWeapon } from '../../entities/weapon-grip';
+import type { WeaponStance } from '@shared/weapon-stance';
+import { studioWeapons, weaponAttachment, type StudioWeapon } from './weapon-list';
+import { weaponPoseChoices } from './weapon-poses';
 import { Timeline } from './timeline';
 import { Btn, fieldClass, NumberField, Section, type StudioContext } from './studio-ui';
 
 const COUNTDOWN_SEC = 3;
+const NUDGE_M = 0.02;
+const TILT_DEG = 5;
+
+type Nudge = Parameters<StudioViewport['nudgeHands']>[0];
+/** Buttons that move or tilt the hold in small, repeatable steps. */
+const NUDGES: [string, Nudge, string][] = [
+  ['↑ Up', { shift: [0, NUDGE_M, 0] }, 'Raise both hands'],
+  ['↓ Down', { shift: [0, -NUDGE_M, 0] }, 'Lower both hands'],
+  ['Forward', { shift: [0, 0, NUDGE_M] }, 'Push the hold away from the body'],
+  ['Back', { shift: [0, 0, -NUDGE_M] }, 'Pull the hold towards the body'],
+  ['← Left', { shift: [NUDGE_M, 0, 0] }, 'To the character’s left'],
+  ['→ Right', { shift: [-NUDGE_M, 0, 0] }, 'To the character’s right'],
+  ['Muzzle up', { turn: { axis: 'x', degrees: -TILT_DEG } }, 'Tilt up'],
+  ['Muzzle down', { turn: { axis: 'x', degrees: TILT_DEG } }, 'Tilt down'],
+  ['Muzzle left', { turn: { axis: 'y', degrees: TILT_DEG } }, 'Swing left'],
+  ['Muzzle right', { turn: { axis: 'y', degrees: -TILT_DEG } }, 'Swing right'],
+  ['Roll left', { turn: { axis: 'z', degrees: -TILT_DEG } }, 'Cant the gun'],
+  ['Roll right', { turn: { axis: 'z', degrees: TILT_DEG } }, 'Cant the gun'],
+];
 const HISTORY_LIMIT = 80;
 
 const only = (pose: Pose, bones: string[]) =>
@@ -68,6 +91,7 @@ export interface AnimateKeep {
   selection: string[];
   time: number;
   past: EditClip[];
+  weapon: StudioWeapon | null;
 }
 
 export function AnimateMode({
@@ -109,6 +133,9 @@ export function AnimateMode({
   const [graftFrom, setGraftFrom] = useState('');
   const [stretch, setStretch] = useState(true);
   const [pendingCount, setPendingCount] = useState(0);
+  const [held, setHeld] = useState<StudioWeapon | null>(kept?.weapon ?? null);
+  const [heldStance, setHeldStance] = useState<WeaponStance>('unarmed');
+  const [supportLock, setSupportLock] = useState(true);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const past = useRef<EditClip[]>(kept?.past ?? []);
@@ -168,7 +195,7 @@ export function AnimateMode({
 
   // Kept current on every render, so the shell can try or protect unsaved work.
   useLayoutEffect(() => {
-    keep.current = { clip, dirty, selection, time, past: past.current };
+    keep.current = { clip, dirty, selection, time, past: past.current, weapon: held };
   });
 
   // ── Library ──
@@ -205,7 +232,32 @@ export function AnimateMode({
     return name;
   };
 
+  /** Open the take a slot plays, ready for posing the arms. */
+  const openSlot = (slot: PlayerAnimSlot) => {
+    const name = bindings[slot];
+    if (!name) {
+      ctx.notify('No animation for that yet', 'Press + New, pose it, then “Save & use for…”.');
+      return;
+    }
+    if (live.current.clip?.name !== name) {
+      if (!confirmDiscard()) return;
+      const next = editableOf(name);
+      if (!next) return;
+      show(next);
+    }
+    clearPending();
+    setPlaying(false);
+    setTool('hold');
+    // Raising an arm should raise it through the whole take.
+    setWholeClip(true);
+  };
+
   useEffect(() => {
+    const request = ctx.takePoseRequest();
+    if (request) {
+      setHeld(request.weapon);
+      openSlot(request.slot);
+    }
     if (!live.current.clip) {
       const first = bindings.idle ?? avatar.clipNames[0];
       const next = first ? editableOf(first) : null;
@@ -213,6 +265,46 @@ export function AnimateMode({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ── Weapon in hand ──
+
+  const poseWeapon = (weapon: StudioWeapon): PoseWeapon => {
+    const authoredGrip = gripFor(doc, weapon.url);
+    return {
+      att: weaponAttachment(doc, weapon),
+      stance: mapStanceFor(doc.weaponDef, weapon.url),
+      authored: authoredGrip,
+    };
+  };
+  const stanceName =
+    held && stanceForWeapon({ modelUrl: held.url, kind: held.kind, override: gripFor(doc, held.url)?.stance });
+  // The gun is aimed by the stance's idle, so follow it live while it is edited.
+  const editingReference = Boolean(clip && stanceName && bindings[`${stanceName}_idle` as PlayerAnimSlot] === clip.name);
+  const followReference = () => {
+    const current = live.current.clip;
+    const [three] = current ? authoredClipsToThree([toAuthored(current)]) : [];
+    if (three) vp.refreshPoseReference(three);
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    void vp.setPoseWeapon(held ? poseWeapon(held) : null, bindings).then((stance) => {
+      if (cancelled) return;
+      setHeldStance(held ? stance : 'unarmed');
+      if (editingReference) followReference();
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vp, held?.url, avatar.clips, editingReference]);
+  useEffect(() => {
+    if (editingReference) followReference();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clip]);
+  useEffect(() => () => void vp.setPoseWeapon(null, {}), [vp]);
+  const twoHanded = Boolean(held) && heldStance !== 'melee';
+  useEffect(() => vp.setSupportLock(supportLock && twoHanded), [vp, supportLock, twoHanded]);
 
   const storeClips = (clips: PlayerAuthoredClip[], extra: Record<string, string> = {}) => {
     const names = new Set(clips.map((c) => c.name));
@@ -494,6 +586,7 @@ export function AnimateMode({
     else if (k === 'r') setTool('rotate');
     else if (k === 't') setTool('reach');
     else if (k === 'g') setTool('move');
+    else if (k === 'h') setTool('hold');
     else if (k === 'x') setSymmetry((s) => !s);
     else if (k === 'a') setSelection(avatar.bones.filter((b) => /^DEF-/.test(b)));
     else if (k === 'escape') {
@@ -517,7 +610,13 @@ export function AnimateMode({
       },
       onPose: (pose) => {
         const c = live.current.clip;
-        if (!c || live.current.recording) return;
+        if (!c) return;
+        if (live.current.recording) {
+          // Also catches a flick or a nudge button that fits between two frames.
+          for (const id of Object.keys(pose)) recorded.current.add(id);
+          setClip(writePose(c, live.current.time, pose, vp.restPose()));
+          return;
+        }
         const start = gesture.current;
         if (wholeClip && start) {
           // Turn every key by what the drag changed at the current frame.
@@ -789,7 +888,7 @@ export function AnimateMode({
               </Btn>
               {pendingCount > 0 && <span className="text-[10px] text-amber-300">Unkeyed pose — press K to keep it</span>}
               {recording && (
-                <span className="text-[10px] text-red-300">REC — drag any bone, hand or foot while it plays</span>
+                <span className="text-[10px] text-red-300">REC — drag a bone, hand or foot, or tap the hold buttons, while it plays</span>
               )}
             </div>
           </>
@@ -811,6 +910,13 @@ export function AnimateMode({
             </Btn>
             <Btn active={tool === 'move'} onClick={() => setTool('move')} title="G — move the hips / root">
               Move hips
+            </Btn>
+            <Btn
+              active={tool === 'hold'}
+              onClick={() => setTool('hold')}
+              title="H — drag both hands and the weapon together"
+            >
+              Move hands + gun
             </Btn>
           </div>
           <div className="flex flex-wrap gap-1">
@@ -836,6 +942,80 @@ export function AnimateMode({
           )}
           {tool === 'move' && primary && !canMove(primary) && (
             <p className="text-[10px] text-amber-300">Only the hips (spine) and root move; others rotate.</p>
+          )}
+        </Section>
+
+        <Section title="Weapon in hand">
+          <select
+            className={fieldClass}
+            value={held?.url ?? ''}
+            aria-label="Weapon in hand"
+            onChange={(e) => {
+              e.target.blur();
+              const list = studioWeapons(doc);
+              setHeld(list.find((w) => w.url === e.target.value) ?? null);
+              if (!e.target.value && tool === 'hold') setTool('rotate');
+            }}
+          >
+            <option value="">None (empty hands)</option>
+            {held && !studioWeapons(doc).some((w) => w.url === held.url) && (
+              <option value={held.url}>{held.label}</option>
+            )}
+            {studioWeapons(doc).map((w) => (
+              <option key={w.url} value={w.url}>
+                {w.label} ({w.group})
+              </option>
+            ))}
+          </select>
+          {held && (
+            <>
+              <div className="flex flex-wrap gap-1">
+                {weaponPoseChoices(heldStance).map(([slot, label]) => (
+                  <Btn
+                    key={slot}
+                    active={Boolean(clip) && bindings[slot] === clip?.name}
+                    onClick={() => openSlot(slot)}
+                    title={`Open the animation the game plays for: ${label}`}
+                  >
+                    {label}
+                  </Btn>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-1">
+                {NUDGES.map(([label, change, hint]) => (
+                  <Btn
+                    key={label}
+                    disabled={!clip || (editingReference && Boolean(change.turn))}
+                    title={`${hint} (${change.shift ? '2 cm' : '5°'})`}
+                    onClick={() => {
+                      // While recording, taps are performed into the running take.
+                      if (!recording) setPlaying(false);
+                      vp.nudgeHands(change);
+                    }}
+                  >
+                    {label}
+                  </Btn>
+                ))}
+              </div>
+              {editingReference && (
+                <p className="text-[10px] text-amber-300">
+                  The standing take defines which way the weapon counts as level, so it can’t tilt here. Angle
+                  it under Weapon Attach → Rotation, or tilt it in this weapon’s other takes.
+                </p>
+              )}
+              {twoHanded && (
+                <Btn
+                  active={supportLock}
+                  onClick={() => setSupportLock(!supportLock)}
+                  title="Posing the right arm or torso keeps the left hand on the weapon"
+                >
+                  Left hand stays on gun
+                </Btn>
+              )}
+              <p className="text-[10px] text-white/40">
+                While a gun is held the game takes the arms and chest from these takes; legs come from movement.
+              </p>
+            </>
           )}
         </Section>
 

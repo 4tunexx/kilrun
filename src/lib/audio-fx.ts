@@ -1,5 +1,5 @@
 /**
- * Client-side Web Audio processing pipeline for Sound Board clips: crop
+ * Client-side Web Audio processing pipeline for Sound Studio clips: crop
  * (trim), low/high-cut filters, bass/treble shelving, and a static noise
  * gate. Runs entirely in-browser (fetch + decodeAudioData + an
  * OfflineAudioContext render pass) so uploaded .wav/.mp3 files never need
@@ -23,8 +23,13 @@ export interface SoundFxParams {
   bassGain?: number | null;
   /** High-shelf gain in dB (~4kHz corner). */
   trebleGain?: number | null;
-  /** Static noise gate threshold in dBFS — quieter samples are silenced. */
+  /** Static noise gate threshold in dBFS — quieter samples are silenced.
+   * 0 or above means off (a 0 dB gate would silence the whole clip). */
   noiseGateDb?: number | null;
+  /** Fade from silence over this long at the start, ms. */
+  fadeInMs?: number | null;
+  /** Fade to silence over this long at the end, ms. */
+  fadeOutMs?: number | null;
 }
 
 type AudioContextCtor = typeof AudioContext;
@@ -61,7 +66,10 @@ async function decodeSource(url: string): Promise<AudioBuffer> {
   let pending = rawBufferCache.get(url);
   if (!pending) {
     pending = fetch(url)
-      .then((r) => r.arrayBuffer())
+      .then((r) => {
+        if (!r.ok) throw new Error(`Sound file ${r.status}`);
+        return r.arrayBuffer();
+      })
       .then((arrayBuf) => getAudioContext().decodeAudioData(arrayBuf.slice(0)));
     rawBufferCache.set(url, pending);
     pending.catch(() => rawBufferCache.delete(url));
@@ -69,10 +77,26 @@ async function decodeSource(url: string): Promise<AudioBuffer> {
   return pending;
 }
 
+function gateDb(fx: SoundFxParams): number | null {
+  return fx.noiseGateDb != null && fx.noiseGateDb < 0 ? fx.noiseGateDb : null;
+}
+
+function applyFades(buffer: AudioBuffer, inMs?: number | null, outMs?: number | null): void {
+  const toSamples = (ms?: number | null) =>
+    Math.max(0, Math.min(buffer.length, Math.round(((ms ?? 0) / 1000) * buffer.sampleRate)));
+  const fadeIn = toSamples(inMs);
+  const fadeOut = toSamples(outMs);
+  for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+    const data = buffer.getChannelData(ch);
+    for (let i = 0; i < fadeIn; i++) data[i] *= i / fadeIn;
+    for (let i = 0; i < fadeOut; i++) data[data.length - 1 - i] *= i / fadeOut;
+  }
+}
+
 function hasAnyFx(fx?: SoundFxParams | null): boolean {
   if (!fx) return false;
   return Boolean(
-    fx.trimStartMs || fx.trimEndMs != null || fx.lowCutHz || fx.highCutHz || fx.bassGain || fx.trebleGain || fx.noiseGateDb != null
+    fx.trimStartMs || fx.trimEndMs != null || fx.lowCutHz || fx.highCutHz || fx.bassGain || fx.trebleGain || gateDb(fx) != null || fx.fadeInMs || fx.fadeOutMs
   );
 }
 
@@ -88,6 +112,8 @@ function paramsKey(url: string, fx?: SoundFxParams | null): string {
     f.bassGain ?? '',
     f.trebleGain ?? '',
     f.noiseGateDb ?? '',
+    f.fadeInMs ?? '',
+    f.fadeOutMs ?? '',
   ].join('|');
 }
 
@@ -170,6 +196,11 @@ async function applyFilters(buffer: AudioBuffer, fx: SoundFxParams): Promise<Aud
 
 const processedCache = new Map<string, Promise<AudioBuffer>>();
 
+/** The clip as recorded, before any studio settings (for the waveform). */
+export function getRawBuffer(url: string): Promise<AudioBuffer> {
+  return decodeSource(url);
+}
+
 /** Decode + crop + filter + gate a sound clip once per distinct param set, cached thereafter. */
 export async function getProcessedBuffer(url: string, fx?: SoundFxParams | null): Promise<AudioBuffer> {
   const key = paramsKey(url, fx);
@@ -181,13 +212,15 @@ export async function getProcessedBuffer(url: string, fx?: SoundFxParams | null)
     const ctx = getAudioContext();
     let buf = trimBuffer(ctx, raw, fx!.trimStartMs, fx!.trimEndMs);
     buf = await applyFilters(buf, fx!);
-    if (fx!.noiseGateDb != null) {
+    const gate = gateDb(fx!);
+    if (gate != null || fx!.fadeInMs || fx!.fadeOutMs) {
       // trimBuffer/applyFilters both return fresh buffers UNLESS both were
       // no-ops, in which case `buf` still aliases the shared cached decode —
-      // never mutate that in place, or the gate bakes into every other
+      // never mutate that in place, or the edit bakes into every other
       // event/preview sharing the same source file.
       if (buf === raw) buf = cloneBuffer(ctx, raw);
-      applyNoiseGate(buf, fx!.noiseGateDb);
+      applyNoiseGate(buf, gate);
+      applyFades(buf, fx!.fadeInMs, fx!.fadeOutMs);
     }
     return buf;
   })();

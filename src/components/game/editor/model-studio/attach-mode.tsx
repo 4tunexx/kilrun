@@ -12,6 +12,9 @@ import type { WeaponStance, WeaponStanceSetting } from '@shared/weapon-stance';
 import { IDLE_FRAME, type GizmoTool } from './studio-viewport';
 import { studioWeapons, weaponAttachment, weaponFor, type StudioWeapon } from './weapon-list';
 import { Btn, fieldClass, NumberField, Section, type StudioContext } from './studio-ui';
+import { weaponPoseSlot } from './weapon-poses';
+import { shotKickStrength } from '../../entities/weapon-procedural-anim';
+import { weaponSfxFamily } from '@shared/sound-events';
 
 type PoseId = 'idle' | 'walk' | 'sprint' | 'back' | 'crouch' | 'slide' | 'jump' | 'aim' | 'reload' | 'attack' | 'holstered';
 
@@ -192,6 +195,13 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
     setReseat((n) => n + 1);
   };
 
+  const poseArms = () => {
+    if (!weapon) return;
+    if (dirty && !window.confirm('Save this placement first? Cancel keeps you here.')) return;
+    if (dirty) save();
+    ctx.poseWeapon({ weapon, slot: weaponPoseSlot(stance, poseId === 'holstered' ? 'idle' : poseId) });
+  };
+
   useLayoutEffect(() => {
     ctx.handlers.current = {
       frame: (dt) => {
@@ -204,6 +214,9 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
         if (id === 'reload') repeatAt.current = (controller.triggerReload() || 1500) / 1000 + 0.4;
         else {
           controller.triggerAttack(stance === 'unarmed' ? 'punch' : 'attack', 600);
+          if (stance === 'pistol' || stance === 'rifle') {
+            controller.triggerShot(shotKickStrength(weaponSfxFamily(weapon?.url)));
+          }
           repeatAt.current = 1.4;
         }
       },
@@ -352,6 +365,9 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
             ))}
             <Btn onClick={() => vp.setView('hand')}>Zoom to weapon</Btn>
           </div>
+          <Btn onClick={poseArms} title="Open this pose in Animate with the weapon in hand">
+            ✎ Pose arms &amp; record
+          </Btn>
         </Section>
 
         {drawn ? (

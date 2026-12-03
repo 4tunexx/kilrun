@@ -22,7 +22,7 @@ import { ModelSkinEditor } from '../model-skin-editor';
 import { ModelStudio } from '../model-studio/model-studio';
 import { PlayerModelStudio } from '../player-model-studio';
 import { PowerEditor } from '../power-editor';
-import { SoundBoardEditor } from '../sound-board-editor';
+import { SoundStudio } from '../sound-studio/sound-studio';
 import { TpsViewStudio } from '../tps-view-studio';
 import { WeaponEditor } from '../weapon-editor';
 import { WeaponSkinMaker } from '../weapon-skin-maker';
@@ -305,13 +305,13 @@ export const studioPlugins: MapEditorPlugin[] = [
   {
     id: 'sound',
     slot: 'sidebar',
-    label: 'Sound Board',
+    label: 'Sound Studio',
     icon: Volume2,
     order: 130,
     studio: {},
     render: (brains) =>
       wrap(
-        <SoundBoardEditor
+        <SoundStudio
           embedded
           onClose={brains.closeStudioPanels}
           customMoves={brains.doc.customMoves}

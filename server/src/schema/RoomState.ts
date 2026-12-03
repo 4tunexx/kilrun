@@ -59,6 +59,9 @@ export class CustomMoveState extends Schema {
   @type('number') activeUntil = 0;
   /** CustomMoveDef.id -> timestamp (Date.now() ms) it can be used again. */
   @type({ map: 'number' }) cooldownEndsAt = new MapSchema<number>();
+  /** Zoomed in: other clients raise this player's weapon. Kept here because
+   * PlayerState is one field short of the 64 a schema class may have. */
+  @type('boolean') isAiming = false;
 }
 
 /** A single networked player -- position/aim are authoritative (server-simulated). */
