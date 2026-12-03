@@ -49,7 +49,7 @@ async function fetchSteamProfile(steamId: string) {
  */
 export async function GET(req: NextRequest) {
   try {
-    return handleSteamCallback(req);
+    return await handleSteamCallback(req);
   } catch (error) {
     console.error('[steam/callback] unhandled error', error);
     const origin = req.nextUrl.origin;
@@ -74,6 +74,15 @@ async function handleSteamCallback(req: NextRequest) {
 
   if (params.get('openid.mode') !== 'id_res') {
     return NextResponse.redirect(`${origin}/landing?error=steam_auth_failed`);
+  }
+
+  // The fields we rely on must each appear once and be covered by Steam's signature.
+  const signed = (params.get('openid.signed') || '').split(',');
+  const trusted = ['claimed_id', 'return_to'].every(
+    (key) => signed.includes(key) && params.getAll(`openid.${key}`).length === 1
+  );
+  if (!trusted) {
+    return NextResponse.redirect(`${origin}/landing?error=steam_auth_invalid`);
   }
 
   const verifyParams = new URLSearchParams(params);

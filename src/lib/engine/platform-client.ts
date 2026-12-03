@@ -49,7 +49,7 @@ type PlatformState = {
   token: string | null;
 };
 
-let platform: PlatformState = {
+const platform: PlatformState = {
   origin: '',
   token: null,
 };

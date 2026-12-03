@@ -7,7 +7,7 @@ import {
   type PluginModeSpec,
 } from '@/lib/game-modes';
 import { isPluginPermission, pluginHasPermission, type PluginPermission } from '@/lib/engine/plugin-manifest';
-import { kindAllowsServer, parseModuleKind, type ModuleKind } from '@/lib/engine/module-kind';
+import { kindAllowsServer, type ModuleKind } from '@/lib/engine/module-kind';
 import type { MapPluginBundle } from '@/lib/engine/plugin-runtime-store';
 import { clipPluginSource, comparePluginVersions } from '@shared/plugin-source';
 import { reportEngineIssue } from '@/lib/engine/engine-errors';

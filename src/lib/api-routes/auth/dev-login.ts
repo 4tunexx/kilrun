@@ -52,7 +52,9 @@ export async function GET(req: NextRequest) {
     salt: SESSION_COOKIE,
   });
 
-  const redirectTo = req.nextUrl.searchParams.get('redirectTo') || '/';
+  const requested = req.nextUrl.searchParams.get('redirectTo') || '/';
+  // Same-site paths only.
+  const redirectTo = requested.startsWith('/') ? requested : '/';
   const response = NextResponse.redirect(`${origin}${redirectTo}`);
   response.cookies.set(SESSION_COOKIE, sessionToken, {
     httpOnly: true,

@@ -7,7 +7,7 @@ import {
   type ServerMatchPlayerInput,
 } from '@/lib/match-rewards';
 import { getSiteSecretValue } from '@/lib/site-secrets';
-import { recordClanWarResult } from '@/lib/clan-lobby-actions';
+import { recordClanWarResult } from '@/lib/clan-war-result';
 
 export const runtime = 'nodejs';
 

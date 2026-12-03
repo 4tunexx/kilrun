@@ -2,6 +2,7 @@
 
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
+import { creditOtherPlayer } from '@/lib/credit-other-player';
 import { processWebsiteAction } from '@/lib/progression-actions';
 
 const CLAN_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -501,7 +502,7 @@ export async function respondToJoinRequest(
       type: 'clan_join_accepted',
       dedupeKey: `clan_join_accepted:${request.clanId}:${request.userId}`,
     });
-    await processWebsiteAction(request.userId, 'clan_joined').catch(() => {});
+    await creditOtherPlayer(request.userId, 'clan_joined');
   } else {
     await prisma.clanJoinRequest.update({
       where: { id: request.id },

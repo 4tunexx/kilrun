@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { engineJson, engineOptions, requireEngineStaff } from '@/lib/engine/engine-api';
-import { getMapWorldRecord, submitGhostRunForUser, type GhostSample } from '@/lib/ghost-actions';
+import { getMapWorldRecord } from '@/lib/ghost-actions';
+import { submitGhostRunForUser, type GhostSample } from '@/lib/ghost-core';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

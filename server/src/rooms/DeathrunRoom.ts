@@ -909,6 +909,14 @@ export class DeathrunRoom extends Room<RoomState> {
     this.mapPlugins.load(data as Record<string, unknown>);
   }
 
+  /**
+   * With this defined, Colyseus catches errors thrown by message handlers and
+   * timers. Without it one bad message from one player stops the whole server.
+   */
+  onUncaughtException(error: Error, methodName: string) {
+    console.error(`[DeathrunRoom] error in ${methodName}`, error);
+  }
+
   onAuth(_client: Client, options: JoinOptions): GameJoinClaims {
     return authenticateJoin(options);
   }

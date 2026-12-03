@@ -7,7 +7,6 @@ import { Prisma } from '@/generated/prisma';
 import type { BannerConfig } from '@/lib/banner';
 import {
   canAccessAdmin,
-  steamIdsPromotedToAdmin,
   type AccountRole,
   isAccountRole,
   isAdminRole,
@@ -22,9 +21,9 @@ import {
 } from '@/lib/cosmetics';
 import { flattenEquippedSkinsMap } from '@/lib/player-skins';
 import type { SkinAttachment } from '@/lib/player-skins';
-import { persistSiteImage } from '@/lib/site-asset-upload';
 import { upsertStoreItemAsStaff } from '@/lib/store-item-core';
 import { getLevelFromXp } from '@/lib/progression';
+import { creditOtherPlayer } from '@/lib/credit-other-player';
 import { getInventorySlotCap } from '@/lib/inventory-slots';
 import { sanitizeDashboardPanelPrefs } from '@/lib/dashboard-panels';
 import { isVipActive, withActiveVip } from '@/lib/vip';
@@ -888,7 +887,7 @@ export async function respondFriendRequest(friendshipId: string, accept: boolean
     },
   });
   await processWebsiteAction(user.id, 'friends');
-  await processWebsiteAction(friendship.userAId, 'friends');
+  await creditOtherPlayer(friendship.userAId, 'friends');
   return updated;
 }
 
@@ -1579,26 +1578,6 @@ export async function getMyInventorySlots() {
   };
 }
 
-/** Throws if the player has no free inventory row left. Call before any
- *  action that would add a new distinct row (not needed for stacking onto
- *  an existing row, or for equip/unequip which don't change row count). */
-export async function assertInventorySlotAvailable(userId: string) {
-  const [user, rowCount] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: userId },
-      select: { xpProgress: true, extraInventorySlots: true },
-    }),
-    prisma.inventoryItem.count({ where: { userId } }),
-  ]);
-  if (!user) throw new Error('User not found');
-  const level = getLevelFromXp(user.xpProgress);
-  const cap = getInventorySlotCap(level, user.extraInventorySlots);
-  if (rowCount >= cap) {
-    throw new Error(
-      `Inventory full (${rowCount}/${cap} slots). Sell or delete items, level up, or buy more slots in the shop.`
-    );
-  }
-}
 
 /** Flatten equipped shop skins for the local match avatar. */
 export async function getMyEquippedSkinAttachments(): Promise<SkinAttachment[]> {
@@ -2016,14 +1995,15 @@ export async function resellInventoryItem(inventoryItemId: string, count?: numbe
   const refund = Math.floor(item.vpValue * invCfg.resellRate) * sellQty;
   const remaining = ownedQty - sellQty;
 
-  await prisma.$transaction([
-    remaining > 0
-      ? prisma.inventoryItem.update({
-          where: { id: item.id },
-          data: { quantity: remaining },
-        })
-      : prisma.inventoryItem.delete({ where: { id: item.id } }),
-    prisma.user.update({
+  // Claim the row exactly as read: two requests at once must not both be paid.
+  await prisma.$transaction(async (tx) => {
+    const where = { id: item.id, userId: user.id, quantity: item.quantity };
+    const claimed =
+      remaining > 0
+        ? await tx.inventoryItem.updateMany({ where, data: { quantity: remaining } })
+        : await tx.inventoryItem.deleteMany({ where });
+    if (claimed.count !== 1) throw new Error('That item just changed. Please try again.');
+    await tx.user.update({
       where: { id: user.id },
       data: {
         vpCurrency: { increment: refund },
@@ -2031,8 +2011,8 @@ export async function resellInventoryItem(inventoryItemId: string, count?: numbe
           ? { cosmeticResellCount: { increment: 1 } }
           : {}),
       },
-    }),
-  ]);
+    });
+  });
 
   if (remaining <= 0 && item.isEquipped) {
     await clearEquippedSnapshot(user.id, item.cosmeticSlot);
@@ -2101,11 +2081,7 @@ export async function voteReputation(targetUserId: string, value: 1 | -1) {
   // Recompute from all votes so the visible total never drifts
   const reputation = await syncUserReputation(targetUserId);
 
-  try {
-    await processWebsiteAction(targetUserId, 'reputation');
-  } catch {
-    await tryUnlockAchievementIfPositive(targetUserId);
-  }
+  await creditOtherPlayer(targetUserId, 'reputation');
 
   return {
     ok: true as const,
@@ -2126,12 +2102,6 @@ async function syncUserReputation(targetUserId: string): Promise<number> {
     data: { reputation },
   });
   return reputation;
-}
-
-async function tryUnlockAchievementIfPositive(userId: string) {
-  const { tryUnlockAchievement, tryUnlockBadge } = await import('@/lib/progression-actions');
-  await tryUnlockAchievement(userId, 'reputation');
-  await tryUnlockBadge(userId, 'reputation');
 }
 
 export async function getMyReputationVote(targetUserId: string) {
@@ -2820,11 +2790,3 @@ export async function adminDashboardStats() {
   return { users, openTickets: tickets, forumPosts: posts, purchases };
 }
 
-/** Called after Steam login to promote configured Steam IDs to admin (not VIP). */
-export async function applyAdminSteamPromotion(steamId: string) {
-  if (!steamIdsPromotedToAdmin().has(steamId)) return;
-  await prisma.user.update({
-    where: { steamId },
-    data: { role: 'admin' },
-  });
-}

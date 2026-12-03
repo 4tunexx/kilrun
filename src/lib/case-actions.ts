@@ -222,11 +222,16 @@ export async function tryAutoGrantCases(userId: string, metric: string) {
       if (count < def.requirementTarget) continue;
 
       try {
-        await grantCrateToInventory(userId, def.id, 'mission');
+        // Record first: the unique (user, case) row lets only one request grant.
         await prisma.userCaseAutoGrant.create({ data: { userId, caseId: def.id } });
       } catch {
-        // Slot full / grant failed — don't record it as granted, retry next
-        // time this metric fires.
+        continue;
+      }
+      try {
+        await grantCrateToInventory(userId, def.id, 'mission');
+      } catch {
+        // Slot full / grant failed — forget the record so a later event retries.
+        await prisma.userCaseAutoGrant.deleteMany({ where: { userId, caseId: def.id } });
       }
     }
   } catch {
@@ -514,6 +519,35 @@ async function resolveCaseWin(
 }
 
 /** Opens a free/daily/weekly or VP-purchase case directly (not from inventory). */
+/** Marks the free case as taken; returns how to undo that if opening fails. */
+async function claimFreeCase(userId: string, caseId: string, cooldownMs: number) {
+  const write = (change: (map: Record<string, string>) => void) =>
+    // Read and write in one transaction: a second request either sees the new
+    // time or hits a write conflict.
+    prisma.$transaction(async (tx) => {
+      const row = await tx.user.findUnique({
+        where: { id: userId },
+        select: { lastFreeCaseAt: true },
+      });
+      const map = { ...((row?.lastFreeCaseAt as Record<string, string> | null) ?? {}) };
+      change(map);
+      await tx.user.update({ where: { id: userId }, data: { lastFreeCaseAt: map } });
+    });
+
+  let previous: string | undefined;
+  await write((map) => {
+    previous = map[caseId];
+    const last = previous ? new Date(previous).getTime() : 0;
+    if (Date.now() < last + cooldownMs) throw new Error('This free case is on cooldown');
+    map[caseId] = new Date().toISOString();
+  });
+  return () =>
+    write((map) => {
+      if (previous) map[caseId] = previous;
+      else delete map[caseId];
+    });
+}
+
 export async function openCase(caseId: string): Promise<CaseOpenResultDto> {
   const user = await requireSessionUser();
   const def = await prisma.caseDefinition.findUnique({
@@ -527,13 +561,11 @@ export async function openCase(caseId: string): Promise<CaseOpenResultDto> {
   if (def.items.length === 0) throw new Error('This case has no items configured');
 
   const cooldownMs = freeCooldownMs(def.acquireType);
-  const lastFreeMap = { ...((user.lastFreeCaseAt as Record<string, string> | null) ?? {}) };
+  let releaseFreeCase: (() => Promise<void>) | null = null;
 
   if (cooldownMs) {
-    const last = lastFreeMap[def.id] ? new Date(lastFreeMap[def.id]).getTime() : 0;
-    if (Date.now() < last + cooldownMs) {
-      throw new Error('This free case is on cooldown');
-    }
+    // Start the cooldown before paying out, so parallel requests get one case.
+    releaseFreeCase = await claimFreeCase(user.id, def.id, cooldownMs);
   } else if (def.acquireType === 'vp_purchase' && def.vpPrice > 0) {
     const paid = await prisma.user.updateMany({
       where: { id: user.id, vpCurrency: { gte: def.vpPrice } },
@@ -543,16 +575,9 @@ export async function openCase(caseId: string): Promise<CaseOpenResultDto> {
   }
 
   try {
-    const result = await resolveCaseWin(user, def);
-    if (cooldownMs) {
-      lastFreeMap[def.id] = new Date().toISOString();
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { lastFreeCaseAt: lastFreeMap },
-      });
-    }
-    return result;
+    return await resolveCaseWin(user, def);
   } catch (err) {
+    await releaseFreeCase?.().catch(() => {});
     // Best-effort VP refund if the reward grant/log write fails after debit.
     if (def.acquireType === 'vp_purchase' && def.vpPrice > 0) {
       try {

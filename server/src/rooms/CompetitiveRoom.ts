@@ -401,6 +401,7 @@ export class CompetitiveRoom extends Room<RoomState> {
       cooldownMs?: number;
       coneRadians?: number;
     }) => {
+      if (!preset || typeof preset !== 'object') return;
       if (this.state.phase !== 'countdown') return;
       const buyRemaining = this.matchStarted
         ? this.state.countdownMs - this.roundCountdownMs
@@ -963,6 +964,14 @@ export class CompetitiveRoom extends Room<RoomState> {
         this.mapPlugins.shopPool() as any
       );
     });
+  }
+
+  /**
+   * With this defined, Colyseus catches errors thrown by message handlers and
+   * timers. Without it one bad message from one player stops the whole server.
+   */
+  onUncaughtException(error: Error, methodName: string) {
+    console.error(`[CompetitiveRoom] error in ${methodName}`, error);
   }
 
   onAuth(_client: Client, options: JoinOptions): GameJoinClaims {

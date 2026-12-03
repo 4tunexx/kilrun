@@ -103,7 +103,7 @@ import {
   createGhostMesh,
   sampleGhostAt,
 } from './ghost-replay';
-import type { GhostSample } from '@/lib/ghost-actions';
+import type { GhostSample } from '@/lib/ghost-core';
 import {
   mapDocSpawnPoints,
   mapDocToSimActions,

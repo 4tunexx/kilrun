@@ -413,6 +413,7 @@ export class HordeRoom extends Room<RoomState> {
       cooldownMs?: number;
       coneRadians?: number;
     }) => {
+      if (!preset || typeof preset !== 'object') return;
       // Allowed during lobby countdown or between-waves intermission (playing + betweenWavesMs > 0).
       const canBuy =
         this.state.phase === 'countdown' ||
@@ -948,6 +949,14 @@ export class HordeRoom extends Room<RoomState> {
         this.mapPlugins.shopPool() as any
       );
     });
+  }
+
+  /**
+   * With this defined, Colyseus catches errors thrown by message handlers and
+   * timers. Without it one bad message from one player stops the whole server.
+   */
+  onUncaughtException(error: Error, methodName: string) {
+    console.error(`[HordeRoom] error in ${methodName}`, error);
   }
 
   onAuth(_client: Client, options: JoinOptions): GameJoinClaims {

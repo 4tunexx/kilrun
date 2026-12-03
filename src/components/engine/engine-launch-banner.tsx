@@ -7,11 +7,9 @@ import {
   ENGINE_INSTALLER_API_PATH,
   buildEngineDeepLink,
   completeKilrunEngineLaunch,
-  fetchEngineInstaller,
   probeKilrunEngine,
   requestKilrunEngineOpen,
   tryLaunchKilrunEngine,
-  type EngineInstallerInfo,
 } from '@/lib/engine/protocol';
 import {
   getEngineLaunchPref,
@@ -19,10 +17,6 @@ import {
   shouldOfferEngineLaunch,
 } from '@/lib/engine/launch-pref';
 import { isKilrunEngineDesktop, isWindowsClient } from '@/lib/engine/runtime';
-
-function installerHref(info: EngineInstallerInfo | null): string {
-  return info?.downloadUrl?.trim() || ENGINE_INSTALLER_API_PATH;
-}
 
 export function EngineInstallPrompt({
   open,
@@ -35,17 +29,9 @@ export function EngineInstallPrompt({
   onOpenInBrowser: () => void;
   onClose: () => void;
 }) {
-  const [installer, setInstaller] = React.useState<EngineInstallerInfo | null>(null);
-
-  React.useEffect(() => {
-    if (!open) return;
-    void fetchEngineInstaller().then(setInstaller);
-  }, [open]);
-
   if (!open) return null;
 
   const href = buildEngineDeepLink({ mapId, action: 'open' });
-  const download = installerHref(installer);
 
   return (
     <div className="fixed inset-0 z-[420] grid place-items-center bg-black/60 p-4" onClick={onClose}>
@@ -103,7 +89,6 @@ export function EngineLaunchBanner({
 }) {
   const [visible, setVisible] = React.useState(false);
   const [status, setStatus] = React.useState<'checking' | 'running' | 'missing'>('checking');
-  const [installer, setInstaller] = React.useState<EngineInstallerInfo | null>(null);
 
   React.useEffect(() => {
     const offer = shouldOfferEngineLaunch({
@@ -117,10 +102,6 @@ export function EngineLaunchBanner({
       const presence = await probeKilrunEngine();
       if (cancelled) return;
       setStatus(presence ? 'running' : 'missing');
-      if (!presence) {
-        const info = await fetchEngineInstaller();
-        if (!cancelled) setInstaller(info);
-      }
     })();
     return () => {
       cancelled = true;
@@ -130,7 +111,6 @@ export function EngineLaunchBanner({
   if (!visible) return null;
 
   const href = buildEngineDeepLink({ mapId, action: 'open' });
-  const download = installerHref(installer);
 
   const openEngine = () => {
     if (status === 'running') {

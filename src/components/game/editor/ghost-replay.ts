@@ -2,7 +2,7 @@
  * Ghost mesh helper for Play Test WR replay.
  */
 import * as THREE from 'three';
-import type { GhostSample } from '@/lib/ghost-actions';
+import type { GhostSample } from '@/lib/ghost-core';
 import { simToThree } from '@/lib/platformer-sim';
 
 export function createGhostMesh(): THREE.Group {

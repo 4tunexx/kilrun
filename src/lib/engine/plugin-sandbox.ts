@@ -17,7 +17,6 @@ type SandboxRecord = {
 const sandboxes = new Map<string, SandboxRecord>();
 let park: HTMLDivElement | null = null;
 let hostListening = false;
-let hostHandler: ((ev: MessageEvent) => void) | null = null;
 let playtestDamage: ((amount: number) => void) | null = null;
 
 export type PluginHostHandlers = {
@@ -395,7 +394,6 @@ function onHostMessage(ev: MessageEvent) {
 function ensureHostListener() {
   if (hostListening || typeof window === 'undefined') return;
   hostListening = true;
-  hostHandler = onHostMessage;
   window.addEventListener('message', onHostMessage);
 }
 

@@ -337,7 +337,7 @@ export async function desktopModuleAssetDataUrl(
     try {
       return await invoke('plugin_asset_data_url', { id, rel });
     } catch (legacyErr) {
-      console.warn('[kilrun-engine] plugin_asset_data_url failed', err);
+      console.warn('[kilrun-engine] plugin_asset_data_url failed', err, legacyErr);
       return null;
     }
   }
