@@ -67,7 +67,7 @@ function isTextureReady(tex: THREE.Texture): boolean {
  * out flat black — this waits (up to a timeout) until every texture on the
  * model has real pixel data before we let the caller render.
  */
-async function waitForTextures(root: THREE.Object3D, timeoutMs = 4000): Promise<void> {
+export async function waitForTextures(root: THREE.Object3D, timeoutMs = 4000): Promise<void> {
   const textures = collectTextures(root);
   if (textures.length === 0) return;
   const start = performance.now();

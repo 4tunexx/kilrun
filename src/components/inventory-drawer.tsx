@@ -76,6 +76,8 @@ import {
 } from '@/lib/weapon-skin-slots';
 import type { SkinAttachment } from '@/lib/player-skins';
 import { InventoryAvatarPreview, previewAttachmentsFor } from './inventory-avatar-preview';
+import { SkinInspectDialog } from './skin-inspect-dialog';
+import { skinViewForItem } from '@/lib/skin-view';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
@@ -598,6 +600,8 @@ export function InventoryDrawer({
   backgroundUrl: string;
 }) {
   const [items, setItems] = useState<InventoryRow[]>([]);
+  const [inspecting, setInspecting] = useState<InventoryRow | null>(null);
+  const inspectView = useMemo(() => (inspecting ? skinViewForItem(inspecting) : null), [inspecting]);
   const [loading, setLoading] = useState(true);
   const [sort, setSort] = useState<SortMode>('newest');
   const [pageTab, setPageTab] = useState<PageTabId>('skins');
@@ -1496,6 +1500,16 @@ export function InventoryDrawer({
                           </Badge>
                         )}
                       </div>
+                      {skinViewForItem(selectedItem) && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="float-right ml-2 h-7 text-[11px]"
+                          onClick={() => setInspecting(selectedItem)}
+                        >
+                          Inspect
+                        </Button>
+                      )}
                       <p className="text-[11px] text-slate-400 capitalize truncate">
                         {selectedItem.itemCategory} ·{' '}
                         {selectedItem.cosmeticSlot ?? 'cosmetic'}
@@ -1665,6 +1679,12 @@ export function InventoryDrawer({
             </section>
             )}
           </div>
+          <SkinInspectDialog
+            name={inspecting?.itemName ?? ''}
+            subtitle={inspecting?.itemCategory}
+            view={inspectView}
+            onClose={() => setInspecting(null)}
+          />
         </SheetContent>
       </Sheet>
 

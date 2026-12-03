@@ -1,5 +1,7 @@
 'use client';
 
+import { captureSkinShot } from '@/components/game/editor/skin-stage';
+import { skinViewForAttachments } from '@/lib/skin-view';
 import { useRef, useState } from 'react';
 import { Plus, Sparkles, Trash2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -50,7 +52,6 @@ import {
   type SkinAttachSlot,
   type SkinPrimitive,
 } from '@/lib/player-skins';
-import { captureSkinPartThumbnail } from '@/components/game/editor/skin-attachments';
 import { PackSkinListingPanel } from '@/components/views/admin/pack-skin-listing-panel';
 import { useToast } from '@/hooks/use-toast';
 
@@ -872,7 +873,8 @@ function SkinPanel({ onCreated }: { onCreated?: () => void }) {
       };
       let imageUrl: string | undefined;
       try {
-        imageUrl = (await captureSkinPartThumbnail(attachment, 256)) ?? undefined;
+        const view = skinViewForAttachments([attachment]);
+        imageUrl = (view ? await captureSkinShot(view.attachments, view.mode) : null) ?? undefined;
       } catch {
         imageUrl = undefined;
       }

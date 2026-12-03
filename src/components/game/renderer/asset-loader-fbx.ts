@@ -87,11 +87,11 @@ async function resolveTextureSource(fbxUrl: string): Promise<TextureSource> {
       }
       const sibling = siblingPngPath(fbxUrl);
       const folder = folderAtlasPath(fbxUrl);
-      const [siblingOk, folderOk] = await Promise.all([urlExists(sibling), urlExists(folder)]);
       // Folder atlas first: the sibling PNG is confirmed to always be a
       // 128px preview icon (see header comment), never the real UV atlas.
-      if (folderOk) return { kind: 'folder' as const, path: folder };
-      if (siblingOk) return { kind: 'sibling' as const, path: sibling };
+      // Only ask for the sibling without an atlas, so bodies don't log 404s.
+      if (await urlExists(folder)) return { kind: 'folder' as const, path: folder };
+      if (await urlExists(sibling)) return { kind: 'sibling' as const, path: sibling };
       return { kind: 'global' as const, path: SHARED_SKIN_ATLAS };
     })();
     textureSourceCache.set(fbxUrl, pending);

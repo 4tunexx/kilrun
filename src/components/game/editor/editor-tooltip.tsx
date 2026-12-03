@@ -24,7 +24,7 @@ export function EditorTip({
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipContent
         side={side}
-        className="max-w-xs border-white/15 bg-[#10151e] text-slate-100 px-2.5 py-1.5"
+        className="z-[10080] max-w-xs border-white/15 bg-[#10151e] text-slate-100 px-2.5 py-1.5"
       >
         <p className="text-xs leading-snug">{content}</p>
         {shortcut ? (

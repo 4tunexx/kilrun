@@ -150,7 +150,8 @@ export function ModelStudio({
     vp && avatar ? { vp, avatar, entity, doc, saveEntity: onPatchEntity, saveDoc: onChangeDoc, handlers, notify } : null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[1000] flex flex-col bg-[#0a101b] text-white">
+    // Above the map editor overlay (z-9999), which this portals out of.
+    <div className="fixed inset-0 z-[10020] flex flex-col bg-[#0a101b] text-white">
       <header className="flex flex-wrap items-center gap-2 border-b border-white/10 px-3 py-2">
         <h3 className="mr-2 text-sm font-semibold">Model Studio</h3>
         {MODES.map(([id, label]) => (

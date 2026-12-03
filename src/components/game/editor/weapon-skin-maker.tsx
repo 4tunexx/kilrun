@@ -61,6 +61,7 @@ import {
   removeWeaponSkinDesign,
   weaponSkinDecalPoint,
 } from '../effects/weapon-skin-material';
+import { captureSkinShot } from './skin-stage';
 import { loadAnimatedPrefab } from './model-scan';
 import { ensureShopSettings, type MapDocument, type MapShopSkin } from './map-document';
 import { persistEditorImageFile } from '@/lib/engine/platform-client';
@@ -804,6 +805,42 @@ export function WeaponSkinMaker({
     }
   };
 
+  /** Large, sharp picture of the finished weapon for anything that is sold. */
+  const captureShopShot = async (): Promise<string | undefined> => {
+    const weapon = weapons.find((w) => w.id === weaponId);
+    const shot = weapon
+      ? await captureSkinShot(
+          [
+            {
+              ...defaultAttachment('weapon', 'weapon'),
+              primitive: undefined,
+              customModelUrl: weapon.url,
+              weaponSkinDesign: cloneWeaponSkinDesign(design),
+              rotation: [0, 0, 0],
+              scale: [1, 1, 1],
+            },
+          ],
+          'weapon'
+        )
+      : null;
+    return shot ?? undefined;
+  };
+
+  /** Uploads the shop picture; the small preview snapshot stands in if that fails. */
+  const hostedShopShot = async (): Promise<string | undefined> => {
+    const shot = await captureShopShot();
+    if (!shot) return captureThumbnail();
+    try {
+      const blob = await (await fetch(shot)).blob();
+      return await persistEditorImageFile(
+        new File([blob], `${slug(name)}.png`, { type: 'image/png' }),
+        'weapon-skin'
+      );
+    } catch {
+      return captureThumbnail();
+    }
+  };
+
   const existingSkins = useMemo(() => ensureShopSettings(doc).skins ?? [], [doc]);
 
   const publishToBuyMenu = async () => {
@@ -817,7 +854,7 @@ export function WeaponSkinMaker({
     }
     setBusy('Publishing to Buy Menu…');
     try {
-      const thumb = await captureThumbnail();
+      const thumb = await hostedShopShot();
       const id = editingSkinId ?? `skin_${slug(name)}_${Math.random().toString(36).slice(2, 6)}`;
       const prior = existingSkins.find((s) => s.id === id);
       const entry: MapShopSkin = {
@@ -850,7 +887,8 @@ export function WeaponSkinMaker({
     if (!onPublishStore) return;
     setBusy('Publishing to VP Store…');
     try {
-      const thumb = await captureThumbnail();
+      // The server turns this data picture into a hosted image.
+      const thumb = (await captureShopShot()) ?? (await captureThumbnail());
       const weapon = weapons.find((w) => w.id === weaponId);
       const att = defaultAttachment('weapon', 'weapon');
       const preset: PlayerSkinPreset = {
@@ -881,7 +919,6 @@ export function WeaponSkinMaker({
         itemName: preset.name,
         itemSku: `weapon_skin_${slug(preset.name).slice(0, 40)}_${weaponId}`.slice(0, 80),
         vpPrice: Math.max(0, Math.round(vpPrice)),
-        // The server stores a data thumbnail as a hosted image.
         imageUrl: thumb ?? undefined,
         cosmeticSlot: weaponSkinSlot(weaponClassForUrl(weapon?.url) ?? 'rifle'),
         cosmeticConfig: skinConfigToJson(preset),

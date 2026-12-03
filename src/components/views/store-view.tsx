@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Coins, Flame, Gift, Loader2, PackagePlus, Trophy } from 'lucide-react';
+import { Coins, Eye, Flame, Gift, Loader2, PackagePlus, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
@@ -32,6 +32,8 @@ import {
   type ShopTabId,
 } from '@/lib/shop-catalog';
 import { StoreItemPreview } from '@/components/store-item-preview';
+import { SkinInspectDialog } from '@/components/skin-inspect-dialog';
+import { skinViewForItem } from '@/lib/skin-view';
 import { getAvailableCases, purchaseCrateFromShop, type CaseDto } from '@/lib/case-actions';
 import { CrateContentsPreview } from '@/components/crate-contents-preview';
 import { useToast } from '@/hooks/use-toast';
@@ -74,6 +76,8 @@ export default function StoreView({
   const [buyingId, setBuyingId] = useState<string | null>(null);
   const [tab, setTab] = useState<ShopTabId>('all');
   const [group, setGroup] = useState('all');
+  const [inspecting, setInspecting] = useState<CatalogItem | null>(null);
+  const inspectView = useMemo(() => (inspecting ? skinViewForItem(inspecting) : null), [inspecting]);
   const [sort, setSort] = useState<ShopSortId>('popular');
   const [crates, setCrates] = useState<CaseDto[]>([]);
   const [cratesLoading, setCratesLoading] = useState(true);
@@ -442,6 +446,20 @@ export default function StoreView({
                             )}
                           </>
                         )}
+                        {skinViewForItem(item) && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            className={cn(
+                              'absolute right-2 z-20 h-8 gap-1.5 text-xs shadow-lg',
+                              // Sits above a countdown strip when there is one.
+                              (onFire && item.fireSaleEndsAt) || eventLive ? 'bottom-10' : 'bottom-2'
+                            )}
+                            onClick={() => setInspecting(item)}
+                          >
+                            <Eye className="h-3.5 w-3.5" /> Inspect
+                          </Button>
+                        )}
                         {earned && (
                           <div className="absolute top-2 right-2 z-10 flex items-center gap-1 rounded-md bg-gradient-to-r from-amber-600 to-yellow-600 px-2 py-1 text-[11px] font-black uppercase tracking-wide text-white shadow-lg">
                             <Trophy className="h-3.5 w-3.5" />
@@ -513,6 +531,12 @@ export default function StoreView({
           )}
         </>
       )}
+      <SkinInspectDialog
+        name={inspecting?.itemName ?? ''}
+        subtitle={inspecting?.itemCategory}
+        view={inspectView}
+        onClose={() => setInspecting(null)}
+      />
     </div>
   );
 }

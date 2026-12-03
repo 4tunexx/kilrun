@@ -32,6 +32,8 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
+import { captureSkinShot } from './skin-stage';
+import { skinViewForAttachments } from '@/lib/skin-view';
 import type { EditorEntity } from './map-document';
 import { PROTOTYPE_MODELS } from './prototype-catalog';
 import { CharacterAssetPicker } from './character-asset-picker';
@@ -453,7 +455,12 @@ export function ModelSkinEditor({
         thumbnail: thumb ?? preset.thumbnail,
         listedForShop: true,
       });
-      await onPublishToShop(skinPresetShopPayload(withMeta));
+      // The shop gets a large picture of the character wearing it (face in view);
+      // the small part thumbnail stays in the local library.
+      const view = skinViewForAttachments(withMeta.attachments);
+      const shot = view ? await captureSkinShot(view.attachments, view.mode) : null;
+      const payload = skinPresetShopPayload(withMeta);
+      await onPublishToShop({ ...payload, imageUrl: shot ?? payload.imageUrl });
       setPresets(listSkinPresets());
     } finally {
       setBusy(false);

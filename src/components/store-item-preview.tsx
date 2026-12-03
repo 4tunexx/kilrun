@@ -113,7 +113,9 @@ export function StoreItemPreview({
             src={imageSrc}
             alt={item.itemName}
             fill
-            sizes="(max-width: 640px) 40vw, 160px"
+            // Wide enough for a full shop card; a smaller copy looks blurry there.
+            sizes="(max-width: 640px) 90vw, 480px"
+            quality={90}
             className="object-contain group-hover:scale-110 transition-transform duration-300"
             unoptimized={
               imageSrc.includes('placehold.co') ||

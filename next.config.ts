@@ -65,6 +65,8 @@ const nextConfig: NextConfig = {
     return config;
   },
   images: {
+    // 90 is used for shop skin pictures.
+    qualities: [75, 90],
     remotePatterns: [
       {
         protocol: 'https',
