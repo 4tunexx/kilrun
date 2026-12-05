@@ -16,11 +16,12 @@ import { weaponPoseSlot } from './weapon-poses';
 import { shotKickStrength } from '../../entities/weapon-procedural-anim';
 import { weaponSfxFamily } from '@shared/sound-events';
 
-type PoseId = 'idle' | 'walk' | 'sprint' | 'back' | 'crouch' | 'slide' | 'jump' | 'aim' | 'reload' | 'attack' | 'holstered';
+type PoseId = 'idle' | 'walk' | 'run' | 'sprint' | 'back' | 'crouch' | 'slide' | 'jump' | 'aim' | 'reload' | 'attack' | 'holstered';
 
 const POSES: [PoseId, string][] = [
   ['idle', 'Standing'],
   ['walk', 'Walking'],
+  ['run', 'Running'],
   ['sprint', 'Sprinting'],
   ['back', 'Backwards'],
   ['crouch', 'Crouched'],
@@ -34,7 +35,8 @@ const POSES: [PoseId, string][] = [
 
 const FRAMES: Record<PoseId, Partial<PlayerAnimFrame>> = {
   idle: {},
-  walk: { moving: true, speed: 4 },
+  walk: { moving: true, speed: 3 },
+  run: { moving: true, speed: 5 },
   sprint: { moving: true, speed: 6.8, sprint: true },
   back: { moving: true, speed: 3, fwd: -1 },
   crouch: { crouch: true },

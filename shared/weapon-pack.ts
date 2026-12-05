@@ -242,3 +242,38 @@ export function packWeaponUrl(ref: string, kind?: string | null): string {
   const origin = /^(https?:\/\/[^/]+)\/game\//i.exec(ref)?.[1] ?? '';
   return origin + weaponPackModelUrl(packWeaponFor(ref, kind));
 }
+
+/** A pack weapon as a buy-menu item. */
+export function packShopItem(p: WeaponPackDef) {
+  const { id, kind, shopPrice, damage, range, cooldownMs, coneRadians, fireMode, pellets } = p;
+  return {
+    id,
+    kind,
+    shopPrice,
+    modelUrl: weaponPackModelUrl(p),
+    damage,
+    range,
+    cooldownMs,
+    coneRadians,
+    fireMode,
+    pellets,
+    adsZoomFov: p.adsZoomFov,
+    adsConeScale: p.adsConeScale,
+    hipfireConeScale: p.hipfireConeScale,
+    magSize: p.magSize,
+    reserveAmmo: p.reserveAmmo,
+    reloadMs: p.reloadMs,
+  };
+}
+
+/**
+ * Everything that can be tried in a test play: the whole pack, with the map's
+ * own entries (tuned stats, extra weapons) taking its place by id.
+ */
+export function testShopPool<T extends { id: string }>(mapItems: readonly T[]) {
+  const pool = new Map<string, T | ReturnType<typeof packShopItem>>(
+    WEAPON_PACK.map((p) => [p.id, packShopItem(p)])
+  );
+  for (const item of mapItems) pool.set(item.id, item);
+  return [...pool.values()];
+}

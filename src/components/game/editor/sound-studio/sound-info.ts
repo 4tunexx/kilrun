@@ -4,7 +4,7 @@
  * ends. Used by the Sound Studio.
  */
 import { CADENCE_EVENTS, CADENCE_MAX_DURATION_S } from '../../effects/soundboard';
-import { FOOTSTEP_SPRINT_MS, FOOTSTEP_WALK_MS } from '../../effects/movement-sfx';
+import { FOOTSTEP_RUN_MS, FOOTSTEP_SPRINT_MS, FOOTSTEP_WALK_MS } from '../../effects/movement-sfx';
 import { autoShotMaxMs } from '../../effects/weapon-sfx';
 import type { SoundFxParams } from '@/lib/audio-fx';
 
@@ -86,11 +86,12 @@ export function playbackReport(
   }
   if (eventKey.startsWith('footstep')) {
     const walk = FOOTSTEP_WALK_MS / 1000;
+    const run = FOOTSTEP_RUN_MS / 1000;
     const sprint = FOOTSTEP_SPRINT_MS / 1000;
     return report(
-      Math.min(length, walk),
-      walk,
-      `A step every ${secs(walk)} walking and ${secs(sprint)} sprinting; each new step cuts the one before.`
+      Math.min(length, run),
+      run,
+      `A step every ${secs(walk)} walking, ${secs(run)} running and ${secs(sprint)} sprinting; each new step cuts the one before.`
     );
   }
   if (CADENCE_EVENTS.has(eventKey)) {

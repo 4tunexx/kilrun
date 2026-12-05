@@ -5,7 +5,14 @@ import { Sword, Crosshair, Zap, Shield, ShoppingCart, Coins } from 'lucide-react
 import { SHOP_PRESET_TO_CATALOG, catalogWeaponUrl } from '@/lib/weapon-catalog';
 import { findWeaponPackDef, type WeaponPackCategory } from '@shared/weapon-pack';
 import type { WeaponSkinDesign } from '@/lib/weapon-skin-design';
-import type { MapShopItem, MapShopPowerUp, MapShopSkin } from '@/components/game/editor/map-document';
+import {
+  defaultShopItems,
+  shopItemsForMode,
+  type MapDocument,
+  type MapShopItem,
+  type MapShopPowerUp,
+  type MapShopSkin,
+} from '@/components/game/editor/map-document';
 import { playSound } from '../effects/soundboard';
 import { MenuSfxRoot } from '../effects/menu-sfx';
 
@@ -235,6 +242,19 @@ export function mapShopItemsToPresets(
   });
 }
 
+/**
+ * Test play buy menu: every weapon, unlocked and free, with the map's own
+ * entries replacing the catalog ones. Mirrors `testShopPool` on the server.
+ */
+export function testShopPresets(
+  doc: MapDocument | null | undefined,
+  mode: 'horde' | 'competitive' | 'deathrun'
+): WeaponPreset[] {
+  const pool = new Map(defaultShopItems().map((it) => [it.id, it]));
+  for (const it of shopItemsForMode(doc, mode)) pool.set(it.id, it);
+  return mapShopItemsToPresets([...pool.values()].map((it) => ({ ...it, shopPrice: 0, unlockMetric: undefined })));
+}
+
 export function mapPowerUpsToPresets(items: MapShopPowerUp[]): PowerUpPreset[] {
   return items.map((p) => ({
     id: p.id,
@@ -257,7 +277,11 @@ export function mapShopSkinsToPresets(items: MapShopSkin[]): WeaponSkinPreset[] 
 }
 
 interface WeaponShopProps {
-  buySecondsLeft: number;
+  /** Time left in the buy phase; the menu hides at 0. */
+  buySecondsLeft?: number;
+  /** Test play: no timer, no prices, closed with `onClose`. */
+  free?: boolean;
+  onClose?: () => void;
   currentWeaponId?: string;
   currentWeaponKind?: string;
   currentSkinId?: string;
@@ -271,7 +295,9 @@ interface WeaponShopProps {
 }
 
 export const WeaponShop: React.FC<WeaponShopProps> = ({
-  buySecondsLeft,
+  buySecondsLeft = 0,
+  free = false,
+  onClose,
   currentWeaponId,
   currentWeaponKind,
   currentSkinId,
@@ -284,7 +310,7 @@ export const WeaponShop: React.FC<WeaponShopProps> = ({
   onBuySkin,
 }) => {
   const [category, setCategory] = React.useState<ShopCategory>('all');
-  if (buySecondsLeft <= 0) return null;
+  if (!free && buySecondsLeft <= 0) return null;
   const full = items === undefined ? WEAPON_PRESETS : items;
   const presentCats = SHOP_CATEGORIES.filter(
     (c) => c.id === 'all' || full.some((p) => shopCategoryOf(p) === c.id)
@@ -298,18 +324,28 @@ export const WeaponShop: React.FC<WeaponShopProps> = ({
         <div className="flex items-center justify-between mb-2">
           <p className="text-[11px] font-black uppercase tracking-widest text-amber-300 flex items-center gap-1.5">
             <ShoppingCart className="w-3.5 h-3.5" />
-            Buy Phase
+            {free ? 'Test Armory · everything free' : 'Buy Phase'}
           </p>
-          <div className="flex items-center gap-3">
-            <p className="text-[11px] font-bold text-amber-200 tabular-nums flex items-center gap-1">
-              <Coins className="w-3.5 h-3.5" />
-              {Math.floor(credits)}
-            </p>
-            <div className="flex items-center gap-1.5">
-              <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-              <p className="text-[11px] font-bold text-white tabular-nums">{buySecondsLeft}s</p>
+          {free ? (
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg border border-white/15 px-2 py-1 text-[10px] font-bold uppercase text-white/70 hover:text-white"
+            >
+              Close (I)
+            </button>
+          ) : (
+            <div className="flex items-center gap-3">
+              <p className="text-[11px] font-bold text-amber-200 tabular-nums flex items-center gap-1">
+                <Coins className="w-3.5 h-3.5" />
+                {Math.floor(credits)}
+              </p>
+              <div className="flex items-center gap-1.5">
+                <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                <p className="text-[11px] font-bold text-white tabular-nums">{buySecondsLeft}s</p>
+              </div>
             </div>
-          </div>
+          )}
         </div>
         {presentCats.length > 2 && (
           <div className="flex gap-1 mb-2 overflow-x-auto pb-0.5" role="tablist" aria-label="Weapon categories">

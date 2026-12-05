@@ -7,6 +7,17 @@ import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { X } from 'lucide-react';
 import type { MapDocument } from './map-document';
 import {
+  mapShopSkinsToPresets,
+  testShopPresets,
+  WeaponShop,
+  type WeaponPreset,
+  type WeaponSkinPreset,
+} from '../ui/weapon-shop';
+import { weaponAttachment, weaponFor } from './model-studio/weapon-list';
+import { shopSkinsForMode } from './map-document';
+import { defaultCombatForKind } from '@/lib/weapons';
+import { GaitKeys, STICK_RUN_THRESHOLD } from '../input/gait';
+import {
   ensureCombatSettings,
   ensurePlatformMotion,
   ensureSolidFx,
@@ -373,6 +384,30 @@ export function MapPlayPreview({
     return () => emitPlaytest('exit', { mapId });
   }, [mapId]);
   const joystickRef = useRef<DualJoystick | null>(null);
+  const shopMode =
+    playTestRole === 'team_a' || playTestRole === 'team_b'
+      ? 'competitive'
+      : playTestRole
+        ? 'deathrun'
+        : 'horde';
+  // Test armory (I): any weapon or skin, free, swapped on the spot.
+  const [shopOpen, setShopOpen] = useState(false);
+  const shopOpenRef = useRef(false);
+  shopOpenRef.current = shopOpen;
+  const [testWeapon, setTestWeapon] = useState<{ id?: string; skinId?: string }>({});
+  const armoryRef = useRef<{
+    weapon: (preset: WeaponPreset) => Promise<void>;
+    skin: (skin: WeaponSkinPreset) => Promise<void>;
+  } | null>(null);
+  const shopWasOpen = useRef(false);
+  useEffect(() => {
+    if (shopOpen) {
+      if (document.pointerLockElement) document.exitPointerLock?.();
+    } else if (shopWasOpen.current && !pausedRef.current) {
+      hostRef.current?.requestPointerLock?.()?.catch?.(() => {});
+    }
+    shopWasOpen.current = shopOpen;
+  }, [shopOpen]);
   // Admin-configured global scheme (Map Editor → Controls) — same source
   // live matches use (kilrun-engine.tsx), so Play Test never drifts.
   // Defaults apply until the async fetch resolves.
@@ -764,6 +799,7 @@ export function MapPlayPreview({
     };
 
     const keys = new Set<string>();
+    const playGait = new GaitKeys();
     let yaw = 0;
     let pitch = initialTps.camera.defaultPitch;
     let interactPulse = false;
@@ -800,13 +836,18 @@ export function MapPlayPreview({
     let weaponKick = 0;
     // Map Weapon Editor def with the same hold-pose migration as the live
     // match (resolveWeaponHoldPose), computed once per Play Test session.
-    const playWepDef = (() => {
+    let playWepDef = (() => {
       if (!playDoc.weaponDef) return null;
       const base = { ...DEFAULT_WEAPON_DEF, ...playDoc.weaponDef };
       const pose = resolveWeaponHoldPose(base, weaponIsGunOriented(base.kind, base.customModelUrl));
       return pose ? { ...base, ...pose } : base;
     })();
     let playWeaponAtt: SkinAttachment | undefined;
+    /** Names the weapon for its shot and reload sounds. */
+    let playWeaponModel = playWepDef?.model;
+    let equippedList: SkinAttachment[] = [];
+    let armoryScene: THREE.Object3D | null = null;
+    let armoryVersion = 0;
     const playProc = createWeaponProcAnimState();
     const playProcSettings = resolveWeaponProcAnim(playWepDef?.procAnim);
     let lastHpForShake = hpLocal;
@@ -824,6 +865,70 @@ export function MapPlayPreview({
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(host);
+
+    const dressWeapon = async (att: SkinAttachment) => {
+      if (!armoryScene) return;
+      const version = ++armoryVersion;
+      const list = [...equippedList.filter((a) => a.slot !== 'weapon' || a.finishFor), att];
+      await applySkinAttachments(armoryScene, list);
+      if (disposed || version !== armoryVersion) return;
+      equippedList = list;
+      playWeaponAtt = att;    };
+    armoryRef.current = {
+      weapon: async (preset) => {
+        const url = preset.modelUrl;
+        if (!url || !playAnim) return;
+        const base = weaponAttachment(playDoc, weaponFor(url, preset.label, '', preset.kind));
+        const authored = gripFor(playDoc, url);
+        const held = prepareHeldWeapon(
+          {
+            ...base,
+            id: `test-weapon-${preset.id}`,
+            textureUrl: preset.textureUrl,
+            weapon: {
+              ...defaultCombatForKind(preset.kind),
+              kind: preset.kind,
+              damage: preset.damage,
+              range: preset.range,
+              cooldownMs: preset.cooldownMs,
+              coneRadians: preset.coneRadians,
+              fireMode: preset.fireMode,
+              pellets: preset.pellets,
+              adsZoomFov: preset.adsZoomFov,
+              adsConeScale: preset.adsConeScale,
+              hipfireConeScale: preset.hipfireConeScale,
+              magSize: preset.magSize,
+              reserveAmmo: preset.reserveAmmo,
+              reloadMs: preset.reloadMs,
+            },
+          },
+          playAnim,
+          mapStanceFor(playDoc.weaponDef, url),
+          authored
+        );
+        await dressWeapon(held.att);
+        if (disposed || playWeaponAtt !== held.att) return;
+        // The map's own weapon pose no longer applies to what is in hand.
+        playWepDef = null;
+        playWeaponModel = preset.id;
+        playStance = held.stance;
+        playGrip = held.grip;
+        playAuthoredGrip = authored;
+        mag = -1;
+        reloadEndsAt = 0;
+        drawnUntil = performance.now() + DRAWN_LINGER_MS;
+        setTestWeapon((w) => ({ ...w, id: preset.id }));
+      },
+      skin: async (skin) => {
+        if (!playWeaponAtt) return;
+        await dressWeapon({
+          ...playWeaponAtt,
+          textureUrl: skin.design ? undefined : skin.textureUrl,
+          weaponSkinDesign: skin.design,
+        });
+        setTestWeapon((w) => ({ ...w, skinId: skin.id }));
+      },
+    };
 
     const loadAll = async () => {
       try {
@@ -876,6 +981,8 @@ export function MapPlayPreview({
           await applySkinAttachments(loaded.scene, previewAttachments);
           if (disposed) return;
         }
+        equippedList = previewAttachments;
+        armoryScene = loaded.scene;
         // Trapper/team_a render red, runner/team_b (and default solo) render blue —
         // matches server-assigned bodyColorIndex behavior in live Deathrun/Competitive.
         applyTeamTint(
@@ -1111,6 +1218,11 @@ export function MapPlayPreview({
         collisionWire.visible = !collisionWire.visible;
         return;
       }
+      if (!embedded && e.code === 'KeyI' && !pausedRef.current) {
+        e.preventDefault();
+        if (!e.repeat) setShopOpen((open) => !open);
+        return;
+      }
       if (!embedded && eventMatchesBind(e, bindingsRef.current.pause)) {
         e.preventDefault();
         setPaused((p) => !p);
@@ -1142,6 +1254,8 @@ export function MapPlayPreview({
       // could still be swallowed even though the click itself lands on
       // the game.
       (document.activeElement as HTMLElement | null)?.blur();
+      // Clicks belong to the armory while it is open.
+      if (shopOpenRef.current) return;
       if (e.button === 0) {
         attackPulse = true;
         host.requestPointerLock?.().catch(() => {});
@@ -1241,8 +1355,10 @@ export function MapPlayPreview({
         setAimingHud(aimNow);
       }
 
-      const sprint =
-        keyBindToCodes(bindingsRef.current.sprint).some((c) => keys.has(c)) || !!joy?.isSprintHeld();
+      const gaitKeys = playGait.update(
+        keyBindToCodes(bindingsRef.current.sprint).some((c) => keys.has(c))
+      );
+      const sprint = gaitKeys.sprint || !!joy?.isSprintHeld();
       const crouch =
         keys.has('ControlLeft') ||
         keys.has('ControlRight') ||
@@ -1263,11 +1379,14 @@ export function MapPlayPreview({
         wishFwd += -moveStick.y;
         wishStrafe += moveStick.x;
       }
+      const stickPush = Math.hypot(moveStick.x, moveStick.y);
+      const walk = gaitKeys.walk && !sprint && stickPush < STICK_RUN_THRESHOLD;
       const sprintingNow = sprint && wasGrounded && (wishFwd !== 0 || wishStrafe !== 0);
       movementSounds.tick({
         moving: wishFwd !== 0 || wishStrafe !== 0,
         grounded: body.isGrounded,
         sprinting: sprintingNow,
+        walking: walk || scratch.exhausted,
         sliding: scratch.slideMs > 0,
         flipping: scratch.flipMs > 0,
         crouching: crouch,
@@ -1423,6 +1542,7 @@ export function MapPlayPreview({
               moveY,
               jumpPressed,
               sprint,
+              walk,
               crouch,
               meleeActive: performance.now() < meleeUntil,
               flipPressed,
@@ -1881,7 +2001,7 @@ export function MapPlayPreview({
           playProc.reloadAt = performance.now();
           playProc.reloadMs = reloadMs;
           playAnim?.triggerReload(reloadMs);
-          playWeaponReloadSfx(wepDef?.model, { durationMs: reloadMs });
+          playWeaponReloadSfx(playWeaponModel, { durationMs: reloadMs });
         }
         wasReloadHeld = reloadHeld;
 
@@ -1897,7 +2017,7 @@ export function MapPlayPreview({
               lastAttackAt = now;
               playProc.fireAt = performance.now();
               if (magSize > 0 && !unlimited) mag = Math.max(0, mag - 1);
-              playWeaponFireSfx(wepDef?.model, combat.kind, {
+              playWeaponFireSfx(playWeaponModel, combat.kind, {
                 autoCooldownMs: fireMode === 'auto' ? effectiveCooldownMs : undefined,
               });
               if (combat.kind === 'melee') meleeUntil = now + 500;
@@ -1905,7 +2025,7 @@ export function MapPlayPreview({
               playAnim?.setStance(playStance);
               playAnim?.triggerAttack(combat.attackStyle ?? 'attack', combat.cooldownMs);
               if (combat.kind !== 'melee') {
-                playAnim?.triggerShot(shotKickStrength(weaponSfxFamily(wepDef?.model)));
+                playAnim?.triggerShot(shotKickStrength(weaponSfxFamily(playWeaponModel)));
               }
               const kickDeg = wepDef?.recoilKickDeg || combatFeel.recoilKickDeg || 2;
               recoilPitch += (kickDeg * Math.PI) / 180;
@@ -2179,7 +2299,7 @@ export function MapPlayPreview({
           {ammoUi ? (
             <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-white/5 border border-white/10">
               <span className="text-[10px] text-white/40 uppercase font-bold">Ammo</span>
-              <span className="text-amber-300 font-black tabular-nums text-xs">{ammoUi}</span>
+              <span className="text-amber-300 font-black tabular-nums text-xs whitespace-nowrap">{ammoUi}</span>
             </div>
           ) : null}
         </div>
@@ -2315,6 +2435,27 @@ export function MapPlayPreview({
           </>
         )}
       </div>
+      {!embedded && !paused && !shopOpen && (
+        <button
+          type="button"
+          onClick={() => setShopOpen(true)}
+          className="absolute bottom-24 right-4 z-[135] rounded-xl border border-amber-400/60 bg-slate-950/80 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/20"
+        >
+          All weapons (I)
+        </button>
+      )}
+      {!embedded && !paused && shopOpen && (
+        <WeaponShop
+          free
+          onClose={() => setShopOpen(false)}
+          currentWeaponId={testWeapon.id}
+          currentSkinId={testWeapon.skinId}
+          items={testShopPresets(doc, shopMode)}
+          skins={mapShopSkinsToPresets(shopSkinsForMode(doc, shopMode)).map((s) => ({ ...s, shopPrice: 0 }))}
+          onBuy={(preset) => void armoryRef.current?.weapon(preset)}
+          onBuySkin={(skin) => void armoryRef.current?.skin(skin)}
+        />
+      )}
       <PauseMenu
         open={!embedded && paused}
         onResume={() => {

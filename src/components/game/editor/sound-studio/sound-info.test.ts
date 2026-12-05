@@ -11,7 +11,7 @@ describe('sound studio facts', () => {
   it('flags a footstep that is longer than the gap between steps', () => {
     const long = playbackReport('footstep', 2.3, {});
     expect(long.tooLong).toBe(true);
-    expect(long.heardSeconds).toBeCloseTo(0.42);
+    expect(long.heardSeconds).toBeCloseTo(0.38);
     expect(playbackReport('footstep', 2.3, { trimEndMs: 400 }).tooLong).toBe(false);
   });
 

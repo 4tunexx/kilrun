@@ -4,7 +4,7 @@
  */
 import type { PlayerAnimFrame } from '../../entities/player-anim-controller';
 
-export const SPEED = { walk: 4, sprint: 6.8, crouch: 1.8, slide: 7.5 };
+export const SPEED = { walk: 3, run: 5, sprint: 6.8, crouch: 1.8, slide: 7.5 };
 export const JUMP_VELOCITY = 4.6;
 export const GRAVITY = 13;
 export const SLIDE_SEC = 0.75;
@@ -26,6 +26,8 @@ export interface TestPlayInput {
   fwd: number;
   /** D/A: +1 / -1 */
   right: number;
+  /** Run key held; without it the body walks. */
+  run: boolean;
   sprint: boolean;
   crouch: boolean;
   aim: boolean;
@@ -48,6 +50,7 @@ export const initialTestPlay = (): TestPlayState => ({
 export const NO_INPUT: TestPlayInput = {
   fwd: 0,
   right: 0,
+  run: false,
   sprint: false,
   crouch: false,
   aim: false,
@@ -96,7 +99,9 @@ export function stepTestPlay(
         ? SPEED.crouch
         : sprint
           ? SPEED.sprint
-          : SPEED.walk;
+          : input.run
+            ? SPEED.run
+            : SPEED.walk;
   // Facing +Z, the body's right hand points to -X.
   const dx = Math.sin(yaw) * fwd - Math.cos(yaw) * right;
   const dz = Math.cos(yaw) * fwd + Math.sin(yaw) * right;

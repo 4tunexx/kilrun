@@ -226,6 +226,7 @@ export interface PlayerInputMessage {
   cameraYaw: number;
   crouch: boolean;
   sprint: boolean;
+  walk: boolean;
   jumpPressed: boolean;
   shootPressed: boolean;
   /** True while RMB / aim stick held — server uses for ADS cone scale. */

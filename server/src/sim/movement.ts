@@ -36,6 +36,8 @@ export interface PlayerInput {
   cameraYaw: number;
   crouch: boolean;
   sprint: boolean;
+  /** Moving without the Run key. */
+  walk?: boolean;
   jumpPressed: boolean;
   shootPressed: boolean;
   /** ADS / RMB â€” used for sniper cone tighten. */
@@ -60,6 +62,7 @@ const EMPTY_INPUT: PlayerInput = {
   cameraYaw: 0,
   crouch: false,
   sprint: false,
+  walk: false,
   jumpPressed: false,
   shootPressed: false,
   aimHeld: false,
@@ -104,6 +107,7 @@ export function sanitizeInput(raw: unknown): Partial<PlayerInput> {
   if (isFiniteNumber(r.cameraYaw)) out.cameraYaw = r.cameraYaw;
   if (typeof r.crouch === 'boolean') out.crouch = r.crouch;
   if (typeof r.sprint === 'boolean') out.sprint = r.sprint;
+  if (typeof r.walk === 'boolean') out.walk = r.walk;
   if (typeof r.jumpPressed === 'boolean') out.jumpPressed = r.jumpPressed;
   if (typeof r.shootPressed === 'boolean') out.shootPressed = r.shootPressed;
   if (typeof r.aimHeld === 'boolean') out.aimHeld = r.aimHeld;
@@ -272,6 +276,7 @@ export function applyMovement(
       moveY: input.moveY,
       jumpPressed: input.jumpPressed,
       sprint: input.sprint,
+      walk: input.walk,
       crouch: input.crouch,
       meleeActive: input.meleeActive,
       flipPressed: input.flipPressed,

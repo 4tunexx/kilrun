@@ -17,6 +17,7 @@ import {
   WALL_JUMP_VERT_VEL,
 } from '@shared/sim-constants';
 import { MovementSounds } from '../../effects/movement-sfx';
+import { GaitKeys } from '../../input/gait';
 import { playSound, subscribeSoundPlays } from '../../effects/soundboard';
 import { playMoveSfx, playWeaponFireSfx, playWeaponReloadSfx } from '../../effects/weapon-sfx';
 import {
@@ -40,6 +41,7 @@ const GUNS = Array.from(
 
 interface Held {
   walk: boolean;
+  run: boolean;
   sprint: boolean;
   crouch: boolean;
   fire: boolean;
@@ -66,7 +68,7 @@ interface Play {
 const labelOf = (key: string) => SOUND_EVENTS.find((e) => e.key === key)?.label ?? key;
 
 export function TestBench({ onSelect }: { onSelect: (eventKey: string) => void }) {
-  const [held, setHeld] = useState<Held>({ walk: false, sprint: false, crouch: false, fire: false });
+  const [held, setHeld] = useState<Held>({ walk: false, run: false, sprint: false, crouch: false, fire: false });
   const [surface, setSurface] = useState<(typeof SURFACES)[number]>('ground');
   const [family, setFamily] = useState(GUNS[0]!.family);
   const [listen, setListen] = useState<'you' | 'other'>('you');
@@ -80,6 +82,7 @@ export function TestBench({ onSelect }: { onSelect: (eventKey: string) => void }
   live.current = { held, surface, gun, listen, distance };
 
   const keys = useRef(new Set<string>());
+  const gaitKeys = useRef(new GaitKeys());
   const body = useRef<Body>({
     y: 0,
     vy: 0,
@@ -185,7 +188,10 @@ export function TestBench({ onSelect }: { onSelect: (eventKey: string) => void }
       const walking = h.walk || ['w', 'a', 's', 'd'].some((x) => k.has(x));
       const crouching = h.crouch || k.has('c');
       const sliding = now < b.slideUntil && b.y <= 0;
-      const sprinting = (h.sprint || k.has('shift')) && walking && !crouching && b.y <= 0;
+      const keyGait = gaitKeys.current.update(k.has('shift'));
+      const upright = walking && !crouching && b.y <= 0;
+      const sprinting = (h.sprint || keyGait.sprint) && upright;
+      const running = !sprinting && (h.run || !keyGait.walk) && upright;
       if (b.y > 0 || b.vy > 0) {
         b.vy -= GRAVITY * dt;
         b.y += b.vy * dt;
@@ -195,7 +201,7 @@ export function TestBench({ onSelect }: { onSelect: (eventKey: string) => void }
           b.jumps = 0;
         }
       }
-      if (walking || sliding) b.x += dt * (sprinting ? 6.8 : 4);
+      if (walking || sliding) b.x += dt * (sprinting ? 6.8 : running ? 5 : 3);
       if (b.reloadEndsAt && Date.now() >= b.reloadEndsAt) {
         b.reloadEndsAt = 0;
         b.ammo = g.def.magSize;
@@ -206,6 +212,7 @@ export function TestBench({ onSelect }: { onSelect: (eventKey: string) => void }
         moving: walking,
         grounded: b.y <= 0,
         sprinting,
+        walking: !running && !sprinting,
         sliding,
         flipping: now < b.flipUntil,
         crouching,
@@ -253,7 +260,7 @@ export function TestBench({ onSelect }: { onSelect: (eventKey: string) => void }
         setClock(now);
         setState(
           [
-            !frame.grounded ? 'In the air' : sliding ? 'Sliding' : sprinting ? 'Sprinting' : walking ? 'Walking' : 'Standing still',
+            !frame.grounded ? 'In the air' : sliding ? 'Sliding' : sprinting ? 'Sprinting' : running ? 'Running' : walking ? 'Walking' : 'Standing still',
             crouching ? 'crouched' : '',
             g.def.magSize > 0 ? `${b.ammo}/${g.def.magSize} rounds` : '',
             b.reloadEndsAt ? 'reloading' : '',
@@ -292,11 +299,15 @@ export function TestBench({ onSelect }: { onSelect: (eventKey: string) => void }
     else if (k === 'f') shoot();
   };
 
-  const toggle = (id: 'walk' | 'sprint' | 'crouch') =>
+  const toggle = (id: 'walk' | 'run' | 'sprint' | 'crouch') =>
     setHeld((h) => {
       const next = { ...h, [id]: !h[id] };
-      if (id === 'sprint' && next.sprint) next.walk = true;
-      if (id === 'walk' && !next.walk) next.sprint = false;
+      // Running and sprinting are ways of moving, and only one at a time.
+      if ((id === 'run' || id === 'sprint') && next[id]) {
+        next.walk = true;
+        next[id === 'run' ? 'sprint' : 'run'] = false;
+      }
+      if (id === 'walk' && !next.walk) next.run = next.sprint = false;
       return next;
     });
 
@@ -342,6 +353,9 @@ export function TestBench({ onSelect }: { onSelect: (eventKey: string) => void }
       <Row title="Move">
         <Chip active={held.walk} onClick={() => toggle('walk')}>
           Walk
+        </Chip>
+        <Chip active={held.run} onClick={() => toggle('run')}>
+          Run
         </Chip>
         <Chip active={held.sprint} onClick={() => toggle('sprint')}>
           Sprint

@@ -1,3 +1,4 @@
+import { testShopPool } from '../../../shared/weapon-pack.js';
 import { Client, Room } from 'colyseus';
 import { PlayerState, PlatformState, RoomState } from '../schema/RoomState.js';
 import type { CustomMoveDef } from '../../../shared/custom-moves.js';
@@ -235,6 +236,8 @@ export class CompetitiveRoom extends Room<RoomState> {
   private customMapLoaded = false;
   /** Practice rooms set false — never load/replace with published MAIN. */
   protected usePublishedActiveMap = true;
+  /** Test play: every weapon, skin and power-up is free at any time. */
+  protected freeShop = false;
   private mapPlugins = new RoomPluginRuntime();
   private adminSessions = new Set<string>();
   /** Admin OR moderator sessions — eligible for the reserved staff join seat. */
@@ -402,11 +405,11 @@ export class CompetitiveRoom extends Room<RoomState> {
       coneRadians?: number;
     }) => {
       if (!preset || typeof preset !== 'object') return;
-      if (this.state.phase !== 'countdown') return;
+      if (!this.freeShop && this.state.phase !== 'countdown') return;
       const buyRemaining = this.matchStarted
         ? this.state.countdownMs - this.roundCountdownMs
         : this.state.countdownMs;
-      if (buyRemaining <= 0) return;
+      if (!this.freeShop && buyRemaining <= 0) return;
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
 
@@ -414,19 +417,21 @@ export class CompetitiveRoom extends Room<RoomState> {
       let price = 0;
       let weaponId = typeof preset.itemId === 'string' ? preset.itemId : '';
       let modelUrl = '';
-      if (this.shopItems.length > 0) {
+      const pool: typeof this.shopItems = this.freeShop ? testShopPool(this.shopItems) : this.shopItems;
+      if (pool.length > 0) {
         const hit = weaponId
-          ? this.shopItems.find((it) => it.id === weaponId && it.enabled !== false)
+          ? pool.find((it) => it.id === weaponId && it.enabled !== false)
           : undefined;
         if (!hit) return;
         if (
+          !this.freeShop &&
           Array.isArray(hit.modes) &&
           hit.modes.length &&
           !hit.modes.includes('competitive')
         ) {
           return;
         }
-        price = Math.max(0, Number(hit.shopPrice) || 0);
+        price = this.freeShop ? 0 : Math.max(0, Number(hit.shopPrice) || 0);
         if (price > 0 && player.credits < price) return;
         combatRaw = {
           kind: hit.kind,
@@ -609,11 +614,11 @@ export class CompetitiveRoom extends Room<RoomState> {
     });
 
     this.onMessage('buyPowerUp', (client, data: { powerUpId?: string }) => {
-      if (this.state.phase !== 'countdown') return;
+      if (!this.freeShop && this.state.phase !== 'countdown') return;
       const buyRemaining = this.matchStarted
         ? this.state.countdownMs - this.roundCountdownMs
         : this.state.countdownMs;
-      if (buyRemaining <= 0) return;
+      if (!this.freeShop && buyRemaining <= 0) return;
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
       const id = typeof data?.powerUpId === 'string' ? data.powerUpId : '';
@@ -626,7 +631,7 @@ export class CompetitiveRoom extends Room<RoomState> {
       ) {
         return;
       }
-      const price = Math.max(0, Number(hit.shopPrice) || 0);
+      const price = this.freeShop ? 0 : Math.max(0, Number(hit.shopPrice) || 0);
       if (price > 0 && player.credits < price) return;
       if (price > 0) player.credits = Math.max(0, player.credits - price);
       const effect = String(hit.effect || hit.id);
@@ -643,11 +648,11 @@ export class CompetitiveRoom extends Room<RoomState> {
     });
 
     this.onMessage('buyWeaponSkin', (client, data: { skinId?: string }) => {
-      if (this.state.phase !== 'countdown') return;
+      if (!this.freeShop && this.state.phase !== 'countdown') return;
       const buyRemaining = this.matchStarted
         ? this.state.countdownMs - this.roundCountdownMs
         : this.state.countdownMs;
-      if (buyRemaining <= 0) return;
+      if (!this.freeShop && buyRemaining <= 0) return;
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
       const id = typeof data?.skinId === 'string' ? data.skinId : '';
@@ -660,7 +665,7 @@ export class CompetitiveRoom extends Room<RoomState> {
       ) {
         return;
       }
-      const price = Math.max(0, Number(hit.shopPrice) || 0);
+      const price = this.freeShop ? 0 : Math.max(0, Number(hit.shopPrice) || 0);
       if (player.weaponSkinId === hit.id) return;
       if (price > 0 && player.credits < price) return;
       if (price > 0) player.credits = Math.max(0, player.credits - price);

@@ -146,7 +146,7 @@ describe('collectRemotePlayerCues', () => {
       tooSoon.next,
       player({ x: 1.6, y: 0 }),
       origin,
-      500
+      600
     );
     expect(later.cues.some((c) => c.kind === 'footstep')).toBe(true);
   });

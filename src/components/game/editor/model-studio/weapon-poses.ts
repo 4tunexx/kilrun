@@ -2,10 +2,10 @@
 import type { PlayerAnimSlot } from '../map-document';
 import type { WeaponStance } from '@shared/weapon-stance';
 
-export type WeaponMoment = 'idle' | 'walk' | 'sprint' | 'back' | 'crouch' | 'slide' | 'jump' | 'aim' | 'reload' | 'attack';
+export type WeaponMoment = 'idle' | 'walk' | 'run' | 'sprint' | 'back' | 'crouch' | 'slide' | 'jump' | 'aim' | 'reload' | 'attack';
 
 export function weaponPoseSlot(stance: WeaponStance, moment: WeaponMoment): PlayerAnimSlot {
-  const moving = moment === 'walk' || moment === 'sprint' || moment === 'back';
+  const moving = moment === 'walk' || moment === 'run' || moment === 'sprint' || moment === 'back';
   if (stance === 'unarmed') return moment === 'aim' ? 'aim' : 'idle';
   if (stance === 'melee') return moment === 'attack' ? 'melee_attack' : 'melee_idle';
   if (moment === 'aim') return `${stance}_aim`;

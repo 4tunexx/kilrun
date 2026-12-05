@@ -295,6 +295,7 @@ export type AnimTrigger =
 export type PlayerAnimSlot =
   | 'idle'
   | 'walk'
+  | 'jog'
   | 'run'
   | 'jump'
   | 'fall'
@@ -331,8 +332,9 @@ export type PlayerAnimSlot =
 
 export const PLAYER_ANIM_SLOTS: { id: PlayerAnimSlot; label: string; hint?: string }[] = [
   { id: 'idle', label: 'Idle', hint: 'Standing still' },
-  { id: 'walk', label: 'Walk / Forward', hint: 'Normal movement speed' },
-  { id: 'run', label: 'Run / Sprint', hint: 'Sprint held' },
+  { id: 'walk', label: 'Walk', hint: 'Moving without the Run key' },
+  { id: 'jog', label: 'Run', hint: 'Run key held' },
+  { id: 'run', label: 'Sprint', hint: 'Run key tapped, then held' },
   { id: 'jump', label: 'Jump', hint: 'Leaving the ground' },
   { id: 'fall', label: 'Fall / Air', hint: 'In air, not jumping up' },
   { id: 'land', label: 'Land', hint: 'Touching down after a fall' },
@@ -384,6 +386,7 @@ export const PLAYER_ANIM_SLOTS: { id: PlayerAnimSlot; label: string; hint?: stri
  * generic clip — without a matching take the behaviour is simply skipped.
  */
 export const OPTIONAL_ANIM_SLOTS: PlayerAnimSlot[] = [
+  'jog',
   'reload',
   'crouch_walk',
   'crouch_enter',
@@ -448,7 +451,11 @@ export const PLAYER_ANIM_MATCH: Record<
     exclude: ['jump', 'dance', 'win', 'attack', 'damage', 'fight', 'crouch', 'pistol', 'rifle', 'knife'],
   },
   walk: {
-    keys: ['jog', 'walk', 'walking'],
+    keys: ['walk', 'walking', 'jog'],
+    exclude: ['jump', 'attack', 'dance', 'crouch', 'pistol', 'rifle'],
+  },
+  jog: {
+    keys: ['jog', 'jogging'],
     exclude: ['jump', 'attack', 'dance', 'crouch', 'pistol', 'rifle'],
   },
   run: {
@@ -589,7 +596,6 @@ function upgradeLegacyBindings(
 ): PlayerAnimBindings {
   if (!suggested.pistol_idle || bindings.pistol_idle) return { ...bindings };
   const next: PlayerAnimBindings = { ...bindings };
-  if (next.walk === 'Walk') next.walk = suggested.walk;
   if (next.run === 'Run') next.run = suggested.run;
   const refill: PlayerAnimSlot[] = [
     ...OPTIONAL_ANIM_SLOTS,
@@ -615,6 +621,12 @@ export function sanitizePlayerBindings(
 ): PlayerAnimBindings {
   const suggested = suggestPlayerBindings(clipNames);
   const next = upgradeLegacyBindings(bindings, suggested);
+  // Maps saved before walking and running were separate used the jog take
+  // as their walk.
+  if (!bindings.jog && suggested.jog && next.walk === 'Jog') {
+    next.walk = suggested.walk;
+    next.jog = suggested.jog;
+  }
   (['idle', 'walk', 'run', 'jump'] as const).forEach((slot) => {
     const name = next[slot];
     const spec = PLAYER_ANIM_MATCH[slot];

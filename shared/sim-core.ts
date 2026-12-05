@@ -25,7 +25,7 @@ import {
   CROUCH_SPEED_MULTIPLIER,
   DOUBLE_JUMP_VELOCITY,
   ENERGY_DRAIN_RATE,
-  ENERGY_EXHAUSTED_SPEED_MULT,
+  ENERGY_RUN_DRAIN_RATE,
   ENERGY_EXHAUSTED_THRESHOLD,
   ENERGY_REGEN_RATE,
   FALL_DAMAGE_PER_MS,
@@ -50,6 +50,7 @@ import {
   MAX_ENERGY,
   MAX_FALL_SPEED,
   MAX_GROUND_SPEED,
+  WALK_GAIT_MULTIPLIER,
   MELEE_MOVE_MULT,
   PLAYER_BODY_RADIUS,
   PLAYER_HEIGHT,
@@ -448,6 +449,8 @@ export interface CoreInput {
   moveY: number;
   jumpPressed: boolean;
   sprint: boolean;
+  /** Moving without the Run key. */
+  walk?: boolean;
   crouch: boolean;
   meleeActive?: boolean;
   flipPressed?: boolean;
@@ -584,19 +587,25 @@ export function stepSim(
     wishY /= wishMag;
   }
 
+  // Three gaits: walk (free), run and sprint (cost energy). Out of energy
+  // you can only walk until it has recovered.
+  const onTheMove = !input.crouch && wishMag > 0.2;
+  const sprinting = onTheMove && input.sprint && !scratch.exhausted && body.energy > 0;
+  const walking = !sprinting && (!!input.walk || scratch.exhausted);
+  const running = onTheMove && !sprinting && !walking && body.energy > 0;
   let maxSpeed = WALK_SPEED;
   if (input.crouch) maxSpeed *= CROUCH_MULT;
+  else if (sprinting) maxSpeed *= SPRINT_MULT;
+  else if (walking) maxSpeed *= WALK_GAIT_MULTIPLIER;
   if (input.meleeActive) maxSpeed *= MELEE_MOVE_MULT;
-  const wantsSprint = input.sprint && !input.crouch && wishMag > 0.2 && !scratch.exhausted;
-  if (wantsSprint && body.energy > 0) {
-    body.energy = Math.max(0, body.energy - ENERGY_DRAIN_RATE * dt);
-    maxSpeed *= SPRINT_MULT;
+  if (sprinting || running) {
+    const drain = sprinting ? ENERGY_DRAIN_RATE : ENERGY_RUN_DRAIN_RATE;
+    body.energy = Math.max(0, body.energy - drain * dt);
     if (body.energy <= 0) scratch.exhausted = true;
   } else {
     body.energy = Math.min(energyCap, body.energy + ENERGY_REGEN_RATE * dt);
     if (body.energy >= ENERGY_EXHAUSTED_THRESHOLD) scratch.exhausted = false;
   }
-  if (scratch.exhausted) maxSpeed *= ENERGY_EXHAUSTED_SPEED_MULT;
   if (slowUntil > nowMs) maxSpeed *= 0.5;
 
   const wasGroundedLastTick = body.isGrounded;
@@ -641,7 +650,7 @@ export function stepSim(
   scratch.wasCrouchHeld = !!input.crouch;
   const slideKeyEdge = !!input.slidePressed && !scratch.wasSlideKeyHeld;
   scratch.wasSlideKeyHeld = !!input.slidePressed;
-  const slideTriggered = slideKeyEdge || (crouchKeyEdge && input.sprint);
+  const slideTriggered = slideKeyEdge || (crouchKeyEdge && (input.sprint || input.walk === false));
   const holdingSlide = !!(input.slidePressed || input.crouch);
   const slideCancel =
     scratch.slideMs > 0 &&

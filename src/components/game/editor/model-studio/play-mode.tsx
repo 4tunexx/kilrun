@@ -16,6 +16,8 @@ import { IDLE_FRAME } from './studio-viewport';
 import { studioWeapons, weaponAttachment } from './weapon-list';
 import { Btn, fieldClass, Section, type StudioContext } from './studio-ui';
 import { MovementSounds } from '../../effects/movement-sfx';
+import { RUN_ANIM_MIN_SPEED } from '../../entities/player-anim-select';
+import { GaitKeys } from '../../input/gait';
 import { playWeaponFireSfx, playWeaponReloadSfx } from '../../effects/weapon-sfx';
 import { playSound, preloadSoundboard } from '../../effects/soundboard';
 import { shotKickStrength } from '../../entities/weapon-procedural-anim';
@@ -36,7 +38,7 @@ const SLOT_GROUPS: [string, PlayerAnimSlot[]][] = [
 const STANCES: WeaponStance[] = ['unarmed', 'pistol', 'rifle', 'melee'];
 
 const KEYS =
-  'WASD move · Shift sprint · C crouch · Space jump · Q slide · V flip · T aim · F attack · R reload · H hit · K die/revive · X holster · 1-4 weapon · drag view to turn';
+  'WASD walk · Shift run (tap + hold sprint) · C crouch · Space jump · Q slide · V flip · T aim · F attack · R reload · H hit · K die/revive · X holster · 1-4 weapon · drag view to turn';
 
 export function PlayMode({ ctx }: { ctx: StudioContext }) {
   const { vp, avatar, entity, doc } = ctx;
@@ -50,7 +52,7 @@ export function PlayMode({ ctx }: { ctx: StudioContext }) {
   const [stance, setStance] = useState<WeaponStance>('unarmed');
   const [picked, setPicked] = useState<Partial<Record<WeaponStance, string>>>({});
   const [drawn, setDrawn] = useState(true);
-  const [toggles, setToggles] = useState({ forward: false, sprint: false, crouch: false, aim: false });
+  const [toggles, setToggles] = useState({ forward: false, run: false, sprint: false, crouch: false, aim: false });
   const [preview, setPreview] = useState<string | null>(null);
   const [readout, setReadout] = useState({ base: '', upper: '', speed: 0 });
   const [sound, setSound] = useState(true);
@@ -59,6 +61,7 @@ export function PlayMode({ ctx }: { ctx: StudioContext }) {
   const weapon = choices.find((w) => w.url === picked[stance]) ?? choices[0];
 
   const keys = useRef(new Set<string>());
+  const gaitKeys = useRef(new GaitKeys());
   const edges = useRef({ jump: false, slide: false, flip: false });
   const sandbox = useRef(initialTestPlay());
   const frame = useRef<PlayerAnimFrame>(IDLE_FRAME);
@@ -187,7 +190,8 @@ export function PlayMode({ ctx }: { ctx: StudioContext }) {
       {
         fwd: axis(['w', 'arrowup'], ['s', 'arrowdown']) || (t.forward ? 1 : 0),
         right: axis(['d', 'arrowright'], ['a', 'arrowleft']),
-        sprint: k.has('shift') || t.sprint,
+        run: k.has('shift') || t.run || t.sprint,
+        sprint: gaitKeys.current.update(k.has('shift')).sprint || t.sprint,
         crouch: k.has('c') || t.crouch,
         aim: t.aim,
         ...edges.current,
@@ -205,6 +209,7 @@ export function PlayMode({ ctx }: { ctx: StudioContext }) {
         moving: f.moving,
         grounded: f.grounded,
         sprinting: f.sprint && f.moving && f.grounded,
+        walking: f.speed < RUN_ANIM_MIN_SPEED,
         sliding: f.sliding,
         flipping: f.flipping,
         crouching: f.crouch,
@@ -390,7 +395,7 @@ export function PlayMode({ ctx }: { ctx: StudioContext }) {
         </Section>
         <Section title="Hold">
           <div className="flex flex-wrap gap-1">
-            {(['forward', 'sprint', 'crouch', 'aim'] as const).map((id) => (
+            {(['forward', 'run', 'sprint', 'crouch', 'aim'] as const).map((id) => (
               <Btn key={id} active={toggles[id]} onClick={() => setToggles((t) => ({ ...t, [id]: !t[id] }))}>
                 {id}
               </Btn>

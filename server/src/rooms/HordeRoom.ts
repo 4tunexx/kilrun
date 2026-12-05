@@ -1,3 +1,4 @@
+import { testShopPool } from '../../../shared/weapon-pack.js';
 import { Client, Room } from 'colyseus';
 import { ObstacleState, PlayerState, PlatformState, RoomState } from '../schema/RoomState.js';
 import type { CustomMoveDef } from '../../../shared/custom-moves.js';
@@ -267,6 +268,8 @@ export class HordeRoom extends Room<RoomState> {
   private customMapLoaded = false;
   /** Practice rooms set false — never load/replace with published MAIN. */
   protected usePublishedActiveMap = true;
+  /** Test play: every weapon, skin and power-up is free at any time. */
+  protected freeShop = false;
   private mapPlugins = new RoomPluginRuntime();
   private adminSessions = new Set<string>();
   /** Admin OR moderator sessions — eligible for the reserved staff join seat. */
@@ -419,7 +422,7 @@ export class HordeRoom extends Room<RoomState> {
         this.state.phase === 'countdown' ||
         (this.state.phase === 'playing' && this.betweenWavesMs > 0 && this.waveBuyTimeMs > 0 &&
           this.betweenWavesMs <= this.waveBuyTimeMs);
-      if (!canBuy) return;
+      if (!canBuy && !this.freeShop) return;
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
 
@@ -427,13 +430,16 @@ export class HordeRoom extends Room<RoomState> {
       let price = 0;
       let weaponId = typeof preset.itemId === 'string' ? preset.itemId : '';
       let modelUrl = '';
-      if (this.shopItems.length > 0) {
+      const pool: typeof this.shopItems = this.freeShop ? testShopPool(this.shopItems) : this.shopItems;
+      if (pool.length > 0) {
         const hit = weaponId
-          ? this.shopItems.find((it) => it.id === weaponId && it.enabled !== false)
+          ? pool.find((it) => it.id === weaponId && it.enabled !== false)
           : undefined;
         if (!hit) return;
-        if (Array.isArray(hit.modes) && hit.modes.length && !hit.modes.includes('horde')) return;
-        price = Math.max(0, Number(hit.shopPrice) || 0);
+        if (
+          !this.freeShop &&
+          Array.isArray(hit.modes) && hit.modes.length && !hit.modes.includes('horde')) return;
+        price = this.freeShop ? 0 : Math.max(0, Number(hit.shopPrice) || 0);
         if (price > 0 && player.credits < price) return;
         combatRaw = {
           kind: hit.kind,
@@ -600,14 +606,14 @@ export class HordeRoom extends Room<RoomState> {
         this.state.phase === 'countdown' ||
         (this.state.phase === 'playing' && this.betweenWavesMs > 0 && this.waveBuyTimeMs > 0 &&
           this.betweenWavesMs <= this.waveBuyTimeMs);
-      if (!canBuy) return;
+      if (!canBuy && !this.freeShop) return;
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
       const id = typeof data?.powerUpId === 'string' ? data.powerUpId : '';
       const hit = this.shopPowerUps.find((p) => p.id === id && p.enabled !== false);
       if (!hit) return;
       if (Array.isArray(hit.modes) && hit.modes.length && !hit.modes.includes('horde')) return;
-      const price = Math.max(0, Number(hit.shopPrice) || 0);
+      const price = this.freeShop ? 0 : Math.max(0, Number(hit.shopPrice) || 0);
       if (price > 0 && player.credits < price) return;
       if (price > 0) player.credits = Math.max(0, player.credits - price);
       const effect = String(hit.effect || hit.id);
@@ -628,14 +634,14 @@ export class HordeRoom extends Room<RoomState> {
         this.state.phase === 'countdown' ||
         (this.state.phase === 'playing' && this.betweenWavesMs > 0 && this.waveBuyTimeMs > 0 &&
           this.betweenWavesMs <= this.waveBuyTimeMs);
-      if (!canBuy) return;
+      if (!canBuy && !this.freeShop) return;
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
       const id = typeof data?.skinId === 'string' ? data.skinId : '';
       const hit = this.shopSkins.find((s) => s.id === id && s.enabled !== false);
       if (!hit) return;
       if (Array.isArray(hit.modes) && hit.modes.length && !hit.modes.includes('horde')) return;
-      const price = Math.max(0, Number(hit.shopPrice) || 0);
+      const price = this.freeShop ? 0 : Math.max(0, Number(hit.shopPrice) || 0);
       if (player.weaponSkinId === hit.id) return;
       if (price > 0 && player.credits < price) return;
       if (price > 0) player.credits = Math.max(0, player.credits - price);

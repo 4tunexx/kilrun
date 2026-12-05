@@ -65,7 +65,7 @@ import { CountdownOverlay } from './modes/deathrun/countdown-overlay';
 import { ResultsScreen } from './modes/deathrun/results-screen';
 import { MobilePlayGate } from './ui/mobile-play-gate';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
-import { WeaponShop, type WeaponPreset, mapShopItemsToPresets, mapPowerUpsToPresets, mapShopSkinsToPresets } from './ui/weapon-shop';
+import { WeaponShop, type WeaponPreset, mapShopItemsToPresets, testShopPresets, mapPowerUpsToPresets, mapShopSkinsToPresets } from './ui/weapon-shop';
 import { JoystickOverlay } from './ui/joystick-overlay';
 import { MobileActionButtons } from './ui/mobile-action-buttons';
 import { Crosshair } from './ui/crosshair';
@@ -241,6 +241,9 @@ export default function KilrunEngine({
   practiceRole,
 }: KilrunEngineProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  /** Test play rooms let you try any weapon at any time. */
+  const isTestPlay = !!roomNameOverride?.endsWith('_practice');
+  const [testShopOpen, setTestShopOpen] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
   const sprintFxRef = useRef<HTMLDivElement>(null);
   const joystickRef = useRef<DualJoystick | null>(null);
@@ -671,6 +674,33 @@ export default function KilrunEngine({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [editorOpen, keyBindings.pause]);
+
+  // Test play armory — I opens it and frees the cursor.
+  useEffect(() => {
+    if (!isTestPlay) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyI' || e.repeat) return;
+      if (editorOpen || paused || gameMenuOpen) return;
+      const tag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      e.preventDefault();
+      setTestShopOpen((open) => !open);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isTestPlay, editorOpen, paused, gameMenuOpen]);
+
+  useEffect(() => {
+    if (!testShopOpen) return;
+    const input = inputManagerRef.current;
+    const host = hostRef.current;
+    input?.mouse.setLockSuspended(true);
+    if (document.pointerLockElement) document.exitPointerLock?.();
+    return () => {
+      input?.mouse.setLockSuspended(false);
+      if (!pausedRef.current) host?.requestPointerLock?.()?.catch?.(() => {});
+    };
+  }, [testShopOpen]);
 
   // In-game leveling / power upgrade menu (separate from Esc pause menu).
   useEffect(() => {
@@ -1143,7 +1173,7 @@ export default function KilrunEngine({
           inputManager.isJumpPressed() ||
           inputManager.isShootPressed() ||
           inputManager.isAttackPressed() ||
-          inputManager.isSprintPressed() ||
+          !inputManager.getGait().walk ||
           inputManager.isCrouchPressed() ||
           aimHeld)
       ) {
@@ -1214,7 +1244,7 @@ export default function KilrunEngine({
                   moveX,
                   moveY,
                   jumpPressed: inputManager.isJumpPressed(),
-                  sprint: inputManager.isSprintPressed(),
+                  ...inputManager.getGait(),
                   crouch: inputManager.isCrouchPressed(),
                   meleeActive: performance.now() < meleeUntil,
                   flipPressed: inputManager.isFlipPressed(),
@@ -1270,7 +1300,7 @@ export default function KilrunEngine({
         const horizSpeed = Math.hypot(predictedScratch.velX, predictedScratch.velY);
         const sprinting =
           !frozen &&
-          inputManager.isSprintPressed() &&
+          inputManager.getGait().sprint &&
           (predictedBody?.isGrounded ?? true) &&
           horizSpeed > 4.5;
         const sliding = predictedScratch.slideMs > 0;
@@ -1278,6 +1308,7 @@ export default function KilrunEngine({
           moving: !frozen && (wishFwd !== 0 || wishStrafe !== 0) && localState?.isAlive !== false,
           grounded: predictedBody?.isGrounded ?? localState?.isGrounded ?? true,
           sprinting,
+          walking: inputManager.getGait().walk || predictedScratch.exhausted,
           sliding,
           flipping: predictedScratch.flipMs > 0,
           crouching: !frozen && inputManager.isCrouchPressed(),
@@ -1926,7 +1957,7 @@ export default function KilrunEngine({
             aimPitch: cameraPitch,
             cameraYaw,
             crouch: inputManager.isCrouchPressed(),
-            sprint: inputManager.isSprintPressed(),
+            ...inputManager.getGait(),
             jumpPressed: inputManager.isJumpPressed(),
             shootPressed: shootHeld,
             aimHeld,
@@ -2107,35 +2138,53 @@ export default function KilrunEngine({
             />
           </>
         )}
+        {isTestPlay && !testShopOpen && !paused && !editorOpen && room.phase !== 'results' && (
+          <button
+            type="button"
+            onClick={() => setTestShopOpen(true)}
+            className="absolute bottom-24 right-4 z-[135] pointer-events-auto rounded-xl border border-amber-400/60 bg-slate-950/80 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/20"
+          >
+            All weapons (I)
+          </button>
+        )}
         {(simMode === 'competitive' || simMode === 'horde' || simMode === 'deathrun') &&
-          (room.buyPhaseMs ?? 0) > 0 &&
+          (isTestPlay ? testShopOpen : (room.buyPhaseMs ?? 0) > 0) &&
           !paused &&
           !editorOpen && (
             <WeaponShop
+              free={isTestPlay}
+              onClose={() => setTestShopOpen(false)}
               buySecondsLeft={Math.max(0, Math.ceil((room.buyPhaseMs ?? 0) / 1000))}
               currentWeaponId={localPlayer?.weaponId}
               currentWeaponKind={localPlayer?.weaponKind}
               currentSkinId={localPlayer?.weaponSkinId}
               credits={localPlayer?.credits ?? 0}
-              items={mapShopItemsToPresets(
-                shopItemsForMode(
-                  customDocRef.current,
-                  simMode === 'competitive' ? 'competitive' : simMode === 'horde' ? 'horde' : 'deathrun'
-                ),
-                shopMetricCounts
-              )}
+              items={
+                isTestPlay
+                  ? testShopPresets(
+                      customDocRef.current,
+                      simMode === 'competitive' ? 'competitive' : simMode === 'horde' ? 'horde' : 'deathrun'
+                    )
+                  : mapShopItemsToPresets(
+                      shopItemsForMode(
+                        customDocRef.current,
+                        simMode === 'competitive' ? 'competitive' : simMode === 'horde' ? 'horde' : 'deathrun'
+                      ),
+                      shopMetricCounts
+                    )
+              }
               skins={mapShopSkinsToPresets(
                 shopSkinsForMode(
                   customDocRef.current,
                   simMode === 'competitive' ? 'competitive' : simMode === 'horde' ? 'horde' : 'deathrun'
                 )
-              )}
+              ).map((s) => (isTestPlay ? { ...s, shopPrice: 0 } : s))}
               powerUps={mapPowerUpsToPresets(
                 shopPowerUpsForMode(
                   customDocRef.current,
                   simMode === 'competitive' ? 'competitive' : simMode === 'horde' ? 'horde' : 'deathrun'
                 )
-              )}
+              ).map((p) => (isTestPlay ? { ...p, shopPrice: 0 } : p))}
               onBuy={(preset: WeaponPreset) => {
                 connectionRef.current?.sendBuyWeapon({
                   itemId: preset.id,

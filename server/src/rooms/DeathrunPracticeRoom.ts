@@ -21,6 +21,7 @@ export class DeathrunPracticeRoom extends DeathrunRoom {
   maxClients = 1;
   protected usePublishedActiveMap = false;
   protected minPlayersToStart = 1;
+  protected freeShop = true;
 
   onCreate(options?: unknown) {
     super.onCreate();

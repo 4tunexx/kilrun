@@ -593,3 +593,37 @@ describe('stepPlatformer (Foundry feel)', () => {
     expect(ghost.x).toBeGreaterThan(1.2);
   });
 });
+
+describe('walk, run and sprint', () => {
+  const after = (over: { walk?: boolean; sprint?: boolean }, energy = 100) => {
+    const body = { x: 0, y: 0, z: 0, vz: 0, isGrounded: true, energy };
+    const scratch = createSimScratch();
+    scratch.exhausted = energy <= 0;
+    for (let i = 0; i < 30; i++) {
+      stepPlatformer(
+        body,
+        { moveX: 1, moveY: 0, jumpPressed: false, sprint: false, crouch: false, ...over },
+        1 / 30,
+        [{ x: 0, y: 0, z: -1, width: 200, depth: 200, height: 1, kind: 'solid' }],
+        scratch,
+        { minX: -100, maxX: 100, minY: -100, maxY: 100 }
+      );
+    }
+    return body;
+  };
+
+  it('moves faster and spends more energy with each gait', () => {
+    const walk = after({ walk: true }, 50);
+    const run = after({ walk: false }, 50);
+    const sprint = after({ sprint: true }, 50);
+    expect(run.x).toBeGreaterThan(walk.x * 1.4);
+    expect(sprint.x).toBeGreaterThan(run.x * 1.2);
+    expect(walk.energy).toBeGreaterThan(50);
+    expect(run.energy).toBeLessThan(50);
+    expect(sprint.energy).toBeLessThan(run.energy);
+  });
+
+  it('can only walk when out of energy', () => {
+    expect(after({ sprint: true }, 0).x).toBeCloseTo(after({ walk: true }, 0).x, 1);
+  });
+});

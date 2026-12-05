@@ -48,8 +48,8 @@ export interface AnimSelection {
   upper: AnimLayer | null;
 }
 
-/** Slowest speed at which a long gun stops using its walk take for the legs. */
-export const RIFLE_WALK_MAX_SPEED = 2.8;
+/** Ground speed where the legs change from walking to running. */
+export const RUN_ANIM_MIN_SPEED = 4;
 /** Airtime after which a jump turns into a fall pose. */
 export const FALL_POSE_AFTER_MS = 650;
 
@@ -114,7 +114,9 @@ export function selectPlayerAnim(input: AnimSelectInput, has: Has): AnimSelectio
   } else if (onFoot && stance === 'melee') {
     upper = null; // free arm swing while running with a blade
   } else if (onFoot) {
-    const move: PlayerAnimSlot = stance === 'pistol' ? 'pistol_walk' : 'rifle_walk';
+    const walking = !input.sprint && input.speed < RUN_ANIM_MIN_SPEED;
+    const move: PlayerAnimSlot =
+      stance !== 'pistol' ? 'rifle_walk' : walking ? 'pistol_idle' : 'pistol_walk';
     upper = has(move) ? { slot: move, loop: true, paced: true } : { slot: `${stance}_idle`, loop: true };
   } else {
     upper = { slot: `${stance}_idle`, loop: true };
@@ -180,13 +182,15 @@ function selectBase(
   if (input.sprint) {
     if (stance === 'pistol' && has('pistol_run')) return gait('pistol_run');
     if (stance === 'rifle' && has('rifle_run')) return gait('rifle_run');
-    return gait(first('run', 'walk'));
+    return gait(first('run', 'jog', 'walk'));
   }
+  if (input.speed < RUN_ANIM_MIN_SPEED) {
+    if (stance === 'rifle' && has('rifle_walk')) return gait('rifle_walk');
+    return gait(first('walk', 'jog', 'run'));
+  }
+  // The pistol move take is a run.
   if (stance === 'pistol' && has('pistol_walk')) return gait('pistol_walk');
-  if (stance === 'rifle' && input.speed < RIFLE_WALK_MAX_SPEED && has('rifle_walk')) {
-    return gait('rifle_walk');
-  }
-  return gait(first('walk', 'run'));
+  return gait(first('jog', 'walk', 'run'));
 }
 
 /**

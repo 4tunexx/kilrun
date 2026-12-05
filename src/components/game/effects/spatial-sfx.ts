@@ -1,7 +1,8 @@
 import { playSound } from './soundboard';
 import { playFootstepSfx, playMoveSfx, playWeaponFireSfx, playWeaponReloadSfx } from './weapon-sfx';
 import { monsterLocomotionSfx } from './impact-sfx';
-import { FOOTSTEP_SPRINT_MS, FOOTSTEP_WALK_MS } from './movement-sfx';
+import { FOOTSTEP_RUN_MS, FOOTSTEP_SPRINT_MS, FOOTSTEP_WALK_MS } from './movement-sfx';
+import { RUN_ANIM_MIN_SPEED } from '../entities/player-anim-select';
 import { customMoveSoundKey } from '@shared/custom-moves';
 
 /** Powers whose start is heard by others (their cooldown is synced). */
@@ -58,6 +59,8 @@ export type RemoteSfxPrev = {
   isCrouching: boolean;
   isSprinting: boolean;
   lastFootAt: number;
+  /** Where and when ground speed was last measured. */
+  pace: { x: number; y: number; at: number; speed: number };
   weaponId: string;
   attackSeq: number;
   cooldowns: number[];
@@ -124,8 +127,16 @@ export function distanceToListener(
   return Math.hypot(listener.x - x, listener.y - y, listener.z - z);
 }
 
-function snapshotPlayer(player: RemoteAudioPlayer, lastFootAt = 0): RemoteSfxPrev {
+/** Long enough to span several server patches. */
+const PACE_WINDOW_MS = 200;
+
+function snapshotPlayer(
+  player: RemoteAudioPlayer,
+  lastFootAt = 0,
+  pace: RemoteSfxPrev['pace'] = { x: player.x, y: player.y, at: -1, speed: 0 }
+): RemoteSfxPrev {
   return {
+    pace,
     ammo: player.ammoInMag ?? 0,
     reloadEndsAt: player.reloadEndsAt ?? 0,
     health: player.health,
@@ -253,17 +264,29 @@ export function collectRemotePlayerCues(
     push({ kind: 'custom_move', volume, eventKey: customMoveSoundKey(moveId) });
   }
 
+  let pace = prev.pace;
+  if (pace.at < 0) pace = { x: player.x, y: player.y, at: now, speed: 0 };
+  else if (now - pace.at >= PACE_WINDOW_MS) {
+    const speed = (Math.hypot(player.x - pace.x, player.y - pace.y) * 1000) / (now - pace.at);
+    pace = { x: player.x, y: player.y, at: now, speed };
+  }
+
   let lastFootAt = prev.lastFootAt;
   if (player.isAlive && player.isGrounded) {
     const horiz = Math.hypot(player.x - prev.x, player.y - prev.y);
-    const interval = player.isSprinting ? FOOTSTEP_SPRINT_MS : FOOTSTEP_WALK_MS;
+    // Walk or run is judged from how fast they really move.
+    const interval = player.isSprinting
+      ? FOOTSTEP_SPRINT_MS
+      : player.isCrouching || pace.speed < RUN_ANIM_MIN_SPEED
+        ? FOOTSTEP_WALK_MS
+        : FOOTSTEP_RUN_MS;
     if (horiz > 0.08 && now - lastFootAt > interval) {
       lastFootAt = now;
       push({ kind: 'footstep', volume });
     }
   }
 
-  return { cues, next: snapshotPlayer(player, lastFootAt) };
+  return { cues, next: snapshotPlayer(player, lastFootAt, pace) };
 }
 
 export function collectRemoteMonsterCues(

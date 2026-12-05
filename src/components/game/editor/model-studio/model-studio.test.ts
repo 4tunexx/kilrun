@@ -112,8 +112,9 @@ describe('test play', () => {
   };
 
   it('walks forward and strafes to the body’s right', () => {
-    expect(run({ fwd: 1 }, 1).z).toBeGreaterThan(3);
-    expect(run({ right: 1 }, 1).x).toBeLessThan(-3);
+    expect(run({ fwd: 1 }, 1).z).toBeGreaterThan(2.9);
+    expect(run({ right: 1 }, 1).x).toBeLessThan(-2.9);
+    expect(run({ fwd: 1, run: true }, 1).z).toBeGreaterThan(4.9);
   });
 
   it('jumps and lands again', () => {

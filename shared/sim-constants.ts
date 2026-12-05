@@ -23,7 +23,10 @@ export const COLLISION_SEAM_SKIN = 0.005;
 /** Match visual avatar height (~1.8) with a slightly shorter collision capsule. */
 export const PLAYER_HEIGHT = 1.7;
 
+/** Running speed (Run key held). Walking and sprinting scale from it. */
 export const MAX_GROUND_SPEED = 5;
+/** No Run key: walk. */
+export const WALK_GAIT_MULTIPLIER = 0.6;
 export const SPRINT_MULTIPLIER = 1.35;
 export const GROUND_ACCEL = 80;
 export const GROUND_FRICTION = 24;
@@ -90,10 +93,12 @@ export function resolveWallJumpEnabled(cs?: {
 }
 
 export const MAX_ENERGY = 100;
+/** Energy per second while sprinting. */
 export const ENERGY_DRAIN_RATE = 28;
+/** Energy per second while running. Walking and standing regenerate. */
+export const ENERGY_RUN_DRAIN_RATE = 6;
 export const ENERGY_REGEN_RATE = 18;
 export const ENERGY_EXHAUSTED_THRESHOLD = 50;
-export const ENERGY_EXHAUSTED_SPEED_MULT = 0.72;
 export const JUMP_ENERGY_COST = 4;
 /** Flat cost taken once when a slide successfully starts (on top of the
  * ongoing sprint drain already running while sliding). */

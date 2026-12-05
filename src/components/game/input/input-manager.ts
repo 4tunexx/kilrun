@@ -1,6 +1,7 @@
 import { KeyboardHandler } from './keyboard';
 import { MouseHandler } from './mouse';
 import { DualJoystick } from './dual-joystick';
+import { GaitKeys, STICK_RUN_THRESHOLD } from './gait';
 import { Vector2 } from '../types';
 import { DEFAULT_KEY_BINDINGS, mouseButtonFromBind, type KeyBindAction } from '@shared/key-bindings';
 
@@ -24,6 +25,7 @@ export class InputManager {
   public joystick: DualJoystick;
 
   private lastAimAngle = 0;
+  private gaitKeys = new GaitKeys();
   private abilityWasDown = new Map<string, boolean>();
   private bindings: Record<KeyBindAction, string> = DEFAULT_KEY_BINDINGS;
 
@@ -102,8 +104,16 @@ export class InputManager {
     return this.keyboard.isPressed(this.bindings.jump) || this.joystick.isJumpHeld();
   }
 
-  public isSprintPressed(): boolean {
-    return this.keyboard.isPressed(this.bindings.sprint) || this.joystick.isSprintHeld();
+  /** Walk with no Run key, run while it is held, sprint on tap-then-hold. */
+  public getGait(): { walk: boolean; sprint: boolean } {
+    const keys = this.gaitKeys.update(this.keyboard.isPressed(this.bindings.sprint));
+    if (this.joystick.isSprintHeld()) return { walk: false, sprint: true };
+    if (!this.isMobile) return keys;
+    const stick = this.joystick.getMoveVector();
+    return {
+      walk: keys.walk && Math.hypot(stick.x, stick.y) < STICK_RUN_THRESHOLD,
+      sprint: keys.sprint,
+    };
   }
 
   /** Back flip (default V). Held state — server/prediction edge-detect it themselves. */

@@ -40,7 +40,8 @@ const select = (over: Partial<AnimSelectInput>) => selectPlayerAnim({ ...idle, .
 describe('installed animation set', () => {
   it('binds the new takes to their gameplay slots', () => {
     expect(bindings).toMatchObject({
-      walk: 'Jog',
+      walk: 'Walk',
+      jog: 'Jog',
       run: 'Sprint',
       crouch: 'Crouch',
       crouch_walk: 'Crouch Walk',
@@ -79,7 +80,8 @@ describe('installed animation set', () => {
 
   it('upgrades bindings saved before the weapon set, keeping hand picks', () => {
     const old = resolvePlayerBindings({ idle: 'Idle', walk: 'Walk', run: 'Run', die: 'Dance' }, clipNames);
-    expect(old).toMatchObject({ walk: 'Jog', run: 'Sprint', die: 'Dance', reload: 'Reload' });
+    expect(old).toMatchObject({ walk: 'Walk',
+      jog: 'Jog', run: 'Sprint', die: 'Dance', reload: 'Reload' });
   });
 });
 
@@ -101,7 +103,7 @@ describe('selectPlayerAnim', () => {
   it('stabs with the full body standing, and with the arms while moving', () => {
     expect(select({ stance: 'melee', attacking: 'attack' }).base.slot).toBe('melee_attack');
     const moving = select({ stance: 'melee', attacking: 'attack', moving: true, speed: 5 });
-    expect(moving.base.slot).toBe('walk');
+    expect(moving.base.slot).toBe('jog');
     expect(moving.upper?.slot).toBe('melee_attack');
   });
 
@@ -117,8 +119,18 @@ describe('selectPlayerAnim', () => {
 
   it('keeps the legs running under a reload', () => {
     const s = select({ stance: 'rifle', reloading: true, moving: true, speed: 5 });
-    expect(s.base.slot).toBe('walk');
+    expect(s.base.slot).toBe('jog');
     expect(s.upper?.slot).toBe('rifle_reload');
+  });
+
+  it('has its own legs for walking, running and sprinting', () => {
+    const at = (speed: number, sprint = false) => select({ moving: true, speed, sprint }).base.slot;
+    expect(at(3)).toBe('walk');
+    expect(at(5)).toBe('jog');
+    expect(at(6.75, true)).toBe('run');
+    expect(select({ stance: 'rifle', moving: true, speed: 3 }).base.slot).toBe('rifle_walk');
+    expect(select({ stance: 'pistol', moving: true, speed: 3 }).base.slot).toBe('walk');
+    expect(select({ stance: 'pistol', moving: true, speed: 5 }).base.slot).toBe('pistol_walk');
   });
 
   it('crouches, backpedals, strafes, lands hard and dies', () => {
@@ -143,7 +155,7 @@ describe('selectPlayerAnim', () => {
     );
     expect(select({ ...sliding, stance: 'rifle' }).upper).not.toBeNull();
     expect(select({ landing: 'soft' }).base.slot).toBe('land');
-    expect(select({ landing: 'soft', moving: true, speed: 5 }).base.slot).toBe('walk');
+    expect(select({ landing: 'soft', moving: true, speed: 5 }).base.slot).toBe('jog');
   });
 
   it('keeps pistols on their own reload take', () => {
