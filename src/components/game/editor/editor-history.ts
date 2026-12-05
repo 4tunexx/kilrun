@@ -12,3 +12,12 @@ export function mapDocSnapshot(d: MapDocument): string {
 export function isUsefulUndoSnapshot(snapshot: MapDocument, live: MapDocument): boolean {
   return mapDocSnapshot(snapshot) !== mapDocSnapshot(live);
 }
+
+/**
+ * The viewport edits its entity objects in place. Whatever leaves it must be a
+ * separate copy of each, or the history's "before" changes along with the edit
+ * and undo skips it. One level is enough: fields are replaced, not mutated.
+ */
+export function detachDoc(d: MapDocument): MapDocument {
+  return { ...d, entities: d.entities.map((e) => ({ ...e })) };
+}

@@ -924,12 +924,18 @@ function EngineMenuBar({
               { label: 'Undo', shortcut: shortcutKeys('undo'), onSelect: () => run('undo'), disabled: !inEditor },
               { label: 'Redo', shortcut: shortcutKeys('redo'), onSelect: () => run('redo'), disabled: !inEditor },
               { separator: true },
+              { label: 'Search…', shortcut: shortcutKeys('search'), onSelect: () => run('search'), disabled: !inEditor },
+              { separator: true },
+              { label: 'Cut', shortcut: shortcutKeys('cut'), onSelect: () => run('cut'), disabled: !inEditor },
+              { label: 'Copy', shortcut: shortcutKeys('copy'), onSelect: () => run('copy'), disabled: !inEditor },
+              { label: 'Paste', shortcut: shortcutKeys('paste'), onSelect: () => run('paste'), disabled: !inEditor },
               { label: 'Duplicate', shortcut: shortcutKeys('duplicate'), onSelect: () => run('duplicate'), disabled: !inEditor },
               { label: 'Duplicate +Z', shortcut: shortcutKeys('duplicate-z'), onSelect: () => run('duplicate-z'), disabled: !inEditor },
               { label: 'Delete', shortcut: shortcutKeys('delete'), onSelect: () => run('delete'), disabled: !inEditor },
               { separator: true },
               { label: 'Group', shortcut: shortcutKeys('group'), onSelect: () => run('group'), disabled: !inEditor },
               { label: 'Ungroup', shortcut: shortcutKeys('ungroup'), onSelect: () => run('ungroup'), disabled: !inEditor },
+              { label: 'Select all', shortcut: shortcutKeys('select-all'), onSelect: () => run('select-all'), disabled: !inEditor },
               { label: 'Select none', shortcut: shortcutKeys('select-none'), onSelect: () => run('select-none'), disabled: !inEditor },
             ]}
           />

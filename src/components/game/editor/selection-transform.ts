@@ -18,13 +18,27 @@ function eulerToQuat(rotDeg: Vec3): THREE.Quaternion {
   );
 }
 
+/**
+ * Degrees to store for a three.js XYZ rotation. XYZ keeps Y within ±90°, so a
+ * plain turn to 135° reads back as [180, 45, 180] and anything that takes Y as
+ * the facing gets 45°. Pick the equivalent angles with the least pitch / roll.
+ */
+export function eulerToDeg(e: { x: number; y: number; z: number }): Vec3 {
+  const raw: Vec3 = [e.x, e.y, e.z].map((v) => THREE.MathUtils.radToDeg(v)) as Vec3;
+  const wrap = (v: number) => {
+    const w = ((((v + 180) % 360) + 360) % 360) - 180;
+    // -180 and 180 are the same turn; drop floating point dust.
+    const r = Math.round(w * 1e6) / 1e6;
+    return r === -180 ? 180 : r || 0;
+  };
+  const same: Vec3 = [wrap(raw[0]), wrap(raw[1]), wrap(raw[2])];
+  const other: Vec3 = [wrap(raw[0] + 180), wrap(180 - raw[1]), wrap(raw[2] + 180)];
+  const tilt = (v: Vec3) => Math.abs(v[0]) + Math.abs(v[2]);
+  return tilt(other) < tilt(same) - 1e-6 ? other : same;
+}
+
 function quatToEulerDeg(q: THREE.Quaternion): Vec3 {
-  const e = new THREE.Euler().setFromQuaternion(q, 'XYZ');
-  return [
-    THREE.MathUtils.radToDeg(e.x),
-    THREE.MathUtils.radToDeg(e.y),
-    THREE.MathUtils.radToDeg(e.z),
-  ];
+  return eulerToDeg(new THREE.Euler().setFromQuaternion(q, 'XYZ'));
 }
 
 export function rotatePoseAroundPivot(

@@ -1,6 +1,8 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   applySelectionTransformOp,
+  eulerToDeg,
   flipPoseAroundPivot,
   nearestFaceAttach,
   nearestObbFaceAttach,
@@ -145,5 +147,19 @@ describe('nearestPointSnap', () => {
     const hit = nearestPointSnap(moving, anchor, 0.5);
     expect(hit).not.toBeNull();
     expect(hit!.delta.map(round3)).toEqual([-0.1, -0.1, -0.1]);
+  });
+});
+
+describe('stored rotation', () => {
+  it('keeps a turn past 90 degrees as a plain facing', () => {
+    const turned = new THREE.Euler().setFromQuaternion(
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (135 * Math.PI) / 180)
+    );
+    expect(eulerToDeg(turned)).toEqual([0, 135, 0]);
+  });
+
+  it('leaves tilted objects as they are', () => {
+    const tilted = new THREE.Euler((30 * Math.PI) / 180, (20 * Math.PI) / 180, 0);
+    expect(eulerToDeg(tilted)).toEqual([30, 20, 0]);
   });
 });

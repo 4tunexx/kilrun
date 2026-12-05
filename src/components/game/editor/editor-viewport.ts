@@ -1,5 +1,6 @@
 'use client';
 
+import { detachDoc } from './editor-history';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
@@ -48,6 +49,7 @@ import {
 } from './mesh-voxelize';
 import { collisionMismatchIds } from './collision-mismatch';
 import {
+  eulerToDeg,
   applySelectionTransformOp,
   nearestObbFaceAttach,
   nearestPointSnap,
@@ -334,6 +336,12 @@ export interface EditorViewportApi {
   clearPendingPlace: () => void;
   stampEntities: (entities: EditorEntity[]) => void;
   duplicateSelected: (axis?: 'x' | 'y' | 'z') => void;
+  /** Add ready-made entities (paste) and select them. */
+  insertEntities: (entities: EditorEntity[]) => void;
+  /** Rename only: no rebuild, and later edits keep the new name. */
+  setMapName: (name: string) => void;
+  /** Move the unlocked part of the selection. False if nothing could move. */
+  nudgeSelected: (offset: [number, number, number]) => boolean;
   /** Align multi-selection: shared bottom Y, edge-to-edge along X. Returns false if nothing snapped. */
   snapSelectedTogether: (idsOverride?: string[]) => boolean;
   /**
@@ -482,6 +490,8 @@ export function createEditorViewport(
 ): EditorViewportApi {
   let doc: MapDocument = structuredClone(initial);
   if (!doc.environment) doc.environment = { ...DEFAULT_ENVIRONMENT };
+  const publishDoc = handlers.onDocChange;
+  handlers = { ...handlers, onDocChange: (next, opts) => publishDoc(detachDoc(next), opts) };
   // Bumped on every setDoc() (undo/redo, reopening a map, etc). syncEntity
   // captures this before its `await loadModel(...)` and re-checks after —
   // without it, a slow GLB load from a superseded setDoc() could still land:
@@ -1034,11 +1044,7 @@ export function createEditorViewport(
       const e = doc.entities.find((x) => x.id === eId);
       if (!e) return;
       e.position = [root.position.x, root.position.y, root.position.z];
-      e.rotation = [
-        THREE.MathUtils.radToDeg(root.rotation.x),
-        THREE.MathUtils.radToDeg(root.rotation.y),
-        THREE.MathUtils.radToDeg(root.rotation.z),
-      ];
+      e.rotation = eulerToDeg(root.rotation);
       e.scale = [root.scale.x, root.scale.y, root.scale.z];
     };
 
@@ -1116,6 +1122,12 @@ export function createEditorViewport(
     orbit.enabled = !(e as { value: boolean }).value && !freeFly;
     const dragging = (e as { value: boolean }).value;
     transformDragging = dragging;
+    if (dragging && longPressTimer != null) {
+      // Holding a gizmo handle is a drag, never a long press on what is under it.
+      window.clearTimeout(longPressTimer);
+      longPressTimer = null;
+      longPressId = null;
+    }
     if (dragging) {
       if (proxyActive) {
         // Reset proxy pose so local offsets stay valid for this drag.
@@ -1175,6 +1187,8 @@ export function createEditorViewport(
       // Settled pose. The per-frame emissions above are flagged transient, so
       // this is the one the consumer commits — it must fire unconditionally,
       // including for drags that ended without any end-of-drag re-seat.
+      // Collision boxes and wiring lines follow the object to where it landed.
+      refreshGizmos();
       handlers.onDocChange(doc);
     }
   });
@@ -1219,11 +1233,7 @@ export function createEditorViewport(
     const e = doc.entities.find((x) => x.id === selectedId);
     if (e) {
       e.position = [obj.position.x, obj.position.y, obj.position.z];
-      e.rotation = [
-        THREE.MathUtils.radToDeg(obj.rotation.x),
-        THREE.MathUtils.radToDeg(obj.rotation.y),
-        THREE.MathUtils.radToDeg(obj.rotation.z),
-      ];
+      e.rotation = eulerToDeg(obj.rotation);
       e.scale = [obj.scale.x, obj.scale.y, obj.scale.z];
     }
     handlers.onDocChange(doc);
@@ -1313,11 +1323,7 @@ export function createEditorViewport(
     return {
       c: [center.x, center.y, center.z],
       h: [Math.max(0.05, half.x), Math.max(0.05, half.y), Math.max(0.05, half.z)],
-      rotDeg: [
-        THREE.MathUtils.radToDeg(root.rotation.x),
-        THREE.MathUtils.radToDeg(root.rotation.y),
-        THREE.MathUtils.radToDeg(root.rotation.z),
-      ],
+      rotDeg: eulerToDeg(root.rotation),
     };
   }
 
@@ -1534,11 +1540,7 @@ export function createEditorViewport(
       const e = doc.entities.find((x) => x.id === eId);
       if (!e) return;
       e.position = [root.position.x, root.position.y, root.position.z];
-      e.rotation = [
-        THREE.MathUtils.radToDeg(root.rotation.x),
-        THREE.MathUtils.radToDeg(root.rotation.y),
-        THREE.MathUtils.radToDeg(root.rotation.z),
-      ];
+      e.rotation = eulerToDeg(root.rotation);
       e.scale = [root.scale.x, root.scale.y, root.scale.z];
     };
 
@@ -2845,8 +2847,10 @@ export function createEditorViewport(
       }
       return;
     }
-    // Mobile / touch long-press → additive multi-select (locked entities excluded).
-    if (!freeFly && !measureMode && editTool === 'select' && !ev.shiftKey && !ev.altKey) {
+    // Touch long-press → additive multi-select (locked entities excluded). Not
+    // for the mouse (Shift+click does that) and never while on a gizmo handle.
+    const onGizmo = transform.dragging || transform.axis != null;
+    if (ev.pointerType !== 'mouse' && !onGizmo && !freeFly && !measureMode && editTool === 'select' && !ev.shiftKey && !ev.altKey) {
       if (!setPointerFromClient(ev.clientX, ev.clientY)) return;
       raycaster.setFromCamera(pointer, camera);
       const pickables = Array.from(roots.values()).filter((r) => r.visible);
@@ -3618,7 +3622,7 @@ export function createEditorViewport(
       applyEnvironment(ensureEnvironment(doc));
       void syncDoc();
     },
-    getDoc: () => doc,
+    getDoc: () => detachDoc(doc),
     setSelectedId: (id) => select(id),
     getSelectedId: () => selectedId,
     getSelectedIds: () => selectedIds,
@@ -3870,6 +3874,10 @@ export function createEditorViewport(
             (id) => idMap.get(id) ?? id
           );
         }
+        const pushBlock =
+          src.pushBlock?.railEntityId && idMap.has(src.pushBlock.railEntityId)
+            ? { ...src.pushBlock, railEntityId: idMap.get(src.pushBlock.railEntityId) }
+            : src.pushBlock;
         const teleport =
           src.teleport?.targetEntityId && idMap.has(src.teleport.targetEntityId)
             ? { ...src.teleport, targetEntityId: idMap.get(src.teleport.targetEntityId) }
@@ -3895,6 +3903,7 @@ export function createEditorViewport(
           ] as [number, number, number],
           animation,
           teleport,
+          pushBlock,
         });
       }
       doc = { ...doc, entities: [...doc.entities, ...copies] };
@@ -3907,6 +3916,40 @@ export function createEditorViewport(
         handlers.onSelect(selectedId);
         handlers.onSelectionChange?.(selectedIds);
       });
+    },
+    setMapName: (name) => {
+      doc = { ...doc, name };
+    },
+    insertEntities: (entities) => {
+      if (!entities.length) return;
+      const added = entities.map((e) => ({ ...e }));
+      doc = { ...doc, entities: [...doc.entities, ...added] };
+      handlers.onDocChange(doc);
+      void Promise.all(added.map((c) => syncEntity(c))).then(() => {
+        selectedIds = added.map((c) => c.id);
+        selectedId = selectedIds[0] ?? null;
+        attachSelectionGizmo();
+        refreshGizmos();
+        handlers.onSelect(selectedId);
+        handlers.onSelectionChange?.(selectedIds);
+      });
+    },
+    nudgeSelected: (offset) => {
+      const ids = selectionTransformIds();
+      if (!ids.length) return false;
+      const moving = new Set(ids);
+      let moved = false;
+      for (const e of doc.entities) {
+        if (!moving.has(e.id) || isLockedEnt(e)) continue;
+        e.position = [e.position[0] + offset[0], e.position[1] + offset[1], e.position[2] + offset[2]];
+        roots.get(e.id)?.position.set(...e.position);
+        moved = true;
+      }
+      if (!moved) return false;
+      handlers.onDocChange(doc);
+      attachSelectionGizmo();
+      refreshGizmos();
+      return true;
     },
     snapSelectedTogether: (idsOverride) => {
       // Prefer ids passed from UI (Shift-multi select), fall back to viewport selection.
@@ -4345,11 +4388,7 @@ export function createEditorViewport(
         const e = doc.entities.find((x) => x.id === eId);
         if (!e) return;
         e.position = [root.position.x, root.position.y, root.position.z];
-        e.rotation = [
-          THREE.MathUtils.radToDeg(root.rotation.x),
-          THREE.MathUtils.radToDeg(root.rotation.y),
-          THREE.MathUtils.radToDeg(root.rotation.z),
-        ];
+        e.rotation = eulerToDeg(root.rotation);
       };
       for (const id of ids) {
         const e = doc.entities.find((x) => x.id === id);
@@ -4408,16 +4447,30 @@ export function createEditorViewport(
       handlers.onDocChange(doc);
     },
     focusSelected: () => {
-      if (!selectedId) return;
-      const obj = roots.get(selectedId);
-      if (!obj) return;
-      orbit.target.copy(obj.position);
-      const dist = 8;
-      camera.position.set(
-        obj.position.x + dist * 0.6,
-        obj.position.y + dist * 0.5,
-        obj.position.z + dist * 0.6
-      );
+      // Frames the whole selection; with nothing selected, the whole map.
+      const ids = selectedIds.length
+        ? selectedIds
+        : selectedId
+          ? [selectedId]
+          : doc.entities.filter((e) => e.visible !== false).map((e) => e.id);
+      const box = new THREE.Box3();
+      for (const id of ids) {
+        const obj = roots.get(id);
+        if (!obj) continue;
+        const own = new THREE.Box3().setFromObject(obj);
+        if (own.isEmpty()) box.expandByPoint(obj.position);
+        else box.union(own);
+      }
+      if (box.isEmpty()) return;
+      const centre = box.getCenter(new THREE.Vector3());
+      const radius = Math.max(1, box.getSize(new THREE.Vector3()).length() / 2);
+      const fov = THREE.MathUtils.degToRad(camera.fov);
+      const distance = Math.min(400, Math.max(4, (radius / Math.sin(fov / 2)) * 1.1));
+      // Keep looking from the same side.
+      const from = camera.position.clone().sub(orbit.target);
+      if (from.lengthSq() < 1e-4) from.set(0.6, 0.5, 0.6);
+      orbit.target.copy(centre);
+      camera.position.copy(centre).add(from.setLength(distance));
       orbit.update();
     },
     resetCamera: () => {

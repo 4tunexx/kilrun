@@ -1,5 +1,7 @@
 'use client';
 
+import { copyToClipboard, nudgeOffset, prepareForPaste, readClipboard, selectableIds } from './editor-clipboard';
+import { CommandPalette, type PaletteItem } from './command-palette';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -261,6 +263,7 @@ export function MapEditor({
     environment: ensureEnvironment(starter.doc),
   }));
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [tab, setTab] = useState<SidebarTab>('assets');
 
   // Hydrate admin-tunable global weapon catalog stats from the DB once per
@@ -505,6 +508,11 @@ export function MapEditor({
     })
   );
   docRef.current = doc;
+  // getDoc() copies on every call; play test must not restart on each re-render.
+  const playDoc = useMemo(
+    () => (playTest || playTestLive ? (apiRef.current?.getDoc() ?? doc) : doc),
+    [playTest, playTestLive, doc]
+  );
   playTestRef.current = playTest;
   playTestLiveRef.current = playTestLive;
   freeFlyRef.current = freeFly;
@@ -1407,6 +1415,19 @@ export function MapEditor({
         if (!e.repeat) openSettings('graphics');
         return;
       }
+      // Ctrl+K opens the search box (and closes it again).
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (!e.repeat && !anyStudioOpen) setPaletteOpen((v) => !v);
+        return;
+      }
+      if (paletteOpen) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setPaletteOpen(false);
+        }
+        return;
+      }
       // F5 / Shift+F5 start preview / live Play Test. These must win over the
       // browser's reload shortcut, while still going through the same mode
       // routing as the Play Test buttons.
@@ -1497,6 +1518,55 @@ export function MapEditor({
       // Placement / edit shortcuts off while free-flying
       if (freeFly) return;
 
+      if (e.ctrlKey || e.metaKey) {
+        const combo = e.key.toLowerCase();
+        // Text highlighted on the page keeps the browser's own copy.
+        const textSelected = !!window.getSelection()?.toString();
+        if (combo === 'c' && !textSelected) {
+          e.preventDefault();
+          copySelection();
+        } else if (combo === 'x') {
+          e.preventDefault();
+          if (!e.repeat) cutSelection();
+        } else if (combo === 'v') {
+          e.preventDefault();
+          if (!e.repeat) pasteClipboard();
+        } else if (combo === 'a') {
+          e.preventDefault();
+          selectAll();
+        } else if (combo === 'i') {
+          e.preventDefault();
+          if (!e.repeat) invertSelection();
+        } else if (combo === 'g') {
+          e.preventDefault();
+          if (!e.repeat) {
+            if (e.shiftKey) ungroupSelection();
+            else groupSelection();
+          }
+        } else if (combo === 'p') {
+          e.preventDefault();
+          requestPlayTest(e.shiftKey ? 'live' : 'preview');
+        } else if (combo === 'd') {
+          e.preventDefault();
+          // OS key auto-repeat would otherwise spam-duplicate the selection
+          // while the combo is held.
+          if (!e.repeat) apiRef.current?.duplicateSelected(e.shiftKey ? 'z' : 'x');
+        }
+        // Any other Ctrl combo belongs to the browser, never to a tool key.
+        return;
+      }
+      if (e.code === 'KeyH' && (e.altKey || e.shiftKey)) {
+        e.preventDefault();
+        if (e.altKey) showAllObjects();
+        else hideSelection();
+        return;
+      }
+      if (e.altKey) return;
+      if (e.key.startsWith('Arrow') || e.key.startsWith('Page')) {
+        if (nudgeSelection(e.key, e.shiftKey)) e.preventDefault();
+        return;
+      }
+
       if (e.key === 'w' || e.key === 'W') {
         setExtensionToolId(null);
         setEditTool('select');
@@ -1523,7 +1593,7 @@ export function MapEditor({
         setEditTool('brush');
         if (!brush || brush === HAMMER_SOLID_MODEL) setBrush('floor-square');
       }
-      if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey) {
+      if (e.key === 'p' || e.key === 'P') {
         setExtensionToolId(null);
         const selModel = docRef.current.entities.find((ent) => ent.id === selectedId)?.model;
         if (selModel && selModel !== HAMMER_SOLID_MODEL) setBrush(selModel);
@@ -1532,13 +1602,12 @@ export function MapEditor({
         if (freeFly) apiRef.current?.setFreeFly(false);
       }
       if (e.key === 'h' || e.key === 'H') {
-        if (e.ctrlKey || e.metaKey) return;
         setExtensionToolId(null);
         setEditTool('hammer');
         setMode('scale');
         if (freeFly) apiRef.current?.setFreeFly(false);
       }
-      if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey) {
+      if (e.key === 'm' || e.key === 'M') {
         if (e.repeat) {
           // OS key auto-repeat would otherwise flap this toggle rapidly while held.
         } else {
@@ -1546,38 +1615,16 @@ export function MapEditor({
         }
       }
       if (e.key === 'g' || e.key === 'G') {
-        if (e.ctrlKey || e.metaKey) {
-          e.preventDefault();
-          if (!e.repeat) {
-            if (e.shiftKey) ungroupSelection();
-            else groupSelection();
-          }
-          return;
-        }
         // OS key auto-repeat would otherwise flap this toggle rapidly while held.
         if (!e.repeat) setGridSnap((v) => !v);
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
-        e.preventDefault();
-        if (e.shiftKey) requestPlayTest('live');
-        else requestPlayTest('preview');
-        return;
-      }
       if (e.key === 'f' || e.key === 'F') apiRef.current?.focusSelected();
       if (e.key === 'Delete' || e.key === 'Backspace') apiRef.current?.deleteSelected();
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
-        e.preventDefault();
-        // OS key auto-repeat would otherwise spam-duplicate the selection
-        // while the combo is held.
-        if (e.repeat) return;
-        const axis = e.shiftKey ? 'z' : 'x';
-        apiRef.current?.duplicateSelected(axis);
-      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onClose, selectedId, selectedIds, freeFly, playTest, mapId, brush, showShortcuts, tutorialOpen, playTestRolePrompt, uploadOpen, uploadBusy, rotateMenuOpen, snapFaceMenuOpen, showSettings, anyStudioOpen]);
+  }, [onClose, selectedId, selectedIds, freeFly, playTest, mapId, brush, showShortcuts, tutorialOpen, playTestRolePrompt, uploadOpen, uploadBusy, rotateMenuOpen, snapFaceMenuOpen, showSettings, anyStudioOpen, activeLayerId, paletteOpen]);
 
   const filtered = useMemo(() => {
     if (libraryCategory !== 'all' && libraryCategory !== 'built-in') return [];
@@ -1674,6 +1721,160 @@ export function MapEditor({
     apiRef.current?.setDoc(next);
     docRef.current = next;
     setDoc(next);
+  };
+
+  // ── Clipboard, selection and quick edits ──
+
+  const currentSelection = () => {
+    const base = selectedIds.length ? selectedIds : selectedId ? [selectedId] : [];
+    const live = apiRef.current?.getDoc() ?? docRef.current;
+    const ids = new Set(expandIdsWithGroups(live.entities, base));
+    return { live, ids, entities: live.entities.filter((e) => ids.has(e.id)) };
+  };
+
+  const copySelection = () => {
+    const count = copyToClipboard(currentSelection().entities);
+    toast(
+      count
+        ? { title: `Copied ${count} object${count === 1 ? '' : 's'}`, description: 'Ctrl+V pastes, in this map or another.' }
+        : { title: 'Nothing to copy', description: 'Select an object first.', variant: 'destructive' }
+    );
+    return count;
+  };
+
+  const cutSelection = () => {
+    if (!copySelection()) return;
+    scheduleHistory();
+    apiRef.current?.deleteSelected();
+  };
+
+  const pasteClipboard = () => {
+    const api = apiRef.current;
+    if (!api) return;
+    const copies = prepareForPaste(readClipboard(), api.getDoc(), { activeLayerId, step: docRef.current.gridSize || 1 });
+    if (!copies.length) {
+      toast({ title: 'Clipboard is empty', description: 'Copy objects with Ctrl+C first.' });
+      return;
+    }
+    // Each paste is its own undo step.
+    flushHistory();
+    api.insertEntities(copies);
+    flushHistory();
+  };
+
+  const selectIds = (ids: string[]) => {
+    apiRef.current?.setSelectedIds(ids);
+  };
+
+  const selectAll = () => selectIds(selectableIds(apiRef.current?.getDoc() ?? docRef.current));
+
+  const invertSelection = () => {
+    const { live, ids } = currentSelection();
+    selectIds(selectableIds(live).filter((id) => !ids.has(id)));
+  };
+
+  const nudgeSelection = (key: string, big: boolean) => {
+    const api = apiRef.current;
+    if (!api) return false;
+    const offset = nudgeOffset(key, api.getCameraState(), (docRef.current.gridSize || 1) * (big ? 5 : 1));
+    return offset ? api.nudgeSelected(offset) : false;
+  };
+
+  const hideSelection = () => {
+    const { ids } = currentSelection();
+    if (!ids.size) return;
+    mutateLiveDoc((d) => ({
+      ...d,
+      entities: d.entities.map((e) => (ids.has(e.id) ? { ...e, visible: false } : e)),
+    }));
+    apiRef.current?.setSelectedId(null);
+    toast({ title: `Hid ${ids.size} object${ids.size === 1 ? '' : 's'}`, description: 'Alt+H shows everything again.' });
+  };
+
+  const showAllObjects = () => {
+    const live = apiRef.current?.getDoc() ?? docRef.current;
+    if (!live.entities.some((e) => e.visible === false)) return;
+    mutateLiveDoc((d) => ({
+      ...d,
+      entities: d.entities.map((e) => (e.visible === false ? { ...e, visible: true } : e)),
+    }));
+  };
+
+  const goToObject = (id: string) => {
+    setEditTool('select');
+    selectIds([id]);
+    apiRef.current?.focusSelected();
+  };
+
+  const paletteItems = (): PaletteItem[] => {
+    const live = apiRef.current?.getDoc() ?? docRef.current;
+    const command = (id: string, label: string, run: () => void, keys?: string): PaletteItem => ({
+      id: `cmd-${id}`,
+      group: 'Command',
+      label,
+      keys: keys ?? shortcutKeys(id),
+      run,
+    });
+    const engine = (id: string, label: string, type: string, keys?: string) =>
+      command(id, label, () => handleEngineCommandRef.current(type), keys);
+    return [
+      engine('save', 'Save map', 'save'),
+      engine('undo', 'Undo', 'undo'),
+      engine('redo', 'Redo', 'redo'),
+      engine('play', 'Play Test', 'play', 'F5'),
+      engine('play-live', 'Play Test (Live)', 'play-live', 'Shift+F5'),
+      command('copy', 'Copy selection', () => void copySelection()),
+      command('cut', 'Cut selection', cutSelection),
+      command('paste', 'Paste', pasteClipboard),
+      engine('duplicate', 'Duplicate selection', 'duplicate'),
+      engine('delete', 'Delete selection', 'delete'),
+      engine('group', 'Group selection', 'group'),
+      engine('ungroup', 'Ungroup selection', 'ungroup'),
+      command('select-all', 'Select all', selectAll),
+      command('invert', 'Invert selection', invertSelection),
+      command('hide', 'Hide selection', hideSelection),
+      command('show-all', 'Show all hidden objects', showAllObjects),
+      engine('focus', 'Frame selection or whole map', 'focus-selected'),
+      engine('floor', 'Drop selection to the floor', 'snap-floor', ''),
+      engine('grid-snap', 'Toggle grid', 'toggle-grid', ''),
+      engine('collision', 'Show / hide collision boxes', 'toggle-collision-gizmos', ''),
+      engine('cam-top', 'Camera: top view', 'camera-top', ''),
+      engine('cam-front', 'Camera: front view', 'camera-front', ''),
+      engine('cam-side', 'Camera: side view', 'camera-side', ''),
+      engine('cam-reset', 'Camera: reset', 'reset-camera', ''),
+      engine('layout-split', 'View layout: split', 'layout-split', ''),
+      engine('layout-single', 'View layout: single', 'layout-single', ''),
+      engine('settings', 'Engine & editor settings', 'engine-settings'),
+      engine('layers', 'Open Layers', 'tab-layers', ''),
+      engine('outliner', 'Open Outliner', 'tab-outliner', ''),
+      engine('world', 'Open World settings', 'tab-world', ''),
+      engine('export', 'Export map file', 'export', ''),
+      engine('import', 'Import map file', 'import', ''),
+      engine('shortcuts', 'Keyboard shortcuts', 'shortcuts', ''),
+      ...live.entities
+        .filter((e) => e.kind !== 'player')
+        .map(
+          (e): PaletteItem => ({
+            id: `ent-${e.id}`,
+            group: 'Object',
+            label: e.name || e.kind,
+            hint: e.kind,
+            run: () => goToObject(e.id),
+          })
+        ),
+      ...PROTOTYPE_MODELS.map(
+        (name): PaletteItem => ({
+          id: `model-${name}`,
+          group: 'Place model',
+          label: name,
+          run: () => {
+            setExtensionToolId(null);
+            setBrush(name);
+            setEditTool('brush');
+          },
+        })
+      ),
+    ];
   };
 
   const groupSelection = () => {
@@ -2631,6 +2832,15 @@ export function MapEditor({
     else if (type === 'delete') apiRef.current?.deleteSelected();
     else if (type === 'group') groupSelection();
     else if (type === 'ungroup') ungroupSelection();
+    else if (type === 'copy') copySelection();
+    else if (type === 'cut') cutSelection();
+    else if (type === 'paste') pasteClipboard();
+    else if (type === 'select-all') selectAll();
+    else if (type === 'snap-floor') {
+      scheduleHistory();
+      apiRef.current?.snapSelectedToFloor();
+    }
+    else if (type === 'search') setPaletteOpen(true);
     else if (type === 'select-none') {
       apiRef.current?.setSelectedId(null);
       setSelectedId(null);
@@ -2923,6 +3133,7 @@ export function MapEditor({
           onMapName={(name) => {
             const live = apiRef.current?.getDoc() ?? docRef.current;
             const next = { ...live, name };
+            apiRef.current?.setMapName(name);
             docRef.current = next;
             setDoc(next);
             setDirty(true);
@@ -3279,6 +3490,9 @@ export function MapEditor({
             onStep={onTutorialStep}
           />
           <KeyboardShortcutsOverlay open={showShortcuts} onClose={() => setShowShortcuts(false)} />
+          {paletteOpen && (
+            <CommandPalette items={paletteItems()} onClose={() => setPaletteOpen(false)} />
+          )}
           <EditorSettingsDialog
             open={showSettings}
             initialTab={settingsTab}
@@ -6073,7 +6287,7 @@ export function MapEditor({
       {playTest && (
         <div className="fixed inset-0 z-[10050]">
           <MapPlayPreview
-            doc={apiRef.current?.getDoc() ?? doc}
+            doc={playDoc}
             mapId={mapId}
             tpsViewOverride={playTpsOverride}
             onClose={exitPlayTest}
@@ -6084,7 +6298,7 @@ export function MapEditor({
       {playTestLive && (
         <div className="fixed inset-0 z-[10050]">
           <PlayTestEngine
-            doc={apiRef.current?.getDoc() ?? doc}
+            doc={playDoc}
             onClose={exitPlayTestLive}
             playTestRole={playTestRole}
             mode={gameMode}
