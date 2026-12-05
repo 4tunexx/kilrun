@@ -52,6 +52,7 @@ import {
 } from '@/lib/game-modes';
 import { useKilrunModes } from '@/lib/use-kilrun-modes';
 import { getMapGameMode } from '@/components/game/editor/map-document';
+import { formatValidationSummary, validateMapForPublish } from '@/components/game/editor/map-validate';
 import { listCloudMapDocuments, publishCloudMap, forkCloudMap, deleteCloudMapsMatching } from '@/lib/game-map-actions';
 import { EngineDownloadButton, EngineInstallPrompt, EngineLaunchBanner } from '@/components/engine/engine-launch-banner';
 import { completeKilrunEngineLaunch, probeKilrunEngine, requestKilrunEngineOpen, tryLaunchKilrunEngine } from '@/lib/engine/protocol';
@@ -473,9 +474,23 @@ export function AdminMapEditorPanel() {
                           variant="secondary"
                           className="h-7 text-xs"
                           onClick={() => {
+                            // Same checks as publishing from inside the editor.
+                            const checked = loadMapPlayable(m.id);
+                            const issues = checked ? validateMapForPublish(checked) : [];
+                            if (issues.some((i) => i.level === 'error')) {
+                              toast({
+                                title: `“${m.name}” isn't ready to go live`,
+                                description: `${formatValidationSummary(issues)}\nOpen it and press Publish for one-click fixes.`,
+                                variant: 'destructive',
+                              });
+                              return;
+                            }
+                            const warnings = issues.length
+                              ? `\n\n${formatValidationSummary(issues)}`
+                              : '';
                             if (
                               !confirm(
-                                `Set “${m.name}” as the Active ${modeInfo.shortTitle} map?\n\nPlayers will load into it immediately — this replaces whatever map is currently live.`
+                                `Set “${m.name}” as the Active ${modeInfo.shortTitle} map?\n\nPlayers will load into it immediately — this replaces whatever map is currently live.${warnings}`
                               )
                             ) {
                               return;

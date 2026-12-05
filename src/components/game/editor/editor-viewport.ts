@@ -338,6 +338,8 @@ export interface EditorViewportApi {
   duplicateSelected: (axis?: 'x' | 'y' | 'z') => void;
   /** Add ready-made entities (paste) and select them. */
   insertEntities: (entities: EditorEntity[]) => void;
+  /** The ground point the camera orbits, where new structures go. */
+  getViewFocus: () => [number, number, number];
   /** Rename only: no rebuild, and later edits keep the new name. */
   setMapName: (name: string) => void;
   /** Move the unlocked part of the selection. False if nothing could move. */
@@ -3920,6 +3922,7 @@ export function createEditorViewport(
     setMapName: (name) => {
       doc = { ...doc, name };
     },
+    getViewFocus: () => [orbit.target.x, 0, orbit.target.z],
     insertEntities: (entities) => {
       if (!entities.length) return;
       const added = entities.map((e) => ({ ...e }));

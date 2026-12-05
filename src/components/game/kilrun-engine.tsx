@@ -44,6 +44,7 @@ import { ThreeCharacter } from './entities/three-character';
 import { mapStanceFor } from './entities/weapon-grip';
 import { findWeaponFinish } from '@/lib/weapon-skin-slots';
 import { ThreeMap } from './entities/three-map';
+import { HordeMonsterLayer } from './entities/horde-monsters';
 import { CustomMapOverlay } from './entities/custom-map-overlay';
 import {
   detectTouchDevice,
@@ -74,6 +75,8 @@ import { KillFeed } from './ui/kill-feed';
 import { LiveChatOverlay } from './ui/live-chat-overlay';
 import { AdminInGamePanel } from './ui/admin-in-game-panel';
 import { canActivateAbility, defaultAbilityHostState } from '@shared/active-abilities';
+import { powerBlockReason, powersEnabled } from '@shared/power-rules';
+import { useToast } from '@/hooks/use-toast';
 import { parseAbilityLevels } from '@shared/ability-progression';
 import {
   loadTpsViewSettings,
@@ -148,7 +151,7 @@ import {
 } from '@/lib/client-prediction';
 import { loadMapPlayable } from './editor/map-storage';
 import type { MapDocument } from './editor/map-document';
-import { ensureEnvironment, shopItemsForMode, shopPowerUpsForMode, shopSkinsForMode, ensureShopSettings, ensureCombatSettings, resolveWeaponHoldPose, weaponIsGunOriented } from './editor/map-document';
+import { ensureDeathrunSettings, ensureEnvironment, shopItemsForMode, shopPowerUpsForMode, shopSkinsForMode, ensureShopSettings, ensureCombatSettings, resolveWeaponHoldPose, weaponIsGunOriented } from './editor/map-document';
 import { applyAuthoredEnvironment } from './editor/map-scene-visuals';
 import type { KilrunMode } from '@/lib/game-modes';
 import { isCoreKilrunMode, registerModesFromPluginRuntime, resolveModeBase } from '@/lib/game-modes';
@@ -252,6 +255,7 @@ export default function KilrunEngine({
   const inputManagerRef = useRef<InputManager | null>(null);
   const mouseFreeRef = useRef(false);
   const simMode = resolveModeBase(mode);
+  const { toast } = useToast();
   const roomName: GameRoomName =
     roomNameOverride ??
     (simMode === 'competitive' && isCoreKilrunMode(mode)
@@ -796,6 +800,7 @@ export default function KilrunEngine({
       atmosphere: !hasCustomMap,
     });
     const overlay = new CustomMapOverlay(world.scene);
+    const monsterLayer = new HordeMonsterLayer(world.scene);
     // TPS camera wall-avoidance raycast target list (see updateFollowCamera's
     // `collidables` option) — map.root always covers the built-in/hardcoded
     // map case (its meshes are simply hidden, and hidden objects are skipped
@@ -1050,19 +1055,20 @@ export default function KilrunEngine({
         characters.get(sessionId)?.destroy();
         characters.delete(sessionId);
       },
-      onObstacleAdd: (obstacle, index) => {
+      onObstacleAdd: (obstacle) => {
         // Custom map overlay owns visuals; net obstacles are sim-only (avoids
-        // prototype saws/lasers drawing on top of the Active map).
+        // prototype saws/lasers drawing on top of the Active map). Horde
+        // enemies are drawn by their own layer on every map.
         if (hasCustomMap) return;
-        void map.upsertObstacle(index, obstacle);
+        void map.upsertObstacle(obstacle);
       },
-      onObstacleChange: (obstacle, index) => {
+      onObstacleChange: (obstacle) => {
         if (hasCustomMap) return;
-        void map.upsertObstacle(index, obstacle);
+        void map.upsertObstacle(obstacle);
       },
-      onObstacleRemove: (index) => {
+      onObstacleRemove: (id) => {
         if (hasCustomMap) return;
-        map.removeObstacle(index);
+        map.removeObstacle(id);
       },
       onPlatformAdd: (platform, index) => {
         if (hasCustomMap) return;
@@ -1081,7 +1087,7 @@ export default function KilrunEngine({
     playersRef.current.forEach((p, id) => spawnCharacter(id, p.username));
     if (!hasCustomMap) {
       platformsRef.current.forEach((p, i) => void map.upsertPlatform(i, p as NetPlatformState));
-      obstaclesRef.current.forEach((o, i) => void map.upsertObstacle(i, o as NetObstacleState));
+      obstaclesRef.current.forEach((o) => void map.upsertObstacle(o as NetObstacleState));
     }
 
     let liveMonsterIds = new Set<string>();
@@ -1090,7 +1096,7 @@ export default function KilrunEngine({
         map.prunePlatforms(platformsRef.current.keys());
         map.pruneObstacles(obstaclesRef.current.keys());
         platformsRef.current.forEach((p, i) => void map.upsertPlatform(i, p));
-        obstaclesRef.current.forEach((o, i) => void map.upsertObstacle(i, o));
+        obstaclesRef.current.forEach((o) => void map.upsertObstacle(o));
       }
       // playersRef.current is already a Map — no need to copy its keys into
       // a throwaway Set just to check membership.
@@ -1642,6 +1648,8 @@ export default function KilrunEngine({
       }
 
       map.update(dt);
+      monsterLayer.sync(obstaclesRef.current.values());
+      monsterLayer.update(dt, world.camera.position);
 
       if (roomPhaseRef.current === 'playing') {
         const motionClock = motionClockRef.current;
@@ -1807,7 +1815,20 @@ export default function KilrunEngine({
             Date.now(),
             activeLevels
           );
-          playSound(gate.ok ? `power_${abilityPulse}` : 'power_denied');
+          const blocked = powerBlockReason(abilityPulse, {
+            ranked: !powersEnabled(roomName),
+            course:
+              simMode === 'deathrun'
+                ? {
+                    allowFly: Boolean(
+                      customDocRef.current &&
+                        ensureDeathrunSettings(customDocRef.current).allowFly
+                    ),
+                  }
+                : undefined,
+          });
+          if (blocked) toast({ title: blocked });
+          playSound(gate.ok && !blocked ? `power_${abilityPulse}` : 'power_denied');
         }
         const shootNow = inputManager.isShootPressed() || inputManager.isAttackPressed();
         const localWep = localSessionId ? playersRef.current.get(localSessionId) : undefined;
@@ -1991,6 +2012,7 @@ export default function KilrunEngine({
       damageNumbers.dispose();
       overlay.destroy();
       map.destroy();
+      monsterLayer.destroy();
       envHandle?.dispose();
       if (envFloor) {
         envFloor.removeFromParent();

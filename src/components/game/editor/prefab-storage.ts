@@ -1705,6 +1705,7 @@ export function mapDocMonsterSpawns(doc: MapDocument) {
         damage: ms?.damage ?? 0,
         speed: ms?.speed ?? 0,
         radius: ms?.radius ?? 0,
+        size: ms?.size ?? 0,
         waveMin: ms?.waveMin ?? 1,
         waveMax: ms?.waveMax ?? 0,
         countPerWave: ms?.countPerWave ?? 2,

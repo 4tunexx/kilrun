@@ -32,7 +32,7 @@ export function useRoomState(
 ) {
   const connectionRef = useRef<GameConnection | null>(null);
   const playersRef = useRef<Map<string, NetPlayerState>>(new Map());
-  const obstaclesRef = useRef<Map<number, NetObstacleState>>(new Map());
+  const obstaclesRef = useRef<Map<string, NetObstacleState>>(new Map());
   const platformsRef = useRef<Map<number, NetPlatformState>>(new Map());
   const rendererCallbacksRef = useRef<RoomCallbacks>({});
   const [room, setRoom] = useState<NetRoomState>(DEFAULT_ROOM_STATE);
@@ -66,17 +66,19 @@ export function useRoomState(
         setPlayerCount(playersRef.current.size);
         rendererCallbacksRef.current.onPlayerRemove?.(sessionId);
       },
-      onObstacleAdd: (obstacle, index) => {
-        obstaclesRef.current.set(index, obstacle);
-        rendererCallbacksRef.current.onObstacleAdd?.(obstacle, index);
+      onObstacleAdd: (obstacle) => {
+        obstaclesRef.current.set(obstacle.id, obstacle);
+        rendererCallbacksRef.current.onObstacleAdd?.(obstacle);
       },
-      onObstacleChange: (obstacle, index) => {
-        obstaclesRef.current.set(index, obstacle);
-        rendererCallbacksRef.current.onObstacleChange?.(obstacle, index);
+      onObstacleChange: (obstacle) => {
+        // A late change from an entry already removed must not bring it back.
+        if (!obstaclesRef.current.has(obstacle.id)) return;
+        obstaclesRef.current.set(obstacle.id, obstacle);
+        rendererCallbacksRef.current.onObstacleChange?.(obstacle);
       },
-      onObstacleRemove: (index) => {
-        obstaclesRef.current.delete(index);
-        rendererCallbacksRef.current.onObstacleRemove?.(index);
+      onObstacleRemove: (id) => {
+        obstaclesRef.current.delete(id);
+        rendererCallbacksRef.current.onObstacleRemove?.(id);
       },
       onPlatformAdd: (platform, index) => {
         platformsRef.current.set(index, platform);

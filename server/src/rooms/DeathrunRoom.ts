@@ -61,6 +61,8 @@ import {
   tickActiveAbilityTimers,
 } from '../sim/active-abilities.js';
 import { getBurstEffectStatsByKey } from '../../../shared/ability-progression.js';
+import { powerBlockReason } from '../../../shared/power-rules.js';
+import { applyPowerUp } from '../sim/power-ups.js';
 import { assignDeathrunColors, BODY_COLOR_NONE } from '../lib/body-colors.js';
 import { broadcastKillFeed } from '../../../shared/kill-feed.js';
 import {
@@ -346,6 +348,8 @@ export class DeathrunRoom extends Room<RoomState> {
   private livesPerRunner = 3;
   private trapCooldownSec = 5;
   private checkpointRespawn = true;
+  /** Map setting: flying skips the course, so it is off unless the mapper allows it. */
+  private allowFly = false;
   private combatPhysOpts: MovementPhysicsOpts = {};
   /** Moving platform homes + last positions. */
   private platformMotion = new Map<
@@ -464,28 +468,9 @@ export class DeathrunRoom extends Room<RoomState> {
       if (Array.isArray(hit.modes) && hit.modes.length && !hit.modes.includes('deathrun')) return;
       const price = this.freeShop ? 0 : Math.max(0, Number(hit.shopPrice) || 0);
       if (price > 0 && player.credits < price) return;
-      if (price > 0) player.credits = Math.max(0, player.credits - price);
       const effect = String(hit.effect || hit.id);
       const now = Date.now();
-      if (effect === 'heal') {
-        player.health = Math.min(getMaxHealth(player), player.health + 50);
-      } else if (effect === 'shield') {
-        player.shieldHp = Math.min(100, (player.shieldHp || 0) + 50);
-      } else if (effect === 'energy' || effect === 'speed_boost' || effect === 'speed') {
-        player.energy = getMaxEnergyFor(player);
-        if (effect === 'speed' || effect === 'speed_boost') {
-          player.shieldHp = Math.min(100, (player.shieldHp || 0) + 15);
-        }
-      } else if (effect === 'super_jump') {
-        player.energy = getMaxEnergyFor(player);
-        player.ability.jumpMult = Math.max(player.ability.jumpMult || 1, 1.35);
-        player.shieldHp = Math.min(100, (player.shieldHp || 0) + 15);
-      } else if (effect === 'invisibility' || effect === 'invisible') {
-        player.ability.visibilityEndsAt = now + 5000;
-        player.isInvisible = true;
-      } else if (effect === 'double_jump') {
-        player.ability.extraAirJumps = (player.ability.extraAirJumps || 0) + 1;
-      } else if (effect === 'checkpoint') {
+      if (effect === 'checkpoint') {
         player.hasCheckpoint = true;
         player.checkpointX = player.x;
         player.checkpointY = player.y;
@@ -494,7 +479,10 @@ export class DeathrunRoom extends Room<RoomState> {
         for (const p of this.state.players.values()) {
           if (p.role === 'trapper') p.ability.slowUntil = now + 5000;
         }
+      } else if (!applyPowerUp(player, effect, now)) {
+        return;
       }
+      if (price > 0) player.credits = Math.max(0, player.credits - price);
     });
 
     this.onMessage(
@@ -607,6 +595,8 @@ export class DeathrunRoom extends Room<RoomState> {
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
       const now = Date.now();
+      const course = { allowFly: this.allowFly };
+      if (payload?.ability && powerBlockReason(payload.ability, { course })) return;
       if (!activateAbility(player, payload?.ability, now, this.state.platforms)) return;
       if (payload?.ability) {
         let level = 0;
@@ -773,6 +763,7 @@ export class DeathrunRoom extends Room<RoomState> {
       if (typeof settings.trapCooldownSec === 'number' && Number.isFinite(settings.trapCooldownSec)) {
         this.trapCooldownSec = Math.max(1, settings.trapCooldownSec);
       }
+      this.allowFly = (settings as { allowFly?: unknown }).allowFly === true;
       if (typeof settings.checkpointRespawn === 'boolean') {
         this.checkpointRespawn = settings.checkpointRespawn;
       }

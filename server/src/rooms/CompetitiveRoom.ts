@@ -66,6 +66,8 @@ import {
   tickActiveAbilityTimers,
 } from '../sim/active-abilities.js';
 import { getBurstEffectStatsByKey } from '../../../shared/ability-progression.js';
+import { powersEnabled } from '../../../shared/power-rules.js';
+import { applyPowerUp } from '../sim/power-ups.js';
 import { assignCompetitiveColor } from '../lib/body-colors.js';
 import { broadcastKillFeed } from '../../../shared/kill-feed.js';
 import {
@@ -578,10 +580,13 @@ export class CompetitiveRoom extends Room<RoomState> {
       const last = this.lastAbilityRefreshAt.get(client.sessionId) ?? 0;
       if (now - last < 750) return;
       this.lastAbilityRefreshAt.set(client.sessionId, now);
-      void refreshPlayerAbilitiesFromTrustedLoadout(player);
+      if (powersEnabled(this.state.modeTag)) void refreshPlayerAbilitiesFromTrustedLoadout(player);
     });
 
     this.onMessage('activateAbility', (client, payload: { ability?: string } | undefined) => {
+      // No thunder bolts during the buy time or after the match.
+      if (this.state.phase !== 'playing') return;
+      if (!powersEnabled(this.state.modeTag)) return;
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
       const now = Date.now();
@@ -633,18 +638,8 @@ export class CompetitiveRoom extends Room<RoomState> {
       }
       const price = this.freeShop ? 0 : Math.max(0, Number(hit.shopPrice) || 0);
       if (price > 0 && player.credits < price) return;
+      if (!applyPowerUp(player, String(hit.effect || hit.id), Date.now())) return;
       if (price > 0) player.credits = Math.max(0, player.credits - price);
-      const effect = String(hit.effect || hit.id);
-      if (effect === 'heal') {
-        player.health = Math.min(getMaxHealth(player), player.health + 50);
-      } else if (effect === 'shield') {
-        player.shieldHp = Math.min(100, (player.shieldHp || 0) + 50);
-      } else if (effect === 'energy' || effect === 'speed' || effect === 'super_jump') {
-        player.energy = 100;
-        if (effect !== 'energy') {
-          player.shieldHp = Math.min(100, (player.shieldHp || 0) + 15);
-        }
-      }
     });
 
     this.onMessage('buyWeaponSkin', (client, data: { skinId?: string }) => {
@@ -1019,8 +1014,10 @@ export class CompetitiveRoom extends Room<RoomState> {
     // Competitive disallows body-replacement cosmetics (body/fullbody slots)
     // so Team A/B colors stay readable — small accessories still allowed.
     applyLoadoutToPlayer(player, trusted ?? options, { allowBodySkins: false });
-    applyAbilityStatsToPlayer(player, trusted?.abilityStatBonuses);
-    applyAbilityLevelsToPlayer(player, trusted?.abilityLevels ?? null);
+    // Ranked is fought on equal terms: no power upgrades.
+    const powers = powersEnabled(this.state.modeTag) ? trusted : null;
+    applyAbilityStatsToPlayer(player, powers?.abilityStatBonuses);
+    applyAbilityLevelsToPlayer(player, powers?.abilityLevels ?? null);
     player.health = getMaxHealth(player);
     player.energy = getMaxEnergyFor(player);
 

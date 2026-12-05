@@ -1,10 +1,18 @@
 'use client';
 
 import { copyToClipboard, nudgeOffset, prepareForPaste, readClipboard, selectableIds } from './editor-clipboard';
+import type { MonsterSpawnType } from '@shared/horde-waves';
 import { CommandPalette, type PaletteItem } from './command-palette';
+import { StructureBuilderDialog } from './structure-builder-dialog';
+import type { BuildContext } from './structure-builders';
+import { PublishDialog } from './publish-dialog';
+import { buildPublishFix, type PublishFix } from './publish-fixes';
+import { batchTransform, type Axis, type TransformKey } from './batch-edit';
+import { BatchTransformFields } from './batch-transform-fields';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Blocks,
   Save,
   Upload,
   X,
@@ -264,6 +272,8 @@ export function MapEditor({
   }));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [builderOpen, setBuilderOpen] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
   const [tab, setTab] = useState<SidebarTab>('assets');
 
   // Hydrate admin-tunable global weapon catalog stats from the DB once per
@@ -893,8 +903,8 @@ export function MapEditor({
   }, [editorPrefs.autosaveSeconds, playTest, playTestLive]);
 
   useEffect(() => {
-    apiRef.current?.setKeyboardEnabled(!anyStudioOpen);
-  }, [anyStudioOpen]);
+    apiRef.current?.setKeyboardEnabled(!anyStudioOpen && !builderOpen && !publishOpen);
+  }, [anyStudioOpen, builderOpen, publishOpen]);
 
   // Touch joysticks → editor camera
   useEffect(() => {
@@ -932,24 +942,28 @@ export function MapEditor({
     setSidebarOpen(true);
   };
 
+  const applyPublishFix = (fix: PublishFix) => {
+    const api = apiRef.current;
+    if (!api) return;
+    const [x, y, z] = api.getViewFocus();
+    const added = buildPublishFix(workingDoc(), fix, {
+      at: [Math.round(x), y, Math.round(z)],
+      layerId: activeLayerId,
+    });
+    if (!added.length) return;
+    flushHistory();
+    api.insertEntities(added);
+    flushHistory();
+    toast({
+      title: `Added ${added.length === 1 ? added[0]!.name : `${added.length} spawns`}`,
+      description: 'Selected on the map, so you can drag it into place.',
+    });
+  };
+
   const publishToMatch = async () => {
     const latest = apiRef.current?.getDoc() ?? doc;
-    const issues = validateMapForPublish(latest);
-    const errs = issues.filter((i) => i.level === 'error');
-    if (errs.length) {
-      toast({
-        title: 'Cannot set MAIN map',
-        description: formatValidationSummary(issues),
-        variant: 'destructive',
-      });
-      return;
-    }
-    if (issues.length) {
-      const ok = confirm(
-        `${formatValidationSummary(issues)}\n\nPublish anyway?`
-      );
-      if (!ok) return;
-    }
+    if (validateMapForPublish(latest).some((i) => i.level === 'error')) return;
+    setPublishOpen(false);
     // The live match collides with whatever is saved, so fit it first.
     if (!(await bakeAllSolidMeshCollision(PLAY_TEST_MESH_BAKE_OPTS))) return;
     persist({ skipCloudSync: true });
@@ -1421,6 +1435,14 @@ export function MapEditor({
         if (!e.repeat && !anyStudioOpen) setPaletteOpen((v) => !v);
         return;
       }
+      if (builderOpen || publishOpen) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setBuilderOpen(false);
+          setPublishOpen(false);
+        }
+        return;
+      }
       if (paletteOpen) {
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -1438,8 +1460,9 @@ export function MapEditor({
       }
 
       if (inField) return;
-      // A studio covers the map: its Delete / undo / tool keys are its own.
-      if (anyStudioOpen && e.key !== 'Escape') return;
+      // A studio covers the map: its Delete / undo / tool / Esc keys are its
+      // own. Only a dialog opened over it still closes from here.
+      if (anyStudioOpen && !(e.key === 'Escape' && (showShortcuts || tutorialOpen))) return;
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault();
@@ -1624,7 +1647,7 @@ export function MapEditor({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onClose, selectedId, selectedIds, freeFly, playTest, mapId, brush, showShortcuts, tutorialOpen, playTestRolePrompt, uploadOpen, uploadBusy, rotateMenuOpen, snapFaceMenuOpen, showSettings, anyStudioOpen, activeLayerId, paletteOpen]);
+  }, [onClose, selectedId, selectedIds, freeFly, playTest, mapId, brush, showShortcuts, tutorialOpen, playTestRolePrompt, uploadOpen, uploadBusy, rotateMenuOpen, snapFaceMenuOpen, showSettings, anyStudioOpen, activeLayerId, paletteOpen, builderOpen, publishOpen]);
 
   const filtered = useMemo(() => {
     if (libraryCategory !== 'all' && libraryCategory !== 'built-in') return [];
@@ -1762,6 +1785,21 @@ export function MapEditor({
     flushHistory();
   };
 
+  const addStructure = (make: (ctx: BuildContext) => EditorEntity[]) => {
+    const api = apiRef.current;
+    if (!api) return;
+    const grid = docRef.current.gridSize || 1;
+    const [x, y, z] = api.getViewFocus();
+    const at: [number, number, number] = [Math.round(x / grid) * grid, y, Math.round(z / grid) * grid];
+    const added = make({ at, layerId: activeLayerId });
+    // One undo step for the whole piece.
+    flushHistory();
+    api.insertEntities(added);
+    flushHistory();
+    setBuilderOpen(false);
+    toast({ title: `Added ${added.length} objects`, description: 'They are grouped and selected.' });
+  };
+
   const selectIds = (ids: string[]) => {
     apiRef.current?.setSelectedIds(ids);
   };
@@ -1836,6 +1874,7 @@ export function MapEditor({
       command('show-all', 'Show all hidden objects', showAllObjects),
       engine('focus', 'Frame selection or whole map', 'focus-selected'),
       engine('floor', 'Drop selection to the floor', 'snap-floor', ''),
+      command('build', 'Build a room, stairs, platform run or Horde arena', () => setBuilderOpen(true), ''),
       engine('grid-snap', 'Toggle grid', 'toggle-grid', ''),
       engine('collision', 'Show / hide collision boxes', 'toggle-collision-gizmos', ''),
       engine('cam-top', 'Camera: top view', 'camera-top', ''),
@@ -1875,6 +1914,19 @@ export function MapEditor({
         })
       ),
     ];
+  };
+
+  const applyBatchTransform = (key: TransformKey, axis: Axis, text: string) => {
+    const ids = new Set(modifySelection.map((e) => e.id));
+    const live = apiRef.current?.getDoc() ?? docRef.current;
+    if (!batchTransform(live, ids, key, axis, text).changed) {
+      toast({
+        title: 'Nothing changed',
+        description: 'Type a number, or +=2, -=2, *=2, /=2. Locked objects are skipped.',
+      });
+      return;
+    }
+    mutateLiveDoc((d) => batchTransform(d, ids, key, axis, text).doc);
   };
 
   const groupSelection = () => {
@@ -2754,7 +2806,7 @@ export function MapEditor({
     else if (type === 'redo') redo();
     else if (type === 'play') requestPlayTest('preview');
     else if (type === 'play-live') requestPlayTest('live');
-    else if (type === 'publish') publishToMatch();
+    else if (type === 'publish') setPublishOpen(true);
     else if (type === 'hide-ui') collapseAllMenus();
     else if (type === 'show-ui') expandMenus();
     else if (type === 'toggle-ui') toggleEditorUi();
@@ -2968,6 +3020,15 @@ export function MapEditor({
               Live map
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => setBuilderOpen(true)}
+            className="flex items-center gap-1.5 rounded-xl border border-amber-400/60 bg-amber-500/35 px-3 py-2 text-xs font-bold uppercase tracking-wide text-white shadow-lg active:scale-95"
+            title="Add a room, stairs, platform run or Horde arena in one click"
+          >
+            <Blocks className="w-4 h-4" />
+            Build
+          </button>
           {(isMobile || isTouch) && (
             <>
               <button
@@ -3179,7 +3240,7 @@ export function MapEditor({
           isLiveHere={isLiveHere}
           cloudActive={Boolean(cloudActive)}
           liveMismatch={cloudActive ? liveCloudMismatchMessage(doc.name, cloudActive) : ''}
-          onPublish={() => void publishToMatch()}
+          onPublish={() => setPublishOpen(true)}
           dirty={dirty}
           bakingAllMesh={bakingAllMesh}
           onFixCollision={() => void bakeAllSolidMeshCollision({ force: true })}
@@ -3215,6 +3276,8 @@ export function MapEditor({
               const id = generateId('map');
               saveMap(id, withEnv);
               closeStudioPanels();
+              setMapListTick((t) => t + 1);
+              apiRef.current?.setSelectedId(null);
               setMapId(id);
               setDoc(withEnv);
               docRef.current = withEnv;
@@ -3490,6 +3553,19 @@ export function MapEditor({
             onStep={onTutorialStep}
           />
           <KeyboardShortcutsOverlay open={showShortcuts} onClose={() => setShowShortcuts(false)} />
+          {publishOpen && (
+            <PublishDialog
+              mapName={doc.name}
+              modeTitle={modeInfo.shortTitle}
+              issues={validateMapForPublish(workingDoc())}
+              onFix={applyPublishFix}
+              onPublish={() => void publishToMatch()}
+              onClose={() => setPublishOpen(false)}
+            />
+          )}
+          {builderOpen && (
+            <StructureBuilderDialog onBuild={addStructure} onClose={() => setBuilderOpen(false)} />
+          )}
           {paletteOpen && (
             <CommandPalette items={paletteItems()} onClose={() => setPaletteOpen(false)} />
           )}
@@ -3661,6 +3737,7 @@ export function MapEditor({
             setTransformSpace={setTransformSpace}
             gameMode={gameMode}
             armPlaceSpawn={armPlaceSpawn}
+            openBuilder={() => setBuilderOpen(true)}
             armPlaceEntity={armPlaceEntity}
             allAnimStopped={allAnimStopped}
             setAllAnimStopped={setAllAnimStopped}
@@ -3783,6 +3860,9 @@ export function MapEditor({
                     Move / rotate / scale the gizmo to transform the whole selection as one.
                     Duplicate (Ctrl+D) keeps a new group.
                   </p>
+                )}
+                {modifySelection.length > 1 && (
+                  <BatchTransformFields entities={modifySelection} onApply={applyBatchTransform} />
                 )}
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
@@ -4674,22 +4754,41 @@ export function MapEditor({
                         patchSelected({
                           monsterSpawn: {
                             ...ensureMonsterSpawn(selected),
-                            monsterType: e.target.value as
-                              | 'basic'
-                              | 'fast'
-                              | 'brute'
-                              | 'boss'
-                              | 'custom',
+                            monsterType: e.target.value as MonsterSpawnType,
                           },
                         })
                       }
                     >
-                      <option value="basic">Basic</option>
-                      <option value="fast">Fast</option>
-                      <option value="brute">Brute</option>
-                      <option value="boss">Boss</option>
-                      <option value="custom">Custom</option>
+                      <option value="mixed">Mixed (harder kinds as waves climb)</option>
+                      <option value="basic">Grunt</option>
+                      <option value="fast">Runner (small, quick)</option>
+                      <option value="brute">Brute (big, tough)</option>
+                      <option value="boss">Boss (huge)</option>
+                      <option value="custom">Custom model</option>
                     </select>
+                  </label>
+                  <label className="block text-xs text-white/60">
+                    Body size (
+                    {ensureMonsterSpawn(selected).size
+                      ? `${ensureMonsterSpawn(selected).size}× player`
+                      : 'auto: grows with level and wave'}
+                    )
+                    <input
+                      type="range"
+                      min={0}
+                      max={3.5}
+                      step={0.1}
+                      className="w-full accent-rose-400"
+                      value={ensureMonsterSpawn(selected).size ?? 0}
+                      onChange={(e) =>
+                        patchSelected({
+                          monsterSpawn: {
+                            ...ensureMonsterSpawn(selected),
+                            size: Number(e.target.value),
+                          },
+                        })
+                      }
+                    />
                   </label>
                   <label className="block text-xs text-white/60">
                     Level

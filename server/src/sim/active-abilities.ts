@@ -1,4 +1,5 @@
 import type { PlayerState } from '../schema/RoomState.js';
+import { tickPowerUps } from './power-ups.js';
 import { parseAbilityLevels, type AbilityLevels } from '../../../shared/ability-progression.js';
 import type { CorePad } from '../../../shared/sim-core.js';
 import {
@@ -50,6 +51,7 @@ export function activateAbility(
 
 export function tickActiveAbilityTimers(player: PlayerState, now: number): void {
   tickActiveAbilityTimersGeneric(player, now);
+  tickPowerUps(player, now);
   player.isInvisible = isInvisibleActiveGeneric(player, now);
 }
 

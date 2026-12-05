@@ -273,6 +273,15 @@ export class ObstacleState extends Schema {
   @type('string') modelId = '';
   /** Horde custom monster: name shown on a floating nameplate above the mesh. */
   @type('string') displayName = '';
+  /** Set on Horde enemies only ('basic' | 'fast' | 'brute' | 'boss'). */
+  @type('string') monsterKind = '';
+  @type('boolean') elite = false;
+  @type('number') hp = 0;
+  @type('number') maxHp = 0;
+  /** Direction the enemy looks, radians in sim XY. */
+  @type('number') facing = 0;
+  /** Counts up on every swing, so clients can animate it. */
+  @type('uint16') attackSeq = 0;
 }
 
 export class RoomState extends Schema {

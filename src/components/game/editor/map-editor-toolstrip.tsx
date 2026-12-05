@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Blocks,
   Box,
   CircleDot,
   Copy,
@@ -98,6 +99,7 @@ export type MapEditorToolstripProps = {
   setTransformSpace: (v: TransformSpace) => void;
   gameMode: string;
   armPlaceSpawn: (kind: Parameters<NonNullable<EditorViewportApi['placeSpawn']>>[0]) => void;
+  openBuilder: () => void;
   armPlaceEntity: (kind: EditorEntity['kind'], model?: string) => void;
   allAnimStopped: boolean;
   setAllAnimStopped: (v: boolean) => void;
@@ -116,7 +118,7 @@ export function MapEditorToolstrip(p: MapEditorToolstripProps) {
     showAllCollisionGizmos, setShowAllCollisionGizmos, doc, setDoc, docRef, setDirty,
     scheduleHistory, bakingAllMesh, bakeMismatchedSolidCollision, snapTarget, setSnapTarget,
     pivotMode, setPivotMode, transformSpace, setTransformSpace, gameMode,
-    armPlaceSpawn, armPlaceEntity, allAnimStopped, setAllAnimStopped, setStoppedAnimIds,
+    armPlaceSpawn, armPlaceEntity, allAnimStopped, setAllAnimStopped, setStoppedAnimIds, openBuilder,
   } = p;
   const switchToStandardTool = (tool: EditTool) => {
     setExtensionToolId(null);
@@ -195,6 +197,13 @@ export function MapEditorToolstrip(p: MapEditorToolstripProps) {
                 </select>
               </label>
             )}
+            <ToolBtn
+              active={false}
+              onClick={openBuilder}
+              title="Build — add a room, stairs, platform run or Horde arena"
+            >
+              <Blocks className="w-4 h-4 text-amber-300" />
+            </ToolBtn>
             <ToolBtn
               active={editTool === 'paint'}
               onClick={() => {

@@ -3,7 +3,23 @@ import { Client, Room } from 'colyseus';
 import { ObstacleState, PlayerState, PlatformState, RoomState } from '../schema/RoomState.js';
 import type { CustomMoveDef } from '../../../shared/custom-moves.js';
 import { PadSpatialIndex } from '../../../shared/platform-spatial.js';
-import { astarPadPath, buildPadNavGraph, nextNavWaypoint } from '../sim/horde-nav.js';
+import {
+  astarPadPath,
+  buildPadNavGraph,
+  navCellKey,
+  nextNavWaypoint,
+  NAV_CELL,
+  type NavGraph,
+  type NavPoint,
+} from '../sim/horde-nav.js';
+import {
+  buildMonster,
+  planWave,
+  DEFAULT_BOSS_EVERY,
+  HORDE_MAX_ALIVE,
+  type MonsterKind,
+  type MonsterSpawnType,
+} from '../../../shared/horde-waves.js';
 import {
   createFromBlueprints,
   createObstaclesFromBlueprints,
@@ -68,6 +84,7 @@ import {
   tickActiveAbilityTimers,
 } from '../sim/active-abilities.js';
 import { getBurstEffectStatsByKey } from '../../../shared/ability-progression.js';
+import { applyPowerUp } from '../sim/power-ups.js';
 import { nextHordeColor } from '../lib/body-colors.js';
 import { broadcastKillFeed } from '../../../shared/kill-feed.js';
 import {
@@ -126,7 +143,9 @@ interface MonsterSpawnBlueprint {
   x: number;
   y: number;
   z: number;
-  monsterType?: 'basic' | 'fast' | 'brute' | 'boss' | 'custom';
+  monsterType?: MonsterSpawnType;
+  /** Body size relative to a player; 0 = automatic. */
+  size?: number;
   displayName?: string;
   modelUrl?: string;
   modelId?: string;
@@ -200,16 +219,8 @@ interface HordeModeSettings {
   waveBuyTimeSec?: number;
   respawnOnWaveClear?: boolean;
   difficultyScale?: number;
+  bossEvery?: number;
 }
-
-const MONSTER_STATS = {
-  basic: { hp: 40, speed: 2.4, damage: 12, radius: 0.55 },
-  fast: { hp: 28, speed: 3.6, damage: 10, radius: 0.45 },
-  brute: { hp: 90, speed: 1.7, damage: 22, radius: 0.75 },
-  boss: { hp: 220, speed: 2.0, damage: 30, radius: 1.0 },
-} as const;
-
-type MonsterKind = keyof typeof MONSTER_STATS;
 
 interface MonsterSim {
   id: string;
@@ -220,13 +231,34 @@ interface MonsterSim {
   speed: number;
   damage: number;
   radius: number;
-  obstacleIndex: number;
+  height: number;
   kind: MonsterKind;
   strafeSign: number;
+  attackMs: number;
+  windupMs: number;
+  reach: number;
+  bounty: number;
+  /** The synced entry clients draw. */
+  net: ObstacleState;
+  path: NavPoint[];
+  nextPathAt: number;
+  nextAttackAt: number;
+  /** A swing in progress, landing at `at`. */
+  strike: { at: number; targetId: string } | null;
 }
+
+const MONSTER_NAMES: Record<MonsterKind, string> = {
+  basic: 'Grunt',
+  fast: 'Runner',
+  brute: 'Brute',
+  boss: 'Boss',
+};
+/** Moving platforms and doors change where enemies can walk. */
+const NAV_REBUILD_MS = 500;
 
 const RESULTS_DISPLAY_MS = 8000;
 const MAX_WAVES = 8;
+const ENDLESS_WAVES = 999;
 const WAVE_CLEAR_PAUSE_MS = 2500;
 const HORDE_MATCH_MS = 600_000;
 /** @timeout / @surrender player commands. */
@@ -249,7 +281,9 @@ export class HordeRoom extends Room<RoomState> {
   private baseCapacity = 4;
   protected minPlayersToStart = HORDE_MIN_PLAYERS_TO_START;
   private padIndex = new PadSpatialIndex<PlatformState>();
-  private monsterNav: ReturnType<typeof buildPadNavGraph> | null = null;
+  private monsterNav: NavGraph | null = null;
+  private navBuiltAtMs = 0;
+  private bossEvery = DEFAULT_BOSS_EVERY;
   private solidFx = new SolidFxHost();
 
   private latestInputs = new Map<string, PlayerInput>();
@@ -303,8 +337,14 @@ export class HordeRoom extends Room<RoomState> {
   private lastTeleportAt = new Map<string, number>();
 
   private monsters: MonsterSim[] = [];
-  private waveSpawnQueue: { point: MonsterSpawnBlueprint; remaining: number; intervalMs: number; nextAt: number }[] =
-    [];
+  private waveSpawnQueue: {
+    point: MonsterSpawnBlueprint;
+    kind: MonsterSpawnType;
+    remaining: number;
+    intervalMs: number;
+    /** Match clock (not wall clock), so a pause really pauses. */
+    nextAt: number;
+  }[] = [];
   private betweenWavesMs = 0;
   private matchKills = 0;
   private lobbyCountdownMs = LOBBY_COUNTDOWN_MS;
@@ -380,7 +420,7 @@ export class HordeRoom extends Room<RoomState> {
         x: 6,
         y: 0,
         z: 0.5,
-        monsterType: 'basic',
+        monsterType: 'mixed',
         waveMin: 1,
         countPerWave: 3,
         spawnIntervalSec: 1.2,
@@ -565,6 +605,8 @@ export class HordeRoom extends Room<RoomState> {
     });
 
     this.onMessage('activateAbility', (client, payload: { ability?: string } | undefined) => {
+      // Nothing to use a power on before the first wave or after the match.
+      if (this.state.phase !== 'playing') return;
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
       const now = Date.now();
@@ -594,7 +636,8 @@ export class HordeRoom extends Room<RoomState> {
           }
           for (const mon of hits) {
             mon.hp -= damage;
-            this.sendHitFx(client.sessionId, damage, mon.x, mon.y, (mon.z ?? 0) + 1.4, 'monster');
+            mon.net.hp = Math.max(0, mon.hp);
+            this.sendHitFx(client.sessionId, damage, mon.x, mon.y, mon.z + mon.height * 0.85, 'monster');
             if (mon.hp <= 0) this.killMonster(mon.id, client.sessionId);
           }
         }
@@ -615,18 +658,8 @@ export class HordeRoom extends Room<RoomState> {
       if (Array.isArray(hit.modes) && hit.modes.length && !hit.modes.includes('horde')) return;
       const price = this.freeShop ? 0 : Math.max(0, Number(hit.shopPrice) || 0);
       if (price > 0 && player.credits < price) return;
+      if (!applyPowerUp(player, String(hit.effect || hit.id), Date.now())) return;
       if (price > 0) player.credits = Math.max(0, player.credits - price);
-      const effect = String(hit.effect || hit.id);
-      if (effect === 'heal') {
-        player.health = Math.min(getMaxHealth(player), player.health + 50);
-      } else if (effect === 'shield') {
-        player.shieldHp = Math.min(100, (player.shieldHp || 0) + 50);
-      } else if (effect === 'energy') {
-        player.energy = getMaxEnergyFor(player);
-      } else if (effect === 'speed' || effect === 'super_jump') {
-        player.energy = getMaxEnergyFor(player);
-        player.shieldHp = Math.min(100, (player.shieldHp || 0) + 15);
-      }
     });
 
     this.onMessage('buyWeaponSkin', (client, data: { skinId?: string }) => {
@@ -658,91 +691,8 @@ export class HordeRoom extends Room<RoomState> {
       if (!Array.isArray(platforms) || platforms.length === 0) return;
       this.customMapLoaded = true;
 
-      const settings = (data?.modeSettings as { horde?: HordeModeSettings } | undefined)
-        ?.horde;
-      if (settings) {
-        if (typeof settings.warmupSec === 'number' && Number.isFinite(settings.warmupSec)) {
-          this.lobbyCountdownMs = Math.max(0, settings.warmupSec) * 1000;
-        }
-        if (
-          typeof settings.intermissionSec === 'number' &&
-          Number.isFinite(settings.intermissionSec)
-        ) {
-          this.waveClearPauseMs = Math.max(0, settings.intermissionSec) * 1000;
-        }
-        if (typeof settings.maxPlayers === 'number' && Number.isFinite(settings.maxPlayers)) {
-          this.baseCapacity = Math.max(1, Math.min(4, Math.floor(settings.maxPlayers)));
-          // +1 reserved staff-only seat — see the claims.isStaff guard in onJoin.
-          this.maxClients = this.baseCapacity + 1;
-        }
-        if (
-          typeof settings.startingWave === 'number' &&
-          Number.isFinite(settings.startingWave)
-        ) {
-          this.startingWave = Math.max(1, Math.floor(settings.startingWave));
-          this.maxWaves = Math.max(this.maxWaves, this.startingWave);
-        }
-        if (typeof settings.waveTimeSec === 'number' && Number.isFinite(settings.waveTimeSec)) {
-          this.waveTimeMs = settings.waveTimeSec > 0 ? Math.max(1, settings.waveTimeSec) * 1000 : 0;
-        }
-        if (typeof settings.totalWaves === 'number' && Number.isFinite(settings.totalWaves)) {
-          if (settings.totalWaves > 0) this.maxWaves = Math.max(1, Math.floor(settings.totalWaves));
-        }
-        if (typeof settings.waveBuyTimeSec === 'number' && Number.isFinite(settings.waveBuyTimeSec)) {
-          this.waveBuyTimeMs = Math.max(0, settings.waveBuyTimeSec) * 1000;
-        }
-        if (typeof settings.respawnOnWaveClear === 'boolean') {
-          this.respawnOnWaveClear = settings.respawnOnWaveClear;
-        }
-        if (typeof settings.difficultyScale === 'number' && Number.isFinite(settings.difficultyScale)) {
-          this.difficultyScale = Math.max(0.1, settings.difficultyScale);
-        }
-      }
-
-      const shopRaw = data?.shopSettings as {
-        items?: unknown[];
-        powerUps?: unknown[];
-        skins?: unknown[];
-        startingCredits?: number;
-        creditsPerKill?: number;
-        creditsPerWaveClear?: number;
-      } | undefined;
-      if (shopRaw?.items && Array.isArray(shopRaw.items)) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        this.shopItems = shopRaw.items.filter(
-          (it) =>
-            !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
-        ) as any;
-      }
-      if (shopRaw?.powerUps && Array.isArray(shopRaw.powerUps)) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        this.shopPowerUps = shopRaw.powerUps.filter(
-          (it) =>
-            !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
-        ) as any;
-      }
-      if (shopRaw?.skins && Array.isArray(shopRaw.skins)) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        this.shopSkins = shopRaw.skins.filter(
-          (it) =>
-            !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
-        ) as any;
-      }
-      if (typeof shopRaw?.startingCredits === 'number' && Number.isFinite(shopRaw.startingCredits)) {
-        this.startingCredits = Math.max(0, shopRaw.startingCredits);
-      }
-      if (typeof shopRaw?.creditsPerKill === 'number' && Number.isFinite(shopRaw.creditsPerKill)) {
-        this.creditsPerKill = Math.max(0, shopRaw.creditsPerKill);
-      }
-      if (
-        typeof shopRaw?.creditsPerWaveClear === 'number' &&
-        Number.isFinite(shopRaw.creditsPerWaveClear)
-      ) {
-        this.creditsPerWaveClear = Math.max(0, shopRaw.creditsPerWaveClear);
-      }
-      for (const p of this.state.players.values()) {
-        p.credits = this.startingCredits;
-      }
+      this.applyModeSettings(data);
+      this.applyShopSettings(data);
 
       while (this.state.platforms.length > 0) this.state.platforms.pop();
       this.state.platforms.push(...createFromBlueprints(platforms));
@@ -851,6 +801,100 @@ export class HordeRoom extends Room<RoomState> {
     }, TICK_DT_MS);
   }
 
+  private applyModeSettings(data: Record<string, unknown>) {
+    const settings = (data?.modeSettings as { horde?: HordeModeSettings } | undefined)?.horde;
+    if (settings) {
+      if (typeof settings.warmupSec === 'number' && Number.isFinite(settings.warmupSec)) {
+        this.lobbyCountdownMs = Math.max(0, settings.warmupSec) * 1000;
+      }
+      if (
+        typeof settings.intermissionSec === 'number' &&
+        Number.isFinite(settings.intermissionSec)
+      ) {
+        this.waveClearPauseMs = Math.max(0, settings.intermissionSec) * 1000;
+      }
+      if (typeof settings.maxPlayers === 'number' && Number.isFinite(settings.maxPlayers)) {
+        this.baseCapacity = Math.max(1, Math.min(4, Math.floor(settings.maxPlayers)));
+        // +1 reserved staff-only seat — see the claims.isStaff guard in onJoin.
+        this.maxClients = this.baseCapacity + 1;
+      }
+      if (
+        typeof settings.startingWave === 'number' &&
+        Number.isFinite(settings.startingWave)
+      ) {
+        this.startingWave = Math.max(1, Math.floor(settings.startingWave));
+        this.maxWaves = Math.max(this.maxWaves, this.startingWave);
+      }
+      if (typeof settings.waveTimeSec === 'number' && Number.isFinite(settings.waveTimeSec)) {
+        this.waveTimeMs = settings.waveTimeSec > 0 ? Math.max(1, settings.waveTimeSec) * 1000 : 0;
+      }
+      if (typeof settings.totalWaves === 'number' && Number.isFinite(settings.totalWaves)) {
+        // 0 = endless: waves keep coming until the squad falls or time runs out.
+        this.maxWaves =
+          settings.totalWaves > 0 ? Math.max(1, Math.floor(settings.totalWaves)) : ENDLESS_WAVES;
+      }
+      if (typeof settings.waveBuyTimeSec === 'number' && Number.isFinite(settings.waveBuyTimeSec)) {
+        this.waveBuyTimeMs = Math.max(0, settings.waveBuyTimeSec) * 1000;
+      }
+      if (typeof settings.respawnOnWaveClear === 'boolean') {
+        this.respawnOnWaveClear = settings.respawnOnWaveClear;
+      }
+      if (typeof settings.difficultyScale === 'number' && Number.isFinite(settings.difficultyScale)) {
+        this.difficultyScale = Math.max(0.1, settings.difficultyScale);
+      }
+      if (typeof settings.bossEvery === 'number' && Number.isFinite(settings.bossEvery)) {
+        this.bossEvery = Math.max(0, Math.floor(settings.bossEvery));
+      }
+    }
+  }
+
+  private applyShopSettings(data: Record<string, unknown>) {
+    const shopRaw = data?.shopSettings as {
+      items?: unknown[];
+      powerUps?: unknown[];
+      skins?: unknown[];
+      startingCredits?: number;
+      creditsPerKill?: number;
+      creditsPerWaveClear?: number;
+    } | undefined;
+    if (shopRaw?.items && Array.isArray(shopRaw.items)) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      this.shopItems = shopRaw.items.filter(
+        (it) =>
+          !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
+      ) as any;
+    }
+    if (shopRaw?.powerUps && Array.isArray(shopRaw.powerUps)) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      this.shopPowerUps = shopRaw.powerUps.filter(
+        (it) =>
+          !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
+      ) as any;
+    }
+    if (shopRaw?.skins && Array.isArray(shopRaw.skins)) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      this.shopSkins = shopRaw.skins.filter(
+        (it) =>
+          !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
+      ) as any;
+    }
+    if (typeof shopRaw?.startingCredits === 'number' && Number.isFinite(shopRaw.startingCredits)) {
+      this.startingCredits = Math.max(0, shopRaw.startingCredits);
+    }
+    if (typeof shopRaw?.creditsPerKill === 'number' && Number.isFinite(shopRaw.creditsPerKill)) {
+      this.creditsPerKill = Math.max(0, shopRaw.creditsPerKill);
+    }
+    if (
+      typeof shopRaw?.creditsPerWaveClear === 'number' &&
+      Number.isFinite(shopRaw.creditsPerWaveClear)
+    ) {
+      this.creditsPerWaveClear = Math.max(0, shopRaw.creditsPerWaveClear);
+    }
+    for (const p of this.state.players.values()) {
+      p.credits = this.startingCredits;
+    }
+  }
+
   /**
    * Re-sync platforms/spawns/settings from the cloud Active map. Called at
    * room creation and again on every results→lobby round reset — a room can
@@ -941,14 +985,9 @@ export class HordeRoom extends Room<RoomState> {
         player.vz = 0;
       });
       console.log(`[HordeRoom] MAIN map loaded from server (${active.name}): ${pads.length} pads`);
-      const shopRaw = data.shopSettings as { items?: unknown[] } | undefined;
-      if (shopRaw?.items && Array.isArray(shopRaw.items)) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        this.shopItems = shopRaw.items.filter(
-          (it) =>
-            !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
-        ) as any;
-      }
+      // The published map's waves, economy and shop apply here too.
+      this.applyModeSettings(data as Record<string, unknown>);
+      this.applyShopSettings(data as Record<string, unknown>);
       this.mapPlugins.load(data as Record<string, unknown>);
       this.shopItems = mergeShopPool(
         this.shopItems,
@@ -1202,14 +1241,6 @@ export class HordeRoom extends Room<RoomState> {
     this.clearMonsters();
     this.waveSpawnQueue = [];
 
-    const points = this.monsterSpawnPoints.filter((p) => {
-      const min = p.waveMin ?? 1;
-      const max = p.waveMax ?? 0;
-      if (wave < min) return false;
-      if (max > 0 && wave > max) return false;
-      return true;
-    });
-
     // Respawn downed players when a wave begins (after intermission).
     if (this.respawnOnWaveClear && wave > this.startingWave) {
       const players = Array.from(this.state.players.values());
@@ -1222,37 +1253,24 @@ export class HordeRoom extends Room<RoomState> {
       });
     }
 
-    const now = Date.now();
-    const waveMult = this.waveDifficultyMult(wave);
-    for (const point of points.length ? points : this.monsterSpawnPoints) {
-      const base = point.countPerWave ?? 2;
-      const scale = (1 + (wave - 1) * 0.35 * this.difficultyScale) * waveMult;
-      const count = Math.max(1, Math.round(base * scale));
-      const intervalMs = Math.max(400, (point.spawnIntervalSec ?? 1.5) * 1000);
-      this.waveSpawnQueue.push({
-        point,
-        remaining: count,
-        intervalMs,
-        nextAt: now,
-      });
-    }
-
-    if (this.waveSpawnQueue.length === 0) {
-      // Fallback single spawn
-      this.waveSpawnQueue.push({
-        point: {
-          id: 'fallback',
-          x: 5,
-          y: 0,
-          z: 0.5,
-          monsterType: wave >= 5 ? 'brute' : 'basic',
-          countPerWave: 3 + wave,
-        },
-        remaining: 3 + wave,
-        intervalMs: 1000,
-        nextAt: now,
-      });
-    }
+    const points = this.monsterSpawnPoints.length
+      ? this.monsterSpawnPoints
+      : [{ id: 'fallback', x: 5, y: 0, z: 0.5, monsterType: 'mixed' as const, countPerWave: 4 }];
+    this.waveSpawnQueue = planWave<MonsterSpawnBlueprint>({
+      wave,
+      maxWaves: this.maxWaves,
+      points,
+      difficultyScale: this.difficultyScale,
+      waveMult: this.waveDifficultyMult(wave),
+      players: this.state.players.size,
+      bossEvery: this.bossEvery,
+    }).map((g) => ({
+      point: g.point,
+      kind: g.kind,
+      remaining: g.count,
+      intervalMs: g.intervalMs,
+      nextAt: this.matchElapsedMs + g.delayMs,
+    }));
   }
 
   private clearMonsters() {
@@ -1266,47 +1284,41 @@ export class HordeRoom extends Room<RoomState> {
     this.state.monstersAlive = 0;
   }
 
-  private spawnMonster(point: MonsterSpawnBlueprint) {
-    const type = point.monsterType === 'custom' ? 'basic' : point.monsterType ?? 'basic';
-    const base = MONSTER_STATS[type] ?? MONSTER_STATS.basic;
-    const level = Math.max(1, point.level ?? 1);
-    const levelScale = 1 + (level - 1) * 0.18;
-    const waveMult = this.waveDifficultyMult(this.state.wave);
-    const waveScaling = (1 + (this.state.wave - 1) * 0.12 * this.difficultyScale) * waveMult;
-    const stats = {
-      hp: (point.hp && point.hp > 0 ? point.hp : base.hp * levelScale) * waveScaling,
-      speed:
-        point.speed && point.speed > 0
-          ? point.speed
-          : base.speed * (1 + (this.state.wave - 1) * 0.04 * this.difficultyScale) * waveMult,
-      damage:
-        point.damage && point.damage > 0
-          ? point.damage
-          : Math.round(
-              base.damage *
-                levelScale *
-                (1 + (this.state.wave - 1) * 0.08 * this.difficultyScale) *
-                waveMult
-            ),
-      radius: point.radius && point.radius > 0 ? point.radius : base.radius,
-    };
+  private spawnMonster(point: MonsterSpawnBlueprint, asked: MonsterSpawnType) {
+    const built = buildMonster({
+      point,
+      kind: asked,
+      wave: this.state.wave,
+      difficultyScale: this.difficultyScale,
+      waveMult: this.waveDifficultyMult(this.state.wave),
+      players: this.state.players.size,
+    });
+    // A spawner's own name and model don't dress up the automatic boss.
+    const ownLook = built.kind !== 'boss' || point.monsterType === 'boss';
     const id = `mon_${Math.random().toString(36).slice(2, 9)}`;
     const obs = new ObstacleState();
     obs.id = id;
-    obs.kind = type === 'boss' ? 'crusher' : type === 'brute' ? 'saw' : 'damage';
+    obs.kind = 'damage';
+    obs.monsterKind = built.kind;
+    obs.elite = built.elite;
     obs.x = point.x + (Math.random() - 0.5) * 1.2;
     obs.y = point.y + (Math.random() - 0.5) * 1.2;
     obs.z = point.z;
-    obs.width = stats.radius * 2;
-    obs.height = 1.4;
-    obs.damage = stats.damage;
-    obs.intervalMs = 450;
+    obs.width = built.radius * 2;
+    obs.depth = built.radius * 2;
+    obs.height = built.height;
+    obs.hp = built.hp;
+    obs.maxHp = built.hp;
+    obs.damage = built.damage;
+    obs.intervalMs = built.attackMs;
     obs.activeMs = 999999;
     obs.alwaysActive = true;
     obs.active = true;
-    obs.modelUrl = point.modelUrl ?? '';
-    obs.modelId = point.modelId ?? '';
-    obs.displayName = point.displayName ?? '';
+    obs.modelUrl = ownLook ? point.modelUrl ?? '' : '';
+    obs.modelId = ownLook ? point.modelId ?? '' : '';
+    // Older maps carry the type itself as a name; that isn't worth a nameplate.
+    const name = (point.displayName ?? '').trim();
+    obs.displayName = ownLook && !/^(basic|fast|brute|boss|mixed|custom)$/i.test(name) ? name : '';
     this.state.obstacles.push(obs);
 
     this.monsters.push({
@@ -1314,13 +1326,23 @@ export class HordeRoom extends Room<RoomState> {
       x: obs.x,
       y: obs.y,
       z: obs.z,
-      hp: stats.hp,
-      speed: stats.speed,
-      damage: stats.damage,
-      radius: stats.radius,
-      obstacleIndex: this.state.obstacles.length - 1,
-      kind: type in MONSTER_STATS ? (type as MonsterKind) : 'basic',
+      hp: built.hp,
+      speed: built.speed,
+      damage: built.damage,
+      radius: built.radius,
+      height: built.height,
+      kind: built.kind,
       strafeSign: Math.random() < 0.5 ? -1 : 1,
+      attackMs: built.attackMs,
+      windupMs: built.windupMs,
+      reach: built.reach,
+      bounty: built.bounty,
+      net: obs,
+      path: [],
+      nextPathAt: 0,
+      // A freshly spawned enemy needs a moment before its first swing.
+      nextAttackAt: this.matchElapsedMs + 600,
+      strike: null,
     });
     this.state.monstersAlive = this.monsters.length;
   }
@@ -1340,7 +1362,10 @@ export class HordeRoom extends Room<RoomState> {
       this.matchElapsedMs
     );
     this.padIndex.rebuild(this.state.platforms);
-    this.monsterNav = buildPadNavGraph(Array.from(this.state.platforms));
+    if (!this.monsterNav || Math.abs(this.matchElapsedMs - this.navBuiltAtMs) >= NAV_REBUILD_MS) {
+      this.monsterNav = buildPadNavGraph(Array.from(this.state.platforms));
+      this.navBuiltAtMs = this.matchElapsedMs;
+    }
     this.tickSolidFx();
     this.tickSpawnQueue();
     this.tickMonsters(dtMs / 1000);
@@ -1515,98 +1540,128 @@ export class HordeRoom extends Room<RoomState> {
   }
 
   private tickSpawnQueue() {
-    const now = Date.now();
+    const now = this.matchElapsedMs;
     for (const q of this.waveSpawnQueue) {
       if (q.remaining <= 0) continue;
       if (now < q.nextAt) continue;
-      this.spawnMonster(q.point);
+      if (this.monsters.length >= HORDE_MAX_ALIVE) return;
+      this.spawnMonster(q.point, q.kind);
       q.remaining -= 1;
       q.nextAt = now + q.intervalMs;
     }
   }
 
   private tickMonsters(dtSec: number) {
-    const players = Array.from(this.state.players.values()).filter((p) => p.isAlive);
-    if (!players.length) return;
-
-    const SEPARATION_DIST = 0.9;
-    const ATTACK_PAD = 0.7;
+    const clock = this.matchElapsedMs;
+    const wall = Date.now();
+    // Enemies can't see a player who has the Visibility power running.
+    const players = Array.from(this.state.players.values()).filter(
+      (p) => p.isAlive && !((p.ability?.visibilityEndsAt ?? 0) > wall)
+    );
 
     for (const mon of this.monsters) {
-      let nearest = players[0];
+      let target: PlayerState | null = null;
       let best = Infinity;
       for (const p of players) {
-        const d = (p.x - mon.x) ** 2 + (p.y - mon.y) ** 2;
+        const d = (p.x - mon.x) ** 2 + (p.y - mon.y) ** 2 + (p.z - mon.z) ** 2;
         if (d < best) {
           best = d;
-          nearest = p;
+          target = p;
         }
       }
-      const dx = nearest.x - mon.x;
-      const dy = nearest.y - mon.y;
-      const dist = Math.hypot(dx, dy) || 1;
-      const attackRadius = ATTACK_PAD + mon.radius;
-      const nx = dx / dist;
-      const ny = dy / dist;
-      const px = -ny * mon.strafeSign;
-      const py = nx * mon.strafeSign;
 
-      if (dist > attackRadius) {
-        let mx = nx;
-        let my = ny;
-        if (this.monsterNav && this.monsterNav.walkable.size > 0) {
-          const path = astarPadPath(this.monsterNav.walkable, mon, nearest);
-          const wp = nextNavWaypoint(path, mon.x, mon.y);
-          if (wp) {
-            const wdx = wp.x - mon.x;
-            const wdy = wp.y - mon.y;
-            const wdist = Math.hypot(wdx, wdy) || 1;
-            mx = wdx / wdist;
-            my = wdy / wdist;
+      const attackRange = mon.radius + PLAYER_RADIUS + mon.reach;
+      const reachUp = Math.max(1.4, mon.height);
+
+      if (mon.strike) {
+        // Rooted while swinging: stepping back in time dodges the hit.
+        if (clock >= mon.strike.at) {
+          const victim = this.state.players.get(mon.strike.targetId);
+          if (
+            victim?.isAlive &&
+            Math.hypot(victim.x - mon.x, victim.y - mon.y) <= attackRange + 0.3 &&
+            Math.abs(victim.z - mon.z) < reachUp
+          ) {
+            this.damagePlayer(victim, mon.damage);
           }
+          mon.strike = null;
         }
-        const flank = dist > attackRadius * 3 ? 0.18 : 0.45;
-        const sx = mx * (1 - flank) + px * flank;
-        const sy = my * (1 - flank) + py * flank;
-        const mag = Math.hypot(sx, sy) || 1;
-        mon.x += (sx / mag) * mon.speed * dtSec;
-        mon.y += (sy / mag) * mon.speed * dtSec;
-        const cellZ = this.monsterNav?.heightAt.get(
-          `${Math.round(mon.x / 1.2)}:${Math.round(mon.y / 1.2)}`
-        );
-        if (typeof cellZ === 'number') mon.z = cellZ;
-      } else if (mon.kind === 'fast' || mon.kind === 'basic') {
-        const orbit = mon.speed * 0.85 * dtSec;
-        mon.x += px * orbit;
-        mon.y += py * orbit;
-        const dist2 = Math.hypot(nearest.x - mon.x, nearest.y - mon.y) || 1;
-        if (dist2 > attackRadius * 1.35) {
-          mon.x += ((nearest.x - mon.x) / dist2) * mon.speed * 0.4 * dtSec;
-          mon.y += ((nearest.y - mon.y) / dist2) * mon.speed * 0.4 * dtSec;
+      } else if (target) {
+        const dx = target.x - mon.x;
+        const dy = target.y - mon.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        if (dist <= attackRange && Math.abs(target.z - mon.z) < reachUp) {
+          mon.net.facing = Math.atan2(dy, dx);
+          if (clock >= mon.nextAttackAt) {
+            mon.strike = { at: clock + mon.windupMs, targetId: target.sessionId };
+            mon.nextAttackAt = clock + mon.attackMs;
+            mon.net.attackSeq = (mon.net.attackSeq + 1) & 0xffff;
+          } else if (mon.kind === 'fast') {
+            // Runners circle between swings.
+            const step = mon.speed * 0.6 * dtSec;
+            this.moveMonster(mon, (-dy / dist) * mon.strafeSign * step, (dx / dist) * mon.strafeSign * step);
+          }
+        } else {
+          let mx = dx / dist;
+          let my = dy / dist;
+          const nav = this.monsterNav;
+          if (nav && nav.walkable.size > 0) {
+            if (clock >= mon.nextPathAt) {
+              mon.path = astarPadPath(nav.walkable, mon, target);
+              mon.nextPathAt = clock + 300 + Math.random() * 150;
+            }
+            // Close in a straight line over the last stretch.
+            const wp = dist > NAV_CELL * 1.5 ? nextNavWaypoint(mon.path, mon.x, mon.y) : null;
+            if (wp) {
+              const wdx = wp.x - mon.x;
+              const wdy = wp.y - mon.y;
+              const wdist = Math.hypot(wdx, wdy) || 1;
+              mx = wdx / wdist;
+              my = wdy / wdist;
+            }
+          }
+          // Spread out a little on the approach instead of forming a queue.
+          const flank = mon.kind === 'boss' ? 0 : dist > attackRange * 4 ? 0.12 : 0.25;
+          const sx = mx - my * mon.strafeSign * flank;
+          const sy = my + mx * mon.strafeSign * flank;
+          const mag = Math.hypot(sx, sy) || 1;
+          const step = Math.min(mon.speed * dtSec, dist);
+          this.moveMonster(mon, (sx / mag) * step, (sy / mag) * step);
+          mon.net.facing = Math.atan2(sy, sx);
         }
       }
 
-      // Separation: push monsters apart so they don't stack on the same spot.
+      // Separation: push apart so bodies don't merge.
       for (const other of this.monsters) {
-        if (other.id === mon.id) continue;
+        if (other === mon) continue;
         const ox = mon.x - other.x;
         const oy = mon.y - other.y;
         const od = Math.hypot(ox, oy);
-        if (od > 0 && od < SEPARATION_DIST) {
-          const push = ((SEPARATION_DIST - od) / SEPARATION_DIST) * mon.speed * dtSec * 0.85;
-          mon.x += (ox / od) * push;
-          mon.y += (oy / od) * push;
+        const room = mon.radius + other.radius;
+        if (od > 0 && od < room) {
+          // The bigger body gives way less.
+          const give = other.radius / (mon.radius + other.radius);
+          const push = Math.min(room - od, mon.speed * dtSec) * give * 1.6;
+          this.moveMonster(mon, (ox / od) * push, (oy / od) * push);
         }
       }
 
-      const obs = this.state.obstacles.find((o) => o.id === mon.id);
-      if (obs) {
-        obs.x = mon.x;
-        obs.y = mon.y;
-        obs.z = mon.z;
-      }
+      const cellZ = this.monsterNav?.heightAt.get(navCellKey(mon.x, mon.y));
+      if (typeof cellZ === 'number') mon.z = cellZ;
+      mon.net.x = mon.x;
+      mon.net.y = mon.y;
+      mon.net.z = mon.z;
     }
     this.state.monstersAlive = this.monsters.length;
+  }
+
+  /** Step an enemy, sliding along walls instead of walking into them. */
+  private moveMonster(mon: MonsterSim, dx: number, dy: number) {
+    const blocked = this.monsterNav?.blocked;
+    // One already inside a wall cell may walk out of it.
+    const free = !blocked || !blocked.has(navCellKey(mon.x, mon.y));
+    if (!free || !blocked?.has(navCellKey(mon.x + dx, mon.y))) mon.x += dx;
+    if (!free || !blocked?.has(navCellKey(mon.x, mon.y + dy))) mon.y += dy;
   }
 
   private tickPlayers(dtMs: number, platformDeltas: PlatformDelta[] = []) {
@@ -1637,6 +1692,8 @@ export class HordeRoom extends Room<RoomState> {
       this.tryTeleport(player, sessionId, now);
 
       for (const obstacle of this.state.obstacles) {
+        // Enemies hurt with their swings (see tickMonsters), not by overlap.
+        if (obstacle.monsterKind) continue;
         if (!isPlayerHitByObstacle(player, obstacle)) continue;
         const hitKey = `${sessionId}:${obstacle.id}`;
         const lastHit = this.lastObstacleHitAt.get(hitKey) ?? 0;
@@ -1749,7 +1806,7 @@ export class HordeRoom extends Room<RoomState> {
       for (const mon of this.monsters) {
         if (
           !isTargetHitByPellet(shooter, mon, range, cone, off.yaw, off.pitch, {
-            targetHeight: 1.4,
+            targetHeight: mon.height,
             targetRadius: mon.radius,
           })
         ) {
@@ -1762,7 +1819,12 @@ export class HordeRoom extends Room<RoomState> {
         }
       }
       if (!best) continue;
-      const shotDamage = isBerserkActive(shooter, Date.now()) ? berserkDamage : damage;
+      // Berserk one-punches the rank and file; a boss only takes triple.
+      const shotDamage = !isBerserkActive(shooter, Date.now())
+        ? damage
+        : best.kind === 'boss'
+          ? damage * 3
+          : Math.max(berserkDamage, best.hp);
       const prev = dmgById.get(best.id);
       if (prev) prev.dmg += shotDamage;
       else dmgById.set(best.id, { mon: best, dmg: shotDamage });
@@ -1770,7 +1832,8 @@ export class HordeRoom extends Room<RoomState> {
 
     for (const { mon, dmg } of dmgById.values()) {
       mon.hp -= dmg;
-      this.sendHitFx(shooterSessionId, dmg, mon.x, mon.y, (mon.z ?? 0) + 1.4, 'monster');
+      mon.net.hp = Math.max(0, mon.hp);
+      this.sendHitFx(shooterSessionId, dmg, mon.x, mon.y, mon.z + mon.height * 0.85, 'monster');
       if (mon.hp <= 0) {
         this.killMonster(mon.id, shooterSessionId);
       }
@@ -1793,8 +1856,10 @@ export class HordeRoom extends Room<RoomState> {
   }
 
   private killMonster(id: string, shooterSessionId?: string) {
-    const obs = this.state.obstacles.find((o) => o.id === id);
-    const victimName = obs?.displayName?.trim() || 'Monster';
+    const mon = this.monsters.find((m) => m.id === id);
+    if (!mon) return;
+    const victimName =
+      mon.net.displayName.trim() || `${mon.net.elite ? 'Elite ' : ''}${MONSTER_NAMES[mon.kind]}`;
     this.monsters = this.monsters.filter((m) => m.id !== id);
     const idx = this.state.obstacles.findIndex((o) => o.id === id);
     if (idx >= 0) this.state.obstacles.splice(idx, 1);
@@ -1807,7 +1872,7 @@ export class HordeRoom extends Room<RoomState> {
         shooter.kills += 1;
         shooter.killStreak += 1;
         shooter.score = shooter.kills;
-        shooter.credits = (shooter.credits || 0) + this.creditsPerKill;
+        shooter.credits = (shooter.credits || 0) + this.creditsPerKill * mon.bounty;
         broadcastKillFeed(this, {
           killer: shooter.username,
           killerId: shooter.sessionId,
@@ -1993,7 +2058,8 @@ export class HordeRoom extends Room<RoomState> {
     const matchId = this.state.matchId || `${this.roomId}-${Date.now()}`;
     this.state.matchId = matchId;
     const survived = winnerRole === 'survivor';
-    const wavesCleared = Math.max(0, this.state.wave - (survived ? 0 : 1));
+    // Counted from where the map starts, so a late starting wave pays nothing extra.
+    const wavesCleared = Math.max(0, this.state.wave - this.startingWave + (survived ? 1 : 0));
 
     const players = Array.from(this.state.players.values()).map((p) => ({
       userId: p.userId,

@@ -5,6 +5,7 @@ import { toThree } from '../renderer/coords';
 import { FINISH_X, WORLD_HEIGHT, WORLD_WIDTH } from '../utils/constants';
 import { modelUrl, textureUrl } from '../editor/prototype-catalog';
 import { resolveModelSrc } from '../editor/model-scan';
+import { monsterKindOf } from './horde-monsters';
 
 /** Floating name label for a custom Horde monster — canvas-texture sprite, always faces camera. */
 function makeNameplateSprite(text: string): THREE.Sprite {
@@ -55,7 +56,7 @@ export class ThreeMap {
   public readonly root = new THREE.Group();
   private readonly decorRoot = new THREE.Group();
   private platformRoots = new Map<number, THREE.Object3D>();
-  private obstacleRoots = new Map<number, THREE.Object3D>();
+  private obstacleRoots = new Map<string, THREE.Object3D>();
   private prefabCache = new Map<string, THREE.Group>();
   private atlas: THREE.Texture | null = null;
   private glowMats: THREE.MeshStandardMaterial[] = [];
@@ -256,12 +257,12 @@ export class ThreeMap {
     });
   }
 
-  public removeObstacle(index: number) {
-    const node = this.obstacleRoots.get(index);
+  public removeObstacle(id: string) {
+    const node = this.obstacleRoots.get(id);
     if (node) {
       node.removeFromParent();
       this.disposeOwnResources(node);
-      this.obstacleRoots.delete(index);
+      this.obstacleRoots.delete(id);
     }
   }
 
@@ -281,11 +282,11 @@ export class ThreeMap {
     }
   }
 
-  /** Remove obstacle meshes whose indices are no longer in the live set. */
-  public pruneObstacles(liveIndices: Iterable<number>) {
-    const live = new Set(liveIndices);
-    for (const index of [...this.obstacleRoots.keys()]) {
-      if (!live.has(index)) this.removeObstacle(index);
+  /** Remove obstacle meshes whose ids are no longer in the live set. */
+  public pruneObstacles(liveIds: Iterable<string>) {
+    const live = new Set(liveIds);
+    for (const id of [...this.obstacleRoots.keys()]) {
+      if (!live.has(id)) this.removeObstacle(id);
     }
   }
 
@@ -315,12 +316,13 @@ export class ThreeMap {
     node.visible = this.platformsVisible;
   }
 
-  public async upsertObstacle(index: number, obstacle: NetObstacleState) {
-    let node = this.obstacleRoots.get(index);
+  public async upsertObstacle(obstacle: NetObstacleState) {
+    // Horde enemies are characters, drawn by HordeMonsterLayer.
+    if (monsterKindOf(obstacle)) return;
+    let node = this.obstacleRoots.get(obstacle.id);
     if (!node) {
-      // Horde custom monster: a mapper-assigned GLB overrides the generic
-      // kind-based prefab lookup entirely — falls back to it if no custom
-      // model was set, or if the custom model fails to load.
+      // A mapper-assigned GLB overrides the generic kind-based prefab lookup,
+      // falling back to it if none was set or it fails to load.
       const customSrc = resolveModelSrc(obstacle.modelId, obstacle.modelUrl);
       try {
         node = customSrc
@@ -339,8 +341,15 @@ export class ThreeMap {
         label.position.y = 1.6;
         node.add(label);
       }
-      this.obstacleRoots.set(index, node);
-      this.root.add(node);
+      // Another update may have built it while this one was loading.
+      const raced = this.obstacleRoots.get(obstacle.id);
+      if (raced) {
+        this.disposeOwnResources(node);
+        node = raced;
+      } else {
+        this.obstacleRoots.set(obstacle.id, node);
+        this.root.add(node);
+      }
     }
 
     const [tx, ty, tz] = toThree(obstacle.x, obstacle.y, obstacle.z ?? 0);

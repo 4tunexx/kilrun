@@ -1,3 +1,4 @@
+import { DEFAULT_BOSS_EVERY, type MonsterSpawnType } from '@shared/horde-waves';
 import {
   packWeaponFor,
   packWeaponId,
@@ -167,8 +168,10 @@ export function entityShowsGameplayMaterial(
 
 /** Monster spawn authoring for Horde maps (Enemy Editor). */
 export interface EntityMonsterSpawn {
-  /** basic | fast | brute | boss | custom */
-  monsterType: 'basic' | 'fast' | 'brute' | 'boss' | 'custom';
+  /** `mixed` sends grunts, then adds runners and brutes as waves climb. */
+  monsterType: MonsterSpawnType;
+  /** Body size relative to a player; 0 = automatic (grows with level and wave). */
+  size?: number;
   /** Display name in Enemy Editor. */
   displayName?: string;
   /** Optional custom GLB / uploaded model for this enemy. */
@@ -226,8 +229,8 @@ export interface EntityWaveAnchor {
 
 export function defaultMonsterSpawn(): EntityMonsterSpawn {
   return {
-    monsterType: 'basic',
-    displayName: 'Basic',
+    monsterType: 'mixed',
+    size: 0,
     level: 1,
     hp: 0,
     damage: 0,
@@ -1253,6 +1256,8 @@ export interface DeathrunModeSettings {
   trapCooldownSec: number;
   /** Respawn runners at last checkpoint when they die (true = checkpoint respawn). */
   checkpointRespawn: boolean;
+  /** Let players use the Fly power (it can skip the whole course). */
+  allowFly: boolean;
 }
 
 /** Horde match timing / wave flow (Settings tab). */
@@ -1271,6 +1276,8 @@ export interface HordeModeSettings {
   respawnOnWaveClear: boolean;
   /** Difficulty scale per wave (higher = faster difficulty ramp). */
   difficultyScale: number;
+  /** A boss joins every Nth wave and the last one (0 = no automatic bosses). */
+  bossEvery: number;
 }
 
 /** Competitive match timing / rounds (Settings tab). */
@@ -1303,6 +1310,7 @@ export const DEFAULT_DEATHRUN_SETTINGS: DeathrunModeSettings = {
   livesPerRunner: 3,
   trapCooldownSec: 5,
   checkpointRespawn: true,
+  allowFly: false,
 };
 
 export const DEFAULT_HORDE_SETTINGS: HordeModeSettings = {
@@ -1315,6 +1323,7 @@ export const DEFAULT_HORDE_SETTINGS: HordeModeSettings = {
   waveBuyTimeSec: 10,
   respawnOnWaveClear: true,
   difficultyScale: 1.0,
+  bossEvery: DEFAULT_BOSS_EVERY,
 };
 
 export const DEFAULT_COMPETITIVE_SETTINGS: CompetitiveModeSettings = {

@@ -8,6 +8,7 @@ import {
   ensureHordeSettings,
   getMapGameMode,
 } from '../map-document';
+import { HordeWavePreview } from '../horde-wave-preview';
 import type { MapEditorBrains, MapEditorPlugin } from '../engine/types';
 
 function SettingsPanel({ brains }: { brains: MapEditorBrains }) {
@@ -109,6 +110,11 @@ function SettingsPanel({ brains }: { brains: MapEditorBrains }) {
                     onChange={(e) => patch({ checkpointRespawn: e.target.checked })} />
                   Checkpoint respawn (spawn at last checkpoint on death)
                 </label>
+                <label className="flex items-center gap-2 text-xs text-white/70">
+                  <input type="checkbox" checked={s.allowFly}
+                    onChange={(e) => patch({ allowFly: e.target.checked })} />
+                  Allow the Fly power (players can skip obstacles)
+                </label>
                 <p className="text-[10px] text-white/45 leading-snug rounded-lg border border-white/10 bg-black/30 p-2 mt-1">
                   Entities: Runner Spawn ×{s.maxRunners}{s.trapperEnabled ? ', Trapper Spawn' : ''}, Light, Button, Trap, Death Zone,
                   Door, Jump pad, Finish, Action, Checkpoint
@@ -176,10 +182,16 @@ function SettingsPanel({ brains }: { brains: MapEditorBrains }) {
                     value={s.difficultyScale}
                     onChange={(e) => patch({ difficultyScale: Number(e.target.value) })} />
                 </label>
+                <label className="block text-xs text-white/60">
+                  Boss ({s.bossEvery > 0 ? `every ${s.bossEvery} waves and the last` : 'no automatic bosses'})
+                  <input type="range" min={0} max={10} className="w-full accent-violet-400" value={s.bossEvery}
+                    onChange={(e) => patch({ bossEvery: Number(e.target.value) })} />
+                </label>
+                <HordeWavePreview doc={doc} players={Math.min(4, s.maxPlayers)} />
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-violet-300/80 mt-1">Players</p>
                 <label className="block text-xs text-white/60">
-                  Max players ({s.maxPlayers})
-                  <input type="range" min={1} max={8} className="w-full accent-violet-400" value={s.maxPlayers}
+                  Max players ({Math.min(4, s.maxPlayers)})
+                  <input type="range" min={1} max={4} className="w-full accent-violet-400" value={Math.min(4, s.maxPlayers)}
                     onChange={(e) => patch({ maxPlayers: Number(e.target.value) })} />
                 </label>
                 <label className="flex items-center gap-2 text-xs text-white/70">

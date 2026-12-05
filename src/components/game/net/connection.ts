@@ -81,9 +81,11 @@ export interface RoomCallbacks {
   onPlayerAdd?: (player: NetPlayerState, sessionId: string) => void;
   onPlayerChange?: (player: NetPlayerState, sessionId: string) => void;
   onPlayerRemove?: (sessionId: string) => void;
-  onObstacleAdd?: (obstacle: NetObstacleState, index: number) => void;
-  onObstacleChange?: (obstacle: NetObstacleState, index: number) => void;
-  onObstacleRemove?: (index: number) => void;
+  // Obstacles are told apart by id: the server splices the list when a Horde
+  // enemy dies, so list positions don't stay put.
+  onObstacleAdd?: (obstacle: NetObstacleState) => void;
+  onObstacleChange?: (obstacle: NetObstacleState) => void;
+  onObstacleRemove?: (id: string) => void;
   onPlatformAdd?: (platform: NetPlatformState, index: number) => void;
   onPlatformChange?: (platform: NetPlatformState, index: number) => void;
   onPlatformRemove?: (index: number) => void;
@@ -497,13 +499,13 @@ export class GameConnection {
     proxy.players.onRemove((_player, sessionId) => {
       callbacks.onPlayerRemove?.(sessionId);
     });
-    proxy.obstacles.onAdd((obstacle, index) => {
-      callbacks.onObstacleAdd?.(obstacle, index);
+    proxy.obstacles.onAdd((obstacle) => {
+      callbacks.onObstacleAdd?.(obstacle);
       const obstacleProxy = $(obstacle as never) as unknown as { onChange: (cb: () => void) => void };
-      obstacleProxy.onChange(() => callbacks.onObstacleChange?.(obstacle, index));
+      obstacleProxy.onChange(() => callbacks.onObstacleChange?.(obstacle));
     });
-    proxy.obstacles.onRemove?.((_obstacle, index) => {
-      callbacks.onObstacleRemove?.(index);
+    proxy.obstacles.onRemove?.((obstacle) => {
+      callbacks.onObstacleRemove?.(obstacle.id);
     });
     proxy.platforms?.onAdd?.((platform, index) => {
       callbacks.onPlatformAdd?.(platform, index);
@@ -839,7 +841,8 @@ export class GameConnection {
       x: number;
       y: number;
       z: number;
-      monsterType?: 'basic' | 'fast' | 'brute' | 'boss' | 'custom';
+      monsterType?: 'basic' | 'fast' | 'brute' | 'boss' | 'mixed' | 'custom';
+      size?: number;
       displayName?: string;
       modelUrl?: string;
       modelId?: string;

@@ -1,6 +1,7 @@
 import { resolveModeBase } from '@/lib/game-modes';
 import { MAP_PUBLISH_MAX_BYTES } from '@/lib/map-publish-limits';
 import type { MapDocument } from './map-document';
+import type { PublishFix } from './publish-fixes';
 import {
   entityExportsAsPlatform,
   ensureHordeSettings,
@@ -11,6 +12,8 @@ import {
 export interface MapValidationIssue {
   level: 'error' | 'warn';
   message: string;
+  /** Set when the editor can add what's missing in one click. */
+  fix?: PublishFix;
 }
 
 /**
@@ -69,12 +72,14 @@ function validateDeathrunMap(doc: MapDocument): MapValidationIssue[] {
     issues.push({
       level: 'error',
       message: 'Add a Start entity (player spawn point).',
+      fix: 'start',
     });
   }
   if (finishes.length === 0) {
     issues.push({
       level: 'error',
       message: 'Add a Finish entity — runners win by touching it.',
+      fix: 'finish',
     });
   }
   if (solids.length < 3) {
@@ -84,7 +89,7 @@ function validateDeathrunMap(doc: MapDocument): MapValidationIssue[] {
     });
   }
   if (trappers.length === 0) {
-    issues.push({ level: 'warn', message: 'No Trapper Spawn — optional but recommended.' });
+    issues.push({ level: 'warn', message: 'No Trapper Spawn — optional but recommended.', fix: 'spawn_trapper' });
   }
 
   const buttons = ents.filter((e) => e.kind === 'button');
@@ -126,17 +131,20 @@ function validateHordeMap(doc: MapDocument): MapValidationIssue[] {
     issues.push({
       level: 'error',
       message: 'Add at least one player Start spawn (Horde supports up to 4).',
+      fix: 'horde_starts',
     });
   } else if (starts.length < 4) {
     issues.push({
       level: 'warn',
       message: `Only ${starts.length} player spawn(s) — Horde is designed for 4 players.`,
+      fix: 'horde_starts',
     });
   }
   if (monsters.length === 0) {
     issues.push({
       level: 'error',
       message: 'Add at least one Monster Spawn for waves.',
+      fix: 'spawn_monster',
     });
   }
   if (solids.length < 1) {
@@ -146,10 +154,10 @@ function validateHordeMap(doc: MapDocument): MapValidationIssue[] {
     });
   }
   if (health.length === 0) {
-    issues.push({ level: 'warn', message: 'No Health Floor — recommended for longer waves.' });
+    issues.push({ level: 'warn', message: 'No Health Floor — recommended for longer waves.', fix: 'health_floor' });
   }
   if (revives.length === 0) {
-    issues.push({ level: 'warn', message: 'No Revive Pad — teammates cannot revive without one.' });
+    issues.push({ level: 'warn', message: 'No Revive Pad — teammates cannot revive without one.', fix: 'revive_pad' });
   }
 
   if (monsters.length > 0) {
@@ -203,19 +211,21 @@ function validateCompetitiveMap(doc: MapDocument): MapValidationIssue[] {
   const solids = ents.filter(entityExportsAsPlatform);
 
   if (teamA.length === 0) {
-    issues.push({ level: 'error', message: 'Add Team A spawns (up to 4).' });
+    issues.push({ level: 'error', message: 'Add Team A spawns (up to 4).', fix: 'team_a' });
   } else if (teamA.length < 4) {
     issues.push({
       level: 'warn',
       message: `Team A has ${teamA.length} spawn(s) — Competitive is 4v4.`,
+      fix: 'team_a',
     });
   }
   if (teamB.length === 0) {
-    issues.push({ level: 'error', message: 'Add Team B spawns (up to 4).' });
+    issues.push({ level: 'error', message: 'Add Team B spawns (up to 4).', fix: 'team_b' });
   } else if (teamB.length < 4) {
     issues.push({
       level: 'warn',
       message: `Team B has ${teamB.length} spawn(s) — Competitive is 4v4.`,
+      fix: 'team_b',
     });
   }
   if (solids.length < 1) {
@@ -281,6 +291,11 @@ function pushOrphanWarnings(
   }
 }
 
+const SELF_DRAWN_KINDS = new Set<string>([
+  'button', 'hazard', 'finish', 'jump_pad', 'red_zone', 'revive_pad',
+  'health_floor', 'door', 'spinner', 'push_rail', 'push_block',
+]);
+
 /** Shared creator-engine checks for every mode before publish. */
 function pushCreatorEngineChecks(doc: MapDocument, issues: MapValidationIssue[]) {
   const ents = doc.entities ?? [];
@@ -334,9 +349,11 @@ function pushCreatorEngineChecks(doc: MapDocument, issues: MapValidationIssue[])
   // shouldUseGameplayFallback in map-scene-visuals.ts), but that's a cosmetic
   // band-aid — warn the author here so it gets caught before publish instead
   // of discovered as an unexpected box in a live match.
+  // Pads, finishes, doors and the like draw their own look without a model.
   const invisibleSolids = ents.filter(
     (e) =>
       e.visible !== false &&
+      !SELF_DRAWN_KINDS.has(e.kind) &&
       (e.collideMaterial === 'solid' || e.solid === true) &&
       !e.model &&
       !e.customModelUrl
