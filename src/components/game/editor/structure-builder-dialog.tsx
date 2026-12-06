@@ -4,7 +4,11 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import type { EditorEntity } from './map-document';
 import {
+  buildBridge,
+  buildCover,
   buildHordeArena,
+  buildPillarRing,
+  buildZiggurat,
   buildPlatformRun,
   buildRoom,
   buildStairs,
@@ -51,6 +55,34 @@ const PIECES: Piece[] = [
     hint: 'Walled arena with four player spawns, enemy spawns and a healing pad.',
     fields: [f('size', 'Size', 28, 2), f('wallHeight', 'Wall height', 4, 0.5), f('enemySpawns', 'Enemy spawns', 4)],
     build: (c, v) => buildHordeArena(c, v as never),
+  },
+  {
+    id: 'ziggurat',
+    label: 'Ziggurat',
+    hint: 'Stacked tiers shrinking upwards. A centrepiece to climb, or cover.',
+    fields: [f('size', 'Bottom width', 12, 1), f('tiers', 'Tiers', 6), f('tierHeight', 'Tier height', 0.3, 0.05)],
+    build: (c, v) => buildZiggurat(c, v as never),
+  },
+  {
+    id: 'ring',
+    label: 'Pillar ring',
+    hint: 'Pillars in a circle.',
+    fields: [f('count', 'Pillars', 10), f('radius', 'Radius', 8, 1), f('height', 'Height', 5, 0.5), f('thickness', 'Thickness', 1, 0.5)],
+    build: (c, v) => buildPillarRing(c, v as never),
+  },
+  {
+    id: 'bridge',
+    label: 'Bridge',
+    hint: 'A walkway with low rails, running away from you.',
+    fields: [f('length', 'Length', 16, 1), f('width', 'Width', 3, 0.5), f('railHeight', 'Rail height (0 = none)', 0.8, 0.2)],
+    build: (c, v) => buildBridge(c, v as never),
+  },
+  {
+    id: 'cover',
+    label: 'Cover',
+    hint: 'Scattered blocks to hide behind. Good for arenas.',
+    fields: [f('count', 'Blocks', 12), f('area', 'Spread', 20, 2), f('maxHeight', 'Max height', 2, 0.2)],
+    build: (c, v) => buildCover(c, v as never),
   },
 ];
 

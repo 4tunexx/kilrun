@@ -206,3 +206,90 @@ export function buildHordeArena(ctx: BuildContext, params: ArenaParams): EditorE
   );
   return out;
 }
+
+export interface ZigguratParams {
+  /** Width of the bottom tier. */
+  size: number;
+  tiers: number;
+  tierHeight: number;
+}
+
+/** Stacked tiers shrinking upwards: a centrepiece to climb, or cover. */
+export function buildZiggurat(ctx: BuildContext, params: ZigguratParams): EditorEntity[] {
+  const tiers = Math.round(clamp(params.tiers, 2, 12));
+  const size = clamp(params.size, 3, 60);
+  const rise = clamp(params.tierHeight, 0.1, 0.4);
+  const group = generateId('grp');
+  // Each tier is a stair-height step up, so it can be walked from the ground.
+  return Array.from({ length: tiers }, (_, i) => {
+    const side = size * (1 - i / tiers);
+    return box(ctx, group, `Tier ${i + 1}`, [0, i * rise, 0], [side, rise, side], i % 2 ? '#94a3b8' : '#64748b');
+  });
+}
+
+export interface PillarRingParams {
+  count: number;
+  radius: number;
+  height: number;
+  thickness: number;
+}
+
+export function buildPillarRing(ctx: BuildContext, params: PillarRingParams): EditorEntity[] {
+  const count = Math.round(clamp(params.count, 3, 40));
+  const radius = clamp(params.radius, 2, 60);
+  const height = clamp(params.height, 0.5, 30);
+  const t = clamp(params.thickness, 0.3, 6);
+  const group = generateId('grp');
+  return Array.from({ length: count }, (_, i) => {
+    const a = (i / count) * Math.PI * 2;
+    return box(ctx, group, `Pillar ${i + 1}`, [Math.cos(a) * radius, 0, Math.sin(a) * radius], [t, height, t], '#a8a29e');
+  });
+}
+
+export interface BridgeParams {
+  length: number;
+  width: number;
+  railHeight: number;
+}
+
+/** A walkway along +Z with low rails on both sides. */
+export function buildBridge(ctx: BuildContext, params: BridgeParams): EditorEntity[] {
+  const length = clamp(params.length, 2, 200);
+  const width = clamp(params.width, 1, 30);
+  const rail = clamp(params.railHeight, 0, 4);
+  const group = generateId('grp');
+  const out = [box(ctx, group, 'Deck', [0, 0, length / 2], [width, FLOOR_H, length], '#78716c')];
+  if (rail > 0) {
+    for (const dir of [-1, 1]) {
+      out.push(
+        box(ctx, group, dir < 0 ? 'Rail left' : 'Rail right', [dir * (width / 2 - 0.1), FLOOR_H, length / 2], [0.2, rail, length], '#a8a29e')
+      );
+    }
+  }
+  return out;
+}
+
+export interface CoverParams {
+  count: number;
+  area: number;
+  maxHeight: number;
+}
+
+/** Scattered cover blocks. A fixed pattern, so building twice looks the same. */
+export function buildCover(ctx: BuildContext, params: CoverParams): EditorEntity[] {
+  const count = Math.round(clamp(params.count, 1, 60));
+  const area = clamp(params.area, 6, 120);
+  const maxH = clamp(params.maxHeight, 0.6, 4);
+  const group = generateId('grp');
+  let seed = 7;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  return Array.from({ length: count }, (_, i) => {
+    const w = 1 + rnd() * 2;
+    const d = 1 + rnd() * 2;
+    const h = 0.6 + rnd() * (maxH - 0.6);
+    return box(ctx, group, `Cover ${i + 1}`, [(rnd() - 0.5) * area, 0, (rnd() - 0.5) * area], [w, h, d], '#71717a');
+  });
+}

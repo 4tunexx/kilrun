@@ -200,7 +200,7 @@ export function MapEditorToolstrip(p: MapEditorToolstripProps) {
             <ToolBtn
               active={false}
               onClick={openBuilder}
-              title="Build — add a room, stairs, platform run or Horde arena"
+              title="Build — add a room, stairs, bridge, ziggurat, cover or a Horde arena"
             >
               <Blocks className="w-4 h-4 text-amber-300" />
             </ToolBtn>

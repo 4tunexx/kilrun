@@ -1,6 +1,6 @@
 import { packWeaponDef } from './map-document';
-import type { MapDocument, MapEnvironment } from './map-document';
-import { createEmptyMap, ensureEnvironment, generateId, getMapGameMode } from './map-document';
+import type { EditorEntity, MapDocument, MapEnvironment } from './map-document';
+import { createEmptyMap, defaultAnimation, ensureEnvironment, generateId, getMapGameMode } from './map-document';
 import type { KilrunMode } from '@/lib/game-modes';
 import { KILRUN_MODES, normalizeKilrunMode, resolveModeBase } from '@/lib/game-modes';
 import { getActivePlayMapIdForMode } from './prefab-storage';
@@ -249,6 +249,33 @@ export function saveMap(
   }
 }
 
+const finiteVec = (v: unknown, fallback: [number, number, number], nonZero = false): [number, number, number] => {
+  if (!Array.isArray(v)) return [...fallback];
+  return [0, 1, 2].map((i) => {
+    const n = Number(v[i]);
+    return Number.isFinite(n) && !(nonZero && n === 0) ? n : fallback[i]!;
+  }) as [number, number, number];
+};
+
+/** Files from older versions or other tools: make every entity safe to load. */
+function sanitizeEntities(entities: EditorEntity[]): EditorEntity[] {
+  const seen = new Set<string>();
+  return entities.map((e) => {
+    let id = e.id;
+    if (seen.has(id)) id = generateId();
+    seen.add(id);
+    return {
+      ...e,
+      id,
+      name: typeof e.name === 'string' ? e.name : String(e.kind ?? 'Object'),
+      position: finiteVec(e.position, [0, 0, 0]),
+      rotation: finiteVec(e.rotation, [0, 0, 0]),
+      scale: finiteVec(e.scale, [1, 1, 1], true),
+      animation: e.animation && typeof e.animation === 'object' ? e.animation : defaultAnimation(),
+    };
+  });
+}
+
 function normalizeMapDocument(doc: MapDocument): MapDocument {
   doc.gameMode = getMapGameMode(doc);
   doc.environment = ensureEnvironment(doc) as MapEnvironment;
@@ -263,6 +290,7 @@ function normalizeMapDocument(doc: MapDocument): MapDocument {
     doc.entities = doc.entities.filter(
       (e) => !!e && typeof e === 'object' && typeof (e as { id?: unknown }).id === 'string'
     );
+    doc.entities = sanitizeEntities(doc.entities);
   }
   const floorId = doc.layers[0]?.id;
   if (floorId && Array.isArray(doc.entities)) {
