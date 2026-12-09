@@ -421,6 +421,15 @@ export function CombatEditor({
               <Section title="Weapon Kick" accent="orange">
                 <Slider label="Weapon kick Z" hint="Weapon mesh push-back distance per shot" value={settings.weaponKickZ} min={0} max={0.25} step={0.005} unit="u" defaultValue={D.weaponKickZ} onChange={(v) => patch({ weaponKickZ: v })} />
               </Section>
+              <Section title="Crosshair and Bullets" accent="orange">
+                <Slider label="Crosshair spread" hint="How far the lines open on each shot" value={settings.crosshairBloomPx} min={0} max={40} step={1} unit="px" defaultValue={D.crosshairBloomPx} onChange={(v) => patch({ crosshairBloomPx: v })} />
+                <Toggle label="Bullet tracers" value={settings.tracerEnabled} accentTrue="teal" onChange={(v) => patch({ tracerEnabled: v })} />
+                <label className="flex items-center justify-between text-[11px] text-white/70">
+                  Tracer and spark colour
+                  <input type="color" value={settings.tracerColor} onChange={(e) => patch({ tracerColor: e.target.value })} />
+                </label>
+                <Slider label="Impact sparks" hint="Spark size where a bullet lands; 0 = off" value={settings.impactSize} min={0} max={0.3} step={0.01} unit="u" defaultValue={D.impactSize} onChange={(v) => patch({ impactSize: v })} />
+              </Section>
               <PhysicsNote text="Recoil is applied client-side only. Server does not account for recoil in shot resolution — it uses the cone (coneRadians) set in Weapon Editor." />
             </>
           )}

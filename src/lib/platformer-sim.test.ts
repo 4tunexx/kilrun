@@ -23,6 +23,45 @@ function groundedBody(over: Partial<SimBody> = {}): SimBody {
 const floor: SimPad = { x: 0, y: 0, z: 0, width: 6, depth: 6, kind: 'solid', height: 0.25, topOnly: true };
 
 describe('stepPlatformer (Foundry feel)', () => {
+  const run = { moveX: 1, moveY: 0, jumpPressed: false, sprint: true, crouch: false };
+
+  it('ends a slide on time even with the key still held', () => {
+    const body = groundedBody();
+    const scratch = createSimScratch();
+    const opts = { slideDurationMs: 400, slideCooldownMs: 1000 };
+    const held = { ...run, slidePressed: true };
+    stepPlatformer(body, held, 1 / 30, [floor], scratch, bounds, opts);
+    expect(scratch.slideMs).toBeGreaterThan(0);
+    for (let i = 0; i < 20; i++) stepPlatformer(body, held, 1 / 30, [floor], scratch, bounds, opts);
+    expect(scratch.slideMs).toBe(0);
+  });
+
+  it('back flips away from the body, not the camera', () => {
+    const body = groundedBody();
+    const scratch = createSimScratch();
+    const flip = { ...run, moveX: 0, sprint: false, flipPressed: true, cameraYaw: Math.PI, facingYaw: 0 };
+    stepPlatformer(body, flip, 1 / 30, [floor], scratch, bounds);
+    expect(body.x).toBeLessThan(0);
+  });
+
+  it('runs along a wall while jump is held and leaps off on release', () => {
+    // A tall wall just to the side of a run along +x.
+    const wall: SimPad = { x: 0, y: 1, z: 6, width: 18, depth: 1, kind: 'solid', height: 8 };
+    const body = groundedBody({ y: 0.1, z: 1, isGrounded: false });
+    const scratch = createSimScratch();
+    const held = { ...run, moveY: 0.5, jumpPressed: true };
+    for (let i = 0; i < 12; i++) stepPlatformer(body, held, 1 / 60, [floor, wall], scratch, bounds);
+    expect(scratch.wallRunMs).toBeGreaterThan(0);
+    const alongBefore = body.x;
+    stepPlatformer(body, held, 1 / 60, [floor, wall], scratch, bounds);
+    expect(body.x).toBeGreaterThan(alongBefore);
+    const outBefore = body.y;
+    stepPlatformer(body, { ...held, jumpPressed: false }, 1 / 60, [floor, wall], scratch, bounds);
+    expect(scratch.wallRunMs).toBe(0);
+    expect(body.vz).toBeGreaterThan(3);
+    expect(body.y).toBeLessThan(outBefore);
+  });
+
   it('jumps with coyote after walking off a ledge', () => {
     const body = groundedBody();
     const scratch = createSimScratch();
@@ -339,7 +378,7 @@ describe('stepPlatformer (Foundry feel)', () => {
     expect(crouchSlideScratch.slideMs).toBeGreaterThan(0);
   });
 
-  it('keeps slide going while the key is held and cancels on jump', () => {
+  it('cancels a slide on jump', () => {
     const physOpts = {
       slideEnabled: true,
       slideMult: 2.2,
@@ -366,18 +405,6 @@ describe('stepPlatformer (Foundry feel)', () => {
       bounds,
       physOpts
     );
-    expect(scratch.slideMs).toBeGreaterThan(0);
-    for (let i = 0; i < 30; i++) {
-      stepPlatformer(
-        body,
-        { ...sprintFwd, slidePressed: true },
-        1 / 30,
-        [floor],
-        scratch,
-        bounds,
-        physOpts
-      );
-    }
     expect(scratch.slideMs).toBeGreaterThan(0);
 
     stepPlatformer(

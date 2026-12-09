@@ -69,13 +69,16 @@ import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { WeaponShop, type WeaponPreset, mapShopItemsToPresets, testShopPresets, mapPowerUpsToPresets, mapShopSkinsToPresets } from './ui/weapon-shop';
 import { JoystickOverlay } from './ui/joystick-overlay';
 import { MobileActionButtons } from './ui/mobile-action-buttons';
-import { Crosshair } from './ui/crosshair';
+import { Crosshair, kickCrosshair } from './ui/crosshair';
+import { ShotFx } from './entities/shot-fx';
 import { HitMarker } from './ui/hit-marker';
 import { KillFeed } from './ui/kill-feed';
 import { LiveChatOverlay } from './ui/live-chat-overlay';
 import { AdminInGamePanel } from './ui/admin-in-game-panel';
 import { canActivateAbility, defaultAbilityHostState } from '@shared/active-abilities';
 import { powerBlockReason, powersEnabled } from '@shared/power-rules';
+import { useWeaponSlots, WEAPON_SLOT_HINT } from './ui/weapon-slots';
+import { useConfirmLeave } from './ui/use-confirm-leave';
 import { useToast } from '@/hooks/use-toast';
 import { parseAbilityLevels } from '@shared/ability-progression';
 import {
@@ -92,7 +95,7 @@ import {
   resolveCatalogCombat,
 } from '@/lib/weapon-catalog';
 import { getKeyBindings } from '@/lib/key-bindings-config';
-import { DEFAULT_KEY_BINDINGS, eventMatchesBind, formatBindKey, type KeyBindAction } from '@shared/key-bindings';
+import { DEFAULT_KEY_BINDINGS, eventMatchesBind, formatBindKey, keyBindToCodes, type KeyBindAction } from '@shared/key-bindings';
 import { resolveWallJumpEnabled } from '@shared/sim-constants';
 import {
   loadPlayerMatchSettings,
@@ -679,6 +682,23 @@ export default function KilrunEngine({
     return () => window.removeEventListener('keydown', onKey);
   }, [editorOpen, keyBindings.pause]);
 
+  const equipRef = useRef<(preset: WeaponPreset) => void>(() => {});
+  const currentWeaponIdRef = useRef<string | undefined>(undefined);
+  useWeaponSlots({
+    enabled: isTestPlay,
+    items: () =>
+      pausedRef.current || gameMenuOpenRef.current || editorOpen || testShopOpen
+        ? []
+        : testShopPresets(
+            customDocRef.current,
+            simMode === 'competitive' ? 'competitive' : simMode === 'horde' ? 'horde' : 'deathrun'
+          ),
+    currentId: () => currentWeaponIdRef.current,
+    equip: (preset) => equipRef.current(preset),
+    taken: () => Object.values(keyBindings).flatMap(keyBindToCodes),
+  });
+  useConfirmLeave(true);
+
   // Test play armory — I opens it and frees the cursor.
   useEffect(() => {
     if (!isTestPlay) return;
@@ -808,6 +828,9 @@ export default function KilrunEngine({
     // entities are appended once loading finishes below.
     let cameraCollidables: THREE.Object3D[] = [map.root];
     const characters = new Map<string, ThreeCharacter>();
+    let shotFx: ShotFx | null = null;
+    let shotFxAt = performance.now();
+    const shotAim = new THREE.Raycaster();
     charactersRef.current = characters;
     const inputManager = new InputManager(hostElement, isMobile);
     inputManagerRef.current = inputManager;
@@ -1256,6 +1279,7 @@ export default function KilrunEngine({
                   flipPressed: inputManager.isFlipPressed(),
                   slidePressed: inputManager.isSlidePressed(),
                   cameraYaw,
+                  facingYaw: characters.get(localSessionId ?? '')?.facingYaw,
                   customMoveKeysHeld: computeCustomMoveKeysHeld(),
                 },
                 dt,
@@ -1549,6 +1573,22 @@ export default function KilrunEngine({
           ) {
             view.triggerAttack(player.weaponKind === 'melee' ? 'punch' : 'attack');
             view.fireShot({ fireClip: customDocRef.current?.weaponDef?.fireClip });
+            const muzzle = new THREE.Vector3();
+            if (player.weaponKind !== 'melee' && view.muzzleWorld(muzzle)) {
+              // Three space: yaw 0 = +Z, positive pitch aims up.
+              const yaw = player.aimAngle ?? player.cameraYaw;
+              const pitch = player.aimPitch ?? 0;
+              const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+              shotFx ??= new ShotFx(world.scene);
+              shotFx.shoot(
+                muzzle,
+                new THREE.Ray(muzzle, dir),
+                player.weaponRange || 14,
+                cameraCollidables,
+                ensureCombatSettings(customDocRef.current ?? ({} as never)),
+                view.root
+              );
+            }
           }
           if (relEnds > view.lastSeenReloadEndsAt && relEnds > Date.now()) {
             view.playWeaponReloadClip(player.weaponReloadMs || relEnds - Date.now());
@@ -1571,6 +1611,7 @@ export default function KilrunEngine({
                 isGrounded: predictedBody.isGrounded,
                 isSliding: predictedScratch.slideMs > 0,
                 isFlipping: predictedScratch.flipMs > 0,
+                wallRunSide: predictedScratch.wallRunSide,
               })
             : player;
         view.update(
@@ -1709,6 +1750,9 @@ export default function KilrunEngine({
           recoilPitch = Math.max(0, recoilPitch - recover * dt);
         }
         shakeAmp *= Math.max(0, 1 - dt * 8);
+        const fxNow = performance.now();
+        shotFx?.update(Math.min(0.1, (fxNow - shotFxAt) / 1000));
+        shotFxAt = fxNow;
         const shakeX = (Math.random() - 0.5) * 2 * shakeAmp;
         const shakeY = (Math.random() - 0.5) * 2 * shakeAmp;
         const aimCam = aimHeld
@@ -1938,6 +1982,20 @@ export default function KilrunEngine({
           shakeAmp = Math.max(shakeAmp, combatFeel.shakeOnFire ?? 0.015);
           // Prefer authored map weaponDef clip names, then attachment combat.
           localView?.fireShot({ fireClip: mapWeaponDef?.fireClip });
+          const muzzle = new THREE.Vector3();
+          if (!isMelee && combat.kind === 'hitscan' && localView?.muzzleWorld(muzzle)) {
+            kickCrosshair(combatFeel.crosshairBloomPx);
+            shotAim.setFromCamera(new THREE.Vector2(0, 0), world.camera);
+            shotFx ??= new ShotFx(world.scene);
+            shotFx.shoot(
+              muzzle,
+              shotAim.ray,
+              localWep?.weaponRange || combat.range || 14,
+              cameraCollidables,
+              combatFeel,
+              localView.root
+            );
+          }
           if (combat.kind === 'melee' || localWep?.weaponKind === 'melee') {
             meleeUntil = performance.now() + 500;
           }
@@ -1977,6 +2035,7 @@ export default function KilrunEngine({
             aimAngle: cameraYaw,
             aimPitch: cameraPitch,
             cameraYaw,
+            facingYaw: characters.get(localSessionId ?? '')?.facingYaw,
             crouch: inputManager.isCrouchPressed(),
             ...inputManager.getGait(),
             jumpPressed: inputManager.isJumpPressed(),
@@ -2051,6 +2110,65 @@ export default function KilrunEngine({
     setPaused(false);
     hostRef.current?.requestPointerLock?.().catch(() => {});
   };
+
+  const equipShopWeapon = (preset: WeaponPreset) => {
+    connectionRef.current?.sendBuyWeapon({
+      itemId: preset.id,
+      kind: preset.kind,
+      damage: preset.damage,
+      range: preset.range,
+      cooldownMs: preset.cooldownMs,
+      coneRadians: preset.coneRadians,
+      fireMode: preset.fireMode,
+      pellets: preset.pellets,
+      adsZoomFov: preset.adsZoomFov,
+      adsConeScale: preset.adsConeScale,
+      hipfireConeScale: preset.hipfireConeScale,
+      magSize: preset.magSize,
+      reserveAmmo: preset.reserveAmmo,
+      reloadMs: preset.reloadMs,
+      modelUrl: preset.modelUrl?.startsWith('data:') ? undefined : preset.modelUrl,
+    });
+    const sid = localSessionRef.current;
+    if (preset.modelUrl && sid) {
+      const view = charactersRef.current.get(sid);
+      const shopMode =
+        simMode === 'competitive' ? 'competitive' : simMode === 'deathrun' ? 'deathrun' : 'horde';
+      const skinId = localPlayer?.weaponSkinId;
+      const equippedSkin = skinId
+        ? shopSkinsForMode(customDocRef.current, shopMode).find((s) => s.id === skinId)
+        : undefined;
+      void view?.equipWeaponMesh(preset.modelUrl, {
+        kind: preset.kind,
+        damage: preset.damage,
+        range: preset.range,
+        cooldownMs: preset.cooldownMs,
+        coneRadians: preset.coneRadians,
+        textureUrl: equippedSkin?.design
+          ? preset.textureUrl
+          : equippedSkin?.textureUrl || preset.textureUrl,
+        skinDesign:
+          equippedSkin?.design ??
+          (equippedSkin
+            ? null
+            : (findWeaponFinish(equippedSkinsRef.current, preset.modelUrl)
+                ?.weaponSkinDesign ?? null)),
+        procAnim: customDocRef.current?.weaponDef?.procAnim,
+        stance: mapStanceFor(customDocRef.current?.weaponDef, preset.modelUrl),
+        ...(resolveWeaponHoldPose(
+          customDocRef.current?.weaponDef,
+          weaponIsGunOriented(preset.kind, preset.modelUrl)
+        ) ?? {}),
+      });
+      if (view) {
+        view.syncedWeaponModelUrl = preset.modelUrl;
+        view.syncedWeaponSkinId = skinId || '';
+        view.syncedWeaponId = preset.id;
+      }
+    }
+  };
+  equipRef.current = equipShopWeapon;
+  currentWeaponIdRef.current = localPlayer?.weaponId;
 
   return (
     <div
@@ -2167,6 +2285,7 @@ export default function KilrunEngine({
             className="absolute bottom-24 right-4 z-[135] pointer-events-auto rounded-xl border border-amber-400/60 bg-slate-950/80 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/20"
           >
             All weapons (I)
+            <span className="mt-0.5 block text-[10px] font-medium text-amber-100/70">{WEAPON_SLOT_HINT}</span>
           </button>
         )}
         {(simMode === 'competitive' || simMode === 'horde' || simMode === 'deathrun') &&
@@ -2207,62 +2326,7 @@ export default function KilrunEngine({
                   simMode === 'competitive' ? 'competitive' : simMode === 'horde' ? 'horde' : 'deathrun'
                 )
               ).map((p) => (isTestPlay ? { ...p, shopPrice: 0 } : p))}
-              onBuy={(preset: WeaponPreset) => {
-                connectionRef.current?.sendBuyWeapon({
-                  itemId: preset.id,
-                  kind: preset.kind,
-                  damage: preset.damage,
-                  range: preset.range,
-                  cooldownMs: preset.cooldownMs,
-                  coneRadians: preset.coneRadians,
-                  fireMode: preset.fireMode,
-                  pellets: preset.pellets,
-                  adsZoomFov: preset.adsZoomFov,
-                  adsConeScale: preset.adsConeScale,
-                  hipfireConeScale: preset.hipfireConeScale,
-                  magSize: preset.magSize,
-                  reserveAmmo: preset.reserveAmmo,
-                  reloadMs: preset.reloadMs,
-                  modelUrl: preset.modelUrl?.startsWith('data:') ? undefined : preset.modelUrl,
-                });
-                const sid = localSessionRef.current;
-                if (preset.modelUrl && sid) {
-                  const view = charactersRef.current.get(sid);
-                  const shopMode =
-                    simMode === 'competitive' ? 'competitive' : simMode === 'deathrun' ? 'deathrun' : 'horde';
-                  const skinId = localPlayer?.weaponSkinId;
-                  const equippedSkin = skinId
-                    ? shopSkinsForMode(customDocRef.current, shopMode).find((s) => s.id === skinId)
-                    : undefined;
-                  void view?.equipWeaponMesh(preset.modelUrl, {
-                    kind: preset.kind,
-                    damage: preset.damage,
-                    range: preset.range,
-                    cooldownMs: preset.cooldownMs,
-                    coneRadians: preset.coneRadians,
-                    textureUrl: equippedSkin?.design
-                      ? preset.textureUrl
-                      : equippedSkin?.textureUrl || preset.textureUrl,
-                    skinDesign:
-                      equippedSkin?.design ??
-                      (equippedSkin
-                        ? null
-                        : (findWeaponFinish(equippedSkinsRef.current, preset.modelUrl)
-                            ?.weaponSkinDesign ?? null)),
-                    procAnim: customDocRef.current?.weaponDef?.procAnim,
-                    stance: mapStanceFor(customDocRef.current?.weaponDef, preset.modelUrl),
-                    ...(resolveWeaponHoldPose(
-                      customDocRef.current?.weaponDef,
-                      weaponIsGunOriented(preset.kind, preset.modelUrl)
-                    ) ?? {}),
-                  });
-                  if (view) {
-                    view.syncedWeaponModelUrl = preset.modelUrl;
-                    view.syncedWeaponSkinId = skinId || '';
-                    view.syncedWeaponId = preset.id;
-                  }
-                }
-              }}
+              onBuy={equipShopWeapon}
               onBuySkin={(skin) => {
                 connectionRef.current?.sendBuyWeaponSkin(skin.id);
                 const sid = localSessionRef.current;

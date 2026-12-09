@@ -66,6 +66,17 @@ const RECIPES = {
   'Knife Idle.fbx': [{ name: 'Knife Idle', loop: true }],
   'Stabbing.fbx': [{ name: 'Knife Stab', trim: [0.3, 1.9] }],
   'Reloading.fbx': [{ name: 'Reload' }],
+  'Left Strafe Walking.fbx': [{ name: 'Strafe Left', loop: true, override: true }],
+  'Right Strafe Walking.fbx': [{ name: 'Strafe Right', loop: true, override: true }],
+  'Crouch Walk Strafe Left.fbx': [{ name: 'Crouch Strafe Left', loop: true }],
+  'Crouch Walk Strafe Right.fbx': [{ name: 'Crouch Strafe Right', loop: true }],
+  // Dive and skid only: the run-up and the stand-up belong to other takes.
+  'Running Slide.fbx': [{ name: 'Slide', trim: [0.1, 0.8], override: true }],
+  // Feet go left of the head, so the wall is on the left; the physics does the lift.
+  'Wall Run.fbx': [
+    { name: 'Wall Run Left', loop: true, trim: [0.2, 0.75], hipY: (y) => compress(y, 0.52, 0.2) },
+    { name: 'Wall Run Right', loop: true, mirror: true, trim: [0.2, 0.75], hipY: (y) => compress(y, 0.52, 0.2) },
+  ],
   'Strafe.fbx': [
     { name: 'Strafe Left', loop: true },
     { name: 'Strafe Right', loop: true, mirror: true },

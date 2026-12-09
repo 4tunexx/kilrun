@@ -80,7 +80,7 @@ const SHOP_CATEGORIES: Array<{ id: ShopCategory; label: string }> = [
   { id: 'melee', label: 'Melee' },
 ];
 
-function shopCategoryOf(item: Pick<WeaponPreset, 'id' | 'kind'>): WeaponPackCategory {
+export function shopCategoryOf(item: Pick<WeaponPreset, 'id' | 'kind'>): WeaponPackCategory {
   const pack = findWeaponPackDef(item.id);
   if (pack) return pack.category;
   if (item.kind === 'melee') return 'melee';

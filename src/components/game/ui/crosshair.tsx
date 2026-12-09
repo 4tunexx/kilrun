@@ -4,6 +4,13 @@ import React from 'react';
 import type { TpsCrosshairSettings } from '../tps/tps-view-settings';
 import { DEFAULT_TPS_VIEW } from '../tps/tps-view-settings';
 
+export const CROSSHAIR_KICK_EVENT = 'kilrun:crosshair-kick';
+
+/** Spread the crosshair by `pixels` for one shot. */
+export function kickCrosshair(pixels: number) {
+  if (pixels > 0) window.dispatchEvent(new CustomEvent(CROSSHAIR_KICK_EVENT, { detail: pixels }));
+}
+
 /**
  * Center reticle — screen center = camera aim ray.
  * Style comes from the 3rd View tool (`TpsCrosshairSettings`).
@@ -14,9 +21,26 @@ export const Crosshair: React.FC<{
   offsetY?: number;
   style?: Partial<TpsCrosshairSettings>;
 }> = ({ visible, offsetX = 0, offsetY = 0, style }) => {
+  // Each shot pushes the lines out, then they close again.
+  const [bloom, setBloom] = React.useState(0);
+  React.useEffect(() => {
+    let timer = 0;
+    const onShot = (e: Event) => {
+      setBloom((e as CustomEvent<number>).detail);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setBloom(0), 70);
+    };
+    window.addEventListener(CROSSHAIR_KICK_EVENT, onShot);
+    return () => {
+      window.removeEventListener(CROSSHAIR_KICK_EVENT, onShot);
+      window.clearTimeout(timer);
+    };
+  }, []);
+
   if (!visible) return null;
 
-  const s = { ...DEFAULT_TPS_VIEW.crosshair, ...style };
+  const base = { ...DEFAULT_TPS_VIEW.crosshair, ...style };
+  const s = { ...base, gap: base.gap + bloom };
   const half = s.size / 2;
   const lineLen = s.size;
   const color = s.color;

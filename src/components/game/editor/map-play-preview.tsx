@@ -16,6 +16,8 @@ import {
 import { weaponAttachment, weaponFor } from './model-studio/weapon-list';
 import { shopSkinsForMode } from './map-document';
 import { defaultCombatForKind } from '@/lib/weapons';
+import { useWeaponSlots, WEAPON_SLOT_HINT } from '../ui/weapon-slots';
+import { useConfirmLeave } from '../ui/use-confirm-leave';
 import { GaitKeys, STICK_RUN_THRESHOLD } from '../input/gait';
 import {
   ensureCombatSettings,
@@ -149,7 +151,8 @@ import {
   findWeaponAttachment,
   resolveWeaponCombat,
 } from '@/lib/weapons';
-import { Crosshair } from '../ui/crosshair';
+import { Crosshair, kickCrosshair } from '../ui/crosshair';
+import { ShotFx } from '../entities/shot-fx';
 import {
   activateAbility,
   tickActiveAbilityTimers,
@@ -189,6 +192,8 @@ import {
   type TpsViewSettings,
 } from '../tps/tps-view-settings';
 import {
+  AIM_TURN_SPEED,
+  MOVE_TURN_SPEED,
   computeLocomotionFacingYaw,
   stepBodyYaw,
 } from '../tps/locomotion-facing';
@@ -399,6 +404,19 @@ export function MapPlayPreview({
     weapon: (preset: WeaponPreset) => Promise<void>;
     skin: (skin: WeaponSkinPreset) => Promise<void>;
   } | null>(null);
+  const testWeaponIdRef = useRef<string | undefined>(undefined);
+  testWeaponIdRef.current = testWeapon.id;
+  useWeaponSlots({
+    enabled: !embedded,
+    items: () => (pausedRef.current || shopOpenRef.current ? [] : testShopPresets(doc, shopMode)),
+    currentId: () => testWeaponIdRef.current,
+    equip: (preset) => void armoryRef.current?.weapon(preset),
+    taken: () => [
+      ...Object.values(bindingsRef.current).flatMap(keyBindToCodes),
+      ...(doc.customMoves ?? []).flatMap((m) => keyBindToCodes(m.key)),
+    ],
+  });
+  useConfirmLeave(!embedded);
   const shopWasOpen = useRef(false);
   useEffect(() => {
     if (shopOpen) {
@@ -812,6 +830,7 @@ export function MapPlayPreview({
     let wasWantFire = false;
     let lastAmmoLabel = '';
     const impactRay = new THREE.Raycaster();
+    const shotFx = new ShotFx(scene);
     const impactNdc = new THREE.Vector2(0, 0);
     let raf = 0;
     const scratch = createSimScratch();
@@ -1270,6 +1289,8 @@ export function MapPlayPreview({
     };
     const onBlur = () => {
       mouseButtons.clear();
+      // A key released outside the window never sends keyup.
+      keys.clear();
     };
     const onContextMenu = (e: Event) => e.preventDefault();
     window.addEventListener('keydown', onKeyDown);
@@ -1359,10 +1380,7 @@ export function MapPlayPreview({
         keyBindToCodes(bindingsRef.current.sprint).some((c) => keys.has(c))
       );
       const sprint = gaitKeys.sprint || !!joy?.isSprintHeld();
-      const crouch =
-        keys.has('ControlLeft') ||
-        keys.has('ControlRight') ||
-        keyBindToCodes(bindingsRef.current.crouch).some((c) => keys.has(c));
+      const crouch = keyBindToCodes(bindingsRef.current.crouch).some((c) => keys.has(c));
       const flipPressed = keyBindToCodes(bindingsRef.current.flip).some((c) => keys.has(c));
       const slidePressed = keyBindToCodes(bindingsRef.current.slide).some((c) => keys.has(c));
       const customMoveKeysHeld = (playDoc.customMoves ?? [])
@@ -1549,6 +1567,7 @@ export function MapPlayPreview({
               slidePressed,
               customMoveKeysHeld,
               cameraYaw: yaw,
+              facingYaw: bodyYaw,
             },
             dt,
             pads,
@@ -1895,6 +1914,7 @@ export function MapPlayPreview({
       const recover = (combatFeel.recoilRecoverySpeed * Math.PI) / 180;
       recoilPitch = Math.max(0, recoilPitch - recover * frameDt);
       shakeAmp *= Math.max(0, 1 - frameDt * 8);
+      shotFx.update(frameDt);
       weaponKick *= Math.max(0, 1 - frameDt * 12);
       const shakeX = (Math.random() - 0.5) * 2 * shakeAmp;
       const shakeY = (Math.random() - 0.5) * 2 * shakeAmp;
@@ -1936,10 +1956,22 @@ export function MapPlayPreview({
           playerBaseScale[2] * tpsScale
         );
         // GTA: RMB aim = face camera + strafe; free = face walk direction
-        const targetYaw = aimNow
-          ? yaw
-          : computeLocomotionFacingYaw(yaw, wishFwd, wishStrafe, bodyYaw);
-        bodyYaw = stepBodyYaw(bodyYaw, targetYaw, frameDt, aimNow ? 18 : 16);
+        // A flip keeps its facing, so the camera can look around mid-air.
+        const facingLocked = aimNow || performance.now() < drawnUntil;
+        if (scratch.flipMs <= 0) {
+          const targetYaw =
+            scratch.wallRunMs > 0
+              ? Math.atan2(scratch.velY, scratch.velX)
+              : facingLocked
+                ? yaw
+                : computeLocomotionFacingYaw(yaw, wishFwd, wishStrafe, bodyYaw);
+          bodyYaw = stepBodyYaw(
+            bodyYaw,
+            targetYaw,
+            frameDt,
+            facingLocked ? AIM_TURN_SPEED : MOVE_TURN_SPEED
+          );
+        }
         playerRoot.rotation.y =
           bodyYaw + (liveTps.player.yawOffsetDeg * Math.PI) / 180;
         // Visibility power: fade the local model so a map author can
@@ -2034,6 +2066,17 @@ export function MapPlayPreview({
                 weaponKick,
                 wepDef?.weaponKickZ ?? combatFeel.weaponKickZ ?? 0
               );
+              if (combat.kind === 'hitscan') {
+                kickCrosshair(combatFeel.crosshairBloomPx);
+                const holder = playerRoot ? findWeaponHolder(playerRoot) : null;
+                if (holder) {
+                  const muzzle = holder.getWorldPosition(new THREE.Vector3());
+                  muzzle.x += Math.sin(yaw) * 0.3;
+                  muzzle.z += Math.cos(yaw) * 0.3;
+                  impactRay.setFromCamera(impactNdc, camera);
+                  shotFx.shoot(muzzle, impactRay.ray, Math.max(1.2, combat.range), cameraCollidables, combatFeel, playerRoot);
+                }
+              }
               let metalHit = false;
               if (combat.kind !== 'cosmetic') {
                 const cosP = Math.cos(pitch);
@@ -2107,6 +2150,7 @@ export function MapPlayPreview({
           playProcSettings
         );
         const drawn =
+          playStance === 'melee' ||
           (!!playGrip && !wepDef?.backPosition) ||
           aimNow ||
           (reloadEndsAt > 0 && now < reloadEndsAt) ||
@@ -2135,11 +2179,13 @@ export function MapPlayPreview({
         }
 
         playMotion.track(playerRoot.position.x, playerRoot.position.z, frameDt);
-        const gait = playMotion.gait(bodyYaw, aimNow, wishFwd, wishStrafe);
+        const locked = aimNow || performance.now() < drawnUntil;
+        const gait = playMotion.gait(bodyYaw, locked, wishFwd, wishStrafe);
         if (playAnim) {
           if (animHp !== null && hpLocal < animHp && hpLocal > 0) playAnim.triggerHit();
           animHp = hpLocal;
           playAnim.setStance(drawn || !playGrip ? playStance : 'unarmed');
+          playAnim.setArmPose(playGrip?.arms);
           playAnim.update(frameDt, {
             alive: hpLocal > 0,
             ...gait,
@@ -2149,6 +2195,8 @@ export function MapPlayPreview({
             sliding: scratch.slideMs > 0,
             flipping: scratch.flipMs > 0,
             aiming: aimNow,
+            facingLocked: locked,
+            wallRun: scratch.wallRunSide,
             customMoveId: scratch.customMoveActiveId,
           });
           const holder = playGrip ? findWeaponHolder(playerRoot) : null;
@@ -2210,6 +2258,7 @@ export function MapPlayPreview({
       window.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('blur', onBlur);
+      shotFx.dispose();
       host.removeEventListener('contextmenu', onContextMenu);
       joy?.destroy();
       joystickRef.current = null;
@@ -2442,6 +2491,7 @@ export function MapPlayPreview({
           className="absolute bottom-24 right-4 z-[135] rounded-xl border border-amber-400/60 bg-slate-950/80 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/20"
         >
           All weapons (I)
+          <span className="mt-0.5 block text-[10px] font-medium text-amber-100/70">{WEAPON_SLOT_HINT}</span>
         </button>
       )}
       {!embedded && !paused && shopOpen && (

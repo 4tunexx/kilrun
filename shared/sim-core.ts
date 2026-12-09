@@ -34,6 +34,10 @@ import {
   FLIP_DURATION_MS,
   FLIP_ENERGY_COST,
   FLIP_PUSH_SPEED,
+  WALL_RUN_MAX_MS,
+  WALL_RUN_SPEED,
+  WALL_RUN_LIFT,
+  WALL_RUN_GRAV_MULT,
   FLIP_VELOCITY,
   GRAVITY,
   GROUND_FOLLOW_SPEED,
@@ -426,6 +430,14 @@ export interface CoreScratch {
   slideMs: number;
   slideCooldownMs: number;
   slideHeldMs: number;
+  /** Time left in the current wall run; 0 = not running on a wall. */
+  wallRunMs: number;
+  /** +1 the wall is on the runner's right, -1 on the left. */
+  wallRunSide: number;
+  wallRunNormalX: number;
+  wallRunNormalY: number;
+  /** Which way along the wall: +1 / -1. */
+  wallRunDir: number;
   wasCrouchHeld: boolean;
   wasSlideKeyHeld: boolean;
   flipMs: number;
@@ -457,6 +469,8 @@ export interface CoreInput {
   slidePressed?: boolean;
   customMoveKeysHeld?: string[];
   cameraYaw?: number;
+  /** Where the body is looking; a back flip travels away from it. */
+  facingYaw?: number;
 }
 
 export interface CoreBounds {
@@ -519,6 +533,11 @@ export function createCoreScratch(): CoreScratch {
     slideMs: 0,
     slideCooldownMs: 0,
     slideHeldMs: 0,
+    wallRunMs: 0,
+    wallRunSide: 0,
+    wallRunNormalX: 0,
+    wallRunNormalY: 0,
+    wallRunDir: 1,
     wasCrouchHeld: false,
     wasSlideKeyHeld: false,
     flipMs: 0,
@@ -553,6 +572,15 @@ function jumpPadBoostOf(pad: CoreGameplayPad): number {
  * Test SimBody) map onto these types and call this. Do not fork the physics
  * here — that is how Play Test drifted from live matches.
  */
+function endWallRun(scratch: CoreScratch) {
+  scratch.wallRunMs = 0;
+  scratch.wallRunSide = 0;
+  // The same wall cannot be run again straight away.
+  scratch.wallJumpCooldownMs = WALL_JUMP_SAME_WALL_COOLDOWN_MS;
+  scratch.wallJumpCooldownNormalX = scratch.wallRunNormalX;
+  scratch.wallJumpCooldownNormalY = scratch.wallRunNormalY;
+}
+
 export function stepSim(
   body: CoreBody,
   input: CoreInput,
@@ -679,6 +707,7 @@ export function stepSim(
   }
   if (scratch.slideMs > 0) {
     maxSpeed = WALK_SPEED * SLIDE_MULT;
+    // Holding the key never extends a slide; letting go early ends it sooner.
     if (holdingSlide) {
       scratch.slideHeldMs += dt * 1000;
     } else {
@@ -686,11 +715,11 @@ export function stepSim(
         scratch.slideMs = Math.min(scratch.slideMs, SLIDE_HOLD_COAST_MS);
       }
       scratch.slideHeldMs = 0;
-      scratch.slideMs = Math.max(0, scratch.slideMs - dt * 1000);
-      if (scratch.slideMs <= 0) {
-        scratch.slideCooldownMs = slideCooldownMs;
-        scratch.slideCooldownEndsAt = nowMs + slideCooldownMs;
-      }
+    }
+    scratch.slideMs = Math.max(0, scratch.slideMs - dt * 1000);
+    if (scratch.slideMs <= 0) {
+      scratch.slideCooldownMs = slideCooldownMs;
+      scratch.slideCooldownEndsAt = nowMs + slideCooldownMs;
     }
   } else if (scratch.slideCooldownMs > 0) {
     scratch.slideHeldMs = 0;
@@ -712,9 +741,9 @@ export function stepSim(
     body.vz = FLIP_VELOCITY;
     body.isGrounded = false;
     grounded = false;
-    const camYaw = input.cameraYaw ?? 0;
-    scratch.velX = -Math.cos(camYaw) * FLIP_PUSH_SPEED;
-    scratch.velY = -Math.sin(camYaw) * FLIP_PUSH_SPEED;
+    const facing = input.facingYaw ?? input.cameraYaw ?? 0;
+    scratch.velX = -Math.cos(facing) * FLIP_PUSH_SPEED;
+    scratch.velY = -Math.sin(facing) * FLIP_PUSH_SPEED;
     scratch.flipLockoutMs = FLIP_DURATION_MS;
   }
   if (scratch.flipMs > 0) {
@@ -910,6 +939,57 @@ export function stepSim(
     scratch.velY += (support.pad.conveyorDirY ?? 0) * spd;
   }
 
+  // Wall run: hold jump against a wall to run along it, let go to leap off.
+  if (scratch.wallRunMs > 0) {
+    const nx = scratch.wallRunNormalX;
+    const ny = scratch.wallRunNormalY;
+    const tx = -ny * scratch.wallRunDir;
+    const ty = nx * scratch.wallRunDir;
+    scratch.wallRunMs = Math.max(0, scratch.wallRunMs - dt * 1000);
+    const lost = body.isGrounded || flyActive || !wasTouchingWall || scratch.flipMs > 0;
+    if (!input.jumpPressed && !lost) {
+      body.vz = wallJumpVertVel;
+      scratch.velX = nx * wallJumpHorizVel + tx * WALL_RUN_SPEED * 0.5;
+      scratch.velY = ny * wallJumpHorizVel + ty * WALL_RUN_SPEED * 0.5;
+      scratch.wallJumpLockoutMs = WALL_JUMP_LOCKOUT_MS;
+      scratch.jumpCount = 1;
+      endWallRun(scratch);
+    } else if (lost || scratch.wallRunMs <= 0) {
+      endWallRun(scratch);
+    } else {
+      // A little push into the wall keeps the contact alive.
+      scratch.velX = tx * WALL_RUN_SPEED - nx * 1.5;
+      scratch.velY = ty * WALL_RUN_SPEED - ny * 1.5;
+    }
+  } else if (
+    wallJumpEnabled &&
+    !grounded &&
+    !flyActive &&
+    wasTouchingWall &&
+    !onCooldownWall &&
+    input.jumpPressed &&
+    scratch.flipMs <= 0 &&
+    scratch.wallJumpLockoutMs <= 0 &&
+    wishMag > 0.2 &&
+    !scratch.exhausted &&
+    body.energy >= JUMP_ENERGY_COST
+  ) {
+    const nx = scratch.touchingWallX;
+    const ny = scratch.touchingWallY;
+    const along = wishX * -ny + wishY * nx;
+    // Heading straight at the wall is a climb, not a run.
+    if (Math.abs(along) > 0.3) {
+      scratch.wallRunMs = WALL_RUN_MAX_MS;
+      scratch.wallRunNormalX = nx;
+      scratch.wallRunNormalY = ny;
+      scratch.wallRunDir = Math.sign(along);
+      // Running along t with the wall at -n: its side is the sign of n × t.
+      scratch.wallRunSide = scratch.wallRunDir > 0 ? -1 : 1;
+      body.vz = Math.max(body.vz, WALL_RUN_LIFT);
+      body.energy = Math.max(0, body.energy - JUMP_ENERGY_COST);
+    }
+  }
+
   body.x = clampCore(body.x + scratch.velX * dt, bounds.minX + PLAYER_BODY_RADIUS, bounds.maxX - PLAYER_BODY_RADIUS);
   body.y = clampCore(body.y + scratch.velY * dt, bounds.minY + PLAYER_BODY_RADIUS, bounds.maxY - PLAYER_BODY_RADIUS);
   const beforePushX = body.x;
@@ -943,7 +1023,9 @@ export function stepSim(
     const slidingOnWall =
       wallJumpEnabled && pushed.touchingWall && body.vz <= 0 && scratch.wallJumpLockoutMs <= 0;
     const atApex = Math.abs(body.vz) <= Math.max(APEX_VZ_THRESHOLD, 1.5);
-    const gravityThisTick = slidingOnWall
+    const gravityThisTick = scratch.wallRunMs > 0
+      ? GRAVITY_EFF * WALL_RUN_GRAV_MULT
+      : slidingOnWall
       ? GRAVITY_EFF * wallSlideGravMult
       : atApex
         ? GRAVITY_EFF * APEX_GRAV_MULT

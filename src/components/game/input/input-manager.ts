@@ -86,10 +86,7 @@ export class InputManager {
   }
 
   public isCrouchPressed(): boolean {
-    return (
-      this.keyboard.isPressed('control') ||
-      this.keyboard.isPressed(this.bindings.crouch)
-    );
+    return this.keyboard.isPressed(this.bindings.crouch);
   }
 
   public isInteractPressed(): boolean {

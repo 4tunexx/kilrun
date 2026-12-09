@@ -148,7 +148,8 @@ export function normalizeBindings(
   if (!input) return result;
   for (const meta of KEY_BIND_ACTIONS) {
     const raw = input[meta.action];
-    if (typeof raw === 'string' && isValidBindKey(raw)) {
+    // Ctrl is never kept: Ctrl+W closes the browser tab mid-game.
+    if (typeof raw === 'string' && isValidBindKey(raw) && canonicalBindKey(raw) !== 'control') {
       result[meta.action] = canonicalBindKey(raw);
     }
   }

@@ -6,6 +6,7 @@
  *  - the held weapon's transform, so it stays in the hand through every take.
  */
 import * as THREE from 'three';
+import type { ArmPart, ArmPose } from '../editor/map-document';
 import type { PlayerAnimBindings, PlayerAnimSlot } from '../editor/map-document';
 import type { WeaponStance } from '@shared/weapon-stance';
 import type { CustomMoveDef } from '@shared/custom-moves';
@@ -49,6 +50,8 @@ export interface PlayerAnimFrame {
   sliding: boolean;
   flipping: boolean;
   aiming: boolean;
+  facingLocked?: boolean;
+  wallRun?: number;
   /** Server-active custom move id ('' = none). */
   customMoveId?: string;
 }
@@ -84,6 +87,19 @@ function interpolantOf(track: THREE.KeyframeTrack): THREE.Interpolant {
 const _q = new THREE.Quaternion();
 const _qa = new THREE.Quaternion();
 const _v = new THREE.Vector3();
+
+const SIDEWAYS = new THREE.Vector3(1, 0, 0);
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Joint, bone, and which way "out" turns (the avatar faces +Z, right is -X). */
+const ARM_PARTS: [ArmPart, RegExp, 1 | -1][] = [
+  ['rightUpper', /^DEF-upper_?arm\.?R$/i, -1],
+  ['rightLower', /^DEF-forearm\.?R$/i, -1],
+  ['rightHand', /^DEF-hand\.?R$/i, -1],
+  ['leftUpper', /^DEF-upper_?arm\.?L$/i, 1],
+  ['leftLower', /^DEF-forearm\.?L$/i, 1],
+  ['leftHand', /^DEF-hand\.?L$/i, 1],
+];
 
 export class PlayerAnimController {
   readonly mixer: THREE.AnimationMixer;
@@ -159,6 +175,8 @@ export class PlayerAnimController {
 
   has = (slot: PlayerAnimSlot): boolean => Boolean(this.clipFor(slot));
 
+  private armPose: ArmPose | null = null;
+
   setStance(stance: WeaponStance) {
     this.stance = stance;
   }
@@ -230,13 +248,43 @@ export class PlayerAnimController {
     this.shotStrength = THREE.MathUtils.clamp(strength, 0, 2.5);
   }
 
+  /** Per-weapon arm adjustment, applied over whatever take is playing. */
+  setArmPose(pose: ArmPose | null | undefined) {
+    this.armPose = pose ?? null;
+  }
+
+  private applyArmPose() {
+    const pose = this.armPose;
+    if (!pose || this.activeStance === 'unarmed') return;
+    // Shoulder first, so the elbow and wrist turn with it.
+    for (const [part, pattern, outward] of ARM_PARTS) {
+      const turn = pose[part];
+      if (!turn) continue;
+      const bone = this.findBone(pattern);
+      if (!bone) continue;
+      const [raise, out, twist] = turn.map((d) => THREE.MathUtils.degToRad(Number(d) || 0)) as [number, number, number];
+      if (raise) this.pitchBone(bone, -raise);
+      if (out) this.turnBone(bone, UP, out * outward);
+      if (twist) {
+        if (!this.upperRestore.has(bone)) this.upperRestore.set(bone, bone.quaternion.clone());
+        // A bone's own Y runs along its length.
+        bone.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(UP, twist));
+      }
+    }
+  }
+
   /** Turn a bone about the avatar's side-to-side axis (negative = muzzle up). */
   private pitchBone(bone: THREE.Object3D, radians: number) {
+    this.turnBone(bone, SIDEWAYS, radians);
+  }
+
+  /** Turn a bone about an axis given in avatar space. */
+  private turnBone(bone: THREE.Object3D, axis: THREE.Vector3, radians: number) {
     const parent = new THREE.Quaternion();
     for (let n: THREE.Object3D | null = bone.parent; n && n !== this.root; n = n.parent) {
       parent.premultiply(n.quaternion);
     }
-    const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), radians);
+    const turn = new THREE.Quaternion().setFromAxisAngle(axis, radians);
     if (!this.upperRestore.has(bone)) this.upperRestore.set(bone, bone.quaternion.clone());
     bone.quaternion.premultiply(parent.clone().invert().multiply(turn).multiply(parent));
   }
@@ -350,6 +398,7 @@ export class PlayerAnimController {
     this.applyUpper(dt);
     this.applyHit();
     this.applyShot();
+    this.applyArmPose();
   }
 
   // ── Base layer ──

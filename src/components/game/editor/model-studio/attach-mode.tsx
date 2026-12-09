@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_WEAPON_DEF,
   resolvePlayerBindings,
+  type ArmPart,
+  type ArmPose,
   type MapWeaponGrip,
 } from '../map-document';
 import { gripFor, mapStanceFor, weaponGripKey } from '../../entities/weapon-grip';
@@ -53,6 +55,56 @@ const TOOLS: [GizmoTool, string, string][] = [
   ['weapon-rotate', 'Rotate', 'r'],
   ['weapon-scale', 'Scale', 's'],
 ];
+
+const ARM_LABELS: [ArmPart, string][] = [
+  ['rightUpper', 'Right shoulder'],
+  ['rightLower', 'Right elbow'],
+  ['rightHand', 'Right wrist'],
+  ['leftUpper', 'Left shoulder'],
+  ['leftLower', 'Left elbow'],
+  ['leftHand', 'Left wrist'],
+];
+
+/** Bends the arms for one weapon without touching the animation clips. */
+function ArmSection({ arms, onChange }: { arms: ArmPose | undefined; onChange: (arms: ArmPose | undefined) => void }) {
+  const [part, setPart] = useState<ArmPart>('rightUpper');
+  const turn = arms?.[part] ?? [0, 0, 0];
+  const set = (index: number, value: number) => {
+    const next = [...turn] as [number, number, number];
+    next[index] = value;
+    onChange({ ...arms, [part]: next });
+  };
+  return (
+    <Section title="Arms (this weapon only)">
+      <select className={fieldClass} value={part} onChange={(e) => setPart(e.target.value as ArmPart)} aria-label="Joint">
+        {ARM_LABELS.map(([id, label]) => (
+          <option key={id} value={id}>
+            {label}
+            {arms?.[id]?.some(Boolean) ? ' •' : ''}
+          </option>
+        ))}
+      </select>
+      {(['Raise / lower', 'Out / in', 'Twist'] as const).map((label, i) => (
+        <label key={label} className="block text-[10px] text-white/55">
+          {label}: {turn[i]}°
+          <input
+            type="range"
+            min={-90}
+            max={90}
+            step={1}
+            value={turn[i]}
+            onChange={(e) => set(i, Number(e.target.value))}
+            className="block w-full"
+          />
+        </label>
+      ))}
+      <Btn disabled={!arms} onClick={() => onChange(undefined)}>
+        Reset arms
+      </Btn>
+      <p className="text-[10px] text-white/40">Added on top of every pose. The animations are not changed.</p>
+    </Section>
+  );
+}
 
 /** Inspector for where an attached weapon model ends up on the avatar. */
 export function AttachMode({ ctx }: { ctx: StudioContext }) {
@@ -406,6 +458,10 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
               </>
             )}
           </Section>
+        )}
+
+        {drawn && (
+          <ArmSection arms={values.arms} onChange={(arms) => change({ arms }, false)} />
         )}
 
         <Section title="Size">

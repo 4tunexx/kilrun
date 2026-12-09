@@ -34,6 +34,8 @@ export interface PlayerInput {
   /** Look pitch (radians, up positive). */
   aimPitch: number;
   cameraYaw: number;
+  /** Body facing, so a back flip goes away from the chest, not the camera. */
+  facingYaw?: number;
   crouch: boolean;
   sprint: boolean;
   /** Moving without the Run key. */
@@ -105,6 +107,7 @@ export function sanitizeInput(raw: unknown): Partial<PlayerInput> {
   if (isFiniteNumber(r.aimAngle)) out.aimAngle = r.aimAngle;
   if (isFiniteNumber(r.aimPitch)) out.aimPitch = r.aimPitch;
   if (isFiniteNumber(r.cameraYaw)) out.cameraYaw = r.cameraYaw;
+  if (isFiniteNumber(r.facingYaw)) out.facingYaw = r.facingYaw;
   if (typeof r.crouch === 'boolean') out.crouch = r.crouch;
   if (typeof r.sprint === 'boolean') out.sprint = r.sprint;
   if (typeof r.walk === 'boolean') out.walk = r.walk;
@@ -283,6 +286,7 @@ export function applyMovement(
       slidePressed: input.slidePressed,
       customMoveKeysHeld: input.customMoveKeysHeld,
       cameraYaw: player.cameraYaw,
+      facingYaw: input.facingYaw,
     },
     dtSeconds,
     platforms,
@@ -298,6 +302,7 @@ export function applyMovement(
   player.isSprinting = isSprinting;
   player.isSliding = scratch.slideMs > 0;
   player.isFlipping = scratch.flipMs > 0;
+  player.wallRunSide = scratch.wallRunSide;
   if (scratch.slideCooldownEndsAt) player.slideCooldownEndsAt = scratch.slideCooldownEndsAt;
   if (scratch.flipCooldownEndsAt) player.flipCooldownEndsAt = scratch.flipCooldownEndsAt;
 }

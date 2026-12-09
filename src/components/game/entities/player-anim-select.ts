@@ -24,6 +24,10 @@ export interface AnimSelectInput {
   sliding: boolean;
   flipping: boolean;
   aiming: boolean;
+  /** Body held towards the camera (aiming or shooting), so sideways travel strafes. */
+  facingLocked?: boolean;
+  /** Running on a wall: +1 it is on the right, -1 on the left. */
+  wallRun?: number;
   /** Timed one-shots currently in progress. */
   attacking: 'attack' | 'punch' | null;
   reloading: boolean;
@@ -74,6 +78,10 @@ export function selectPlayerAnim(input: AnimSelectInput, has: Has): AnimSelectio
 
   if (!input.alive) return full({ slot: first('die'), loop: false });
   if (input.flipping && has('flip')) return full({ slot: 'flip', loop: false, fit: 'flip' });
+  if (input.wallRun && !input.grounded) {
+    const side: PlayerAnimSlot = input.wallRun < 0 ? 'wall_run_left' : 'wall_run_right';
+    if (has(side)) return full({ slot: side, loop: true });
+  }
 
   const standing = input.grounded && !input.moving && !input.crouch && !input.sliding;
   const meleeSwing = stance === 'melee' && has('melee_attack');
@@ -144,10 +152,15 @@ function selectBase(
     return { slot: first('jump', 'fall'), loop: false };
   }
   // Without a slide take hold the crouch: a walk cycle at slide speed skates.
-  if (input.sliding) return { slot: first('slide', 'crouch'), loop: true };
+  if (input.sliding) return { slot: first('slide', 'crouch'), loop: false };
+
+  const sideways =
+    (input.aiming || !!input.facingLocked) && Math.abs(input.right) > Math.abs(input.fwd) + 0.15;
 
   if (input.crouch) {
     if (input.moving) {
+      const side: PlayerAnimSlot = input.right < 0 ? 'crouch_left' : 'crouch_right';
+      if (sideways && has(side)) return { slot: side, loop: true, paced: true };
       return { slot: first('crouch_walk', 'crouch'), loop: true, paced: true, reverse: backwards };
     }
     if (input.crouchTransition === 'enter' && has('crouch_enter')) {
@@ -172,8 +185,8 @@ function selectBase(
     paced: true,
     reverse: backwards,
   });
-  // Camera-locked aiming keeps the body forward, so sideways travel strafes.
-  if (input.aiming && Math.abs(input.right) > Math.abs(input.fwd) + 0.15) {
+  // A camera-locked body keeps facing forward, so sideways travel strafes.
+  if (sideways) {
     const side: PlayerAnimSlot = input.right < 0 ? 'strafe_left' : 'strafe_right';
     if (has(side)) return { slot: side, loop: true, paced: true };
   }

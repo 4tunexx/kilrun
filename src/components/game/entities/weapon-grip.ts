@@ -5,6 +5,7 @@
 import { packWeaponUrl } from '@shared/weapon-pack';
 import {
   DEFAULT_WEAPON_DEF,
+  type ArmPose,
   type MapDocument,
   type MapWeaponDef,
   type MapWeaponGrip,
@@ -47,6 +48,8 @@ export interface WeaponGrip {
   seatInPalm: boolean;
   /** Fraction of the model's length to push forward so the grip sits in the hand. */
   along: number;
+  /** Arm adjustment authored for this weapon. */
+  arms?: ArmPose;
 }
 
 /** Key a weapon model is filed under in `MapDocument.weaponGrips`. */
@@ -132,7 +135,7 @@ export function prepareHeldWeapon(
   // A Model Studio grip is a nudge on top of the seated grip, so small edits
   // move the weapon by exactly that much.
   const grip: WeaponGrip = authored
-    ? { offset: authored.offset, seatInPalm: true, along: GRIP_ALONG[stance] }
+    ? { offset: authored.offset, seatInPalm: true, along: GRIP_ALONG[stance], arms: authored.arms }
     : resolveWeaponGrip(att.position, stance, anim.bindPalm());
   const posed: SkinAttachment = authored
     ? { ...att, rotation: authored.rotation, scale: [authored.scale, authored.scale, authored.scale] }

@@ -57,6 +57,10 @@ export function computeLocomotionFacingYaw(
   return Math.atan2(threeX, threeZ);
 }
 
+/** Turn rates for `stepBodyYaw`: quick enough to aim, slow enough to read as a turn. */
+export const AIM_TURN_SPEED = 4;
+export const MOVE_TURN_SPEED = 2.2;
+
 /** Smoothly turn body toward target yaw. */
 export function stepBodyYaw(
   current: number,

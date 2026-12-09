@@ -92,6 +92,7 @@ export class PlayerState extends Schema {
   @type('boolean') isSprinting = false;
   @type('boolean') isSliding = false;
   @type('boolean') isFlipping = false;
+  @type('int8') wallRunSide = 0;
   /** Timestamp (Date.now() ms) each move can be used again — drives the HUD
    * movement cooldown rings. 0 = not on cooldown. */
   @type('number') slideCooldownEndsAt = 0;

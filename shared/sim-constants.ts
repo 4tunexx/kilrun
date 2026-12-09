@@ -111,6 +111,10 @@ export const SLIDE_COOLDOWN_MS = 800;
 export const SLIDE_HOLD_COAST_MS = 420;
 /** Holds shorter than this are treated as taps (full duration, no coast snap). */
 export const SLIDE_HOLD_SNAP_AFTER_MS = 180;
+export const WALL_RUN_MAX_MS = 1100;
+export const WALL_RUN_SPEED = 7.5;
+export const WALL_RUN_LIFT = 3.2;
+export const WALL_RUN_GRAV_MULT = 0.2;
 export const FLIP_ENERGY_COST = 20;
 export const FLIP_DURATION_MS = 700;
 export const FLIP_COOLDOWN_MS = 1500;

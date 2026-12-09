@@ -1,4 +1,10 @@
 import { packWeaponAttachment } from '@/lib/player-skins';
+import {
+  AIM_TURN_SPEED,
+  MOVE_TURN_SPEED,
+  computeLocomotionFacingYaw,
+  stepBodyYaw,
+} from '../tps/locomotion-facing';
 import * as THREE from 'three';
 import type { NetPlayerState } from '../net/types';
 import type { EditorEntity, MapWeaponGrip } from '../editor/map-document';
@@ -86,6 +92,8 @@ export class ThreeCharacter {
   private hasTarget = false;
   private speed = 0;
   private facing = 0;
+  /** Where the body looks (radians, 0 = +Z). */
+  private bodyYaw = 0;
   private loaded = false;
   private disposed = false;
   private attackUntil = 0;
@@ -336,23 +344,30 @@ export class ThreeCharacter {
     this.anim?.triggerShot(shotKickStrength(family));
   }
 
-  private showMuzzleFlash() {
+  /** World position of the gun's front end; false with nothing in hand. */
+  public muzzleWorld(out: THREE.Vector3): boolean {
     const holder = this.findWeaponHolder();
-    if (!holder) return;
-    if (!this.muzzleFlash) {
-      this.muzzleFlash = createMuzzleFlash();
-      this.root.add(this.muzzleFlash);
-    }
+    if (!holder) return false;
     // The front end of the gun, whichever way the body faces.
     this.root.updateWorldMatrix(true, true);
     const box = new THREE.Box3().setFromObject(holder);
-    if (box.isEmpty()) return;
+    if (box.isEmpty()) return false;
     const ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(
       this.root.getWorldQuaternion(new THREE.Quaternion())
     );
     const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
     const reach = Math.abs(ahead.x) * half.x + Math.abs(ahead.z) * half.z;
-    const tip = box.getCenter(new THREE.Vector3()).addScaledVector(ahead, reach + 0.04);
+    box.getCenter(out).addScaledVector(ahead, reach + 0.04);
+    return true;
+  }
+
+  private showMuzzleFlash() {
+    const tip = new THREE.Vector3();
+    if (!this.muzzleWorld(tip)) return;
+    if (!this.muzzleFlash) {
+      this.muzzleFlash = createMuzzleFlash();
+      this.root.add(this.muzzleFlash);
+    }
     this.muzzleFlash.position.copy(this.root.worldToLocal(tip));
     this.muzzleFlash.material.rotation = Math.random() * Math.PI * 2;
     this.muzzleFlash.visible = true;
@@ -792,6 +807,21 @@ export class ThreeCharacter {
 
     this.root.position.copy(this.displayPos);
 
+    // Aiming or shooting faces the camera; otherwise the body turns to where it
+    // is going. A flip keeps its facing so the camera can look around freely.
+    const lookYaw = typeof cameraYaw === 'number' ? cameraYaw : player.cameraYaw;
+    const locked = !!aimHeld || performance.now() < this.attackUntil;
+    if (player.isAlive && !player.isFlipping) {
+      let targetYaw = this.bodyYaw;
+      if (player.wallRunSide) targetYaw = this.facing;
+      else if (locked) targetYaw = lookYaw;
+      else if (this.isLocal && moveWish) {
+        targetYaw = computeLocomotionFacingYaw(lookYaw, moveWish.fwd, moveWish.strafe, this.bodyYaw);
+      } else if (this.speed > 0.5) targetYaw = this.facing;
+      this.bodyYaw = stepBodyYaw(this.bodyYaw, targetYaw, dt, locked ? AIM_TURN_SPEED : MOVE_TURN_SPEED);
+    }
+    this.root.rotation.y = this.bodyYaw;
+
     this.motion.track(this.displayPos.x, this.displayPos.z, dt);
 
     const reloadEndsAt = player.reloadEndsAt ?? 0;
@@ -804,7 +834,8 @@ export class ThreeCharacter {
     this.seenReloadEndsAt = reloading ? reloadEndsAt : 0;
 
     const hasBackCarry = this.weaponGrip ? !!this.weaponBackPosition : !!this.weaponBackPose;
-    const drawn = !hasBackCarry || !!aimHeld || reloading || performance.now() < this.attackUntil;
+    // A blade is never put away: it belongs in the hand.
+    const drawn = !hasBackCarry || this.weaponStance === 'melee' || locked || reloading;
     if (this.weaponBackPose && drawn !== this.weaponCarryDrawn) this.applyWeaponCarryPose(drawn);
 
     // Always show loaded mesh (die clip needs corpse visible)
@@ -836,8 +867,8 @@ export class ThreeCharacter {
     }
 
     const gait = this.motion.gait(
-      this.root.rotation.y,
-      !!aimHeld,
+      this.bodyYaw,
+      locked,
       moveWish?.fwd ?? 0,
       moveWish?.strafe ?? 0
     );
@@ -859,6 +890,7 @@ export class ThreeCharacter {
     if (this.anim) {
       // A holstered weapon leaves the hands free, so the body plays unarmed.
       this.anim.setStance(drawn ? this.weaponStance : 'unarmed');
+      this.anim.setArmPose(this.weaponGrip?.arms);
       this.anim.update(dt, {
         alive: player.isAlive,
         ...gait,
@@ -868,6 +900,8 @@ export class ThreeCharacter {
         sliding: !!player.isSliding,
         flipping: !!player.isFlipping,
         aiming: !!aimHeld,
+        facingLocked: locked,
+        wallRun: player.wallRunSide ?? 0,
         customMoveId: activeCustomMoveId,
       });
     }
@@ -894,6 +928,11 @@ export class ThreeCharacter {
       this.muzzlePending = false;
       this.showMuzzleFlash();
     }
+  }
+
+  /** The direction the body faces, for moves that go "backwards". */
+  public get facingYaw(): number {
+    return this.bodyYaw;
   }
 
   public destroy() {

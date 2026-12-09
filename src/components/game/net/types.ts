@@ -49,6 +49,7 @@ export interface NetPlayerState {
   /** Look pitch (radians, up positive). */
   aimPitch?: number;
   cameraYaw: number;
+  facingYaw?: number;
   health: number;
   energy: number;
   role: PlayerRole;
@@ -59,6 +60,7 @@ export interface NetPlayerState {
   isSprinting: boolean;
   isSliding: boolean;
   isFlipping: boolean;
+  wallRunSide?: number;
   /** Timestamp (Date.now() ms) each move can be used again — HUD cooldown rings. */
   slideCooldownEndsAt?: number;
   flipCooldownEndsAt?: number;
@@ -233,6 +235,7 @@ export interface PlayerInputMessage {
   aimAngle: number;
   aimPitch: number;
   cameraYaw: number;
+  facingYaw?: number;
   crouch: boolean;
   sprint: boolean;
   walk: boolean;

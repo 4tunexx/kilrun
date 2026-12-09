@@ -308,6 +308,10 @@ export type PlayerAnimSlot =
   | 'flip'
   | 'strafe_left'
   | 'strafe_right'
+  | 'crouch_left'
+  | 'crouch_right'
+  | 'wall_run_left'
+  | 'wall_run_right'
   | 'back'
   | 'die'
   | 'attack'
@@ -341,7 +345,7 @@ export const PLAYER_ANIM_SLOTS: { id: PlayerAnimSlot; label: string; hint?: stri
   { id: 'jump', label: 'Jump', hint: 'Leaving the ground' },
   { id: 'fall', label: 'Fall / Air', hint: 'In air, not jumping up' },
   { id: 'land', label: 'Land', hint: 'Touching down after a fall' },
-  { id: 'crouch', label: 'Crouch Idle', hint: 'Ctrl / C held, standing still' },
+  { id: 'crouch', label: 'Crouch Idle', hint: 'C held, standing still' },
   { id: 'crouch_walk', label: 'Crouch Walk', hint: 'Moving while crouched' },
   { id: 'crouch_enter', label: 'Crouch Down', hint: 'Plays once when crouching from standing' },
   { id: 'crouch_exit', label: 'Stand Up', hint: 'Plays once when releasing crouch' },
@@ -351,6 +355,10 @@ export const PLAYER_ANIM_SLOTS: { id: PlayerAnimSlot; label: string; hint?: stri
   { id: 'flip', label: 'Back Flip', hint: 'V key — grounded acrobatic hop, costs energy' },
   { id: 'strafe_left', label: 'Strafe Left (A)' },
   { id: 'strafe_right', label: 'Strafe Right (D)' },
+  { id: 'crouch_left', label: 'Crouch Strafe Left', hint: 'Aiming, crouched, moving left' },
+  { id: 'crouch_right', label: 'Crouch Strafe Right', hint: 'Aiming, crouched, moving right' },
+  { id: 'wall_run_left', label: 'Wall Run (wall on left)', hint: 'Hold jump against a wall' },
+  { id: 'wall_run_right', label: 'Wall Run (wall on right)', hint: 'Hold jump against a wall' },
   { id: 'back', label: 'Walk Back (S)' },
   { id: 'attack', label: 'Attack / Swing', hint: 'Weapon swing or shoot pose' },
   { id: 'punch', label: 'Punch / Unarmed', hint: 'Fallback when no weapon' },
@@ -463,14 +471,14 @@ export const PLAYER_ANIM_MATCH: Record<
   },
   run: {
     keys: ['sprint', 'run', 'running'],
-    exclude: ['jump', 'boost', 'slide', 'start', 'end', 'middle', 'crouch', 'pistol', 'rifle', 'tumble'],
+    exclude: ['jump', 'boost', 'slide', 'start', 'end', 'middle', 'crouch', 'pistol', 'rifle', 'tumble', 'wall'],
   },
   jump: { keys: ['jump', 'hop', 'leap'], exclude: ['end', 'middle', 'down'] },
   fall: { keys: ['fall', 'falling', 'air'], exclude: ['idle', 'attack'] },
   land: { keys: ['land', 'landing'], exclude: ['hard'] },
   crouch: {
     keys: ['crouch', 'sneak', 'duck'],
-    exclude: ['walk', 'enter', 'exit', 'sprint', 'to '],
+    exclude: ['walk', 'enter', 'exit', 'sprint', 'to ', 'strafe'],
   },
   slide: { keys: ['slide', 'sliding', 'slid'], exclude: ['strafe'] },
   flip: { keys: ['back flip', 'backflip', 'back_flip', 'flip'], exclude: ['front'] },
@@ -483,6 +491,10 @@ export const PLAYER_ANIM_MATCH: Record<
     exclude: ['attack', 'hand', 'punch', 'damage', 'heavy'],
   },
   back: { keys: ['back', 'backward', 'reverse'], exclude: ['flip'] },
+  crouch_left: { keys: ['crouch strafe left'] },
+  crouch_right: { keys: ['crouch strafe right'] },
+  wall_run_left: { keys: ['wall run left'] },
+  wall_run_right: { keys: ['wall run right'] },
   attack: { keys: ['attack', 'slash', 'swing', 'shoot', 'fire'] },
   punch: { keys: ['punch', 'jab', 'melee', 'hit'], exclude: ['idle', 'reaction'] },
   die: { keys: ['die', 'death', 'dead', 'elim'] },
@@ -689,6 +701,11 @@ export function resolvePlayerBindings(
   return next;
 }
 
+export type ArmPart = 'rightUpper' | 'rightLower' | 'rightHand' | 'leftUpper' | 'leftLower' | 'leftHand';
+
+/** Degrees added on top of the animation: [raise, outward, twist]. */
+export type ArmPose = Partial<Record<ArmPart, [number, number, number]>>;
+
 /** How one weapon model sits on the avatar, on top of the automatic grip. */
 export interface MapWeaponGrip {
   /** Shift from the palm (avatar space, metres). */
@@ -699,6 +716,8 @@ export interface MapWeaponGrip {
   /** Holstered placement; omit to keep the weapon in hand when not drawn. */
   backPosition?: [number, number, number];
   backRotation?: [number, number, number];
+  /** Arm adjustment while holding this weapon; the clips stay as they are. */
+  arms?: ArmPose;
   /** Animation set; omit to derive it from the model. */
   stance?: import('@shared/weapon-stance').WeaponStanceSetting;
 }
@@ -1442,6 +1461,14 @@ export interface CombatSettings {
   /** Camera shake on hard landing. Default 0.025. */
   shakeOnLand: number;
 
+  // ── Shot effects ──────────────────────────────────────────────────────────
+  /** How far the crosshair spreads on each shot (pixels). */
+  crosshairBloomPx: number;
+  tracerEnabled: boolean;
+  tracerColor: string;
+  /** Impact spark size (metres); 0 turns impacts off. */
+  impactSize: number;
+
   // ── Deathrun arms-only / power-ups ────────────────────────────────────────
   /** Show arms only (no full body) in first-person arms mode. Default false. */
   armsOnlyMode: boolean;
@@ -1477,9 +1504,13 @@ export const DEFAULT_COMBAT_SETTINGS: CombatSettings = {
   swayAmplitudeDeg: 1.2,
   swaySpeedHz: 0.8,
   swayMoveMult: 2.5,
-  shakeOnFire: 0.015,
+  shakeOnFire: 0.006,
   shakeOnHit: 0.04,
   shakeOnLand: 0.025,
+  crosshairBloomPx: 10,
+  tracerEnabled: true,
+  tracerColor: '#ffd27a',
+  impactSize: 0.08,
   armsOnlyMode: false,
   powerUpPool: '',
 };
