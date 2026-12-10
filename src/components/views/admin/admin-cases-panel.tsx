@@ -52,7 +52,7 @@ export function AdminCasesPanel() {
   const [busy, setBusy] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [pickerOpenFor, setPickerOpenFor] = useState<string | null>(null);
-  const [pickerTab, setPickerTab] = useState<'store' | 'asset' | 'currency'>('store');
+  const [pickerTab, setPickerTab] = useState<'store' | 'skins' | 'asset' | 'currency'>('store');
   const [pickerQuery, setPickerQuery] = useState('');
   const [storeResults, setStoreResults] = useState<Awaited<ReturnType<typeof adminSearchStoreItemsForCase>>>([]);
   const [assetResults, setAssetResults] = useState<Awaited<ReturnType<typeof adminSearchAssetsForCase>>>([]);
@@ -96,8 +96,8 @@ export function AdminCasesPanel() {
 
   useEffect(() => {
     if (!pickerOpenFor) return;
-    if (pickerTab === 'store') {
-      void adminSearchStoreItemsForCase(pickerQuery).then(setStoreResults).catch(() => setStoreResults([]));
+    if (pickerTab === 'store' || pickerTab === 'skins') {
+      void adminSearchStoreItemsForCase(pickerQuery, pickerTab === 'skins' ? 'Weapon Skins' : undefined).then(setStoreResults).catch(() => setStoreResults([]));
     } else {
       void adminSearchAssetsForCase(pickerQuery).then(setAssetResults).catch(() => setAssetResults([]));
     }
@@ -486,9 +486,9 @@ export function AdminCasesPanel() {
                         >
                           {item.displayImage ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={item.displayImage} alt="" className="h-7 w-7 rounded object-cover" />
+                            <img src={item.displayImage} alt="" className="h-9 w-14 rounded object-cover" />
                           ) : (
-                            <div className="h-7 w-7 rounded bg-slate-800" />
+                            <div className="h-9 w-14 rounded bg-slate-800" />
                           )}
                           <span className="text-xs flex-1 truncate">{item.displayName}</span>
                           <Select
@@ -537,7 +537,7 @@ export function AdminCasesPanel() {
                       {pickerOpenFor === c.id ? (
                         <div className="rounded-lg border border-slate-700 bg-slate-950/60 p-2.5 space-y-2">
                           <div className="flex gap-1">
-                            {(['store', 'asset', 'currency'] as const).map((t) => (
+                            {(['store', 'skins', 'asset', 'currency'] as const).map((t) => (
                               <button
                                 key={t}
                                 type="button"
@@ -548,7 +548,7 @@ export function AdminCasesPanel() {
                                 }`}
                                 onClick={() => setPickerTab(t)}
                               >
-                                {t === 'store' ? 'Store items' : t === 'asset' ? 'Assets' : 'VP / XP'}
+                                {t === 'store' ? 'Store items' : t === 'skins' ? 'Weapon skins' : t === 'asset' ? 'Assets' : 'VP / XP'}
                               </button>
                             ))}
                           </div>
@@ -621,7 +621,7 @@ export function AdminCasesPanel() {
                             </div>
                           ) : (
                             <div className="max-h-52 overflow-y-auto space-y-1">
-                              {pickerTab === 'store'
+                              {pickerTab === 'store' || pickerTab === 'skins'
                                 ? storeResults.map((s) => (
                                     <button
                                       key={s.id}
@@ -639,8 +639,20 @@ export function AdminCasesPanel() {
                                         )
                                       }
                                     >
+                                      {s.imageUrl ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img
+                                          src={s.imageUrl}
+                                          alt=""
+                                          className="h-9 w-14 rounded object-cover border border-slate-700 bg-slate-900"
+                                        />
+                                      ) : (
+                                        <div className="h-9 w-14 rounded bg-slate-800" />
+                                      )}
                                       <span className="flex-1 truncate">{s.itemName}</span>
-                                      <span className="text-slate-500">{s.itemSku}</span>
+                                      <span className="text-slate-500 truncate max-w-[40%]">
+                                        {s.itemCategory} · {s.itemSku}
+                                      </span>
                                     </button>
                                   ))
                                 : assetResults.map((a) => (
@@ -660,6 +672,16 @@ export function AdminCasesPanel() {
                                         )
                                       }
                                     >
+                                      {a.thumbnailUrl || a.previewUrl ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img
+                                          src={(a.thumbnailUrl || a.previewUrl) as string}
+                                          alt=""
+                                          className="h-9 w-14 rounded object-cover border border-slate-700 bg-slate-900"
+                                        />
+                                      ) : (
+                                        <div className="h-9 w-14 rounded bg-slate-800" />
+                                      )}
                                       <span className="flex-1 truncate">{a.displayName}</span>
                                       <span className="text-slate-500">{a.category}</span>
                                     </button>

@@ -304,18 +304,22 @@ export async function adminListUserCaseGrants(userId: string) {
 }
 
 /** Lightweight pickers for the "add item" dialog — store cosmetics + assets. */
-export async function adminSearchStoreItemsForCase(query?: string) {
+export async function adminSearchStoreItemsForCase(query?: string, category?: string) {
   await requireAdmin();
   const q = (query ?? '').trim();
+  const cat = (category ?? '').trim();
   return prisma.storeItem.findMany({
-    where: q
-      ? {
-          OR: [
-            { itemName: { contains: q, mode: 'insensitive' } },
-            { itemSku: { contains: q, mode: 'insensitive' } },
-          ],
-        }
-      : {},
+    where: {
+      ...(cat ? { itemCategory: cat } : {}),
+      ...(q
+        ? {
+            OR: [
+              { itemName: { contains: q, mode: 'insensitive' } },
+              { itemSku: { contains: q, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    },
     orderBy: { itemName: 'asc' },
     take: 60,
   });
