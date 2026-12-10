@@ -376,6 +376,7 @@ export function CombatEditor({
                 beside the wall to run along it, let go to leap off. A wall never gives extra jumps.
               </InfoBox>
               <Section title="Wall Run" accent="rose" icon={<Shield className="w-3.5 h-3.5" />}>
+                <Toggle label="Weapon weight" hint="Bare hands are fastest, then knife, pistol, SMG, rifle, shotgun; a sniper is slowest and jumps lowest." value={settings.weaponWeight} accentTrue="rose" onChange={(v) => patch({ weaponWeight: v })} />
                 <Toggle label="Enable wall run &amp; slide" hint="Hold jump beside a wall to run it, let go to leap off. Once per jump." value={settings.wallJumpEnabled} accentTrue="rose" onChange={(v) => patch({ wallJumpEnabled: v })} />
                 {settings.wallJumpEnabled && (
                   <>

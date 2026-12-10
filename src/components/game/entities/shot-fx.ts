@@ -15,11 +15,13 @@ export interface ShotFxSettings {
 
 interface Live {
   object: THREE.Object3D;
-  material: THREE.LineBasicMaterial | THREE.PointsMaterial;
+  material: THREE.LineBasicMaterial | THREE.PointsMaterial | THREE.MeshBasicMaterial;
   age: number;
   life: number;
   /** Starting opacity; 1 when left out. */
   opacity?: number;
+  /** Metres a second the radius of a ground ring grows. */
+  grow?: number;
   velocities?: THREE.Vector3[];
 }
 
@@ -142,27 +144,24 @@ export class ShotFx {
     this.add({ object, material, age: 0, life: IMPACT_S, velocities });
   }
 
-  /** A low ring of dust where a body lands; `strength` 1 is an ordinary jump. */
+  /**
+   * Landing: a faint ring that spreads over the floor from the feet. It lies
+   * flat, so it can never be drawn across the body.
+   */
   dust(at: THREE.Vector3, strength: number) {
-    const velocities: THREE.Vector3[] = [];
-    const points: THREE.Vector3[] = [];
-    const count = Math.round(6 + strength * 3);
-    for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2 + Math.random() * 0.4;
-      const speed = (0.5 + Math.random() * 0.5) * Math.min(1.5, strength);
-      points.push(at.clone().setY(at.y + 0.03));
-      // Skims outwards along the ground instead of puffing up over the body.
-      velocities.push(new THREE.Vector3(Math.cos(angle) * speed, 0.2 + Math.random() * 0.3, Math.sin(angle) * speed));
-    }
-    const material = new THREE.PointsMaterial({
+    const material = new THREE.MeshBasicMaterial({
       color: '#b8c0cc',
-      size: 0.07,
-      map: softDot(),
       transparent: true,
+      opacity: 0.22,
       depthWrite: false,
+      side: THREE.DoubleSide,
     });
-    const object = new THREE.Points(new THREE.BufferGeometry().setFromPoints(points), material);
-    this.add({ object, material, age: 0, life: 0.3, velocities, opacity: 0.35 });
+    const object = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 32), material);
+    object.position.copy(at).y += 0.03;
+    object.rotation.x = -Math.PI / 2;
+    const size = 0.3 + Math.min(2, strength) * 0.12;
+    object.scale.setScalar(size * 0.6);
+    this.add({ object, material, age: 0, life: 0.28, opacity: 0.22, grow: size * 2.5 });
   }
 
   private add(entry: Live) {
@@ -188,6 +187,7 @@ export class ShotFx {
         return false;
       }
       entry.material.opacity = (entry.opacity ?? 1) * (1 - entry.age / entry.life);
+      if (entry.grow) entry.object.scale.addScalar(entry.grow * dt);
       if (entry.velocities) {
         const position = (entry.object as THREE.Points).geometry.getAttribute('position');
         entry.velocities.forEach((v, i) => {

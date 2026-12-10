@@ -71,6 +71,8 @@ export const DEFAULT_SOUND_BINDINGS: DefaultSoundBinding[] = [
   bind('weapon_zoom', 'zoom-in-weapons.mp3'),
   bind('weapon_sniper_drop', 'sniper-shot-bullet-drop.mp3'),
   bind('melee_punch', 'knife-sound.mp3'),
+  bind('hand_punch', 'punch.mp3'),
+  bind('hand_punch_heavy', 'hard-punch.mp3'),
   bind('melee_miss', 'knife-sound-missed.mp3'),
 
   bind('hit_dealt', 'Bullet-hit-body-impact.mp3'),

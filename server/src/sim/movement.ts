@@ -1,4 +1,5 @@
 ﻿import { PlatformState, PlayerState } from '../schema/RoomState.js';
+import { weaponWeight } from '../../../shared/weapon-weight.js';
 import {
   CROUCH_SPEED_MULTIPLIER,
   DOUBLE_JUMP_VELOCITY,
@@ -179,6 +180,8 @@ export interface MovementPhysicsOpts {
   slideCooldownMs?: number;
   /** Map-authored custom moves (Player Model Studio â†’ Moves tab). */
   customMoves?: CustomMoveDef[];
+  /** Heavier weapons move slower and jump lower; on unless the map says no. */
+  weaponWeight?: boolean;
 }
 
 function copyCustomMoveCooldownsFromPlayer(player: PlayerState, scratch: CoreScratch): void {
@@ -229,15 +232,17 @@ export function applyMovement(
 
   const jumpMult = player.ability.jumpMult || 1;
   const speedMult = player.ability.speedMult || 1;
+  const weight =
+    physOpts?.weaponWeight === false ? null : weaponWeight(player.weaponId, player.weaponKind);
   const walkSpeed =
     player.role === 'trapper'
       ? TRAPPER_MOVE_SPEED
-      : (physOpts?.walkSpeed ?? MAX_GROUND_SPEED) * speedMult;
+      : (physOpts?.walkSpeed ?? MAX_GROUND_SPEED) * speedMult * (weight?.speed ?? 1);
 
   const coreOpts: CorePhysOpts = {
     gravity: physOpts?.gravity,
-    jumpVelocity: (physOpts?.jumpVelocity ?? JUMP_VELOCITY) * jumpMult,
-    doubleJumpVelocity: (physOpts?.doubleJumpVelocity ?? DOUBLE_JUMP_VELOCITY) * jumpMult,
+    jumpVelocity: (physOpts?.jumpVelocity ?? JUMP_VELOCITY) * jumpMult * (weight?.jump ?? 1),
+    doubleJumpVelocity: (physOpts?.doubleJumpVelocity ?? DOUBLE_JUMP_VELOCITY) * jumpMult * (weight?.jump ?? 1),
     doubleJumpEnabled: physOpts?.doubleJumpEnabled ?? true,
     jumpCutMult: physOpts?.jumpCutMult ?? JUMP_CUT_MULTIPLIER,
     coyoteMs: physOpts?.coyoteMs,

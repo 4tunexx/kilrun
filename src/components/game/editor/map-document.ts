@@ -1,3 +1,4 @@
+import type { HudSettings } from '../ui/hud-settings';
 import { DEFAULT_BOSS_EVERY, type MonsterSpawnType } from '@shared/horde-waves';
 import {
   packWeaponFor,
@@ -1486,6 +1487,8 @@ export interface CombatSettings {
   impactSize: number;
   /** Blast at the barrel on each shot (1 = normal, 0 = off). */
   muzzleFlash: number;
+  /** Heavier weapons slow the player and cut the jump. */
+  weaponWeight: boolean;
   /** How much the camera leans and bobs with movement (0 = off). */
   cameraSway: number;
 
@@ -1532,6 +1535,7 @@ export const DEFAULT_COMBAT_SETTINGS: CombatSettings = {
   tracerColor: '#ffd27a',
   impactSize: 0.05,
   muzzleFlash: 1,
+  weaponWeight: true,
   cameraSway: 1,
   armsOnlyMode: false,
   powerUpPool: '',
@@ -2287,6 +2291,8 @@ export interface MapDocument {
   modeSettings?: MapModeSettings;
   /** Global combat & physics overrides (movement, jump, slide, recoil, sway). */
   combatSettings?: Partial<CombatSettings>;
+  /** The map's own game screen (HUD editor). */
+  hudSettings?: HudSettings;
   /** Custom weapon definition authored in the Weapon Editor. */
   weaponDef?: Partial<MapWeaponDef>;
   /** Body-part selections saved in Model Studio. */

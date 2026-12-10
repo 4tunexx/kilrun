@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { weaponMuzzle } from '../entities/muzzle';
 import { placeScopeCamera, scopeLevels } from '../effects/scope';
 import { SniperScope } from '../ui/sniper-scope';
+import { CustomHud } from '../ui/custom-hud';
+import { sanitizeHudSettings } from '../ui/hud-settings';
 import { SprintParticles } from '../effects/sprint-particles';
 import {
   SPEED_FOV_KICK,
@@ -124,6 +126,8 @@ import {
   type SimPad,
   type SimPhysicsOpts,
 } from '@/lib/platformer-sim';
+import { weighted } from '@shared/weighted-physics';
+import { weaponKick as recoilScale } from '@shared/weapon-weight';
 import { advanceMovingPads, applyPadCarry, movingPlatformU } from '@shared/moving-platform';
 import {
   applyGhostPose,
@@ -514,6 +518,10 @@ export function MapPlayPreview({
   const [hp, setHp] = useState(100);
   const [ammoUi, setAmmoUi] = useState('');
   const [energyUi, setEnergyUi] = useState(100);
+  const customHud = useMemo(() => {
+    const settings = sanitizeHudSettings(doc.hudSettings);
+    return settings.enabled ? settings : null;
+  }, [doc.hudSettings]);
   const [abilityUi, setAbilityUi] = useState(() => defaultAbilityHostState());
   // Live text readout of player Z vs. the nearest collision pad's top —
   // lets you SEE the exact sink/float amount on screen (e.g. "legs inside
@@ -903,6 +911,7 @@ export function MapPlayPreview({
     let chargeStart = 0;
     let heavyPunch = false;
     let scopeFovs: number[] = [];
+    let heldKind = 'hitscan';
     let scopeFor = '';
     let scopeLevel = 0;
     let scopeShown = 0;
@@ -1687,7 +1696,12 @@ export function MapPlayPreview({
             pads,
             scratch,
             bounds,
-            physOptsRef.current
+            weighted(
+              physOptsRef.current,
+              ensureCombatSettings(playDoc).weaponWeight,
+              playWeaponModel,
+              heldKind
+            )
           );
           if (scratch.wallJumpLockoutMs > 0 && prevWallLock <= 0) playMoveSfx('wall_jump');
           else if (scratch.jumpCount === 2 && prevJumpCount < 2) playSound('double_jump');
@@ -2033,7 +2047,8 @@ export function MapPlayPreview({
         if (hit > 0) {
           shakeAmp = Math.max(shakeAmp, (combatFeel.shakeOnLand ?? 0) * hit);
           landDip = Math.min(0.45, 0.14 * hit);
-          shotFx.dust(playerRoot?.position ?? playerPos, hit);
+          // The physics floor height: the drawn position still trails mid-air.
+          shotFx.dust(new THREE.Vector3(tx, body.z + liveTps.player.offsetY, tz), hit);
         }
         airFallSpeed = 0;
       }
@@ -2041,7 +2056,8 @@ export function MapPlayPreview({
       if (hpLocal < lastHpForShake) shakeAmp = Math.max(shakeAmp, combatFeel.shakeOnHit ?? 0);
       lastHpForShake = hpLocal;
       const recover = (combatFeel.recoilRecoverySpeed * Math.PI) / 180;
-      recoilPitch = Math.max(0, recoilPitch - recover * frameDt);
+      // Eases back, so a big kick stays up long enough to be felt.
+      recoilPitch = Math.max(0, recoilPitch - Math.min(recover * frameDt, recoilPitch * frameDt * 6 + 0.001));
       shakeAmp *= Math.max(0, 1 - frameDt * 8);
       shotFx.update(frameDt);
       weaponKick *= Math.max(0, 1 - frameDt * 12);
@@ -2157,6 +2173,7 @@ export function MapPlayPreview({
           : resolveWeaponCombat(weaponAtt);
         const wepDef = playWepDef;
         scopeFovs = scopeLevels(combat.fireMode, combat.adsZoomFov);
+        heldKind = combat.kind;
 
         if (joy?.consumeAttackPulse()) attackPulse = true;
         const shootHeld =
@@ -2208,6 +2225,7 @@ export function MapPlayPreview({
               if (magSize > 0 && !unlimited) mag = Math.max(0, mag - 1);
               playWeaponFireSfx(playWeaponModel, combat.kind, {
                 autoCooldownMs: fireMode === 'auto' ? effectiveCooldownMs : undefined,
+                heavy: heavyPunch,
               });
               if (combat.kind === 'melee') meleeUntil = now + 500;
               drawnUntil = performance.now() + DRAWN_LINGER_MS;
@@ -2219,7 +2237,9 @@ export function MapPlayPreview({
               if (combat.kind !== 'melee') {
                 playAnim?.triggerShot(shotKickStrength(weaponSfxFamily(playWeaponModel)));
               }
-              const kickDeg = wepDef?.recoilKickDeg || combatFeel.recoilKickDeg || 2;
+              const kickDeg =
+                (wepDef?.recoilKickDeg || combatFeel.recoilKickDeg || 2) *
+                recoilScale(playWeaponModel, combat.kind);
               recoilPitch += (kickDeg * Math.PI) / 180;
               shakeAmp = Math.max(shakeAmp, combatFeel.shakeOnFire ?? 0.015);
               weaponKick = Math.max(
@@ -2564,6 +2584,21 @@ export function MapPlayPreview({
         <div ref={hostRef} className="absolute inset-0 touch-none" />
         <Crosshair visible={aimingHud && !scopeHud} style={tpsHud.crosshair} />
         {scopeHud > 0 && <SniperScope level={scopeHud} />}
+        {customHud && !loading && (
+          <CustomHud
+            settings={customHud}
+            data={{
+              hp,
+              energy: energyUi,
+              weapon: {
+                name: hudWeapon?.name ?? '',
+                modelUrl: hudWeapon?.model ?? '',
+                textureUrl: hudWeapon?.texture,
+                ammo: ammoUi,
+              },
+            }}
+          />
+        )}
         <div
           ref={chargeRef}
           className="pointer-events-none absolute left-1/2 top-[56%] z-[60] h-1 w-24 -translate-x-1/2 overflow-hidden rounded bg-white/20 opacity-0"
@@ -2658,6 +2693,7 @@ export function MapPlayPreview({
       </div>
       {!embedded && !paused && !shopOpen && hudWeapon && (
         <div className="absolute bottom-24 right-4 z-[135]">
+          {!customHud && (
           <WeaponPanel
             name={hudWeapon.name}
             modelUrl={hudWeapon.model}
@@ -2666,6 +2702,7 @@ export function MapPlayPreview({
             hint={`I All weapons · ${WEAPON_SLOT_HINT} · 4 Hands`}
             onClick={() => setShopOpen(true)}
           />
+          )}
         </div>
       )}
       {!embedded && !paused && shopOpen && (

@@ -62,6 +62,8 @@ export const SOUND_EVENTS: SoundEventDef[] = [
   { key: 'weapon_zoom', label: 'Weapon ADS Zoom', category: 'Combat' },
   { key: 'weapon_sniper_drop', label: 'Sniper Bullet Drop', category: 'Combat' },
   { key: 'melee_punch', label: 'Melee Punch', category: 'Combat' },
+  { key: 'hand_punch', label: 'Bare Hand Punch', category: 'Combat' },
+  { key: 'hand_punch_heavy', label: 'Heavy Hand Punch', category: 'Combat' },
   { key: 'melee_miss', label: 'Melee Miss', category: 'Combat' },
   { key: 'hit_dealt', label: 'Hit Dealt (damage number pop)', category: 'Combat' },
   { key: 'hit_taken', label: 'Hit Taken', category: 'Combat' },

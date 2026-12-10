@@ -59,7 +59,7 @@ describe('default sound pack', () => {
 
   it('references every bundled filename at least once', () => {
     const files = new Set(DEFAULT_SOUND_BINDINGS.map((r) => r.file));
-    expect(files.size).toBe(48);
+    expect(files.size).toBe(50);
   });
 
   it('fills missing board rows from the pack without overwriting', () => {

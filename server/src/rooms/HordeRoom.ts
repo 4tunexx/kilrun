@@ -727,6 +727,8 @@ export class HordeRoom extends Room<RoomState> {
           slideMult: typeof cs.slideMult === 'number' ? cs.slideMult : undefined,
           slideDurationMs: typeof cs.slideDurationMs === 'number' ? cs.slideDurationMs : undefined,
           slideCooldownMs: typeof cs.slideCooldownMs === 'number' ? cs.slideCooldownMs : undefined,
+
+          weaponWeight: cs.weaponWeight !== false,
           wallJumpEnabled: resolveWallJumpEnabled(cs),
           wallJumpHorizVel: typeof cs.wallJumpHorizVel === 'number' ? cs.wallJumpHorizVel : undefined,
           wallJumpVertVel: typeof cs.wallJumpVertVel === 'number' ? cs.wallJumpVertVel : undefined,
@@ -969,6 +971,8 @@ export class HordeRoom extends Room<RoomState> {
           slideMult: typeof cs.slideMult === 'number' ? cs.slideMult : undefined,
           slideDurationMs: typeof cs.slideDurationMs === 'number' ? cs.slideDurationMs : undefined,
           slideCooldownMs: typeof cs.slideCooldownMs === 'number' ? cs.slideCooldownMs : undefined,
+
+          weaponWeight: cs.weaponWeight !== false,
           wallJumpEnabled: resolveWallJumpEnabled(cs),
           wallJumpHorizVel: typeof cs.wallJumpHorizVel === 'number' ? cs.wallJumpHorizVel : undefined,
           wallJumpVertVel: typeof cs.wallJumpVertVel === 'number' ? cs.wallJumpVertVel : undefined,

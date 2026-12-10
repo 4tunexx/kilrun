@@ -5,6 +5,7 @@ import {
   Clapperboard,
   Eye,
   Keyboard,
+  LayoutDashboard,
   Paintbrush,
   PersonStanding,
   Shirt,
@@ -17,6 +18,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { CombatEditor } from '../combat-editor';
 import { ControlsPanel } from '../controls-panel';
+import { HudEditor } from '../hud-editor';
 import { MapShopPanel } from '../map-shop-panel';
 import { ModelSkinEditor } from '../model-skin-editor';
 import { ModelStudio } from '../model-studio/model-studio';
@@ -316,6 +318,24 @@ export const studioPlugins: MapEditorPlugin[] = [
           onClose={brains.closeStudioPanels}
           customMoves={brains.doc.customMoves}
           mapName={brains.doc.name}
+        />
+      ),
+  },
+  {
+    id: 'hud',
+    slot: 'sidebar',
+    label: 'HUD Editor',
+    icon: LayoutDashboard,
+    order: 145,
+    studio: {},
+    render: (brains) =>
+      wrap(
+        <HudEditor
+          key={brains.mapId}
+          initial={brains.doc.hudSettings}
+          onClose={brains.closeStudioPanels}
+          toast={brains.toast}
+          onSave={(hudSettings) => brains.mutateLiveDoc((d) => ({ ...d, hudSettings }))}
         />
       ),
   },

@@ -10,6 +10,7 @@ import {
 } from './effects/speed-feel';
 import { placeScopeCamera, scopeLevels } from './effects/scope';
 import { SniperScope } from './ui/sniper-scope';
+import { sanitizeHudSettings, type HudSettings } from './ui/hud-settings';
 import * as THREE from 'three';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -155,6 +156,8 @@ import {
   type SimPhysicsOpts,
   type SimScratch,
 } from '@/lib/platformer-sim';
+import { weighted } from '@shared/weighted-physics';
+import { weaponKick } from '@shared/weapon-weight';
 import { advanceMovingPads, applyPadCarry } from '@shared/moving-platform';
 import {
   predictCombatHit,
@@ -342,6 +345,7 @@ export default function KilrunEngine({
   const [matchSettings, setMatchSettings] = useState<PlayerMatchSettings>(() => loadPlayerMatchSettings());
   const { masterVolume, sfxVolume, musicVolume } = matchSettings;
   const [slideCooldownMs, setSlideCooldownMs] = useState(800);
+  const [customHud, setCustomHud] = useState<HudSettings | null>(null);
   const matchSettingsRef = useRef(matchSettings);
   matchSettingsRef.current = matchSettings;
   const worldApiRef = useRef<{ setBloomEnabled: (on: boolean) => void } | null>(null);
@@ -897,6 +901,8 @@ export default function KilrunEngine({
     if (playDoc) {
       customDocRef.current = playDoc;
       setSlideCooldownMs(ensureCombatSettings(playDoc).slideCooldownMs);
+      const mapHud = sanitizeHudSettings(playDoc.hudSettings);
+      setCustomHud(mapHud.enabled ? mapHud : null);
       map.clearHardcodedDecor();
       const env = ensureEnvironment(playDoc);
       envFloor = new THREE.Mesh(
@@ -1327,7 +1333,12 @@ export default function KilrunEngine({
                 predictedPads,
                 predictedScratch,
                 predictedBounds,
-                predictedPhysOpts
+                weighted(
+                  predictedPhysOpts,
+                  ensureCombatSettings(customDocRef.current ?? ({} as MapDocument)).weaponWeight,
+                  localState?.weaponId,
+                  localState?.weaponKind
+                )
               );
               if (predictedScratch.wallJumpLockoutMs > 0 && prevWallLock <= 0) {
                 playMoveSfx('wall_jump');
@@ -1452,7 +1463,11 @@ export default function KilrunEngine({
             const body = characters.get(localSessionId);
             if (body) {
               shotFx ??= new ShotFx(world.scene);
-              shotFx.dust(body.root.position, hit);
+              const feet = body.root.position.clone();
+              // The model is still drawn mid-air; the ring belongs on the floor.
+              const lift = tpsRef.current.player.offsetY;
+              if (predictedBody) feet.y = predictedBody.z + (Number.isFinite(lift) ? lift : 0);
+              shotFx.dust(feet, hit);
             }
           }
           airFallSpeed = 0;
@@ -1798,7 +1813,7 @@ export default function KilrunEngine({
         // Decay visual recoil / shake
         const recover = (combat.recoilRecoverySpeed * Math.PI) / 180;
         if (recoilPitch > 0) {
-          recoilPitch = Math.max(0, recoilPitch - recover * dt);
+          recoilPitch = Math.max(0, recoilPitch - Math.min(recover * dt, recoilPitch * dt * 6 + 0.001));
         }
         shakeAmp *= Math.max(0, 1 - dt * 8);
         landDip *= Math.max(0, 1 - dt * 9);
@@ -2048,7 +2063,9 @@ export default function KilrunEngine({
           // global setting" for these two fields, but nothing ever actually
           // read the per-weapon override — every weapon always used the
           // map-wide combatFeel value regardless of what was set here.
-          const kickDeg = mapWeaponDef?.recoilKickDeg || combatFeel.recoilKickDeg || 2;
+          const kickDeg =
+            (mapWeaponDef?.recoilKickDeg || combatFeel.recoilKickDeg || 2) *
+            weaponKick(localWep?.weaponId, combat.kind);
           recoilPitch += (kickDeg * Math.PI) / 180;
           shakeAmp = Math.max(shakeAmp, combatFeel.shakeOnFire ?? 0.015);
           // Prefer authored map weaponDef clip names, then attachment combat.
@@ -2279,6 +2296,7 @@ export default function KilrunEngine({
         {room.phase === 'playing' && localPlayer && !editorOpen && (
           <>
             <HUD
+              customHud={customHud}
               player={localPlayer}
               room={room}
               gameProgress={gameProgression.progression}

@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { WeaponIcon, weaponIconModel } from './weapon-icon';
+import { CustomHud } from './custom-hud';
+import type { HudSettings } from './hud-settings';
 import type { NetPlayerState, NetRoomState } from '../net/types';
 import { RunnerHud } from '../modes/deathrun/runner-hud';
 import { AbilityCooldownRow, MovementCooldownRow } from './ability-hud';
@@ -190,6 +192,8 @@ export const HUD: React.FC<{
   keyBindings?: Record<KeyBindAction, string>;
   /** Combat Editor slide cooldown — drives the slide ring duration. */
   slideCooldownMs?: number;
+  /** The map's HUD editor design; replaces the health and weapon corners. */
+  customHud?: HudSettings | null;
 }> = ({
   player,
   room,
@@ -200,6 +204,7 @@ export const HUD: React.FC<{
   customMoveDefs,
   keyBindings = DEFAULT_KEY_BINDINGS,
   slideCooldownMs,
+  customHud = null,
 }) => {
   const isTrapper = player.role === 'trapper';
   const level = gameProgress?.level ?? 1;
@@ -281,7 +286,7 @@ export const HUD: React.FC<{
 
       {/* Bottom-left cluster: bars tuck UNDER the ring (z-10 under z-20 avatar) */}
       <div
-        className="absolute left-8 bottom-8 w-[360px] h-[140px]"
+        className={`absolute left-8 bottom-8 w-[360px] h-[140px]${customHud ? ' !hidden' : ''}`}
         style={{ transform: 'rotate(-6deg)', transformOrigin: 'left bottom' }}
       >
         <DockedAvatar
@@ -342,7 +347,7 @@ export const HUD: React.FC<{
       </div>
 
       <div
-        className="absolute right-8 bottom-8 w-[220px] text-right"
+        className={`absolute right-8 bottom-8 w-[220px] text-right${customHud ? ' !hidden' : ''}`}
         style={{ transform: 'rotate(6deg)', transformOrigin: 'right bottom' }}
       >
         <WeaponIcon
@@ -367,6 +372,26 @@ export const HUD: React.FC<{
           {formatBindKey(keyBindings.reload)} RELOAD
         </p>
       </div>
+
+      {customHud && (
+        <CustomHud
+          settings={customHud}
+          data={{
+            hp,
+            energy,
+            weapon: {
+              name: weaponName || weaponLabel(weaponKind),
+              modelUrl: weaponIconModel(player.weaponId, weaponKind),
+              ammo:
+                (player.weaponMagSize ?? 0) <= 0
+                  ? ''
+                  : (player.reloadEndsAt ?? 0) > Date.now()
+                    ? 'RELOADING…'
+                    : `${Math.max(0, Math.floor(player.ammoInMag ?? 0))} / ${Math.max(0, Math.floor(player.reserveAmmo ?? 0))}`,
+            },
+          }}
+        />
+      )}
     </div>
   );
 };

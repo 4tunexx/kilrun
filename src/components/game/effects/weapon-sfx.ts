@@ -23,10 +23,16 @@ export function playWeaponFireSfx(
   opts?: SfxOpts & {
     /** Set for automatic fire: the weapon's time between shots. */
     autoCooldownMs?: number;
+    /** A charged bare-handed punch. */
+    heavy?: boolean;
   }
 ): void {
   const voice = opts?.voice ?? 'me';
   const base: PlayOpts = { volume: opts?.volume, voice };
+  if (weaponId === 'hands') {
+    playSound(opts?.heavy ? 'hand_punch_heavy' : 'hand_punch', base);
+    return;
+  }
   if (kind === 'melee') {
     playSound('melee_punch', base);
     return;
