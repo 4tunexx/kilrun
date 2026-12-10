@@ -18,6 +18,7 @@ import {
   reloadSlot,
   selectPlayerAnim,
   type AnimLayer,
+  type AttackAnim,
   type AnimSelectInput,
 } from './player-anim-select';
 
@@ -125,7 +126,9 @@ export class PlayerAnimController {
   private stance: WeaponStance = 'unarmed';
   private attackUntil = 0;
   private attackMs = 0;
-  private attackStyle: 'attack' | 'punch' = 'attack';
+  private attackStyle: AttackAnim = 'attack';
+  private nextHand: 'punch_left' | 'punch_right' = 'punch_left';
+  private charge = 0;
   private reloadUntil = 0;
   private reloadMs = 0;
   private equipUntil = 0;
@@ -208,22 +211,34 @@ export class PlayerAnimController {
     return this.now() < this.reloadUntil;
   }
 
-  triggerAttack(style: 'attack' | 'punch' = 'attack', cooldownMs = 350) {
+  /** 0 = not charging … 1 = fully wound up for a heavy punch. */
+  setCharge(amount: number) {
+    this.charge = THREE.MathUtils.clamp(amount, 0, 1);
+  }
+
+  triggerAttack(requested: 'attack' | 'punch' | 'heavy' = 'attack', cooldownMs = 350) {
     const now = this.now();
     const stance = this.activeStance;
     if (stance === 'pistol' || stance === 'rifle') return;
+    const heavy = requested === 'heavy';
     // Don't restart a swing that is still mostly ahead of us.
-    if (now < this.attackUntil - this.attackMs * 0.35) return;
+    if (!heavy && now < this.attackUntil - this.attackMs * 0.35) return;
+    let style: AttackAnim = heavy ? 'punch' : requested;
+    if (stance === 'unarmed' && heavy && this.has('punch_heavy')) style = 'punch_heavy';
+    else if (stance === 'unarmed' && requested === 'punch' && this.has(this.nextHand)) {
+      style = this.nextHand;
+      this.nextHand = style === 'punch_left' ? 'punch_right' : 'punch_left';
+    }
     const clip =
       stance === 'melee'
         ? this.clipFor('melee_attack')
-        : (this.clipFor(style) ?? this.clipFor(style === 'punch' ? 'attack' : 'punch'));
+        : (this.clipFor(style) ?? this.clipFor('punch') ?? this.clipFor('attack'));
     if (!clip) return;
     this.attackStyle = style;
     this.attackMs =
       stance === 'melee'
         ? THREE.MathUtils.clamp(cooldownMs * 1.8, 550, 900)
-        : Math.max(200, clip.duration * 1000);
+        : THREE.MathUtils.clamp(clip.duration * 1000, 250, heavy ? 650 : 450);
     this.attackUntil = now + this.attackMs;
     // Replay from the start even when the last swing used the same take.
     if (this.currentSlot === 'melee_attack' || this.currentSlot === style) this.current?.reset().play();
@@ -395,6 +410,7 @@ export class PlayerAnimController {
       stance: this.stance,
       airMs: frame.grounded ? 0 : now - this.airSince,
       attacking: now < this.attackUntil ? this.attackStyle : null,
+      charging: this.charge > 0,
       reloading: now < this.reloadUntil,
       equipping: now < this.equipUntil,
       landing: now < this.landUntil && frame.grounded ? this.landKind : null,
@@ -412,6 +428,11 @@ export class PlayerAnimController {
     } else {
       this.playBase(selection.base, frame.speed);
       this.setUpper(selection.upper, frame.speed);
+      // A heavy punch winds up as far as it is charged and waits there.
+      if (this.upper && this.charge > 0 && selection.upper?.slot === 'punch_heavy' && now >= this.attackUntil) {
+        this.upper.time = this.upper.clip.duration * 0.3 * this.charge;
+        this.upper.rate = 0;
+      }
     }
 
     this.mixer.update(dt);

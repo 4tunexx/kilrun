@@ -2,6 +2,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { weaponMuzzle } from '../entities/muzzle';
+import { placeScopeCamera, scopeLevels } from '../effects/scope';
+import { SniperScope } from '../ui/sniper-scope';
 import { SprintParticles } from '../effects/sprint-particles';
 import {
   SPEED_FOV_KICK,
@@ -523,6 +525,9 @@ export function MapPlayPreview({
   const [autoStartNote, setAutoStartNote] = useState(false);
   const [tpsHud, setTpsHud] = useState<TpsViewSettings>(() => resolvedTps);
   const [aimingHud, setAimingHud] = useState(false);
+  /** Sniper zoom step: 0 = not scoped. */
+  const [scopeHud, setScopeHud] = useState(0);
+  const chargeRef = useRef<HTMLDivElement>(null);
   const [showGhost, setShowGhost] = useState(true);
   const [ghostLabel, setGhostLabel] = useState<string | null>(null);
   const [ghostResult, setGhostResult] = useState<string | null>(null);
@@ -572,6 +577,7 @@ export function MapPlayPreview({
     setLoading(true);
     setAutoStartNote(false);
     setAimingHud(false);
+    setScopeHud(0);
     setGhostLabel(null);
     setGhostResult(null);
 
@@ -894,6 +900,13 @@ export function MapPlayPreview({
     let playWeaponAtt: SkinAttachment | undefined;
     /** Bare hands picked from the armory: nothing held, attacks are punches. */
     let handsOnly = false;
+    let chargeStart = 0;
+    let heavyPunch = false;
+    let scopeFovs: number[] = [];
+    let scopeFor = '';
+    let scopeLevel = 0;
+    let scopeShown = 0;
+    let aimWasDown = false;
     /** Names the weapon for its shot and reload sounds. */
     let playWeaponModel = playWepDef?.model;
     let equippedList: SkinAttachment[] = [];
@@ -1321,7 +1334,9 @@ export function MapPlayPreview({
         return;
       }
       const liveTps = tpsRef.current;
-      const mouseSens = mouseSensRadians(liveTps) * matchSettingsRef.current.mouseSensMult;
+      // Slower aim the further the scope zooms in.
+      const zoom = scopeLevel > 0 ? scopeFovs[scopeLevel - 1]! / 75 : 1;
+      const mouseSens = mouseSensRadians(liveTps) * matchSettingsRef.current.mouseSensMult * zoom;
       yaw -= (e.movementX || 0) * mouseSens;
       pitch -= (e.movementY || 0) * mouseSens;
       pitch = THREE.MathUtils.clamp(pitch, liveTps.camera.pitchMin, liveTps.camera.pitchMax);
@@ -1431,9 +1446,46 @@ export function MapPlayPreview({
         mouseAim != null
           ? mouseButtons.has(mouseAim)
           : keyBindToCodes(aimBind).some((c) => keys.has(c));
-      const aimNow = joy ? Math.hypot(lookStick.x, lookStick.y) > 0.25 : desktopAim;
+      const aimDown = joy ? Math.hypot(lookStick.x, lookStick.y) > 0.25 : desktopAim;
+      const aimPressed = aimDown && !aimWasDown;
+      aimWasDown = aimDown;
+      heavyPunch = false;
+      if (scopeFor !== playWeaponModel) {
+        scopeFor = playWeaponModel ?? '';
+        scopeFovs = [];
+        scopeLevel = 0;
+      }
+      // Snipers step through their zooms; bare hands wind up a heavy punch.
+      if (scopeFovs.length && !handsOnly) {
+        if (aimPressed) {
+          scopeLevel = (scopeLevel + 1) % (scopeFovs.length + 1);
+          playSound('weapon_zoom');
+        }
+        if (reloadEndsAt > 0) scopeLevel = 0;
+      } else {
+        scopeLevel = 0;
+      }
+      let charge = 0;
+      if (handsOnly && aimDown) {
+        chargeStart ||= now;
+        charge = Math.min(1, (now - chargeStart) / 450);
+        drawnUntil = Math.max(drawnUntil, now + 200);
+      } else if (chargeStart) {
+        heavyPunch = handsOnly && now - chargeStart >= 250;
+        chargeStart = 0;
+      }
+      playAnim?.setCharge(charge);
+      if (chargeRef.current) {
+        chargeRef.current.style.opacity = charge > 0 ? '1' : '0';
+        (chargeRef.current.firstChild as HTMLElement).style.width = `${charge * 100}%`;
+      }
+      if (scopeLevel !== scopeShown) {
+        scopeShown = scopeLevel;
+        setScopeHud(scopeLevel);
+      }
+      const aimNow = handsOnly ? false : scopeFovs.length ? scopeLevel > 0 : aimDown;
       if (aimNow !== aimHeldUi) {
-        if (aimNow) playSound('weapon_zoom');
+        if (aimNow && !scopeFovs.length) playSound('weapon_zoom');
         aimHeldUi = aimNow;
         setAimingHud(aimNow);
       }
@@ -2030,6 +2082,9 @@ export function MapPlayPreview({
       );
 
       camera.rotateZ(leanRoll);
+      if (scopeLevel > 0) {
+        placeScopeCamera(camera, playerPos, yaw, pitch + recoilPitch, scopeFovs[scopeLevel - 1]!);
+      }
 
       const colliding = new Set<string>();
       roots.forEach((root, id) => {
@@ -2037,9 +2092,9 @@ export function MapPlayPreview({
       });
 
       if (playerRoot && playerId) {
-        playerRoot.visible = !(
-          liveTps.player.hideWhenClose && liveTps.camera.boomDistance < liveTps.player.hideDistance
-        );
+        playerRoot.visible =
+          scopeLevel === 0 &&
+          !(liveTps.player.hideWhenClose && liveTps.camera.boomDistance < liveTps.player.hideDistance);
         playerRoot.position.set(tx, (meshY ?? ty) + liveTps.player.offsetY, tz);
         const tpsScale = liveTps.player.scale || 1;
         playerRoot.scale.set(
@@ -2094,13 +2149,14 @@ export function MapPlayPreview({
         const combat = handsOnly
           ? {
               ...defaultCombatForKind('melee'),
-              damage: BARE_HANDS.damage,
+              damage: heavyPunch ? BARE_HANDS.damage * 2.5 : BARE_HANDS.damage,
               range: BARE_HANDS.range,
               cooldownMs: BARE_HANDS.cooldownMs,
               attackStyle: 'punch' as const,
             }
           : resolveWeaponCombat(weaponAtt);
         const wepDef = playWepDef;
+        scopeFovs = scopeLevels(combat.fireMode, combat.adsZoomFov);
 
         if (joy?.consumeAttackPulse()) attackPulse = true;
         const shootHeld =
@@ -2108,7 +2164,7 @@ export function MapPlayPreview({
           mouseButtons.has(0) ||
           !!joy?.isAttackHeld();
         const fireMode = combat.fireMode || 'semi';
-        const wantFire = fireMode === 'auto' ? shootHeld : attackPulse;
+        const wantFire = heavyPunch || (fireMode === 'auto' ? shootHeld : attackPulse);
         const fireEdge = wantFire && !wasWantFire;
         wasWantFire = wantFire;
         attackPulse = false;
@@ -2142,7 +2198,7 @@ export function MapPlayPreview({
           const effectiveCooldownMs = unlimited
             ? Math.min(combat.cooldownMs, 80)
             : combat.cooldownMs;
-          if (now - lastAttackAt >= effectiveCooldownMs) {
+          if (heavyPunch || now - lastAttackAt >= effectiveCooldownMs) {
             if (magSize > 0 && !unlimited && (reloading || mag <= 0)) {
               if (fireEdge) playSound('weapon_empty');
               lastAttackAt = now;
@@ -2156,7 +2212,10 @@ export function MapPlayPreview({
               if (combat.kind === 'melee') meleeUntil = now + 500;
               drawnUntil = performance.now() + DRAWN_LINGER_MS;
               playAnim?.setStance(playStance);
-              playAnim?.triggerAttack(combat.attackStyle ?? 'attack', combat.cooldownMs);
+              playAnim?.triggerAttack(
+                heavyPunch ? 'heavy' : (combat.attackStyle ?? 'attack'),
+                combat.cooldownMs
+              );
               if (combat.kind !== 'melee') {
                 playAnim?.triggerShot(shotKickStrength(weaponSfxFamily(playWeaponModel)));
               }
@@ -2173,7 +2232,7 @@ export function MapPlayPreview({
                 const muzzle = new THREE.Vector3();
                 const barrel = new THREE.Vector3();
                 if (holder && weaponMuzzle(holder, muzzle, barrel)) {
-                  shotFx.muzzleBlast(muzzle, barrel, combatFeel.muzzleFlash);
+                  if (scopeLevel === 0) shotFx.muzzleBlast(muzzle, barrel, combatFeel.muzzleFlash);
                   impactRay.setFromCamera(impactNdc, camera);
                   shotFx.shoot(muzzle, impactRay.ray, Math.max(1.2, combat.range), cameraCollidables, combatFeel, playerRoot);
                 }
@@ -2503,7 +2562,14 @@ export function MapPlayPreview({
       </div>
       <div className="flex-1 relative min-h-0">
         <div ref={hostRef} className="absolute inset-0 touch-none" />
-        <Crosshair visible={aimingHud} style={tpsHud.crosshair} />
+        <Crosshair visible={aimingHud && !scopeHud} style={tpsHud.crosshair} />
+        {scopeHud > 0 && <SniperScope level={scopeHud} />}
+        <div
+          ref={chargeRef}
+          className="pointer-events-none absolute left-1/2 top-[56%] z-[60] h-1 w-24 -translate-x-1/2 overflow-hidden rounded bg-white/20 opacity-0"
+        >
+          <div className="h-full w-0 bg-amber-300" />
+        </div>
         {debugHud && (
           <div className="absolute top-2 left-2 z-[80] pointer-events-none rounded bg-black/70 px-2 py-1 font-mono text-[11px] text-lime-300">
             {debugHud}

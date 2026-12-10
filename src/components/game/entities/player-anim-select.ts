@@ -6,6 +6,8 @@
 import type { PlayerAnimSlot } from '../editor/map-document';
 import type { WeaponStance } from '@shared/weapon-stance';
 
+export type AttackAnim = 'attack' | 'punch' | 'punch_left' | 'punch_right' | 'punch_heavy';
+
 export interface AnimSelectInput {
   alive: boolean;
   stance: WeaponStance;
@@ -29,7 +31,9 @@ export interface AnimSelectInput {
   /** Running on a wall: +1 it is on the right, -1 on the left. */
   wallRun?: number;
   /** Timed one-shots currently in progress. */
-  attacking: 'attack' | 'punch' | null;
+  attacking: AttackAnim | null;
+  /** Bare hands winding up a heavy punch. */
+  charging?: boolean;
   reloading: boolean;
   equipping: boolean;
   landing: 'soft' | 'heavy' | null;
@@ -86,10 +90,16 @@ export function selectPlayerAnim(input: AnimSelectInput, has: Has): AnimSelectio
   const standing = input.grounded && !input.moving && !input.crouch && !input.sliding;
   const meleeSwing = stance === 'melee' && has('melee_attack');
 
-  // Unarmed swings take the whole body (guns recoil procedurally instead).
+  // Bare-handed swings (guns recoil procedurally instead). Standing still
+  // they take the whole body; on the move only the arms, so the legs go on.
+  let swing: PlayerAnimSlot | null = null;
   if (input.attacking && !armed) {
-    const slot = input.attacking === 'punch' ? first('punch', 'attack') : first('attack', 'punch');
-    if (slot !== 'idle') return full({ slot, loop: false });
+    const slot =
+      input.attacking === 'attack' ? first('attack', 'punch') : first(input.attacking, 'punch', 'attack');
+    if (slot !== 'idle') {
+      if (standing) return full({ slot, loop: false, fit: 'attack' });
+      swing = slot;
+    }
   }
   if (input.attacking && meleeSwing && standing) {
     return full({ slot: 'melee_attack', loop: false, fit: 'attack' });
@@ -97,8 +107,11 @@ export function selectPlayerAnim(input: AnimSelectInput, has: Has): AnimSelectio
 
   const base = selectBase(input, stance, has, first);
   if (!armed) {
-    const upper: AnimLayer | null =
-      input.equipping && has('equip')
+    const upper: AnimLayer | null = swing
+      ? { slot: swing, loop: false, fit: 'attack' }
+      : input.charging && has('punch_heavy')
+        ? { slot: 'punch_heavy', loop: false }
+        : input.equipping && has('equip')
         ? { slot: 'equip', loop: false }
         : input.aiming && has('aim')
           ? { slot: 'aim', loop: true }

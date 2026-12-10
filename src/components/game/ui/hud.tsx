@@ -347,7 +347,7 @@ export const HUD: React.FC<{
       >
         <WeaponIcon
           modelUrl={weaponIconModel(player.weaponId, weaponKind)}
-          className="ml-auto h-16 w-44 object-contain opacity-80 brightness-[2.4]"
+          className="ml-auto h-16 w-44 object-contain object-right opacity-75 brightness-0 invert drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]"
         />
         <p className="text-[18px] font-black text-white leading-tight">
           {(weaponName || weaponLabel(weaponKind)).toUpperCase()}

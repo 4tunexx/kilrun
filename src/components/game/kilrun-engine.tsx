@@ -8,6 +8,8 @@ import {
   landingImpact,
   stepSpeedFx,
 } from './effects/speed-feel';
+import { placeScopeCamera, scopeLevels } from './effects/scope';
+import { SniperScope } from './ui/sniper-scope';
 import * as THREE from 'three';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -259,6 +261,8 @@ export default function KilrunEngine({
   const [testShopOpen, setTestShopOpen] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
   const sprintFxRef = useRef<HTMLDivElement>(null);
+  /** Sniper zoom step: 0 = not scoped. */
+  const [scope, setScope] = useState(0);
   const joystickRef = useRef<DualJoystick | null>(null);
   const pausedRef = useRef(false);
   const gameMenuOpenRef = useRef(false);
@@ -964,6 +968,9 @@ export default function KilrunEngine({
     let airFallSpeed = 0;
     /** The camera sinks briefly on a hard landing. */
     let landDip = 0;
+    let scopeLevel = 0;
+    let scopeFor = '';
+    let aimWasDown = false;
     const cameraLean = createCameraLean();
     let wasGroundedForShake = false;
     let lastHealthForShake: number | null = null;
@@ -1167,7 +1174,10 @@ export default function KilrunEngine({
 
       if (!frozen) {
         const tps = tpsRef.current;
-        const lookSens = mouseSensRadians(tps) * matchSettingsRef.current.mouseSensMult;
+        const scoped = playersRef.current.get(connectionRef.current?.sessionId ?? '');
+        const zoomed = scopeLevels(scoped?.weaponFireMode, scoped?.weaponAdsZoomFov)[scopeLevel - 1];
+        const lookSens =
+          mouseSensRadians(tps) * matchSettingsRef.current.mouseSensMult * (zoomed ? zoomed / 75 : 1);
         // Mouse / stick always orbit camera (GTA free look + aim look)
         cameraYaw += inputManager.getCameraTurnIntent() * CAMERA_YAW_KEY_SPEED * dt;
         cameraYaw -= inputManager.consumeMouseLookDeltaX() * lookSens;
@@ -1180,9 +1190,27 @@ export default function KilrunEngine({
           }
         }
         // RMB (or mobile look-stick) = aim focus — drives crosshair + body lock
-        const nowAim = inputManager.isAimHeld();
+        const aimDown = inputManager.isAimHeld();
+        const aimPressed = aimDown && !aimWasDown;
+        aimWasDown = aimDown;
+        // Snipers step through their zooms on each right click.
+        const sid = connectionRef.current?.sessionId;
+        const held = sid ? playersRef.current.get(sid) : undefined;
+        const fovs = scopeLevels(held?.weaponFireMode, held?.weaponAdsZoomFov);
+        if (scopeFor !== (held?.weaponId ?? '')) {
+          scopeFor = held?.weaponId ?? '';
+          scopeLevel = 0;
+        }
+        const levelBefore = scopeLevel;
+        if (!fovs.length || !held?.isAlive || Date.now() < (held.reloadEndsAt ?? 0)) scopeLevel = 0;
+        else if (aimPressed) scopeLevel = (scopeLevel + 1) % (fovs.length + 1);
+        if (scopeLevel !== levelBefore) {
+          if (scopeLevel) playSound('weapon_zoom');
+          setScope(scopeLevel);
+        }
+        const nowAim = fovs.length ? scopeLevel > 0 : aimDown;
         if (nowAim !== aimingRef.current) {
-          if (nowAim) playSound('weapon_zoom');
+          if (nowAim && !fovs.length) playSound('weapon_zoom');
           aimingRef.current = nowAim;
           setAiming(nowAim);
         }
@@ -1207,7 +1235,8 @@ export default function KilrunEngine({
       const stick = inputManager.getMoveVector();
       const wishFwd = -stick.y;
       const wishStrafe = stick.x;
-      const aimHeld = !frozen && inputManager.isAimHeld();
+      const scopes = scopeLevels(localState?.weaponFireMode, localState?.weaponAdsZoomFov);
+      const aimHeld = !frozen && (scopes.length ? scopeLevel > 0 : inputManager.isAimHeld());
       if (
         !frozen &&
         (Math.abs(wishFwd) + Math.abs(wishStrafe) > 0.05 ||
@@ -1818,6 +1847,12 @@ export default function KilrunEngine({
           aimCam
         );
         world.camera.rotateZ(lean.roll);
+        const body = localSessionId ? characters.get(localSessionId) : undefined;
+        const zoom = scopes[scopeLevel - 1];
+        if (aimHeld && zoom && body) {
+          placeScopeCamera(world.camera, body.root.position, cameraYaw, cameraPitch + recoilPitch, zoom);
+          body.root.visible = false;
+        }
       }
 
       if (!frozen) {
@@ -2406,10 +2441,11 @@ export default function KilrunEngine({
         />
         {room.phase === 'playing' && !paused && !editorOpen && (
           <>
-            <Crosshair visible={aiming && !paused && !editorOpen} style={tpsHud.crosshair} />
+            <Crosshair visible={aiming && !scope && !paused && !editorOpen} style={tpsHud.crosshair} />
+            {scope > 0 && <SniperScope level={scope} />}
             <HitMarker token={hitMarker.token} kind={hitMarker.kind} />
             <KillFeed event={killFeedEvent} />
-            {aiming && (localPlayer?.weaponAdsZoomFov ?? 0) > 0 && aimOverlayCfg.style !== 'none' && (
+            {aiming && !scope && (localPlayer?.weaponAdsZoomFov ?? 0) > 0 && aimOverlayCfg.style !== 'none' && (
               <AimOverlay overlay={aimOverlayCfg} />
             )}
             <LiveChatOverlay

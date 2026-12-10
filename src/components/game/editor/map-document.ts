@@ -316,6 +316,9 @@ export type PlayerAnimSlot =
   | 'die'
   | 'attack'
   | 'punch'
+  | 'punch_left'
+  | 'punch_right'
+  | 'punch_heavy'
   | 'reload'
   | 'aim'
   | 'equip'
@@ -362,6 +365,9 @@ export const PLAYER_ANIM_SLOTS: { id: PlayerAnimSlot; label: string; hint?: stri
   { id: 'back', label: 'Walk Back (S)' },
   { id: 'attack', label: 'Attack / Swing', hint: 'Weapon swing or shoot pose' },
   { id: 'punch', label: 'Punch / Unarmed', hint: 'Fallback when no weapon' },
+  { id: 'punch_left', label: 'Punch Left', hint: 'Bare hands, alternates with Punch Right' },
+  { id: 'punch_right', label: 'Punch Right', hint: 'Bare hands, alternates with Punch Left' },
+  { id: 'punch_heavy', label: 'Heavy Punch', hint: 'Bare hands: hold right click, let go' },
   {
     id: 'reload',
     label: 'Reload',
@@ -397,6 +403,9 @@ export const PLAYER_ANIM_SLOTS: { id: PlayerAnimSlot; label: string; hint?: stri
  * generic clip — without a matching take the behaviour is simply skipped.
  */
 export const OPTIONAL_ANIM_SLOTS: PlayerAnimSlot[] = [
+  'punch_left',
+  'punch_right',
+  'punch_heavy',
   'jog',
   'reload',
   'crouch_walk',
@@ -497,6 +506,9 @@ export const PLAYER_ANIM_MATCH: Record<
   wall_run_right: { keys: ['wall run right'] },
   attack: { keys: ['attack', 'slash', 'swing', 'shoot', 'fire'] },
   punch: { keys: ['punch', 'jab', 'melee', 'hit'], exclude: ['idle', 'reaction'] },
+  punch_left: { keys: ['attack_hand_1', 'punch left', 'left jab'] },
+  punch_right: { keys: ['attack_hand_2', 'punch right', 'right jab'] },
+  punch_heavy: { keys: ['attack_heavy_hand', 'heavy punch', 'heavy hand'] },
   die: { keys: ['die', 'death', 'dead', 'elim'] },
   reload: { keys: ['reload'], exclude: ['rifle'] },
   aim: { keys: ['aim', 'ads'], exclude: ['pistol', 'rifle'] },
@@ -636,6 +648,10 @@ export function sanitizePlayerBindings(
 ): PlayerAnimBindings {
   const suggested = suggestPlayerBindings(clipNames);
   const next = upgradeLegacyBindings(bindings, suggested);
+  // Maps saved before the hand combo existed have nothing in these slots.
+  for (const slot of ['punch_left', 'punch_right', 'punch_heavy'] as const) {
+    if (!next[slot] && suggested[slot]) next[slot] = suggested[slot];
+  }
   // Maps saved before walking and running were separate used the jog take
   // as their walk.
   if (!bindings.jog && suggested.jog && next.walk === 'Jog') {

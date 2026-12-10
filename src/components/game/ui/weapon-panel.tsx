@@ -21,15 +21,15 @@ export const WeaponPanel: React.FC<{
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
       onClick={onClick}
-      className={`w-56 rounded-2xl border border-white/10 bg-slate-950/45 px-3 py-2 text-right backdrop-blur-[2px] ${
-        onClick ? 'cursor-pointer hover:border-amber-400/50' : 'pointer-events-none'
+      className={`w-56 px-1 text-right [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] ${
+        onClick ? 'cursor-pointer' : 'pointer-events-none'
       } ${className}`}
     >
       {modelUrl ? (
         <WeaponIcon
           modelUrl={modelUrl}
           textureUrl={textureUrl}
-          className="h-16 w-full object-contain opacity-80 brightness-[2.4] drop-shadow-[0_0_6px_rgba(255,255,255,0.25)]"
+          className="h-16 w-full object-contain object-right opacity-75 brightness-0 invert drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]"
         />
       ) : (
         <Hand className="mb-1 ml-auto h-12 w-12 text-white/70" aria-hidden />

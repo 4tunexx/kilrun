@@ -670,6 +670,20 @@ export async function buildSkinPartMesh(att: SkinAttachment): Promise<THREE.Obje
       } else {
         primary = root;
       }
+      // The knife ships near-black and disappears on dark maps; unskinned, it gets steel.
+      if (/Bayonet/i.test(src) && !att.textureUrl && !att.weaponSkinDesign) {
+        primary.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const steel = (m: THREE.Material) => {
+            const copy = m.clone() as THREE.MeshStandardMaterial;
+            copy.color?.lerp(new THREE.Color(0xc8d2de), 0.7);
+            copy.emissive?.set(0x1c2430);
+            return copy;
+          };
+          mesh.material = Array.isArray(mesh.material) ? mesh.material.map(steel) : steel(mesh.material);
+        });
+      }
       const design = att.weaponSkinDesign ? sanitizeWeaponSkinDesign(att.weaponSkinDesign) : null;
       if (design) {
         try {

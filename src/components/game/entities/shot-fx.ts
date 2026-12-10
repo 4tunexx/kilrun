@@ -18,6 +18,8 @@ interface Live {
   material: THREE.LineBasicMaterial | THREE.PointsMaterial;
   age: number;
   life: number;
+  /** Starting opacity; 1 when left out. */
+  opacity?: number;
   velocities?: THREE.Vector3[];
 }
 
@@ -40,6 +42,7 @@ export class ShotFx {
         color: 0xffc977,
         map: softDot(),
         transparent: true,
+        opacity: 0.35,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       })
@@ -48,20 +51,20 @@ export class ShotFx {
     scene.add(this.light, this.blast);
   }
 
-  /** The bang at the barrel: a flash, a burst of light and a few embers. */
+  /** The bang at the barrel: mostly light on the surroundings, with a faint glint. */
   muzzleBlast(at: THREE.Vector3, direction: THREE.Vector3, size = 1) {
     if (!(size > 0)) return;
-    this.blast.position.copy(at).addScaledVector(direction, 0.1 * size);
-    this.blast.scale.setScalar(0.45 * size * (0.8 + Math.random() * 0.4));
+    this.blast.position.copy(at).addScaledVector(direction, 0.03 * size);
+    this.blast.scale.setScalar(0.13 * size * (0.8 + Math.random() * 0.4));
     this.blast.material.rotation = Math.random() * Math.PI * 2;
     this.blast.visible = true;
     this.light.position.copy(at);
-    this.light.intensity = 3.5 * size;
+    this.light.intensity = 1.8 * size;
     this.blastLeft = 0.06;
 
     const velocities: THREE.Vector3[] = [];
     const points: THREE.Vector3[] = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 3; i++) {
       points.push(at.clone());
       velocities.push(
         new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5)
@@ -71,14 +74,14 @@ export class ShotFx {
     }
     const material = new THREE.PointsMaterial({
       color: 0xffa040,
-      size: 0.05 * size,
+      size: 0.025 * size,
       map: softDot(),
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
     const object = new THREE.Points(new THREE.BufferGeometry().setFromPoints(points), material);
-    this.add({ object, material, age: 0, life: 0.12, velocities });
+    this.add({ object, material, age: 0, life: 0.1, velocities, opacity: 0.6 });
   }
 
   /**
@@ -143,22 +146,23 @@ export class ShotFx {
   dust(at: THREE.Vector3, strength: number) {
     const velocities: THREE.Vector3[] = [];
     const points: THREE.Vector3[] = [];
-    const count = Math.round(10 + strength * 8);
+    const count = Math.round(6 + strength * 3);
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * Math.PI * 2 + Math.random() * 0.4;
-      const speed = (0.8 + Math.random()) * strength;
-      points.push(at.clone().setY(at.y + 0.08));
-      velocities.push(new THREE.Vector3(Math.cos(angle) * speed, 1.2 + Math.random(), Math.sin(angle) * speed));
+      const speed = (0.5 + Math.random() * 0.5) * Math.min(1.5, strength);
+      points.push(at.clone().setY(at.y + 0.03));
+      // Skims outwards along the ground instead of puffing up over the body.
+      velocities.push(new THREE.Vector3(Math.cos(angle) * speed, 0.2 + Math.random() * 0.3, Math.sin(angle) * speed));
     }
     const material = new THREE.PointsMaterial({
       color: '#b8c0cc',
-      size: 0.16,
+      size: 0.07,
       map: softDot(),
       transparent: true,
       depthWrite: false,
     });
     const object = new THREE.Points(new THREE.BufferGeometry().setFromPoints(points), material);
-    this.add({ object, material, age: 0, life: 0.45, velocities });
+    this.add({ object, material, age: 0, life: 0.3, velocities, opacity: 0.35 });
   }
 
   private add(entry: Live) {
@@ -183,7 +187,7 @@ export class ShotFx {
         this.remove(entry);
         return false;
       }
-      entry.material.opacity = 1 - entry.age / entry.life;
+      entry.material.opacity = (entry.opacity ?? 1) * (1 - entry.age / entry.life);
       if (entry.velocities) {
         const position = (entry.object as THREE.Points).geometry.getAttribute('position');
         entry.velocities.forEach((v, i) => {

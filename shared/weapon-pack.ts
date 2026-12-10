@@ -54,7 +54,9 @@ export const WEAPON_PACK_UNIT_SCALE = 0.0017;
  * Skin Maker, Play Test) shows the same real-world size.
  */
 export function weaponModelUnitScale(url: string | null | undefined): number {
-  return isWeaponPackModelUrl(url) ? WEAPON_PACK_UNIT_SCALE : 1;
+  if (!isWeaponPackModelUrl(url)) return 1;
+  // The knife is modelled 20 cm long, which all but vanishes inside the fist.
+  return WEAPON_PACK_UNIT_SCALE * (/Bayonet/i.test(url ?? '') ? 2.2 : 1);
 }
 
 export const WEAPON_PACK_DIR = '/game/weapons/Weapons/';

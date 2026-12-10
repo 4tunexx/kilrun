@@ -81,7 +81,7 @@ describe('weapon hold pose resolution', () => {
 describe('weapon sizing', () => {
   it('scales pack FBX models, leaves other files alone', () => {
     expect(weaponModelUnitScale('/game/weapons/Weapons/Pistol/Pistol_1.fbx')).toBe(WEAPON_PACK_UNIT_SCALE);
-    expect(weaponModelUnitScale('https://x.test/game/weapons/Weapons/Bayonet/Bayonet.fbx?v=2')).toBe(WEAPON_PACK_UNIT_SCALE);
+    expect(weaponModelUnitScale('https://x.test/game/weapons/Weapons/Bayonet/Bayonet.fbx?v=2')).toBe(WEAPON_PACK_UNIT_SCALE * 2.2);
     expect(weaponModelUnitScale('/uploads/my-gun.glb')).toBe(1);
     expect(weaponModelUnitScale(undefined)).toBe(1);
   });

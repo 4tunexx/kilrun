@@ -205,3 +205,28 @@ describe('weapon stance and grip', () => {
     expect(moved.offset[1]).toBeCloseTo(0.1);
   });
 });
+
+describe('bare-handed swings', () => {
+  const all = () => true;
+  const still = {
+    alive: true, stance: 'unarmed' as const, moving: false, speed: 0, fwd: 1, right: 0,
+    sprint: false, grounded: true, airMs: 0, crouch: false, sliding: false, flipping: false,
+    aiming: false, attacking: 'punch_left' as const, reloading: false, equipping: false,
+    landing: null, crouchTransition: null,
+  };
+
+  it('take the whole body standing, only the arms on the move', () => {
+    expect(selectPlayerAnim(still, all).base.slot).toBe('punch_left');
+    const walking = selectPlayerAnim(
+      { ...still, moving: true, speed: 3, right: 1, fwd: 0, facingLocked: true },
+      all
+    );
+    expect(walking.base.slot).toBe('strafe_right');
+    expect(walking.upper?.slot).toBe('punch_left');
+  });
+
+  it('wind up the heavy punch while charging', () => {
+    const winding = selectPlayerAnim({ ...still, attacking: null, charging: true }, all);
+    expect(winding.upper?.slot).toBe('punch_heavy');
+  });
+});
