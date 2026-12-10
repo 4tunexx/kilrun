@@ -7,6 +7,8 @@ import * as THREE from 'three';
 export interface ShotFxSettings {
   tracerEnabled: boolean;
   tracerColor: string;
+  /** Size of the blast at the barrel; 0 turns it off. Default 1. */
+  muzzleFlash?: number;
   /** Spark size in metres; 0 turns impacts off. */
   impactSize: number;
 }
@@ -27,8 +29,57 @@ const MAX_LIVE = 48;
 export class ShotFx {
   private live: Live[] = [];
   private ray = new THREE.Raycaster();
+  // One light and sprite for good: adding lights mid-game recompiles shaders.
+  private light = new THREE.PointLight(0xffb866, 0, 4, 2);
+  private blast: THREE.Sprite;
+  private blastLeft = 0;
 
-  constructor(private scene: THREE.Object3D) {}
+  constructor(private scene: THREE.Object3D) {
+    this.blast = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        color: 0xffc977,
+        map: softDot(),
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    this.blast.visible = false;
+    scene.add(this.light, this.blast);
+  }
+
+  /** The bang at the barrel: a flash, a burst of light and a few embers. */
+  muzzleBlast(at: THREE.Vector3, direction: THREE.Vector3, size = 1) {
+    if (!(size > 0)) return;
+    this.blast.position.copy(at).addScaledVector(direction, 0.1 * size);
+    this.blast.scale.setScalar(0.45 * size * (0.8 + Math.random() * 0.4));
+    this.blast.material.rotation = Math.random() * Math.PI * 2;
+    this.blast.visible = true;
+    this.light.position.copy(at);
+    this.light.intensity = 3.5 * size;
+    this.blastLeft = 0.06;
+
+    const velocities: THREE.Vector3[] = [];
+    const points: THREE.Vector3[] = [];
+    for (let i = 0; i < 6; i++) {
+      points.push(at.clone());
+      velocities.push(
+        new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5)
+          .multiplyScalar(1.5)
+          .addScaledVector(direction, 3 + Math.random() * 3)
+      );
+    }
+    const material = new THREE.PointsMaterial({
+      color: 0xffa040,
+      size: 0.05 * size,
+      map: softDot(),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const object = new THREE.Points(new THREE.BufferGeometry().setFromPoints(points), material);
+    this.add({ object, material, age: 0, life: 0.12, velocities });
+  }
 
   /**
    * Draw a shot from the muzzle towards where `aim` points: the first thing it
@@ -79,12 +130,35 @@ export class ShotFx {
     const material = new THREE.PointsMaterial({
       color: settings.tracerColor,
       size: settings.impactSize,
+      map: softDot(),
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
     const object = new THREE.Points(new THREE.BufferGeometry().setFromPoints(points), material);
     this.add({ object, material, age: 0, life: IMPACT_S, velocities });
+  }
+
+  /** A low ring of dust where a body lands; `strength` 1 is an ordinary jump. */
+  dust(at: THREE.Vector3, strength: number) {
+    const velocities: THREE.Vector3[] = [];
+    const points: THREE.Vector3[] = [];
+    const count = Math.round(10 + strength * 8);
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+      const speed = (0.8 + Math.random()) * strength;
+      points.push(at.clone().setY(at.y + 0.08));
+      velocities.push(new THREE.Vector3(Math.cos(angle) * speed, 1.2 + Math.random(), Math.sin(angle) * speed));
+    }
+    const material = new THREE.PointsMaterial({
+      color: '#b8c0cc',
+      size: 0.16,
+      map: softDot(),
+      transparent: true,
+      depthWrite: false,
+    });
+    const object = new THREE.Points(new THREE.BufferGeometry().setFromPoints(points), material);
+    this.add({ object, material, age: 0, life: 0.45, velocities });
   }
 
   private add(entry: Live) {
@@ -95,6 +169,14 @@ export class ShotFx {
   }
 
   update(dt: number) {
+    if (this.blastLeft > 0) {
+      this.blastLeft -= dt;
+      this.light.intensity *= Math.max(0, 1 - dt * 25);
+      if (this.blastLeft <= 0) {
+        this.blast.visible = false;
+        this.light.intensity = 0;
+      }
+    }
     this.live = this.live.filter((entry) => {
       entry.age += dt;
       if (entry.age >= entry.life) {
@@ -125,9 +207,30 @@ export class ShotFx {
   }
 
   dispose() {
+    this.light.removeFromParent();
+    this.blast.removeFromParent();
+    this.blast.material.dispose();
     this.live.forEach((entry) => this.remove(entry));
     this.live = [];
   }
+}
+
+let dot: THREE.Texture | null = null;
+
+/** A round fading blob; without it points draw as hard squares. */
+function softDot(): THREE.Texture | null {
+  if (dot || typeof document === 'undefined') return dot;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const fade = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  fade.addColorStop(0, 'rgba(255,255,255,1)');
+  fade.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, 32, 32);
+  dot = new THREE.CanvasTexture(canvas);
+  return dot;
 }
 
 function isWithin(object: THREE.Object3D, root: THREE.Object3D | null | undefined): boolean {

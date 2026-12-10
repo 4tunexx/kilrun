@@ -5,13 +5,31 @@
 import { useEffect, useRef } from 'react';
 import { shopCategoryOf, type WeaponPreset } from './weapon-shop';
 
-export type WeaponSlot = 1 | 2 | 3;
+export type WeaponSlot = 1 | 2 | 3 | 4;
 
 export const WEAPON_SLOT_HINT = '1 Guns · 2 Pistols · 3 Melee · Wheel';
+
+export const HANDS_ID = 'hands';
+
+/** Putting the weapon away altogether; offered in Play Test. */
+export const BARE_HANDS: WeaponPreset = {
+  id: HANDS_ID,
+  label: 'Bare hands',
+  description: 'No weapon, just punches',
+  icon: null,
+  accentClass: 'border-slate-400/60 bg-slate-500/15 hover:bg-slate-500/25',
+  kind: 'melee',
+  damage: 10,
+  range: 1.8,
+  cooldownMs: 450,
+  coneRadians: 0.6,
+  shopPrice: 0,
+};
 
 type Item = Pick<WeaponPreset, 'id' | 'kind'>;
 
 export function slotOf(item: Item): WeaponSlot {
+  if (item.id === HANDS_ID) return 4;
   const category = shopCategoryOf(item);
   return category === 'melee' ? 3 : category === 'pistol' ? 2 : 1;
 }
@@ -68,7 +86,7 @@ export function useWeaponSlots(options: {
       return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
     };
     const onKey = (e: KeyboardEvent) => {
-      const slot = ({ Digit1: 1, Digit2: 2, Digit3: 3 } as const)[e.code as 'Digit1'];
+      const slot = ({ Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4 } as const)[e.code as 'Digit1'];
       if (!slot || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (typing() || ref.current.taken().includes(e.code)) return;
       e.preventDefault();

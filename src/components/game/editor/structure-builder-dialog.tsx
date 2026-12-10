@@ -7,6 +7,7 @@ import {
   buildBridge,
   buildCover,
   buildHordeArena,
+  buildParkour,
   buildPillarRing,
   buildZiggurat,
   buildPlatformRun,
@@ -76,6 +77,13 @@ const PIECES: Piece[] = [
     hint: 'A walkway with low rails, running away from you.',
     fields: [f('length', 'Length', 16, 1), f('width', 'Width', 3, 0.5), f('railHeight', 'Rail height (0 = none)', 0.8, 0.2)],
     build: (c, v) => buildBridge(c, v as never),
+  },
+  {
+    id: 'parkour',
+    label: 'Movement course',
+    hint: 'Long walls and a hurdle, to try sliding, jumping and wall running.',
+    fields: [f('length', 'Length', 40, 4), f('width', 'Width', 10), f('wallHeight', 'Wall height', 7)],
+    build: (c, v) => buildParkour(c, v as never),
   },
   {
     id: 'cover',

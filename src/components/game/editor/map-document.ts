@@ -1468,6 +1468,10 @@ export interface CombatSettings {
   tracerColor: string;
   /** Impact spark size (metres); 0 turns impacts off. */
   impactSize: number;
+  /** Blast at the barrel on each shot (1 = normal, 0 = off). */
+  muzzleFlash: number;
+  /** How much the camera leans and bobs with movement (0 = off). */
+  cameraSway: number;
 
   // ── Deathrun arms-only / power-ups ────────────────────────────────────────
   /** Show arms only (no full body) in first-person arms mode. Default false. */
@@ -1488,7 +1492,7 @@ export const DEFAULT_COMBAT_SETTINGS: CombatSettings = {
   jumpCutMult: 0.5,
   slideEnabled: true,
   slideMult: 2.2,
-  slideDurationMs: 1800,
+  slideDurationMs: 900,
   slideCooldownMs: 800,
   wallJumpEnabled: true,
   wallJumpHorizVel: 5,
@@ -1506,11 +1510,13 @@ export const DEFAULT_COMBAT_SETTINGS: CombatSettings = {
   swayMoveMult: 2.5,
   shakeOnFire: 0.006,
   shakeOnHit: 0.04,
-  shakeOnLand: 0.025,
+  shakeOnLand: 0.04,
   crosshairBloomPx: 10,
   tracerEnabled: true,
   tracerColor: '#ffd27a',
-  impactSize: 0.08,
+  impactSize: 0.05,
+  muzzleFlash: 1,
+  cameraSway: 1,
   armsOnlyMode: false,
   powerUpPool: '',
 };

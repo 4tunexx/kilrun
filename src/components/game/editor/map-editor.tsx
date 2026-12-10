@@ -1874,7 +1874,7 @@ export function MapEditor({
       command('show-all', 'Show all hidden objects', showAllObjects),
       engine('focus', 'Frame selection or whole map', 'focus-selected'),
       engine('floor', 'Drop selection to the floor', 'snap-floor', ''),
-      command('build', 'Build a room, stairs, platform run or Horde arena', () => setBuilderOpen(true), ''),
+      command('build', 'Build a room, stairs, platform run, movement course or Horde arena', () => setBuilderOpen(true), ''),
       engine('grid-snap', 'Toggle grid', 'toggle-grid', ''),
       engine('collision', 'Show / hide collision boxes', 'toggle-collision-gizmos', ''),
       engine('cam-top', 'Camera: top view', 'camera-top', ''),

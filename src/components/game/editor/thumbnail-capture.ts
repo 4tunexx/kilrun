@@ -12,6 +12,10 @@ export interface ThumbnailCaptureOptions {
   tint?: string;
   /** Optional replacement diffuse texture URL (data URL or relative). Swaps every mesh.map. */
   textureUrl?: string;
+  /** Width ÷ height of the picture. Default 1. */
+  aspect?: number;
+  /** Direction the camera looks from. Default a three-quarter view. */
+  view?: [number, number, number];
 }
 
 function loadTextureFromUrl(url: string): Promise<THREE.Texture> {
@@ -124,7 +128,8 @@ export function createThumbnailCaptureSession(): ThumbnailCaptureSession {
   async function capture(modelPath: string, options: ThumbnailCaptureOptions = {}): Promise<string> {
     const size = options.size ?? 512;
     const padding = options.padding ?? 0.14;
-    renderer.setSize(size, size, false);
+    const aspect = options.aspect ?? 1;
+    renderer.setSize(size, Math.round(size / aspect), false);
 
     const { root } = await loadAnimatedPrefab(modelPath);
     scene.add(root);
@@ -170,13 +175,21 @@ export function createThumbnailCaptureSession(): ThumbnailCaptureSession {
       const center = box.getCenter(new THREE.Vector3());
       const radius = Math.max(sizeVec.length() * 0.5, 0.05);
 
-      camera.aspect = 1;
+      camera.aspect = aspect;
       camera.updateProjectionMatrix();
-      const dir = new THREE.Vector3(0.85, 0.62, 1).normalize();
-      const fitDistance = radius / Math.sin((camera.fov * Math.PI) / 360);
+      const dir = new THREE.Vector3(...(options.view ?? [0.85, 0.62, 1])).normalize();
+      const halfTan = Math.tan((camera.fov * Math.PI) / 360);
+      // A wide side view is framed on the model's length and height instead.
+      const fitDistance = options.view
+        ? Math.max(sizeVec.x / 2 / (halfTan * aspect), sizeVec.y / 2 / halfTan, 0.05) + sizeVec.z / 2
+        : radius / Math.sin((camera.fov * Math.PI) / 360);
       const distance = fitDistance * (1 + padding);
       camera.position.copy(center).add(dir.multiplyScalar(distance));
       camera.lookAt(center);
+      // Some weapon files are authored in centimetres: keep them inside the view.
+      camera.near = Math.max(0.001, distance / 1000);
+      camera.far = distance + radius * 4;
+      camera.updateProjectionMatrix();
 
       renderer.render(scene, camera);
       await new Promise((resolve) => requestAnimationFrame(resolve));

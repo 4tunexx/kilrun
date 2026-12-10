@@ -44,6 +44,43 @@ describe('stepPlatformer (Foundry feel)', () => {
     expect(body.x).toBeLessThan(0);
   });
 
+  const tall: SimPad = { x: 0, y: 1, z: 8, width: 36, depth: 1, kind: 'solid', height: 10 };
+
+  /** Mash jump against a wall for four seconds and report the highest point. */
+  function mashJump(doubleJumpEnabled: boolean) {
+    const body = groundedBody({ y: 0.1 });
+    const scratch = createSimScratch();
+    let peak = 0;
+    for (let i = 0; i < 100; i++) {
+      const step = { ...run, moveX: 0.2, moveY: 1, sprint: false, jumpPressed: i % 6 < 3 };
+      stepPlatformer(body, step, 1 / 60, [floor, tall], scratch, bounds, { doubleJumpEnabled });
+      peak = Math.max(peak, body.z);
+    }
+    return peak;
+  }
+
+  it('gets no extra jumps from a wall', () => {
+    expect(mashJump(false)).toBeLessThan(3);
+    expect(mashJump(true)).toBeLessThan(5);
+  });
+
+  it('runs a wall from a ground jump without pushing into it', () => {
+    const body = groundedBody({ y: 0.1 });
+    const scratch = createSimScratch();
+    // Purely alongside: no input towards the wall.
+    const held = { ...run, sprint: false, jumpPressed: true };
+    let ran = 0;
+    let peak = 0;
+    for (let i = 0; i < 150; i++) {
+      stepPlatformer(body, held, 1 / 60, [{ ...floor, width: 60 }, tall], scratch, { ...bounds, maxX: 40 });
+      if (scratch.wallRunMs > 0) ran++;
+      peak = Math.max(peak, body.z);
+    }
+    expect(ran).toBeGreaterThan(30);
+    expect(peak).toBeLessThan(4);
+    expect(body.isGrounded).toBe(true);
+  });
+
   it('runs along a wall while jump is held and leaps off on release', () => {
     // A tall wall just to the side of a run along +x.
     const wall: SimPad = { x: 0, y: 1, z: 6, width: 18, depth: 1, kind: 'solid', height: 8 };

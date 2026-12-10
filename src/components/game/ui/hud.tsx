@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { WeaponIcon, weaponIconModel } from './weapon-icon';
 import type { NetPlayerState, NetRoomState } from '../net/types';
 import { RunnerHud } from '../modes/deathrun/runner-hud';
 import { AbilityCooldownRow, MovementCooldownRow } from './ability-hud';
@@ -344,9 +345,10 @@ export const HUD: React.FC<{
         className="absolute right-8 bottom-8 w-[220px] text-right"
         style={{ transform: 'rotate(6deg)', transformOrigin: 'right bottom' }}
       >
-        <p className="text-[8px] font-bold tracking-[0.2em] uppercase" style={{ color: 'rgba(209,230,250,0.78)' }}>
-          WEAPON
-        </p>
+        <WeaponIcon
+          modelUrl={weaponIconModel(player.weaponId, weaponKind)}
+          className="ml-auto h-16 w-44 object-contain opacity-80 brightness-[2.4]"
+        />
         <p className="text-[18px] font-black text-white leading-tight">
           {(weaponName || weaponLabel(weaponKind)).toUpperCase()}
         </p>

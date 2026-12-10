@@ -38,6 +38,8 @@ import {
   WALL_RUN_SPEED,
   WALL_RUN_LIFT,
   WALL_RUN_GRAV_MULT,
+  WALL_RUN_REACH,
+  WALL_RUN_START_VZ,
   FLIP_VELOCITY,
   GRAVITY,
   GROUND_FOLLOW_SPEED,
@@ -67,7 +69,6 @@ import {
   WALL_JUMP_ENABLED_DEFAULT,
   WALL_JUMP_HORIZ_VEL,
   WALL_JUMP_LOCKOUT_MS,
-  WALL_JUMP_SAME_WALL_COOLDOWN_MS,
   WALL_JUMP_VERT_VEL,
   WALL_SLIDE_GRAV_MULT,
 } from './sim-constants.js';
@@ -423,9 +424,6 @@ export interface CoreScratch {
   touchingWallX: number;
   touchingWallY: number;
   wallJumpLockoutMs: number;
-  wallJumpCooldownMs: number;
-  wallJumpCooldownNormalX: number;
-  wallJumpCooldownNormalY: number;
   supportPadId: string | null;
   slideMs: number;
   slideCooldownMs: number;
@@ -438,6 +436,8 @@ export interface CoreScratch {
   wallRunNormalY: number;
   /** Which way along the wall: +1 / -1. */
   wallRunDir: number;
+  /** One wall run per time off the ground. */
+  wallRunUsed: boolean;
   wasCrouchHeld: boolean;
   wasSlideKeyHeld: boolean;
   flipMs: number;
@@ -526,9 +526,6 @@ export function createCoreScratch(): CoreScratch {
     touchingWallX: 0,
     touchingWallY: 0,
     wallJumpLockoutMs: 0,
-    wallJumpCooldownMs: 0,
-    wallJumpCooldownNormalX: 0,
-    wallJumpCooldownNormalY: 0,
     supportPadId: null,
     slideMs: 0,
     slideCooldownMs: 0,
@@ -538,6 +535,7 @@ export function createCoreScratch(): CoreScratch {
     wallRunNormalX: 0,
     wallRunNormalY: 0,
     wallRunDir: 1,
+    wallRunUsed: false,
     wasCrouchHeld: false,
     wasSlideKeyHeld: false,
     flipMs: 0,
@@ -575,10 +573,6 @@ function jumpPadBoostOf(pad: CoreGameplayPad): number {
 function endWallRun(scratch: CoreScratch) {
   scratch.wallRunMs = 0;
   scratch.wallRunSide = 0;
-  // The same wall cannot be run again straight away.
-  scratch.wallJumpCooldownMs = WALL_JUMP_SAME_WALL_COOLDOWN_MS;
-  scratch.wallJumpCooldownNormalX = scratch.wallRunNormalX;
-  scratch.wallJumpCooldownNormalY = scratch.wallRunNormalY;
 }
 
 export function stepSim(
@@ -672,7 +666,11 @@ export function stepSim(
 
   const SLIDE_ENABLED = physOpts?.slideEnabled ?? true;
   const SLIDE_MULT = physOpts?.slideMult ?? 2.2;
-  const slideDurationMs = physOpts?.slideDurationMs ?? SLIDE_DURATION_MS;
+  // 1800 was the old default, saved into maps; it slid for 20 metres.
+  const slideDurationMs =
+    physOpts?.slideDurationMs && physOpts.slideDurationMs !== 1800
+      ? physOpts.slideDurationMs
+      : SLIDE_DURATION_MS;
   const slideCooldownMs = physOpts?.slideCooldownMs ?? SLIDE_COOLDOWN_MS;
   const crouchKeyEdge = !!input.crouch && !scratch.wasCrouchHeld;
   scratch.wasCrouchHeld = !!input.crouch;
@@ -706,7 +704,8 @@ export function stepSim(
     body.energy = Math.max(0, body.energy - SLIDE_ENERGY_COST);
   }
   if (scratch.slideMs > 0) {
-    maxSpeed = WALK_SPEED * SLIDE_MULT;
+    const left = Math.min(1, scratch.slideMs / (slideDurationMs * 0.7));
+    maxSpeed = WALK_SPEED * (1.35 + (SLIDE_MULT - 1.35) * left);
     // Holding the key never extends a slide; letting go early ends it sooner.
     if (holdingSlide) {
       scratch.slideHeldMs += dt * 1000;
@@ -837,37 +836,10 @@ export function stepSim(
   const wallJumpVertVel = physOpts?.wallJumpVertVel ?? WALL_JUMP_VERT_VEL;
   const wallSlideGravMult = physOpts?.wallSlideGravMult ?? WALL_SLIDE_GRAV_MULT;
   const wasTouchingWall = scratch.touchingWallX !== 0 || scratch.touchingWallY !== 0;
-  const onCooldownWall =
-    scratch.wallJumpCooldownMs > 0 &&
-    scratch.wallJumpCooldownNormalX === scratch.touchingWallX &&
-    scratch.wallJumpCooldownNormalY === scratch.touchingWallY;
-  // Same energy gate as double-jump — unguarded, wall-jump had no stamina
-  // cost at all, so alternating between two nearby walls (each on its own
-  // cooldown) was a free, unlimited-height climb regardless of the energy
-  // system every other form of extra verticality is balanced around.
-  const canWallJump =
-    wallJumpEnabled &&
-    !grounded &&
-    wasTouchingWall &&
-    !onCooldownWall &&
-    body.energy >= JUMP_ENERGY_COST * 0.2;
+  if (grounded) scratch.wallRunUsed = false;
 
   if (jumpEdge) {
-    if (canWallJump) {
-      body.vz = wallJumpVertVel;
-      scratch.velX = scratch.touchingWallX * wallJumpHorizVel;
-      scratch.velY = scratch.touchingWallY * wallJumpHorizVel;
-      scratch.wallJumpLockoutMs = WALL_JUMP_LOCKOUT_MS;
-      scratch.wallJumpCooldownMs = WALL_JUMP_SAME_WALL_COOLDOWN_MS;
-      scratch.wallJumpCooldownNormalX = scratch.touchingWallX;
-      scratch.wallJumpCooldownNormalY = scratch.touchingWallY;
-      body.isGrounded = false;
-      grounded = false;
-      scratch.coyoteMs = 0;
-      scratch.jumpBufferMs = 0;
-      scratch.jumpCount = 1;
-      body.energy = Math.max(0, body.energy - JUMP_ENERGY_COST);
-    } else if (scratch.jumpCount === 0 || scratch.jumpCount === 2) {
+    if (scratch.jumpCount === 0 || scratch.jumpCount === 2) {
       if (!grounded && (scratch.extraAirJumps || 0) > 0 && body.energy >= JUMP_ENERGY_COST * 0.2) {
         scratch.extraAirJumps -= 1;
         body.vz = DOUBLE_JUMP_VEL;
@@ -891,7 +863,6 @@ export function stepSim(
     scratch.jumpBufferMs = Math.max(0, scratch.jumpBufferMs - dt * 1000);
   }
   scratch.wallJumpLockoutMs = Math.max(0, scratch.wallJumpLockoutMs - dt * 1000);
-  scratch.wallJumpCooldownMs = Math.max(0, scratch.wallJumpCooldownMs - dt * 1000);
 
   if (scratch.coyoteMs > 0 && scratch.jumpBufferMs > 0 && body.energy >= JUMP_ENERGY_COST * 0.2) {
     body.vz = JUMP_VEL;
@@ -952,7 +923,8 @@ export function stepSim(
       scratch.velX = nx * wallJumpHorizVel + tx * WALL_RUN_SPEED * 0.5;
       scratch.velY = ny * wallJumpHorizVel + ty * WALL_RUN_SPEED * 0.5;
       scratch.wallJumpLockoutMs = WALL_JUMP_LOCKOUT_MS;
-      scratch.jumpCount = 1;
+      // The leap is the end of the run, not a fresh set of jumps.
+      scratch.jumpCount = 2;
       endWallRun(scratch);
     } else if (lost || scratch.wallRunMs <= 0) {
       endWallRun(scratch);
@@ -966,7 +938,8 @@ export function stepSim(
     !grounded &&
     !flyActive &&
     wasTouchingWall &&
-    !onCooldownWall &&
+    !scratch.wallRunUsed &&
+    body.vz <= WALL_RUN_START_VZ &&
     input.jumpPressed &&
     scratch.flipMs <= 0 &&
     scratch.wallJumpLockoutMs <= 0 &&
@@ -985,7 +958,8 @@ export function stepSim(
       scratch.wallRunDir = Math.sign(along);
       // Running along t with the wall at -n: its side is the sign of n × t.
       scratch.wallRunSide = scratch.wallRunDir > 0 ? -1 : 1;
-      body.vz = Math.max(body.vz, WALL_RUN_LIFT);
+      body.vz = WALL_RUN_LIFT;
+      scratch.wallRunUsed = true;
       body.energy = Math.max(0, body.energy - JUMP_ENERGY_COST);
     }
   }
@@ -1000,8 +974,16 @@ export function stepSim(
   body.y = clampCore(pushed.y, bounds.minY + PLAYER_BODY_RADIUS, bounds.maxY - PLAYER_BODY_RADIUS);
   if (Math.abs(body.x - beforePushX) > 1e-5) scratch.velX = 0;
   if (Math.abs(body.y - beforePushY) > 1e-5) scratch.velY = 0;
-  scratch.touchingWallX = pushed.touchingWall ? pushed.wallNormalX : 0;
-  scratch.touchingWallY = pushed.touchingWall ? pushed.wallNormalY : 0;
+  // Feel for a wall slightly beyond the body, above knee height, so running
+  // alongside one counts without having to push into it.
+  const near = resolveSolidPads(
+    { x: body.x, y: body.y, z: body.z + 0.6 },
+    pads,
+    PLAYER_BODY_RADIUS + WALL_RUN_REACH,
+    PLAYER_HEIGHT - 0.6
+  );
+  scratch.touchingWallX = near.touchingWall ? near.wallNormalX : 0;
+  scratch.touchingWallY = near.touchingWall ? near.wallNormalY : 0;
 
   if (body.isGrounded) {
     let post = findSupportPad(body.x, body.y, body.z, pads, PLAYER_BODY_RADIUS, LAND_STEP_DESCEND);

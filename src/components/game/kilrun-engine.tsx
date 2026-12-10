@@ -1,6 +1,13 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  SPEED_FOV_KICK,
+  SPEED_OVERLAY_STYLE,
+  createCameraLean,
+  landingImpact,
+  stepSpeedFx,
+} from './effects/speed-feel';
 import * as THREE from 'three';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -954,6 +961,10 @@ export default function KilrunEngine({
     /** Visual-only recoil (does not corrupt aimPitch sent to server). */
     let recoilPitch = 0;
     let shakeAmp = 0;
+    let airFallSpeed = 0;
+    /** The camera sinks briefly on a hard landing. */
+    let landDip = 0;
+    const cameraLean = createCameraLean();
     let wasGroundedForShake = false;
     let lastHealthForShake: number | null = null;
     let wasAliveForDeathSound = true;
@@ -973,6 +984,7 @@ export default function KilrunEngine({
     /** Sprint/slide screen FX intensity, eased toward 0/1 each frame. */
     let sprintFx = 0;
     const sprintParticles = new SprintParticles(world.camera);
+    const dipTarget = new THREE.Vector3();
     const targetPos = new THREE.Vector3(WORLD_HEIGHT / 2, 1, SPAWN_X);
     const overlayPlayerPos = new THREE.Vector3();
     // Smoothed local player position for the camera — follows the interpolated
@@ -1345,10 +1357,7 @@ export default function KilrunEngine({
           vz: predictedBody?.vz ?? localState?.vz ?? 0,
           surface: supportPadKind(predictedPads, predictedScratch.supportPadId),
         });
-        const targetFx = sliding ? 1 : sprinting ? Math.min(1, horizSpeed / 9) : 0;
-        const rate = targetFx > sprintFx ? 7 : 3.2;
-        sprintFx += (targetFx - sprintFx) * Math.min(1, dt * rate);
-        if (sprintFx < 0.001) sprintFx = 0;
+        sprintFx = stepSpeedFx(sprintFx, sprinting, sliding, horizSpeed, dt);
         sprintParticles.update(dt, sprintFx);
         if (sprintFxRef.current) {
           sprintFxRef.current.style.opacity = String(sprintFx);
@@ -1404,8 +1413,20 @@ export default function KilrunEngine({
       // from the shoot-handling block below) — local player only.
       if (localSessionId && localState) {
         const groundedNow = predictedBody?.isGrounded ?? localState.isGrounded;
-        if (!wasGroundedForShake && groundedNow) {
-          shakeAmp = Math.max(shakeAmp, swayCombat.shakeOnLand ?? 0);
+        const vzNow = predictedBody?.vz ?? 0;
+        if (!groundedNow) airFallSpeed = Math.max(0, -vzNow);
+        else if (!wasGroundedForShake) {
+          const hit = landingImpact(airFallSpeed);
+          if (hit > 0) {
+            shakeAmp = Math.max(shakeAmp, (swayCombat.shakeOnLand ?? 0) * hit);
+            landDip = Math.min(0.45, 0.14 * hit);
+            const body = characters.get(localSessionId);
+            if (body) {
+              shotFx ??= new ShotFx(world.scene);
+              shotFx.dust(body.root.position, hit);
+            }
+          }
+          airFallSpeed = 0;
         }
         wasGroundedForShake = groundedNow;
 
@@ -1614,6 +1635,7 @@ export default function KilrunEngine({
                 wallRunSide: predictedScratch.wallRunSide,
               })
             : player;
+        view.aimPitch = isLocal ? cameraPitch + recoilPitch : (player.aimPitch ?? 0);
         view.update(
           renderPlayer,
           dt,
@@ -1750,6 +1772,7 @@ export default function KilrunEngine({
           recoilPitch = Math.max(0, recoilPitch - recover * dt);
         }
         shakeAmp *= Math.max(0, 1 - dt * 8);
+        landDip *= Math.max(0, 1 - dt * 9);
         const fxNow = performance.now();
         shotFx?.update(Math.min(0.1, (fxNow - shotFxAt) / 1000));
         shotFxAt = fxNow;
@@ -1773,7 +1796,19 @@ export default function KilrunEngine({
               collidables: cameraCollidables,
             })
           : Object.assign(aimCamScratch, cam, { collidables: cameraCollidables });
-        const camFollow = hasSmoothCamTarget ? smoothCamTarget : targetPos;
+        aimCam.fov = (aimHeld && zoomFov > 0 ? aimCam.fov : cam.fov + sprintFx * SPEED_FOV_KICK) ?? cam.fov;
+        const camFollow = dipTarget.copy(hasSmoothCamTarget ? smoothCamTarget : targetPos);
+        const lean = cameraLean({
+          dt,
+          strafe: inputManager.getMoveVector().x,
+          sliding: predictedScratch.slideMs > 0,
+          grounded: predictedBody?.isGrounded ?? true,
+          speed: Math.hypot(predictedScratch.velX, predictedScratch.velY),
+          yaw: cameraYaw,
+          aiming: aimHeld,
+          amount: ensureCombatSettings(customDocRef.current ?? ({} as MapDocument)).cameraSway,
+        });
+        camFollow.y += lean.bob - landDip;
         updateFollowCamera(
           world.camera,
           camFollow,
@@ -1782,6 +1817,7 @@ export default function KilrunEngine({
           dt,
           aimCam
         );
+        world.camera.rotateZ(lean.roll);
       }
 
       if (!frozen) {
@@ -1987,6 +2023,7 @@ export default function KilrunEngine({
             kickCrosshair(combatFeel.crosshairBloomPx);
             shotAim.setFromCamera(new THREE.Vector2(0, 0), world.camera);
             shotFx ??= new ShotFx(world.scene);
+            shotFx.muzzleBlast(muzzle, shotAim.ray.direction, combatFeel.muzzleFlash);
             shotFx.shoot(
               muzzle,
               shotAim.ray,
@@ -2185,15 +2222,7 @@ export default function KilrunEngine({
           className="pointer-events-none absolute inset-0 z-[119]"
           aria-hidden
           style={{
-            opacity: 0,
-            backdropFilter: 'blur(7px)',
-            WebkitBackdropFilter: 'blur(7px)',
-            maskImage:
-              'radial-gradient(ellipse at center, transparent 56%, black 94%, black 100%)',
-            WebkitMaskImage:
-              'radial-gradient(ellipse at center, transparent 56%, black 94%, black 100%)',
-            background:
-              'radial-gradient(ellipse at center, rgba(0,0,0,0) 56%, rgba(4,8,16,0.35) 100%)',
+            ...SPEED_OVERLAY_STYLE,
           }}
         />
 

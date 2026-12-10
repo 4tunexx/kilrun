@@ -293,3 +293,26 @@ export function buildCover(ctx: BuildContext, params: CoverParams): EditorEntity
     return box(ctx, group, `Cover ${i + 1}`, [(rnd() - 0.5) * area, 0, (rnd() - 0.5) * area], [w, h, d], '#71717a');
   });
 }
+
+export interface ParkourParams {
+  length: number;
+  width: number;
+  wallHeight: number;
+}
+
+/** A floor with a long wall each side: room to slide, jump and wall run. */
+export function buildParkour(ctx: BuildContext, params: ParkourParams): EditorEntity[] {
+  const length = clamp(params.length, 12, 120);
+  const width = clamp(params.width, 5, 40);
+  const wallH = clamp(params.wallHeight, 3, 20);
+  const group = generateId('grp');
+  const side = width / 2 + WALL_T / 2;
+  const wall = '#475569';
+  return [
+    box(ctx, group, 'Course floor', [0, 0, 0], [width, FLOOR_H, length], '#334155'),
+    box(ctx, group, 'Wall run left', [side, 0, 0], [WALL_T, wallH, length], wall),
+    box(ctx, group, 'Wall run right', [-side, 0, 0], [WALL_T, wallH, length], wall),
+    // A low block to hop, a third of the way along.
+    box(ctx, group, 'Hurdle', [0, FLOOR_H, -length / 6], [width / 3, 0.8, 0.6], '#f59e0b'),
+  ];
+}

@@ -1,4 +1,5 @@
 import { packWeaponAttachment } from '@/lib/player-skins';
+import { weaponMuzzle } from './muzzle';
 import {
   AIM_TURN_SPEED,
   MOVE_TURN_SPEED,
@@ -348,17 +349,7 @@ export class ThreeCharacter {
   public muzzleWorld(out: THREE.Vector3): boolean {
     const holder = this.findWeaponHolder();
     if (!holder) return false;
-    // The front end of the gun, whichever way the body faces.
-    this.root.updateWorldMatrix(true, true);
-    const box = new THREE.Box3().setFromObject(holder);
-    if (box.isEmpty()) return false;
-    const ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(
-      this.root.getWorldQuaternion(new THREE.Quaternion())
-    );
-    const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-    const reach = Math.abs(ahead.x) * half.x + Math.abs(ahead.z) * half.z;
-    box.getCenter(out).addScaledVector(ahead, reach + 0.04);
-    return true;
+    return weaponMuzzle(holder, out);
   }
 
   private showMuzzleFlash() {
@@ -891,6 +882,7 @@ export class ThreeCharacter {
       // A holstered weapon leaves the hands free, so the body plays unarmed.
       this.anim.setStance(drawn ? this.weaponStance : 'unarmed');
       this.anim.setArmPose(this.weaponGrip?.arms);
+      this.anim.setAimPitch(locked ? this.aimPitch : 0);
       this.anim.update(dt, {
         alive: player.isAlive,
         ...gait,
@@ -929,6 +921,9 @@ export class ThreeCharacter {
       this.showMuzzleFlash();
     }
   }
+
+  /** Camera pitch of this player's crosshair (radians, + = up). */
+  public aimPitch = 0;
 
   /** The direction the body faces, for moves that go "backwards". */
   public get facingYaw(): number {

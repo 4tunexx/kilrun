@@ -176,6 +176,8 @@ export class PlayerAnimController {
   has = (slot: PlayerAnimSlot): boolean => Boolean(this.clipFor(slot));
 
   private armPose: ArmPose | null = null;
+  private aimPitchTarget = 0;
+  private aimPitch = 0;
 
   setStance(stance: WeaponStance) {
     this.stance = stance;
@@ -246,6 +248,24 @@ export class PlayerAnimController {
   triggerShot(strength = 1) {
     this.shotAt = this.now();
     this.shotStrength = THREE.MathUtils.clamp(strength, 0, 2.5);
+  }
+
+  /** Where the crosshair points up (+) or down, in radians; 0 = level. */
+  setAimPitch(pitch: number) {
+    this.aimPitchTarget = Number.isFinite(pitch) ? THREE.MathUtils.clamp(pitch, -1.1, 1.1) : 0;
+  }
+
+  private applyAimPitch(dt: number) {
+    const gun = this.activeStance !== 'unarmed' && this.activeStance !== 'melee';
+    const target = gun ? this.aimPitchTarget : 0;
+    this.aimPitch += (target - this.aimPitch) * Math.min(1, dt * 18);
+    if (!gun || Math.abs(this.aimPitch) < 1e-3) return;
+    // The torso takes part of it so the head looks along too; the arms the rest.
+    const chest = this.chest;
+    if (chest) this.pitchBone(chest, -this.aimPitch * 0.45);
+    for (const side of [this.upperArmR, this.upperArmL]) {
+      if (side) this.pitchBone(side, -this.aimPitch * 0.55);
+    }
   }
 
   /** Per-weapon arm adjustment, applied over whatever take is playing. */
@@ -398,6 +418,7 @@ export class PlayerAnimController {
     this.applyUpper(dt);
     this.applyHit();
     this.applyShot();
+    this.applyAimPitch(dt);
     this.applyArmPose();
   }
 
@@ -523,6 +544,12 @@ export class PlayerAnimController {
   }
   private get palmR() {
     return this.findBone(/^DEF-f_middle\.?01\.?R$/i);
+  }
+  private get upperArmR() {
+    return this.findBone(/^DEF-upper_?arm\.?R$/i);
+  }
+  private get upperArmL() {
+    return this.findBone(/^DEF-upper_?arm\.?L$/i);
   }
   private get chest() {
     return this.findBone(/^DEF-spine\.?003$/i);

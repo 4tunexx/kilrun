@@ -359,7 +359,7 @@ export function CombatEditor({
                 {settings.slideEnabled && (
                   <>
                     <Slider label="Slide speed mult" hint="Multiplier over walk speed" value={settings.slideMult} min={1} max={5} step={0.1} defaultValue={D.slideMult} onChange={(v) => patch({ slideMult: v })} />
-                    <Slider label="Tap duration" hint="Coast time after a tap. Hold the key to keep sliding." value={settings.slideDurationMs} min={200} max={4000} step={50} unit="ms" defaultValue={D.slideDurationMs} onChange={(v) => patch({ slideDurationMs: v })} />
+                    <Slider label="Slide duration" hint="How long one slide lasts; letting go ends it sooner." value={settings.slideDurationMs} min={200} max={4000} step={50} unit="ms" defaultValue={D.slideDurationMs} onChange={(v) => patch({ slideDurationMs: v })} />
                     <Slider label="Slide cooldown" value={settings.slideCooldownMs} min={200} max={5000} step={100} unit="ms" defaultValue={D.slideCooldownMs} onChange={(v) => patch({ slideCooldownMs: v })} />
                   </>
                 )}
@@ -372,21 +372,20 @@ export function CombatEditor({
           {tab === 'walljump' && (
             <>
               <InfoBox>
-                Wall jump and wall slide: players can grab onto tall solid walls (height ≥ 2u)
-                and either slide slowly down or jump off for traversal in vertical maps. One
-                switch enables both — slide is just what happens on a wall before you jump off it.
+                Wall run and wall slide on tall solid walls (height ≥ 2u): jump, keep holding jump
+                beside the wall to run along it, let go to leap off. A wall never gives extra jumps.
               </InfoBox>
-              <Section title="Wall Jump" accent="rose" icon={<Shield className="w-3.5 h-3.5" />}>
-                <Toggle label="Enable wall jump &amp; slide" hint="Grab wall, slide down it, jump off" value={settings.wallJumpEnabled} accentTrue="rose" onChange={(v) => patch({ wallJumpEnabled: v })} />
+              <Section title="Wall Run" accent="rose" icon={<Shield className="w-3.5 h-3.5" />}>
+                <Toggle label="Enable wall run &amp; slide" hint="Hold jump beside a wall to run it, let go to leap off. Once per jump." value={settings.wallJumpEnabled} accentTrue="rose" onChange={(v) => patch({ wallJumpEnabled: v })} />
                 {settings.wallJumpEnabled && (
                   <>
                     <Slider label="Horiz velocity" hint="Horizontal push away from wall" value={settings.wallJumpHorizVel} min={1} max={12} step={0.25} unit="u/s" defaultValue={D.wallJumpHorizVel} onChange={(v) => patch({ wallJumpHorizVel: v })} />
-                    <Slider label="Vert velocity" hint="Vertical boost on wall-jump" value={settings.wallJumpVertVel} min={3} max={16} step={0.25} unit="u/s" defaultValue={D.wallJumpVertVel} onChange={(v) => patch({ wallJumpVertVel: v })} />
+                    <Slider label="Vert velocity" hint="Vertical boost when leaping off" value={settings.wallJumpVertVel} min={3} max={16} step={0.25} unit="u/s" defaultValue={D.wallJumpVertVel} onChange={(v) => patch({ wallJumpVertVel: v })} />
                     <Slider label="Wall-slide gravity" hint="Fraction of normal gravity while sliding on a wall" value={settings.wallSlideGravMult} min={0.05} max={1} step={0.05} defaultValue={D.wallSlideGravMult} onChange={(v) => patch({ wallSlideGravMult: v })} />
                   </>
                 )}
               </Section>
-              <PhysicsNote text="Wall-jump requires at least 2 units tall solid blocks. Works in all 3 modes. Players can chain wall-jumps between parallel walls to climb." />
+              <PhysicsNote text="One wall run per jump: touch the ground before the next." />
             </>
           )}
 
@@ -428,6 +427,7 @@ export function CombatEditor({
                   Tracer and spark colour
                   <input type="color" value={settings.tracerColor} onChange={(e) => patch({ tracerColor: e.target.value })} />
                 </label>
+                <Slider label="Muzzle blast" hint="Flash and light at the barrel; 0 = off" value={settings.muzzleFlash} min={0} max={3} step={0.1} defaultValue={D.muzzleFlash} onChange={(v) => patch({ muzzleFlash: v })} />
                 <Slider label="Impact sparks" hint="Spark size where a bullet lands; 0 = off" value={settings.impactSize} min={0} max={0.3} step={0.01} unit="u" defaultValue={D.impactSize} onChange={(v) => patch({ impactSize: v })} />
               </Section>
               <PhysicsNote text="Recoil is applied client-side only. Server does not account for recoil in shot resolution — it uses the cone (coneRadians) set in Weapon Editor." />
@@ -462,6 +462,7 @@ export function CombatEditor({
                 Camera shake on impactful events. Adds juice and feedback. Set to 0 to disable.
               </InfoBox>
               <Section title="Camera Shake" accent="yellow" icon={<Move3d className="w-3.5 h-3.5" />}>
+                <Slider label="Camera sway" hint="Lean and bob while strafing, sliding and turning; 0 = off" value={settings.cameraSway} min={0} max={2} step={0.1} defaultValue={D.cameraSway} onChange={(v) => patch({ cameraSway: v })} />
                 <Slider label="On fire" hint="Shake amplitude when shooting" value={settings.shakeOnFire} min={0} max={0.15} step={0.005} defaultValue={D.shakeOnFire} onChange={(v) => patch({ shakeOnFire: v })} />
                 <Slider label="On hit" hint="Shake when taking damage" value={settings.shakeOnHit} min={0} max={0.2} step={0.005} defaultValue={D.shakeOnHit} onChange={(v) => patch({ shakeOnHit: v })} />
                 <Slider label="On land" hint="Shake on hard landing from height" value={settings.shakeOnLand} min={0} max={0.15} step={0.005} defaultValue={D.shakeOnLand} onChange={(v) => patch({ shakeOnLand: v })} />

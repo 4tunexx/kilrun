@@ -105,7 +105,7 @@ export const JUMP_ENERGY_COST = 4;
 export const SLIDE_ENERGY_COST = 12;
 /** Tap-slide coast time. Holding slide/crouch keeps the slide going until
  * jump, flip, stop, or stamina dump cancels it. */
-export const SLIDE_DURATION_MS = 1800;
+export const SLIDE_DURATION_MS = 900;
 export const SLIDE_COOLDOWN_MS = 800;
 /** After a real hold, coast this long on release so the clip can blend out. */
 export const SLIDE_HOLD_COAST_MS = 420;
@@ -115,6 +115,10 @@ export const WALL_RUN_MAX_MS = 1100;
 export const WALL_RUN_SPEED = 7.5;
 export const WALL_RUN_LIFT = 3.2;
 export const WALL_RUN_GRAV_MULT = 0.2;
+/** How close beside a wall counts as being on it. */
+export const WALL_RUN_REACH = 0.3;
+/** A jump has to slow to this rising speed before it can turn into a wall run. */
+export const WALL_RUN_START_VZ = 6;
 export const FLIP_ENERGY_COST = 20;
 export const FLIP_DURATION_MS = 700;
 export const FLIP_COOLDOWN_MS = 1500;

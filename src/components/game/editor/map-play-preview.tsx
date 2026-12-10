@@ -1,6 +1,18 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { weaponMuzzle } from '../entities/muzzle';
+import { SprintParticles } from '../effects/sprint-particles';
+import {
+  SPEED_FOV_KICK,
+  SPEED_OVERLAY_STYLE,
+  createCameraLean,
+  landingImpact,
+  stepSpeedFx,
+} from '../effects/speed-feel';
+import { WeaponPanel } from '../ui/weapon-panel';
+import { weaponIconModel } from '../ui/weapon-icon';
+import { catalogWeaponLabel } from '@/lib/weapon-catalog';
 import * as THREE from 'three';
 import { Button } from '@/components/ui/button';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
@@ -16,7 +28,7 @@ import {
 import { weaponAttachment, weaponFor } from './model-studio/weapon-list';
 import { shopSkinsForMode } from './map-document';
 import { defaultCombatForKind } from '@/lib/weapons';
-import { useWeaponSlots, WEAPON_SLOT_HINT } from '../ui/weapon-slots';
+import { BARE_HANDS, HANDS_ID, useWeaponSlots, WEAPON_SLOT_HINT } from '../ui/weapon-slots';
 import { useConfirmLeave } from '../ui/use-confirm-leave';
 import { GaitKeys, STICK_RUN_THRESHOLD } from '../input/gait';
 import {
@@ -400,6 +412,8 @@ export function MapPlayPreview({
   const shopOpenRef = useRef(false);
   shopOpenRef.current = shopOpen;
   const [testWeapon, setTestWeapon] = useState<{ id?: string; skinId?: string }>({});
+  /** What the weapon panel pictures. */
+  const [hudWeapon, setHudWeapon] = useState<{ name: string; model: string; texture?: string } | null>(null);
   const armoryRef = useRef<{
     weapon: (preset: WeaponPreset) => Promise<void>;
     skin: (skin: WeaponSkinPreset) => Promise<void>;
@@ -408,7 +422,8 @@ export function MapPlayPreview({
   testWeaponIdRef.current = testWeapon.id;
   useWeaponSlots({
     enabled: !embedded,
-    items: () => (pausedRef.current || shopOpenRef.current ? [] : testShopPresets(doc, shopMode)),
+    items: () =>
+      pausedRef.current || shopOpenRef.current ? [] : [...testShopPresets(doc, shopMode), BARE_HANDS],
     currentId: () => testWeaponIdRef.current,
     equip: (preset) => void armoryRef.current?.weapon(preset),
     taken: () => [
@@ -831,6 +846,21 @@ export function MapPlayPreview({
     let lastAmmoLabel = '';
     const impactRay = new THREE.Raycaster();
     const shotFx = new ShotFx(scene);
+    // Sprint streaks hang off the camera, so it has to be in the scene.
+    scene.add(camera);
+    const sprintParticles = new SprintParticles(camera);
+    const speedOverlay = document.createElement('div');
+    Object.assign(speedOverlay.style, SPEED_OVERLAY_STYLE);
+    host.appendChild(speedOverlay);
+    let speedFx = 0;
+    let airFallSpeed = 0;
+    let landDip = 0;
+    const cameraLean = createCameraLean();
+    let leanBob = 0;
+    let leanRoll = 0;
+    const camTarget = new THREE.Vector3();
+    const aimDir = new THREE.Vector3();
+    let aimPitchNow = 0;
     const impactNdc = new THREE.Vector2(0, 0);
     let raf = 0;
     const scratch = createSimScratch();
@@ -862,6 +892,8 @@ export function MapPlayPreview({
       return pose ? { ...base, ...pose } : base;
     })();
     let playWeaponAtt: SkinAttachment | undefined;
+    /** Bare hands picked from the armory: nothing held, attacks are punches. */
+    let handsOnly = false;
     /** Names the weapon for its shot and reload sounds. */
     let playWeaponModel = playWepDef?.model;
     let equippedList: SkinAttachment[] = [];
@@ -895,6 +927,26 @@ export function MapPlayPreview({
       playWeaponAtt = att;    };
     armoryRef.current = {
       weapon: async (preset) => {
+        if (preset.id === HANDS_ID) {
+          if (!playAnim || !armoryScene) return;
+          const version = ++armoryVersion;
+          const list = equippedList.filter((a) => a.slot !== 'weapon');
+          await applySkinAttachments(armoryScene, list);
+          if (disposed || version !== armoryVersion) return;
+          equippedList = list;
+          handsOnly = true;
+          playWeaponAtt = undefined;
+          playWepDef = null;
+          playWeaponModel = HANDS_ID;
+          playStance = 'unarmed';
+          playGrip = null;
+          playAuthoredGrip = undefined;
+          mag = -1;
+          reloadEndsAt = 0;
+          setTestWeapon((w) => ({ ...w, id: HANDS_ID }));
+          setHudWeapon({ name: preset.label, model: '' });
+          return;
+        }
         const url = preset.modelUrl;
         if (!url || !playAnim) return;
         const base = weaponAttachment(playDoc, weaponFor(url, preset.label, '', preset.kind));
@@ -928,6 +980,7 @@ export function MapPlayPreview({
         await dressWeapon(held.att);
         if (disposed || playWeaponAtt !== held.att) return;
         // The map's own weapon pose no longer applies to what is in hand.
+        handsOnly = false;
         playWepDef = null;
         playWeaponModel = preset.id;
         playStance = held.stance;
@@ -937,6 +990,7 @@ export function MapPlayPreview({
         reloadEndsAt = 0;
         drawnUntil = performance.now() + DRAWN_LINGER_MS;
         setTestWeapon((w) => ({ ...w, id: preset.id }));
+        setHudWeapon({ name: preset.label, model: url, texture: held.att.textureUrl });
       },
       skin: async (skin) => {
         if (!playWeaponAtt) return;
@@ -971,6 +1025,14 @@ export function MapPlayPreview({
           };
         });
         playWeaponAtt = findWeaponAttachment(previewAttachments);
+        if (playWeaponAtt) {
+          const model = playWeaponAtt.customModelUrl || weaponIconModel(playWeaponModel);
+          setHudWeapon({
+            name: playWepDef?.name || catalogWeaponLabel(playWeaponModel) || 'Weapon',
+            model,
+            texture: playWeaponAtt.textureUrl,
+          });
+        }
         // Always keep the default pack player as the base. Body / fullbody /
         // clothing skins layer via applySkinAttachments — fullbody must never
         // replace the whole avatar (it stays over the default model).
@@ -1900,15 +1962,30 @@ export function MapPlayPreview({
       }
 
       const liveTps = tpsRef.current;
-      if (camera.fov !== liveTps.camera.fov) {
-        camera.fov = liveTps.camera.fov;
-        camera.updateProjectionMatrix();
-      }
+      speedFx = stepSpeedFx(
+        speedFx,
+        gaitKeys.sprint && (wishFwd !== 0 || wishStrafe !== 0),
+        scratch.slideMs > 0,
+        Math.hypot(scratch.velX, scratch.velY),
+        frameDt
+      );
+      sprintParticles.update(frameDt, speedFx);
+      speedOverlay.style.opacity = String(speedFx);
+      const wideFov = liveTps.camera.fov + speedFx * SPEED_FOV_KICK;
       pitch = THREE.MathUtils.clamp(pitch, liveTps.camera.pitchMin, liveTps.camera.pitchMax);
 
       const combatFeel = ensureCombatSettings(playDoc);
-      const justLanded = !wasGrounded && body.isGrounded;
-      if (justLanded) shakeAmp = Math.max(shakeAmp, combatFeel.shakeOnLand ?? 0);
+      if (!body.isGrounded) airFallSpeed = Math.max(0, -body.vz);
+      else if (airFallSpeed > 0) {
+        const hit = landingImpact(airFallSpeed);
+        if (hit > 0) {
+          shakeAmp = Math.max(shakeAmp, (combatFeel.shakeOnLand ?? 0) * hit);
+          landDip = Math.min(0.45, 0.14 * hit);
+          shotFx.dust(playerRoot?.position ?? playerPos, hit);
+        }
+        airFallSpeed = 0;
+      }
+      landDip *= Math.max(0, 1 - frameDt * 9);
       if (hpLocal < lastHpForShake) shakeAmp = Math.max(shakeAmp, combatFeel.shakeOnHit ?? 0);
       lastHpForShake = hpLocal;
       const recover = (combatFeel.recoilRecoverySpeed * Math.PI) / 180;
@@ -1919,9 +1996,22 @@ export function MapPlayPreview({
       const shakeX = (Math.random() - 0.5) * 2 * shakeAmp;
       const shakeY = (Math.random() - 0.5) * 2 * shakeAmp;
 
+      const lean = cameraLean({
+        dt: frameDt,
+        strafe: wishStrafe,
+        sliding: scratch.slideMs > 0,
+        grounded: body.isGrounded,
+        speed: Math.hypot(scratch.velX, scratch.velY),
+        yaw,
+        aiming: aimNow,
+        amount: combatFeel.cameraSway,
+      });
+      leanBob = lean.bob;
+      leanRoll = lean.roll;
+      camTarget.copy(playerPos).y += leanBob - landDip;
       updateFollowCamera(
         camera,
-        playerPos,
+        camTarget,
         yaw + shakeX * 0.35,
         pitch + recoilPitch + shakeY * 0.5,
         frameDt,
@@ -1936,8 +2026,10 @@ export function MapPlayPreview({
               followSharpness: liveTps.camera.followSharpness + 8,
               collidables: cameraCollidables,
             }
-          : { ...liveTps.camera, collidables: cameraCollidables }
+          : { ...liveTps.camera, fov: wideFov, collidables: cameraCollidables }
       );
+
+      camera.rotateZ(leanRoll);
 
       const colliding = new Set<string>();
       roots.forEach((root, id) => {
@@ -1996,9 +2088,18 @@ export function MapPlayPreview({
         if (hpLocal <= 0 && wasAliveForSound) playSound('player_death');
         wasAliveForSound = hpLocal > 0;
 
-        const weaponAtt =
-          playWeaponAtt ?? findWeaponAttachment(previewSkins ? avatarEntity?.playerSkins : undefined);
-        const combat = resolveWeaponCombat(weaponAtt);
+        const weaponAtt = handsOnly
+          ? undefined
+          : playWeaponAtt ?? findWeaponAttachment(previewSkins ? avatarEntity?.playerSkins : undefined);
+        const combat = handsOnly
+          ? {
+              ...defaultCombatForKind('melee'),
+              damage: BARE_HANDS.damage,
+              range: BARE_HANDS.range,
+              cooldownMs: BARE_HANDS.cooldownMs,
+              attackStyle: 'punch' as const,
+            }
+          : resolveWeaponCombat(weaponAtt);
         const wepDef = playWepDef;
 
         if (joy?.consumeAttackPulse()) attackPulse = true;
@@ -2069,10 +2170,10 @@ export function MapPlayPreview({
               if (combat.kind === 'hitscan') {
                 kickCrosshair(combatFeel.crosshairBloomPx);
                 const holder = playerRoot ? findWeaponHolder(playerRoot) : null;
-                if (holder) {
-                  const muzzle = holder.getWorldPosition(new THREE.Vector3());
-                  muzzle.x += Math.sin(yaw) * 0.3;
-                  muzzle.z += Math.cos(yaw) * 0.3;
+                const muzzle = new THREE.Vector3();
+                const barrel = new THREE.Vector3();
+                if (holder && weaponMuzzle(holder, muzzle, barrel)) {
+                  shotFx.muzzleBlast(muzzle, barrel, combatFeel.muzzleFlash);
                   impactRay.setFromCamera(impactNdc, camera);
                   shotFx.shoot(muzzle, impactRay.ray, Math.max(1.2, combat.range), cameraCollidables, combatFeel, playerRoot);
                 }
@@ -2186,6 +2287,9 @@ export function MapPlayPreview({
           animHp = hpLocal;
           playAnim.setStance(drawn || !playGrip ? playStance : 'unarmed');
           playAnim.setArmPose(playGrip?.arms);
+          camera.getWorldDirection(aimDir);
+          aimPitchNow = Math.asin(THREE.MathUtils.clamp(aimDir.y, -1, 1));
+          playAnim.setAimPitch(locked ? aimPitchNow : 0);
           playAnim.update(frameDt, {
             alive: hpLocal > 0,
             ...gait,
@@ -2259,6 +2363,8 @@ export function MapPlayPreview({
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('blur', onBlur);
       shotFx.dispose();
+      sprintParticles.dispose();
+      speedOverlay.remove();
       host.removeEventListener('contextmenu', onContextMenu);
       joy?.destroy();
       joystickRef.current = null;
@@ -2484,15 +2590,17 @@ export function MapPlayPreview({
           </>
         )}
       </div>
-      {!embedded && !paused && !shopOpen && (
-        <button
-          type="button"
-          onClick={() => setShopOpen(true)}
-          className="absolute bottom-24 right-4 z-[135] rounded-xl border border-amber-400/60 bg-slate-950/80 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/20"
-        >
-          All weapons (I)
-          <span className="mt-0.5 block text-[10px] font-medium text-amber-100/70">{WEAPON_SLOT_HINT}</span>
-        </button>
+      {!embedded && !paused && !shopOpen && hudWeapon && (
+        <div className="absolute bottom-24 right-4 z-[135]">
+          <WeaponPanel
+            name={hudWeapon.name}
+            modelUrl={hudWeapon.model}
+            textureUrl={hudWeapon.texture}
+            ammo={ammoUi}
+            hint={`I All weapons · ${WEAPON_SLOT_HINT} · 4 Hands`}
+            onClick={() => setShopOpen(true)}
+          />
+        </div>
       )}
       {!embedded && !paused && shopOpen && (
         <WeaponShop
@@ -2500,7 +2608,7 @@ export function MapPlayPreview({
           onClose={() => setShopOpen(false)}
           currentWeaponId={testWeapon.id}
           currentSkinId={testWeapon.skinId}
-          items={testShopPresets(doc, shopMode)}
+          items={[...testShopPresets(doc, shopMode), BARE_HANDS]}
           skins={mapShopSkinsToPresets(shopSkinsForMode(doc, shopMode)).map((s) => ({ ...s, shopPrice: 0 }))}
           onBuy={(preset) => void armoryRef.current?.weapon(preset)}
           onBuySkin={(skin) => void armoryRef.current?.skin(skin)}

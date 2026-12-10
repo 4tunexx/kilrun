@@ -14,11 +14,12 @@ describe('shot effects', () => {
     const aim = new THREE.Ray(new THREE.Vector3(0, 0, -2), new THREE.Vector3(0, 0, 1));
     fx.shoot(new THREE.Vector3(0.3, 0, 0), aim, 20, [wall], settings);
     expect(fx.count).toBe(2);
-    const tracer = scene.children[0] as THREE.Line;
+    const tracer = scene.children.find((c) => c instanceof THREE.Line) as THREE.Line;
     expect(tracer.geometry.getAttribute('position').getZ(1)).toBeCloseTo(4.9, 2);
     for (let i = 0; i < 30; i++) fx.update(0.02);
     expect(fx.count).toBe(0);
-    expect(scene.children).toHaveLength(0);
+    // Only the reusable blast light and flash stay behind.
+    expect(scene.children).toHaveLength(2);
   });
 
   it('draws nothing when both effects are off', () => {

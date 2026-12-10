@@ -45,6 +45,20 @@ describe('per-weapon arm pose', () => {
     expect(at().x).toBeLessThan(-0.5);
   });
 
+  it('tips the gun arm up and down with the crosshair', () => {
+    const { anim, at, step } = rig();
+    anim.setStance('pistol');
+    anim.setAimPitch(0.7);
+    for (let i = 0; i < 30; i++) step();
+    expect(at().y).toBeGreaterThan(0.4);
+    anim.setAimPitch(-0.7);
+    for (let i = 0; i < 30; i++) step();
+    expect(at().y).toBeLessThan(-0.4);
+    anim.setAimPitch(0);
+    for (let i = 0; i < 30; i++) step();
+    expect(at().y).toBeCloseTo(0, 2);
+  });
+
   it('leaves the arm alone once the weapon is put away', () => {
     const { anim, at, step } = rig();
     anim.setArmPose({ rightUpper: [45, 0, 0] });
