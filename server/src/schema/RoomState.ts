@@ -62,6 +62,10 @@ export class CustomMoveState extends Schema {
   /** Zoomed in: other clients raise this player's weapon. Kept here because
    * PlayerState is one field short of the 64 a schema class may have. */
   @type('boolean') isAiming = false;
+  /** The latest swing was a charged heavy punch (here for the same reason). */
+  @type('boolean') heavyAttack = false;
+  /** Wall move on show: 0 none, 1 climb, 2 flip kick, 3 jump from wall. */
+  @type('int8') wallAction = 0;
 }
 
 /** A single networked player -- position/aim are authoritative (server-simulated). */

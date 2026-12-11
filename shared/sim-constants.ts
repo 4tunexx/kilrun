@@ -120,6 +120,26 @@ export const WALL_RUN_GRAV_MULT = 0.2;
 export const WALL_RUN_REACH = 0.3;
 /** A jump has to slow to this rising speed before it can turn into a wall run. */
 export const WALL_RUN_START_VZ = 6;
+/** Sprint into a wall this tall (above where you stand) and you climb it. */
+export const CLIMB_MIN_HEIGHT = 0.9;
+export const CLIMB_MAX_HEIGHT = 2.6;
+/** The climb take plays this long: the pull up, then the step over the top. */
+export const CLIMB_MS = 1000;
+/** Share of that spent rising; the rest is the step onto the top. */
+export const CLIMB_RISE_SHARE = 0.8;
+export const CLIMB_ENERGY_COST = 8;
+/** Facing a wall too tall to climb and jumping: kick off it and flip away. */
+export const WALL_KICK_MS = 1100;
+export const WALL_KICK_HORIZ = 6.5;
+export const WALL_KICK_VERT = 10;
+export const WALL_KICK_LOCKOUT_MS = 320;
+/** How long the jump-from-wall take plays. */
+export const WALL_JUMP_ANIM_MS = 850;
+/** What the body is doing on a wall, for the animation. */
+export const WALL_ACTION_NONE = 0;
+export const WALL_ACTION_CLIMB = 1;
+export const WALL_ACTION_KICK = 2;
+export const WALL_ACTION_JUMP = 3;
 export const FLIP_ENERGY_COST = 20;
 export const FLIP_DURATION_MS = 700;
 export const FLIP_COOLDOWN_MS = 1500;

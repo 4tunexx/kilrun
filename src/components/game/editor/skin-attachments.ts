@@ -3,7 +3,8 @@
  * (primitives with materials/textures, or catalog / uploaded GLBs).
  * Positions are character-local (feet at y=0) so editor "On body" matches gameplay.
  */
-import { packWeaponAttachment } from '@/lib/player-skins';
+import { packWeaponAttachment, sanitizeShell } from '@/lib/player-skins';
+import { attachBodyShell } from './body-shell';
 import * as THREE from 'three';
 import type {
   SkinAttachment,
@@ -264,6 +265,8 @@ export function clearSkinAttachments(avatarRoot: THREE.Object3D) {
   });
   for (const o of orphaned) {
     disposeClonedMaterials(o);
+    // Shells own the geometry they were built with.
+    if (o.userData?.ownGeometry) (o as THREE.Mesh).geometry?.dispose();
     o.removeFromParent();
   }
   // A full-body preview hides the base skinned body. Restore it when the
@@ -532,6 +535,8 @@ async function buildMaterial(att: SkinAttachment): Promise<THREE.MeshStandardMat
 
 /** Build a standalone Object3D for one attachment (for preview / thumbnail). */
 export async function buildSkinPartMesh(att: SkinAttachment): Promise<THREE.Object3D> {
+  // A body shell has no mesh of its own; it is grown over the avatar.
+  if (att.shell) return new THREE.Group();
   const bonded = att.bonded?.length ? att.bonded : [];
 
   const buildPrim = async (
@@ -938,6 +943,7 @@ export async function applySkinAttachments(
   avatarRoot.add(group);
 
   const expanded = expandAttachments(attachments);
+  const shells = expanded.filter((att) => att.shell);
 
   // Body-slot meshes (Body_Blue_002 etc.) are alternate body meshes — after a
   // successful rebind we hide the default pack body so only one body shows.
@@ -951,6 +957,7 @@ export async function applySkinAttachments(
   let bodySwapLoaded = false;
 
   for (const att of expanded) {
+    if (att.shell) continue;
     try {
       await attachOne(avatarRoot, group, att, isCurrent);
       if (att.slot === 'body' && resolveModelSrc(att.model, att.customModelUrl)) {
@@ -969,6 +976,23 @@ export async function applySkinAttachments(
         mesh.visible = false;
       }
     });
+  }
+
+  // Shells go last, over whichever body is showing.
+  for (const att of shells) {
+    try {
+      const shell = sanitizeShell(att.shell);
+      if (!shell || !isCurrent()) continue;
+      const material = await buildMaterial(att);
+      material.polygonOffset = true;
+      material.polygonOffsetFactor = -1;
+      const spikeMaterial = material.clone();
+      if (shell.spikes?.color) spikeMaterial.color = new THREE.Color(shell.spikes.color);
+      if (!isCurrent()) return;
+      attachBodyShell(avatarRoot, attachmentKey(att), shell, material, spikeMaterial);
+    } catch (err) {
+      console.warn('[applySkinAttachments] shell', err);
+    }
   }
 }
 

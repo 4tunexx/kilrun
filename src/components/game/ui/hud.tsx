@@ -1,6 +1,8 @@
 'use client';
 
 import React from 'react';
+import { Hand } from 'lucide-react';
+import { HANDS_ID } from '@shared/weapon-pack';
 import { WeaponIcon, weaponIconModel } from './weapon-icon';
 import { CustomHud, defaultHudHints } from './custom-hud';
 import { FINISH_X, SPAWN_X } from '../utils/constants';
@@ -59,6 +61,7 @@ export const HUD: React.FC<{
   const levelProg = { percent };
   const courseSpan = Math.max(1, Math.abs((room.courseFinishX ?? FINISH_X) - (room.courseStartX ?? SPAWN_X)));
   const courseProgress = Math.max(0, Math.min(1, (player.x - (room.courseStartX ?? SPAWN_X)) / courseSpan));
+  const handsOnly = player.weaponId === HANDS_ID;
   const hp = Math.round(player.health);
   const energy = Math.round(player.energy ?? 100);
 
@@ -194,12 +197,16 @@ export const HUD: React.FC<{
         className={`absolute right-8 bottom-8 w-[220px] text-right${customHud ? ' !hidden' : ''}`}
         style={{ transform: 'rotate(6deg)', transformOrigin: 'right bottom' }}
       >
-        <WeaponIcon
-          modelUrl={weaponIconModel(player.weaponId, weaponKind)}
-          className="ml-auto h-16 w-44 object-contain object-right opacity-75 brightness-0 invert drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]"
-        />
+        {handsOnly ? (
+          <Hand className="ml-auto h-12 w-12 text-white opacity-75 drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]" aria-hidden />
+        ) : (
+          <WeaponIcon
+            modelUrl={weaponIconModel(player.weaponId, weaponKind)}
+            className="ml-auto h-16 w-44 object-contain object-right opacity-75 brightness-0 invert drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]"
+          />
+        )}
         <p className="text-[18px] font-black text-white leading-tight">
-          {(weaponName || weaponLabel(weaponKind)).toUpperCase()}
+          {(handsOnly ? 'Bare hands' : weaponName || weaponLabel(weaponKind)).toUpperCase()}
         </p>
         {(player.weaponMagSize ?? 0) > 0 ? (
           <p className="text-[14px] font-black tabular-nums tracking-wide mt-0.5" style={{ color: 'rgba(255,220,140,0.95)' }}>
@@ -244,8 +251,8 @@ export const HUD: React.FC<{
             course: courseProgress * 100,
             weapon: {
               reloadKey: formatBindKey(keyBindings.reload),
-              name: weaponName || weaponLabel(weaponKind),
-              modelUrl: weaponIconModel(player.weaponId, weaponKind),
+              name: handsOnly ? 'Bare hands' : weaponName || weaponLabel(weaponKind),
+              modelUrl: handsOnly ? '' : weaponIconModel(player.weaponId, weaponKind),
               ammo:
                 (player.weaponMagSize ?? 0) <= 0
                   ? ''

@@ -290,12 +290,36 @@ export class ThreeCharacter {
   }
 
   /** Play weapon / punch swing (client visual — combat damage is server-side). */
-  public triggerAttack(style: 'attack' | 'punch' = 'attack') {
+  public triggerAttack(style: 'attack' | 'punch' | 'heavy' = 'attack') {
     this.attackUntil = performance.now() + DRAWN_LINGER_MS;
     if (!this.anim) return;
     const weapon = (this.avatarOpts.equippedSkins ?? []).find((s) => s.slot === 'weapon');
     this.anim.setStance(this.weaponStance);
     this.anim.triggerAttack(style, weapon?.weapon?.cooldownMs);
+  }
+
+  /** How far a charged punch is wound up, 0..1. */
+  public setCharge(amount: number) {
+    this.anim?.setCharge(amount);
+  }
+
+  /** Bare hands: nothing held, the body plays its unarmed set. */
+  public async unequipWeapon() {
+    if (this.disposed || !this.avatarScene) return;
+    this.undoProceduralWeapon();
+    this.weaponHoldPose = null;
+    this.weaponBackPose = null;
+    this.weaponBackPosition = undefined;
+    this.weaponCarryDrawn = null;
+    this.weaponGrip = null;
+    this.weaponStance = 'unarmed';
+    this.anim?.cancelReload();
+    this.attackUntil = performance.now() + DRAWN_LINGER_MS;
+    const rest = (this.avatarOpts.equippedSkins ?? []).filter((s) => s.slot !== 'weapon');
+    this.avatarOpts.equippedSkins = rest;
+    await applySkinAttachments(this.avatarScene, rest);
+    if (this.disposed) return;
+    this.rebindWeaponMixer({});
   }
 
   /** Arms-only reload pose over locomotion. Returns how long it runs (ms). */
@@ -469,14 +493,22 @@ export class ThreeCharacter {
     a.py = a.pz = a.rx = a.rz = 0;
   }
 
+  /** Weapon push-back from the last shot (Combat / Weapon Editor "kick Z"). */
+  private weaponKickZ = 0;
+
+  public kickWeapon(amount: number) {
+    this.weaponKickZ = Math.max(this.weaponKickZ, amount);
+  }
+
   private proceduralOffsets() {
     const weapon = (this.avatarOpts.equippedSkins ?? []).find((s) => s.slot === 'weapon');
-    return computeWeaponProcOffsets(
+    const o = computeWeaponProcOffsets(
       this.weaponProcState,
       performance.now(),
       weapon?.weapon?.kind ?? 'hitscan',
       this.weaponProcSettings
     );
+    return this.weaponKickZ > 0.0005 ? { ...o, pz: o.pz + this.weaponKickZ } : o;
   }
 
   /** Add this frame's procedural offsets on top of carry pose + sway. */
@@ -804,7 +836,8 @@ export class ThreeCharacter {
     const locked = !!aimHeld || performance.now() < this.attackUntil;
     if (player.isAlive && !player.isFlipping) {
       let targetYaw = this.bodyYaw;
-      if (player.wallRunSide) targetYaw = this.facing;
+      if (player.customMoves?.wallAction) targetYaw = this.bodyYaw; // hold the pose's facing
+      else if (player.wallRunSide) targetYaw = this.facing;
       else if (locked) targetYaw = lookYaw;
       else if (this.isLocal && moveWish) {
         targetYaw = computeLocomotionFacingYaw(lookYaw, moveWish.fwd, moveWish.strafe, this.bodyYaw);
@@ -894,12 +927,14 @@ export class ThreeCharacter {
         aiming: !!aimHeld,
         facingLocked: locked,
         wallRun: player.wallRunSide ?? 0,
+        wallAction: player.customMoves?.wallAction ?? 0,
         customMoveId: activeCustomMoveId,
       });
     }
     this.weaponMixer?.update(dt);
     this.fadeMuzzleFlash();
     this.skinTime += dt;
+    this.weaponKickZ *= Math.max(0, 1 - dt * 12);
     const sway = weaponSway ? { ...weaponSway, moving: gait.speed > 0.3 } : undefined;
     if (this.avatarScene) {
       tickSkinAttachments(this.avatarScene, dt, this.skinTime, this.weaponGrip ? undefined : sway);

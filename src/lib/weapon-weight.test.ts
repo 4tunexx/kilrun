@@ -16,7 +16,18 @@ describe('weapon weight', () => {
     expect(weaponKick('pack_bayonet', 'melee')).toBe(0);
   });
 
+  it('gives each sniper its own handling', () => {
+    const w = (id: string) => weaponWeight(id);
+    // Scout is the quick one, the heavy rifle the slow one, scoped or not.
+    expect(w('pack_sniper_4').speed).toBeGreaterThan(w('pack_sniper_1').speed);
+    expect(w('pack_sniper_1').speed).toBeGreaterThan(w('pack_sniper_5').speed);
+    expect(w('pack_sniper_4').aim).toBeGreaterThan(w('pack_sniper_3').aim);
+    expect(w('pack_sniper_5').aim).toBeLessThan(w('pack_sniper_1').aim);
+    // A model URL from Play Test resolves the same weapon.
+    expect(weaponWeight('/game/weapons/Weapons/Sniper%20Rifle/SniperRifle_5.fbx').speed).toBe(w('pack_sniper_5').speed);
+  });
+
   it('leaves an unknown or empty hand at the normal speed', () => {
-    expect(weaponWeight('', 'hitscan')).toEqual({ speed: 1, jump: 1 });
+    expect(weaponWeight('', 'hitscan')).toEqual({ speed: 1, jump: 1, aim: 1 });
   });
 });

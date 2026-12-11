@@ -10,7 +10,12 @@ import type { ArmPart, ArmPose } from '../editor/map-document';
 import type { PlayerAnimBindings, PlayerAnimSlot } from '../editor/map-document';
 import type { WeaponStance } from '@shared/weapon-stance';
 import type { CustomMoveDef } from '@shared/custom-moves';
-import { FLIP_DURATION_MS } from '@shared/sim-constants';
+import {
+  CLIMB_MS,
+  FLIP_DURATION_MS,
+  WALL_JUMP_ANIM_MS,
+  WALL_KICK_MS,
+} from '@shared/sim-constants';
 import { splitTrackName } from '../editor/mixamo-import';
 import { mixamoClipSpeed } from '@/lib/mixamo-anims';
 import {
@@ -53,6 +58,8 @@ export interface PlayerAnimFrame {
   aiming: boolean;
   facingLocked?: boolean;
   wallRun?: number;
+  /** Wall move: 1 climbing, 2 flip kick, 3 jump from the wall. */
+  wallAction?: number;
   /** Server-active custom move id ('' = none). */
   customMoveId?: string;
 }
@@ -468,7 +475,13 @@ export class PlayerAnimController {
             ? this.reloadMs
             : layer.fit === 'flip'
               ? FLIP_DURATION_MS
-              : CROUCH_TRANSITION_MS;
+              : layer.fit === 'wall'
+                ? layer.slot === 'wall_climb'
+                  ? CLIMB_MS
+                  : layer.slot === 'wall_kick'
+                    ? WALL_KICK_MS
+                    : WALL_JUMP_ANIM_MS
+                : CROUCH_TRANSITION_MS;
       return ms > 0 ? (clip.duration * 1000) / ms : 1;
     }
     let rate = 1;
@@ -483,7 +496,11 @@ export class PlayerAnimController {
     const clip = this.clipFor(layer.slot) ?? this.clipFor('idle');
     if (!clip) return;
     const action = this.actionFor(clip, layer.loop);
-    const slow = layer.slot === 'slide' || layer.slot === 'flip' || this.currentSlot === 'slide';
+    const slow =
+      layer.slot === 'slide' ||
+      layer.slot === 'flip' ||
+      layer.slot === 'wall_kick' ||
+      this.currentSlot === 'slide';
     this.crossfadeTo(action, layer.slot, slow ? Math.max(this.blend, 0.22) : this.blend);
     action.timeScale = this.rateFor(layer, clip, speed);
   }

@@ -2030,7 +2030,7 @@ export default function AdminView({
               </CardHeader>
               <CardContent className="flex flex-wrap items-center gap-3">
                 <p className="text-sm text-slate-400 flex-1 min-w-[200px]">
-                  Before publishing Model Editor skins, sync Prisma → Mongo once so{' '}
+                  Before publishing Skin Editor skins, sync Prisma → Mongo once so{' '}
                   <code className="text-slate-300">equippedSkins</code> works. Same
                   action as Dashboard → Database schema sync.
                 </p>
@@ -2255,7 +2255,7 @@ export default function AdminView({
                   </Select>
                   <p className="text-[11px] text-slate-500">
                     Banners, frames, nickname effects, and body skins are created in Cosmetics
-                    Studio (or Model Editor → Publish). Do not create slot-only Skins here.
+                    Studio (or Skin Editor → Publish). Do not create slot-only Skins here.
                   </p>
                 </div>
                 <div className="space-y-1">
@@ -2287,7 +2287,7 @@ export default function AdminView({
                         toast({
                           title: 'Use Cosmetics Studio → Skins',
                           description:
-                            'Slot-only skins are blocked. Create a primitive skin in Cosmetics Studio, or Publish from Model Editor.',
+                            'Slot-only skins are blocked. Create a primitive skin in Cosmetics Studio, or Publish from Skin Editor.',
                           variant: 'destructive',
                         });
                         return;

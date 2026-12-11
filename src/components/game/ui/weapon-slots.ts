@@ -3,13 +3,14 @@
  * for the next one in that slot), mouse wheel = every weapon in turn.
  */
 import { useEffect, useRef } from 'react';
+import { BARE_HANDS_ITEM, HANDS_ID } from '@shared/weapon-pack';
 import { shopCategoryOf, type WeaponPreset } from './weapon-shop';
 
 export type WeaponSlot = 1 | 2 | 3 | 4;
 
 export const WEAPON_SLOT_HINT = '1 Guns · 2 Pistols · 3 Melee · Wheel';
 
-export const HANDS_ID = 'hands';
+export { HANDS_ID };
 
 /** Putting the weapon away altogether; offered in Play Test. */
 export const BARE_HANDS: WeaponPreset = {
@@ -19,10 +20,10 @@ export const BARE_HANDS: WeaponPreset = {
   icon: null,
   accentClass: 'border-slate-400/60 bg-slate-500/15 hover:bg-slate-500/25',
   kind: 'melee',
-  damage: 10,
-  range: 1.8,
-  cooldownMs: 450,
-  coneRadians: 0.6,
+  damage: BARE_HANDS_ITEM.damage,
+  range: BARE_HANDS_ITEM.range,
+  cooldownMs: BARE_HANDS_ITEM.cooldownMs,
+  coneRadians: BARE_HANDS_ITEM.coneRadians,
   shopPrice: 0,
 };
 

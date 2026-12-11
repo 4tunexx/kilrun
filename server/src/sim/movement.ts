@@ -43,6 +43,8 @@ export interface PlayerInput {
   walk?: boolean;
   jumpPressed: boolean;
   shootPressed: boolean;
+  /** Bare hands: a charged punch is released this tick. */
+  heavyPunch?: boolean;
   /** ADS / RMB â€” used for sniper cone tighten. */
   aimHeld?: boolean;
   interactPressed: boolean;
@@ -114,6 +116,7 @@ export function sanitizeInput(raw: unknown): Partial<PlayerInput> {
   if (typeof r.walk === 'boolean') out.walk = r.walk;
   if (typeof r.jumpPressed === 'boolean') out.jumpPressed = r.jumpPressed;
   if (typeof r.shootPressed === 'boolean') out.shootPressed = r.shootPressed;
+  if (typeof r.heavyPunch === 'boolean') out.heavyPunch = r.heavyPunch;
   if (typeof r.aimHeld === 'boolean') out.aimHeld = r.aimHeld;
   if (typeof r.interactPressed === 'boolean') out.interactPressed = r.interactPressed;
   if (typeof r.meleeActive === 'boolean') out.meleeActive = r.meleeActive;
@@ -237,7 +240,10 @@ export function applyMovement(
   const walkSpeed =
     player.role === 'trapper'
       ? TRAPPER_MOVE_SPEED
-      : (physOpts?.walkSpeed ?? MAX_GROUND_SPEED) * speedMult * (weight?.speed ?? 1);
+      : (physOpts?.walkSpeed ?? MAX_GROUND_SPEED) *
+        speedMult *
+        (weight?.speed ?? 1) *
+        (weight && canAct && input.aimHeld ? weight.aim : 1);
 
   const coreOpts: CorePhysOpts = {
     gravity: physOpts?.gravity,
@@ -308,6 +314,7 @@ export function applyMovement(
   player.isSliding = scratch.slideMs > 0;
   player.isFlipping = scratch.flipMs > 0;
   player.wallRunSide = scratch.wallRunSide;
+  player.customMoves.wallAction = scratch.wallAction;
   if (scratch.slideCooldownEndsAt) player.slideCooldownEndsAt = scratch.slideCooldownEndsAt;
   if (scratch.flipCooldownEndsAt) player.flipCooldownEndsAt = scratch.flipCooldownEndsAt;
 }

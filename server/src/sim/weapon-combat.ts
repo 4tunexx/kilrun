@@ -5,6 +5,26 @@
 import type { PlayerState } from '../schema/RoomState.js';
 import { isHitByShot } from './collision.js';
 import { effectiveWeaponCone as effectiveWeaponConeShared } from '../../../shared/hitscan.js';
+import { HANDS_HEAVY_MULT, HANDS_ID } from '../../../shared/weapon-pack.js';
+
+/** Least time between two charged punches (the charge itself is client side). */
+const HEAVY_PUNCH_GAP_MS = 800;
+const heavyMemory = new WeakMap<object, { asked: boolean; last: number }>();
+
+/**
+ * A charged bare-hand punch is asked for by one press of the heavy flag.
+ * Returns true once per press, and at most once per HEAVY_PUNCH_GAP_MS.
+ */
+export function takeHeavyPunch(player: PlayerState, asked: boolean, now: number): boolean {
+  const memory = heavyMemory.get(player) ?? { asked: false, last: 0 };
+  heavyMemory.set(player, memory);
+  const edge = asked && !memory.asked;
+  memory.asked = asked;
+  if (!edge || player.weaponId !== HANDS_ID || player.weaponKind !== 'melee') return false;
+  if (now - memory.last < HEAVY_PUNCH_GAP_MS) return false;
+  memory.last = now;
+  return true;
+}
 
 export function effectiveWeaponCone(player: PlayerState, aimHeld: boolean): number {
   return effectiveWeaponConeShared({
@@ -21,10 +41,10 @@ export function weaponPelletCount(player: PlayerState): number {
 }
 
 /** Damage dealt by one pellet (shop damage is per-pellet for multi-pellet weapons). */
-export function weaponPelletDamage(player: PlayerState): number {
+export function weaponPelletDamage(player: PlayerState, heavy = false): number {
   const base = player.weaponDamage > 0 ? player.weaponDamage : 25;
   if (player.weaponKind === 'melee') {
-    return base * (player.ability.punchDamageMult || 1);
+    return base * (player.ability.punchDamageMult || 1) * (heavy ? HANDS_HEAVY_MULT : 1);
   }
   return base;
 }

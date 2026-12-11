@@ -425,6 +425,118 @@ export interface SkinBondedPart {
   sculpt?: SkinSculptData;
 }
 
+/** A part of the player's own body that a shell can be grown over. */
+export type BodyPartId =
+  | 'head'
+  | 'neck'
+  | 'torso'
+  | 'hips'
+  | 'shoulder'
+  | 'forearm'
+  | 'hand'
+  | 'thigh'
+  | 'shin'
+  | 'foot';
+
+export type ShellSide = 'both' | 'left' | 'right';
+export type SpikeStyle = 'cone' | 'pyramid' | 'blade' | 'ball' | 'crystal';
+
+export const BODY_PARTS: { id: BodyPartId; label: string; sided: boolean; hint: string }[] = [
+  { id: 'head', label: 'Head', sided: false, hint: 'Skull and face — helmets, masks' },
+  { id: 'neck', label: 'Neck', sided: false, hint: 'Collars, scarves' },
+  { id: 'torso', label: 'Chest', sided: false, hint: 'Chest and back — armor' },
+  { id: 'hips', label: 'Hips', sided: false, hint: 'Belt line and pelvis' },
+  { id: 'shoulder', label: 'Shoulders', sided: true, hint: 'Shoulder and upper arm — pauldrons' },
+  { id: 'forearm', label: 'Forearms', sided: true, hint: 'Lower arm — bracers' },
+  { id: 'hand', label: 'Hands', sided: true, hint: 'Fist and fingers — gloves, knuckles' },
+  { id: 'thigh', label: 'Thighs', sided: true, hint: 'Upper leg' },
+  { id: 'shin', label: 'Shins', sided: true, hint: 'Lower leg — greaves' },
+  { id: 'foot', label: 'Feet', sided: true, hint: 'Foot and toes — boots' },
+];
+
+/** Spikes grown out of a shell's surface. */
+export interface SkinShellSpikes {
+  /** How many (0 = none). */
+  count: number;
+  /** Length in metres. */
+  length: number;
+  /** Width of the base in metres. */
+  width: number;
+  style: SpikeStyle;
+  /** Own colour; the shell's colour when empty. */
+  color?: string;
+  /** Moves them around without changing how many. */
+  seed: number;
+}
+
+/**
+ * A layer grown over one part of the player's own body: the skin of that part
+ * pushed outwards by `thickness` (like a glove), with optional spikes. It
+ * follows the animation because it is skinned to the same skeleton.
+ */
+export interface SkinShell {
+  part: BodyPartId;
+  side: ShellSide;
+  /** How far it stands off the body, in metres. */
+  thickness: number;
+  spikes?: SkinShellSpikes;
+}
+
+export const SHELL_THICKNESS_MIN = 0.004;
+export const SHELL_THICKNESS_MAX = 0.14;
+export const SHELL_SPIKES_MAX = 160;
+
+const finite = (n: unknown, fallback: number) =>
+  typeof n === 'number' && Number.isFinite(n) ? n : fallback;
+const clampNum = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+
+/** Fit a shell read from storage or the network into safe ranges. */
+export function sanitizeShell(raw: unknown): SkinShell | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as Record<string, unknown>;
+  const part = BODY_PARTS.find((p) => p.id === o.part)?.id;
+  if (!part) return null;
+  const side: ShellSide = o.side === 'left' || o.side === 'right' ? o.side : 'both';
+  const shell: SkinShell = {
+    part,
+    side,
+    thickness: clampNum(finite(o.thickness, 0.03), SHELL_THICKNESS_MIN, SHELL_THICKNESS_MAX),
+  };
+  const sp = o.spikes as Record<string, unknown> | undefined;
+  if (sp && typeof sp === 'object') {
+    const styles: SpikeStyle[] = ['cone', 'pyramid', 'blade', 'ball', 'crystal'];
+    shell.spikes = {
+      count: Math.round(clampNum(finite(sp.count, 0), 0, SHELL_SPIKES_MAX)),
+      length: clampNum(finite(sp.length, 0.08), 0.01, 0.4),
+      width: clampNum(finite(sp.width, 0.03), 0.005, 0.2),
+      style: styles.includes(sp.style as SpikeStyle) ? (sp.style as SpikeStyle) : 'cone',
+      color: typeof sp.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(sp.color) ? sp.color : undefined,
+      seed: Math.round(finite(sp.seed, 1)) % 100000,
+    };
+  }
+  return shell;
+}
+
+export function defaultShellSpikes(): SkinShellSpikes {
+  return { count: 14, length: 0.09, width: 0.035, style: 'cone', seed: 7 };
+}
+
+/** A new shell attachment over one body part (an addon carrying a shell). */
+export function shellAttachment(part: BodyPartId, side: ShellSide = 'both'): SkinAttachment {
+  const base = defaultAttachment('addon');
+  return {
+    ...base,
+    primitive: undefined,
+    shape: undefined,
+    bonded: undefined,
+    feel: 'solid',
+    material: { ...DEFAULT_SKIN_MATERIAL, color: '#c8cdd6', metalness: 0.5, roughness: 0.4 },
+    attachMode: 'body',
+    pairMirror: false,
+    shell: { part, side, thickness: 0.03 },
+  };
+}
+
 export interface SkinAttachment {
   /** Unique instance id (required for multiple addons). Defaults to slot. */
   id?: string;
@@ -472,6 +584,8 @@ export interface SkinAttachment {
   sculpt?: SkinSculptData;
   /** Extra shapes bonded onto this part (compound skin). */
   bonded?: SkinBondedPart[];
+  /** Grown over a part of the player's own body instead of being a mesh of its own. */
+  shell?: SkinShell;
   /** Character-local position (feet at y=0). Same in editor & gameplay. */
   position: [number, number, number];
   rotation: [number, number, number];

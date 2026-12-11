@@ -721,3 +721,74 @@ describe('walk, run and sprint', () => {
     expect(after({ sprint: true }, 0).x).toBeCloseTo(after({ walk: true }, 0).x, 1);
   });
 });
+
+describe('wall climb, wall kick', () => {
+  const bounds2 = { minX: -40, maxX: 40, minY: -40, maxY: 40 };
+  const ground: SimPad = { x: 0, y: 0, z: 0, width: 80, depth: 80, kind: 'solid', height: 0.25, topOnly: true };
+  /** A wall across the way at x = 3, `top` high. */
+  const wallOf = (top: number): SimPad => ({ x: 3, y: 0, z: top, width: 1, depth: 20, kind: 'solid', height: top });
+  const sprint = { moveX: 1, moveY: 0, jumpPressed: false, sprint: true, crouch: false, cameraYaw: 0 };
+
+  function runInto(top: number, ticks: number, jumpAt = -1) {
+    const body: SimBody = { x: 0, y: 0, z: 0, vz: 0, isGrounded: true, energy: 100 };
+    const scratch = createSimScratch();
+    const seen = new Set<number>();
+    let peakZ = 0;
+    for (let i = 0; i < ticks; i++) {
+      const input = { ...sprint, jumpPressed: i === jumpAt || (i === jumpAt + 1 && jumpAt >= 0 && false) };
+      stepPlatformer(body, input, 1 / 60, [ground, wallOf(top)], scratch, bounds2);
+      seen.add(scratch.wallAction);
+      peakZ = Math.max(peakZ, body.z);
+    }
+    return { body, scratch, seen, peakZ };
+  }
+
+  it('climbs a wall it can reach and ends up standing on top', () => {
+    const body: SimBody = { x: 0, y: 0, z: 0, vz: 0, isGrounded: true, energy: 100 };
+    const scratch = createSimScratch();
+    let climbed = false;
+    for (let i = 0; i < 120; i++) {
+      stepPlatformer(body, climbed && scratch.climbMs <= 0 ? { ...sprint, moveX: 0 } : sprint, 1 / 60, [ground, wallOf(2)], scratch, bounds2);
+      if (scratch.climbMs > 0) climbed = true;
+    }
+    expect(climbed).toBe(true);
+    expect(body.z).toBeCloseTo(2, 1);
+    expect(body.x).toBeGreaterThan(2.1);
+    expect(body.isGrounded).toBe(true);
+  });
+
+  it('does not climb a wall that is too tall, and kicks off it on jump', () => {
+    const noJump = runInto(6, 200);
+    expect(noJump.seen.has(1)).toBe(false);
+    expect(noJump.body.z).toBeLessThan(0.5);
+    // Run up to it, then press jump while facing it.
+    const kick = runInto(6, 200, 120);
+    expect(kick.seen.has(2)).toBe(true);
+    expect(kick.peakZ).toBeGreaterThan(2);
+    // Thrown back away from the wall (wall is at +x).
+    expect(kick.body.x).toBeLessThan(2.5);
+  });
+
+  it('walks up to a wall without climbing it', () => {
+    const body: SimBody = { x: 0, y: 0, z: 0, vz: 0, isGrounded: true, energy: 100 };
+    const scratch = createSimScratch();
+    for (let i = 0; i < 200; i++) {
+      stepPlatformer(body, { ...sprint, sprint: false, walk: true }, 1 / 60, [ground, wallOf(2)], scratch, bounds2);
+    }
+    expect(body.z).toBeLessThan(0.5);
+  });
+
+  it('lets go of the climb when forward is released', () => {
+    const body: SimBody = { x: 0, y: 0, z: 0, vz: 0, isGrounded: true, energy: 100 };
+    const scratch = createSimScratch();
+    let climbed = false;
+    let released = false;
+    for (let i = 0; i < 240; i++) {
+      if (climbed && body.z > 0.6) released = true;
+      stepPlatformer(body, released ? { ...sprint, moveX: 0 } : sprint, 1 / 60, [ground, wallOf(2.5)], scratch, bounds2);
+      if (scratch.climbMs > 0) climbed = true;
+    }
+    expect(climbed).toBe(true);
+    expect(body.z).toBeLessThan(0.5);
+  });
+});

@@ -53,6 +53,7 @@ import {
   effectiveWeaponCone,
   isTargetHitByPellet,
   pelletAimOffsets,
+  takeHeavyPunch,
   weaponPelletCount,
   weaponPelletDamage,
 } from '../sim/weapon-combat.js';
@@ -1840,24 +1841,26 @@ export class CompetitiveRoom extends Room<RoomState> {
       const shootHeldNow = !!input.shootPressed;
       const wasShootHeld = this.wasShootHeld.get(sessionId) ?? false;
       this.wasShootHeld.set(sessionId, shootHeldNow);
-      const canFire = shootHeldNow && (player.weaponFireMode === 'auto' || !wasShootHeld);
+      const heavy = takeHeavyPunch(player, !!input.heavyPunch, now);
+      const canFire = heavy || (shootHeldNow && (player.weaponFireMode === 'auto' || !wasShootHeld));
       if (canFire && player.weaponKind !== 'cosmetic') {
         const lastShot = this.lastShotAt.get(sessionId) ?? 0;
         const cooldown = player.weaponCooldownMs > 0 ? player.weaponCooldownMs : 350;
-        if (now - lastShot >= cooldown) {
+        if (heavy || now - lastShot >= cooldown) {
           if (tryConsumeShotAmmo(player, now)) {
             this.lastShotAt.set(sessionId, now);
-            this.resolvePvPShot(player, !!input.aimHeld);
+            player.customMoves.heavyAttack = heavy;
+            this.resolvePvPShot(player, !!input.aimHeld, heavy);
           }
         }
       }
     });
   }
 
-  private resolvePvPShot(shooter: PlayerState, aimHeld = false) {
+  private resolvePvPShot(shooter: PlayerState, aimHeld = false, heavy = false) {
     if (shooter.weaponKind === 'cosmetic') return;
     const range = shooter.weaponRange > 0 ? shooter.weaponRange : 14;
-    const damage = weaponPelletDamage(shooter);
+    const damage = weaponPelletDamage(shooter, heavy);
     const berserkDamage = Math.max(damage, 999);
     const cone = effectiveWeaponCone(shooter, aimHeld);
     const pellets = weaponPelletCount(shooter);

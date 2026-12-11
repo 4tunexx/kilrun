@@ -230,3 +230,19 @@ describe('bare-handed swings', () => {
     expect(winding.upper?.slot).toBe('punch_heavy');
   });
 });
+
+describe('wall moves', () => {
+  it('binds the three baked takes', () => {
+    expect(bindings.wall_climb).toBe('Wall Climb');
+    expect(bindings.wall_kick).toBe('Wall Kick');
+    expect(bindings.wall_jump).toBe('Wall Jump');
+  });
+
+  it('plays the take for each wall action, once, over the whole body', () => {
+    const pick = (wallAction: number) =>
+      selectPlayerAnim({ ...idle, grounded: false, wallAction }, has).base;
+    expect(pick(1)).toMatchObject({ slot: 'wall_climb', loop: false });
+    expect(pick(2)).toMatchObject({ slot: 'wall_kick', loop: false });
+    expect(pick(3)).toMatchObject({ slot: 'wall_jump', loop: false });
+  });
+});

@@ -73,6 +73,10 @@ export interface NetPlayerState {
     cooldownEndsAt: { get(key: string): number | undefined };
     /** Zoomed in. Absent on a game server from before it was synced. */
     isAiming?: boolean;
+    /** The latest swing was a charged heavy punch. */
+    heavyAttack?: boolean;
+    /** Wall move on show: 0 none, 1 climb, 2 flip kick, 3 jump from wall. */
+    wallAction?: number;
   };
   isReady: boolean;
   kp?: number;
@@ -241,6 +245,8 @@ export interface PlayerInputMessage {
   walk: boolean;
   jumpPressed: boolean;
   shootPressed: boolean;
+  /** Bare hands: a charged punch is released. */
+  heavyPunch?: boolean;
   /** True while RMB / aim stick held — server uses for ADS cone scale. */
   aimHeld?: boolean;
   interactPressed: boolean;

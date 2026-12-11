@@ -41,7 +41,7 @@ export type RemoteAudioPlayer = {
   weaponFireMode?: string;
   weaponReloadMs?: number;
   ability?: Partial<Record<`${RemotePowerKey}CooldownEndsAt`, number>>;
-  customMoves?: { activeMoveId?: string };
+  customMoves?: { activeMoveId?: string; heavyAttack?: boolean };
 };
 
 export type RemoteSfxPrev = {
@@ -102,6 +102,8 @@ export type SpatialCue = {
   count?: number;
   /** Automatic fire: time between shots. */
   autoCooldownMs?: number;
+  /** A charged bare-hand punch. */
+  heavy?: boolean;
   reloadMs?: number;
   /** Sound event for power / custom move cues. */
   eventKey?: string;
@@ -210,6 +212,7 @@ export function collectRemotePlayerCues(
       weaponKind: player.weaponKind,
       count: Math.min(attackSeq - prev.attackSeq, 3),
       autoCooldownMs,
+      heavy: !!player.customMoves?.heavyAttack,
     });
   }
 
@@ -326,6 +329,7 @@ export function playSpatialCues(cues: SpatialCue[], voice?: string): void {
           playWeaponFireSfx(cue.weaponId, cue.weaponKind ?? 'hitscan', {
             ...opts,
             autoCooldownMs: cue.autoCooldownMs,
+            heavy: cue.heavy,
           });
         }
         break;

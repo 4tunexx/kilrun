@@ -947,8 +947,8 @@ function SkinPanel({ onCreated }: { onCreated?: () => void }) {
           />
         </div>
         <p className="text-xs text-slate-400 leading-snug">
-          Quick shop skins without the Model Editor. For sculpted / bonded / uploaded meshes,
-          use Map Editor → Model Editor → Publish to shop.
+          Quick shop skins without the Skin Editor. For sculpted / bonded / uploaded meshes,
+          use Map Editor → Skin Editor → Publish to shop.
         </p>
       </div>
       <div className="space-y-4">

@@ -30,6 +30,8 @@ export interface AnimSelectInput {
   facingLocked?: boolean;
   /** Running on a wall: +1 it is on the right, -1 on the left. */
   wallRun?: number;
+  /** Wall move: 1 climbing, 2 flip kick, 3 jump from the wall. */
+  wallAction?: number;
   /** Timed one-shots currently in progress. */
   attacking: AttackAnim | null;
   /** Bare hands winding up a heavy punch. */
@@ -48,7 +50,7 @@ export interface AnimLayer {
   /** Play backwards (backpedal on a forward take). */
   reverse?: boolean;
   /** Stretch the take to fill the running one-shot's duration. */
-  fit?: 'attack' | 'reload' | 'flip' | 'crouch';
+  fit?: 'attack' | 'reload' | 'flip' | 'crouch' | 'wall';
 }
 
 export interface AnimSelection {
@@ -82,6 +84,11 @@ export function selectPlayerAnim(input: AnimSelectInput, has: Has): AnimSelectio
 
   if (!input.alive) return full({ slot: first('die'), loop: false });
   if (input.flipping && has('flip')) return full({ slot: 'flip', loop: false, fit: 'flip' });
+  if (input.wallAction) {
+    const slot: PlayerAnimSlot =
+      input.wallAction === 1 ? 'wall_climb' : input.wallAction === 2 ? 'wall_kick' : 'wall_jump';
+    if (has(slot)) return full({ slot, loop: false, fit: 'wall' });
+  }
   if (input.wallRun && !input.grounded) {
     const side: PlayerAnimSlot = input.wallRun < 0 ? 'wall_run_left' : 'wall_run_right';
     if (has(side)) return full({ slot: side, loop: true });

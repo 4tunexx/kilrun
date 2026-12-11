@@ -136,7 +136,7 @@ function renderSkins(brains: MapEditorBrains) {
       />
     ) : (
       <div className="p-4 space-y-3 text-sm text-white/70">
-        <p>Model Editor needs a player avatar first.</p>
+        <p>Skin Editor needs a player avatar first.</p>
         <Button size="sm" onClick={() => openModelEditor()}>
           Create avatar & open
         </Button>
@@ -204,7 +204,7 @@ export const studioPlugins: MapEditorPlugin[] = [
   {
     id: 'skins',
     slot: 'sidebar',
-    label: 'Model Editor',
+    label: 'Skin Editor',
     icon: Shirt,
     order: 90,
     studio: NEEDS_PLAYER,

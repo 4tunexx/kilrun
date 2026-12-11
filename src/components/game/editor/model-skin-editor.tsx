@@ -56,7 +56,17 @@ import {
 import {
   attachmentKey,
   baseModelKeyFromEntity,
+  BODY_PARTS,
   createBondedPart,
+  defaultShellSpikes,
+  SHELL_SPIKES_MAX,
+  SHELL_THICKNESS_MAX,
+  SHELL_THICKNESS_MIN,
+  shellAttachment,
+  type BodyPartId,
+  type ShellSide,
+  type SkinShell,
+  type SpikeStyle,
   defaultAttachment,
   DEFAULT_SKIN_MATERIAL,
   materialForFeel,
@@ -94,7 +104,7 @@ type SourceMode = 'sculpt' | 'catalog' | 'upload';
 type ViewDragMode = 'sculpt' | 'turn';
 
 /**
- * Self-contained Model Editor — sculpt primitives, paint materials/textures,
+ * Self-contained Skin Editor — sculpt primitives, paint materials/textures,
  * save skin-only presets with part thumbnails for the shop.
  */
 export function ModelSkinEditor({
@@ -350,6 +360,20 @@ export function ModelSkinEditor({
     });
   };
 
+  /** Add a shell over a body part, or jump to the one already there. */
+  const addShell = (part: BodyPartId) => {
+    const existing = attachments.find((a) => a.shell?.part === part);
+    if (existing) {
+      setActiveKey(attachmentKey(existing));
+    } else {
+      const created = shellAttachment(part);
+      setAttachments((prev) => [...prev, created]);
+      setActiveKey(attachmentKey(created));
+    }
+    setShowAvatar(true);
+    setViewDragMode('turn');
+  };
+
   const addCustomPart = () => {
     const created = defaultAttachment('addon');
     setAttachments((prev) => [...prev, created]);
@@ -381,7 +405,8 @@ export function ModelSkinEditor({
 
   const captureThumb = async (): Promise<string | undefined> => {
     const part = activeAtt ?? attachments[0];
-    if (!part) return previewRef.current?.capture() ?? undefined;
+    // A shell has no mesh of its own: the picture is the body wearing it.
+    if (!part || part.shell) return previewRef.current?.capture() ?? undefined;
     const solo = await captureSkinPartThumbnail(part, 320);
     return solo ?? previewRef.current?.capture() ?? undefined;
   };
@@ -511,15 +536,15 @@ export function ModelSkinEditor({
             ? 'absolute inset-0 border-0'
             : 'relative w-[min(100%,460px)] shrink-0 border-l'
       }`}
-      aria-label="Model Editor"
+      aria-label="Skin Editor"
     >
       <div className="h-11 shrink-0 flex items-center gap-2 px-3 border-b border-white/10 bg-[#121a24]">
         <Shirt className="w-4 h-4 text-amber-300 shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold tracking-wide uppercase text-amber-200 truncate">
-            Model Editor
+            Skin Editor
           </p>
-          <p className="text-[10px] text-white/45 truncate">Sculpt · paint · texture · shop</p>
+          <p className="text-[10px] text-white/45 truncate">Body parts · sculpt · paint · spikes · shop</p>
         </div>
         <button
           type="button"
@@ -894,7 +919,9 @@ export function ModelSkinEditor({
                         : 'border-white/10 text-white/45'
                     }`}
                   >
-                    Custom {i + 1}
+                    {a.shell
+                      ? `${BODY_PARTS.find((p) => p.id === a.shell!.part)?.label ?? 'Shell'} shell`
+                      : `Custom ${i + 1}`}
                   </button>
                 ))}
             </div>
@@ -915,7 +942,50 @@ export function ModelSkinEditor({
           </p>
         </div>
 
+        {/* Body parts: shells grown over the player's own body */}
+        <div className="space-y-2 rounded-lg border border-sky-400/25 bg-sky-500/5 p-2.5">
+          <p className="text-[10px] uppercase tracking-wider text-sky-200/90 font-bold">
+            Body parts · shells
+          </p>
+          <p className="text-[10px] text-white/45 leading-snug">
+            Pick a part of the body and it grows an outer layer you can thicken, colour and cover
+            in spikes. It moves with every animation.
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {BODY_PARTS.map((p) => {
+              const have = attachments.some((a) => a.shell?.part === p.id);
+              const active = activeAtt.shell?.part === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  title={p.hint}
+                  onClick={() => addShell(p.id)}
+                  className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wide border ${
+                    active
+                      ? 'bg-sky-500/30 border-sky-400/60 text-sky-100'
+                      : have
+                        ? 'bg-white/10 border-white/20 text-white/80'
+                        : 'bg-transparent border-white/10 text-white/50'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {activeAtt.shell && (
+          <ShellPanel
+            shell={activeAtt.shell}
+            onChange={(shell) => patchActive({ shell })}
+            onRemove={removeActive}
+          />
+        )}
+
         {/* Source mode */}
+        {!activeAtt.shell && (
         <div>
           <p className="text-[10px] uppercase tracking-wider text-white/45 mb-1.5 flex items-center gap-1">
             <Box className="w-3 h-3" /> {slot === 'weapon' ? 'Weapon' : 'Create / source'}
@@ -1277,6 +1347,7 @@ export function ModelSkinEditor({
             </>
           )}
         </div>
+        )}
 
         {/* Material */}
         <div className="space-y-2 rounded-lg border border-white/10 bg-black/25 p-2.5">
@@ -1422,6 +1493,8 @@ export function ModelSkinEditor({
           </p>
         </div>
 
+        {!activeAtt.shell && (
+        <>
         {/* Place any selected part on the player (hat, face, torso, pants, boots, gloves, weapon, custom…) */}
         <div className="space-y-2 rounded-lg border border-amber-400/25 bg-amber-500/5 p-2.5">
           <div className="flex items-center justify-between gap-2">
@@ -1532,6 +1605,8 @@ export function ModelSkinEditor({
             </button>
           )}
         </div>
+        </>
+        )}
 
         {slot === 'weapon' && (
           <WeaponCombatPanel
@@ -1541,11 +1616,13 @@ export function ModelSkinEditor({
         )}
 
         {/* Fit size — expand/shrink until it matches the body part */}
-        <SizeFitControls
-          scale={activeAtt.scale}
-          onChange={(scale) => patchActive({ scale })}
-          slotLabel={slotMeta?.label ?? slot}
-        />
+        {!activeAtt.shell && (
+          <SizeFitControls
+            scale={activeAtt.scale}
+            onChange={(scale) => patchActive({ scale })}
+            slotLabel={slotMeta?.label ?? slot}
+          />
+        )}
 
         <div className="flex gap-2">
           <Button
@@ -1554,7 +1631,9 @@ export function ModelSkinEditor({
             variant="secondary"
             className="flex-1"
             onClick={() => {
-              const reset = defaultAttachment(slot, activeAtt.id);
+              const reset = activeAtt.shell
+                ? { ...shellAttachment(activeAtt.shell.part, activeAtt.shell.side), id: activeAtt.id }
+                : defaultAttachment(slot, activeAtt.id);
               patchActive(reset);
               setSourceMode('sculpt');
             }}
@@ -2810,4 +2889,238 @@ class SkinPreview {
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
+}
+
+const SPIKE_STYLES: { id: SpikeStyle; label: string }[] = [
+  { id: 'cone', label: 'Cone' },
+  { id: 'pyramid', label: 'Pyramid' },
+  { id: 'blade', label: 'Blade' },
+  { id: 'crystal', label: 'Crystal' },
+  { id: 'ball', label: 'Stud' },
+];
+
+const SHELL_LOOKS: { label: string; hint: string; patch: Partial<SkinShell> }[] = [
+  { label: 'Glove', hint: 'Snug layer', patch: { thickness: 0.02 } },
+  { label: 'Padded', hint: 'Thick padding', patch: { thickness: 0.05 } },
+  { label: 'Bulky', hint: 'Heavy armor', patch: { thickness: 0.1 } },
+  {
+    label: 'Spiked',
+    hint: 'Padded with spikes',
+    patch: { thickness: 0.04, spikes: { ...defaultShellSpikes(), count: 18 } },
+  },
+];
+
+function ShellSlider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  unit,
+  scale = 1,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  unit: string;
+  /** Shown value = value × scale (metres → cm). */
+  scale?: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <label className="flex items-center gap-2 text-[10px] text-white/50">
+      <span className="w-16 shrink-0 font-bold text-white/70">{label}</span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={Math.min(max, Math.max(min, value))}
+        aria-label={label}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="flex-1 accent-sky-400 h-2"
+      />
+      <span className="w-14 shrink-0 text-right tabular-nums text-white/80">
+        {(value * scale).toFixed(scale === 1 ? 0 : 1)}
+        {unit}
+      </span>
+    </label>
+  );
+}
+
+/** Controls for a body shell: how thick, which side, and its spikes. */
+function ShellPanel({
+  shell,
+  onChange,
+  onRemove,
+}: {
+  shell: SkinShell;
+  onChange: (shell: SkinShell) => void;
+  onRemove: () => void;
+}) {
+  const meta = BODY_PARTS.find((p) => p.id === shell.part);
+  const spikes = shell.spikes;
+  const patch = (partial: Partial<SkinShell>) => onChange({ ...shell, ...partial });
+  const patchSpikes = (partial: Partial<NonNullable<SkinShell['spikes']>>) =>
+    onChange({ ...shell, spikes: { ...(spikes ?? defaultShellSpikes()), ...partial } });
+  return (
+    <div className="space-y-2.5 rounded-lg border border-sky-400/30 bg-sky-500/5 p-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[10px] uppercase tracking-wider text-sky-200/90 font-bold">
+          {meta?.label ?? 'Body'} shell
+        </p>
+        <button
+          type="button"
+          onClick={onRemove}
+          className="text-[10px] text-red-300/80 hover:text-red-200 flex items-center gap-1"
+        >
+          <Trash2 className="w-3 h-3" /> Remove
+        </button>
+      </div>
+
+      {meta?.sided && (
+        <div className="flex gap-1" role="group" aria-label="Side">
+          {(['both', 'left', 'right'] as ShellSide[]).map((side) => (
+            <button
+              key={side}
+              type="button"
+              onClick={() => patch({ side })}
+              className={`flex-1 rounded-md border px-2 py-1 text-[10px] font-bold uppercase ${
+                shell.side === side
+                  ? 'bg-sky-500/30 border-sky-400/60 text-sky-100'
+                  : 'border-white/10 text-white/50'
+              }`}
+            >
+              {side}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-1">
+        {SHELL_LOOKS.map((look) => (
+          <button
+            key={look.label}
+            type="button"
+            title={look.hint}
+            onClick={() => patch(look.patch)}
+            className="rounded-md border border-white/10 px-2 py-0.5 text-[10px] text-white/70 hover:bg-white/10"
+          >
+            {look.label}
+          </button>
+        ))}
+      </div>
+
+      <ShellSlider
+        label="Thickness"
+        value={shell.thickness}
+        min={SHELL_THICKNESS_MIN}
+        max={SHELL_THICKNESS_MAX}
+        step={0.002}
+        unit=" cm"
+        scale={100}
+        onChange={(thickness) => patch({ thickness })}
+      />
+
+      <div className="space-y-2 border-t border-white/10 pt-2">
+        <div className="flex items-center justify-between">
+          <p className="text-[10px] uppercase tracking-wider text-white/55 font-bold">Spikes</p>
+          <button
+            type="button"
+            onClick={() => (spikes && spikes.count > 0 ? patchSpikes({ count: 0 }) : patchSpikes({ count: 14 }))}
+            className={`rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase ${
+              spikes && spikes.count > 0
+                ? 'bg-sky-500/30 border-sky-400/60 text-sky-100'
+                : 'border-white/10 text-white/50'
+            }`}
+          >
+            {spikes && spikes.count > 0 ? 'On' : 'Off'}
+          </button>
+        </div>
+        {spikes && spikes.count > 0 && (
+          <>
+            <ShellSlider
+              label="Count"
+              value={spikes.count}
+              min={1}
+              max={SHELL_SPIKES_MAX}
+              step={1}
+              unit=""
+              onChange={(count) => patchSpikes({ count: Math.round(count) })}
+            />
+            <ShellSlider
+              label="Length"
+              value={spikes.length}
+              min={0.01}
+              max={0.4}
+              step={0.005}
+              unit=" cm"
+              scale={100}
+              onChange={(length) => patchSpikes({ length })}
+            />
+            <ShellSlider
+              label="Width"
+              value={spikes.width}
+              min={0.005}
+              max={0.2}
+              step={0.005}
+              unit=" cm"
+              scale={100}
+              onChange={(width) => patchSpikes({ width })}
+            />
+            <div className="flex flex-wrap gap-1" role="group" aria-label="Spike style">
+              {SPIKE_STYLES.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => patchSpikes({ style: s.id })}
+                  className={`rounded-md border px-2 py-0.5 text-[10px] ${
+                    spikes.style === s.id
+                      ? 'bg-sky-500/30 border-sky-400/60 text-sky-100'
+                      : 'border-white/10 text-white/60'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 text-[10px] text-white/60">
+              <label className="flex items-center gap-1.5">
+                Colour
+                <input
+                  type="color"
+                  value={spikes.color ?? '#9aa3b2'}
+                  onChange={(e) => patchSpikes({ color: e.target.value })}
+                  className="h-6 w-8 rounded border border-white/10 bg-transparent"
+                  aria-label="Spike colour"
+                />
+              </label>
+              {spikes.color && (
+                <button
+                  type="button"
+                  className="underline text-white/50"
+                  onClick={() => patchSpikes({ color: undefined })}
+                >
+                  Match shell
+                </button>
+              )}
+              <button
+                type="button"
+                className="ml-auto rounded-md border border-white/10 px-2 py-0.5 hover:bg-white/10"
+                onClick={() => patchSpikes({ seed: Math.floor(Math.random() * 99999) })}
+              >
+                Shuffle
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+      <p className="text-[10px] text-white/35 leading-snug">
+        Colour, metal and texture for the shell are in Material below.
+      </p>
+    </div>
+  );
 }

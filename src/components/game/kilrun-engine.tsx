@@ -87,7 +87,8 @@ import { LiveChatOverlay } from './ui/live-chat-overlay';
 import { AdminInGamePanel } from './ui/admin-in-game-panel';
 import { canActivateAbility, defaultAbilityHostState } from '@shared/active-abilities';
 import { powerBlockReason, powersEnabled } from '@shared/power-rules';
-import { useWeaponSlots, WEAPON_SLOT_HINT } from './ui/weapon-slots';
+import { BARE_HANDS, HANDS_ID, useWeaponSlots, WEAPON_SLOT_HINT } from './ui/weapon-slots';
+import { HANDS_CHARGE_MS } from '@shared/weapon-pack';
 import { useConfirmLeave } from './ui/use-confirm-leave';
 import { useToast } from '@/hooks/use-toast';
 import { parseAbilityLevels } from '@shared/ability-progression';
@@ -697,6 +698,7 @@ export default function KilrunEngine({
     return () => window.removeEventListener('keydown', onKey);
   }, [editorOpen, keyBindings.pause]);
 
+  const chargeRef = useRef<HTMLDivElement>(null);
   const equipRef = useRef<(preset: WeaponPreset) => void>(() => {});
   const currentWeaponIdRef = useRef<string | undefined>(undefined);
   useWeaponSlots({
@@ -704,10 +706,13 @@ export default function KilrunEngine({
     items: () =>
       pausedRef.current || gameMenuOpenRef.current || editorOpen || testShopOpen
         ? []
-        : testShopPresets(
-            customDocRef.current,
-            simMode === 'competitive' ? 'competitive' : simMode === 'horde' ? 'horde' : 'deathrun'
-          ),
+        : [
+            ...testShopPresets(
+              customDocRef.current,
+              simMode === 'competitive' ? 'competitive' : simMode === 'horde' ? 'horde' : 'deathrun'
+            ),
+            BARE_HANDS,
+          ],
     currentId: () => currentWeaponIdRef.current,
     equip: (preset) => equipRef.current(preset),
     taken: () => Object.values(keyBindings).flatMap(keyBindToCodes),
@@ -966,6 +971,8 @@ export default function KilrunEngine({
     let shootHeld = false;
     let wasShootEdge = false;
     let lastLocalShotAt = 0;
+    let handsChargeStart = 0;
+    let heavyPunchNext = false;
     let meleeUntil = 0;
     let interactPulse = false;
     /** Visual-only recoil (does not corrupt aimPitch sent to server). */
@@ -1242,7 +1249,32 @@ export default function KilrunEngine({
       const wishFwd = -stick.y;
       const wishStrafe = stick.x;
       const scopes = scopeLevels(localState?.weaponFireMode, localState?.weaponAdsZoomFov);
-      const aimHeld = !frozen && (scopes.length ? scopeLevel > 0 : inputManager.isAimHeld());
+      // Bare hands: aim winds up a heavy punch instead of zooming.
+      const handsOnly = localState?.weaponId === HANDS_ID && localState.weaponKind === 'melee';
+      const aimHeld = !frozen && !handsOnly && (scopes.length ? scopeLevel > 0 : inputManager.isAimHeld());
+      {
+        const nowMs = performance.now();
+        const localView = localSessionId ? characters.get(localSessionId) : undefined;
+        let charge = 0;
+        if (handsOnly && !frozen && inputManager.isAimHeld()) {
+          handsChargeStart ||= nowMs;
+          charge = Math.min(1, (nowMs - handsChargeStart) / 450);
+        } else if (handsChargeStart) {
+          if (handsOnly && !frozen && nowMs - handsChargeStart >= HANDS_CHARGE_MS) {
+            heavyPunchNext = true;
+            lastLocalShotAt = nowMs;
+            meleeUntil = nowMs + 500;
+            localView?.triggerAttack('heavy');
+            playWeaponFireSfx(HANDS_ID, 'melee', { heavy: true });
+          }
+          handsChargeStart = 0;
+        }
+        localView?.setCharge(charge);
+        if (chargeRef.current) {
+          chargeRef.current.style.opacity = charge > 0 ? '1' : '0';
+          (chargeRef.current.firstChild as HTMLElement).style.width = `${charge * 100}%`;
+        }
+      }
       if (
         !frozen &&
         (Math.abs(wishFwd) + Math.abs(wishStrafe) > 0.05 ||
@@ -1337,7 +1369,8 @@ export default function KilrunEngine({
                   predictedPhysOpts,
                   ensureCombatSettings(customDocRef.current ?? ({} as MapDocument)).weaponWeight,
                   localState?.weaponId,
-                  localState?.weaponKind
+                  localState?.weaponKind,
+                  aimHeld
                 )
               );
               if (predictedScratch.wallJumpLockoutMs > 0 && prevWallLock <= 0) {
@@ -1560,7 +1593,12 @@ export default function KilrunEngine({
             modelUrl !== view.syncedWeaponModelUrl ||
             skinId !== view.syncedWeaponSkinId ||
             weaponId !== view.syncedWeaponId;
-          if (weaponChanged && (modelUrl || skinId)) {
+          if (weaponChanged && !modelUrl && !skinId && weaponId === HANDS_ID) {
+            view.syncedWeaponModelUrl = modelUrl;
+            view.syncedWeaponSkinId = skinId;
+            view.syncedWeaponId = weaponId;
+            void view.unequipWeapon();
+          } else if (weaponChanged && (modelUrl || skinId)) {
             view.syncedWeaponModelUrl = modelUrl;
             view.syncedWeaponSkinId = skinId;
             view.syncedWeaponId = weaponId;
@@ -1636,7 +1674,9 @@ export default function KilrunEngine({
             (view.lastSeenAmmo >= 0 && ammo >= 0 && ammo < view.lastSeenAmmo) ||
             (view.lastSeenAttackSeq >= 0 && seq > view.lastSeenAttackSeq)
           ) {
-            view.triggerAttack(player.weaponKind === 'melee' ? 'punch' : 'attack');
+            view.triggerAttack(
+              player.weaponKind === 'melee' ? (player.customMoves?.heavyAttack ? 'heavy' : 'punch') : 'attack'
+            );
             view.fireShot({ fireClip: customDocRef.current?.weaponDef?.fireClip });
             const muzzle = new THREE.Vector3();
             if (player.weaponKind !== 'melee' && view.muzzleWorld(muzzle)) {
@@ -1677,6 +1717,23 @@ export default function KilrunEngine({
                 isSliding: predictedScratch.slideMs > 0,
                 isFlipping: predictedScratch.flipMs > 0,
                 wallRunSide: predictedScratch.wallRunSide,
+                customMoves: {
+                  activeMoveId: player.customMoves?.activeMoveId ?? '',
+                  activeUntil: player.customMoves?.activeUntil ?? 0,
+                  cooldownEndsAt: player.customMoves?.cooldownEndsAt ?? { get: () => undefined },
+                  isAiming: player.customMoves?.isAiming,
+                  heavyAttack: player.customMoves?.heavyAttack,
+                  wallAction: predictedScratch.wallAction,
+                },
+                // Your own gait follows your keys at once, as in Play Test.
+                isCrouching: inputManager.isCrouchPressed(),
+                isSprinting:
+                  !frozen &&
+                  inputManager.getGait().sprint &&
+                  Math.abs(wishFwd) + Math.abs(wishStrafe) > 0.2 &&
+                  !inputManager.isCrouchPressed() &&
+                  !predictedScratch.exhausted &&
+                  predictedBody.energy > 0,
               })
             : player;
         view.aimPitch = isLocal ? cameraPitch + recoilPitch : (player.aimPitch ?? 0);
@@ -1992,7 +2049,7 @@ export default function KilrunEngine({
           const weaponAtt = findWeaponAttachment(equippedSkinsRef.current);
           const combat = resolveWeaponCombat(weaponAtt);
           const localView = characters.get(localSessionId);
-          localView?.triggerAttack(combat.attackStyle ?? 'attack');
+          localView?.triggerAttack(localWep?.weaponId === HANDS_ID ? 'punch' : (combat.attackStyle ?? 'attack'));
           playWeaponFireSfx(
             localWep?.weaponId,
             combat.kind === 'melee' || localWep?.weaponKind === 'melee' ? 'melee' : combat.kind,
@@ -2070,6 +2127,7 @@ export default function KilrunEngine({
           shakeAmp = Math.max(shakeAmp, combatFeel.shakeOnFire ?? 0.015);
           // Prefer authored map weaponDef clip names, then attachment combat.
           localView?.fireShot({ fireClip: mapWeaponDef?.fireClip });
+          localView?.kickWeapon(mapWeaponDef?.weaponKickZ ?? combatFeel.weaponKickZ ?? 0);
           const muzzle = new THREE.Vector3();
           if (!isMelee && combat.kind === 'hitscan' && localView?.muzzleWorld(muzzle)) {
             kickCrosshair(combatFeel.crosshairBloomPx);
@@ -2129,6 +2187,7 @@ export default function KilrunEngine({
             ...inputManager.getGait(),
             jumpPressed: inputManager.isJumpPressed(),
             shootPressed: shootHeld,
+            heavyPunch: heavyPunchNext,
             aimHeld,
             interactPressed: inputManager.isInteractPressed(),
             meleeActive: performance.now() < meleeUntil,
@@ -2138,6 +2197,7 @@ export default function KilrunEngine({
           };
           connectionRef.current?.sendInput(message);
           shootHeld = false;
+          heavyPunchNext = false;
         }
       }
 
@@ -2219,6 +2279,15 @@ export default function KilrunEngine({
       modelUrl: preset.modelUrl?.startsWith('data:') ? undefined : preset.modelUrl,
     });
     const sid = localSessionRef.current;
+    if (preset.id === HANDS_ID && sid) {
+      const view = charactersRef.current.get(sid);
+      if (view) {
+        void view.unequipWeapon();
+        view.syncedWeaponModelUrl = '';
+        view.syncedWeaponSkinId = '';
+        view.syncedWeaponId = HANDS_ID;
+      }
+    }
     if (preset.modelUrl && sid) {
       const view = charactersRef.current.get(sid);
       const shopMode =
@@ -2384,10 +2453,13 @@ export default function KilrunEngine({
               credits={localPlayer?.credits ?? 0}
               items={
                 isTestPlay
-                  ? testShopPresets(
-                      customDocRef.current,
-                      simMode === 'competitive' ? 'competitive' : simMode === 'horde' ? 'horde' : 'deathrun'
-                    )
+                  ? [
+                      ...testShopPresets(
+                        customDocRef.current,
+                        simMode === 'competitive' ? 'competitive' : simMode === 'horde' ? 'horde' : 'deathrun'
+                      ),
+                      BARE_HANDS,
+                    ]
                   : mapShopItemsToPresets(
                       shopItemsForMode(
                         customDocRef.current,
@@ -2460,6 +2532,12 @@ export default function KilrunEngine({
         {room.phase === 'playing' && !paused && !editorOpen && (
           <>
             <Crosshair visible={aiming && !scope && !paused && !editorOpen} style={tpsHud.crosshair} />
+            <div
+              ref={chargeRef}
+              className="pointer-events-none absolute left-1/2 top-[56%] z-[60] h-1 w-24 -translate-x-1/2 overflow-hidden rounded bg-white/20 opacity-0"
+            >
+              <div className="h-full w-0 bg-amber-300" />
+            </div>
             {scope > 0 && <SniperScope level={scope} />}
             <HitMarker token={hitMarker.token} kind={hitMarker.kind} />
             <KillFeed event={killFeedEvent} />

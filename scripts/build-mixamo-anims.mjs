@@ -77,6 +77,14 @@ const RECIPES = {
     { name: 'Wall Run Left', loop: true, trim: [0.2, 0.75], hipY: (y) => compress(y, 0.52, 0.2) },
     { name: 'Wall Run Right', loop: true, mirror: true, trim: [0.2, 0.75], hipY: (y) => compress(y, 0.52, 0.2) },
   ],
+  // The physics does the lifting, so the take keeps the body at standing height.
+  // Climb: the run-up is cut, it starts as the hands meet the wall.
+  'Sprint To Wall Climb.fbx': [
+    { name: 'Wall Climb', trim: [0.4, 1.75], hipY: (y) => compress(y, 0.52, 0.12) },
+  ],
+  // Facing a wall too tall to climb: kick off it and flip away.
+  'Flip Kick.fbx': [{ name: 'Wall Kick', trim: [0.55, 1.65], hipY: (y) => compress(y, 0.52, 0.25) }],
+  'Jump From Wall.fbx': [{ name: 'Wall Jump', hipY: (y) => compress(y, 0.52, 0.25) }],
   'Strafe.fbx': [
     { name: 'Strafe Left', loop: true },
     { name: 'Strafe Right', loop: true, mirror: true },

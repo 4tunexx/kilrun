@@ -40,6 +40,9 @@ export type WeaponPackDef = {
   magSize: number;
   reserveAmmo: number;
   reloadMs: number;
+  /** Carry weight when it differs from the category: speed / jump multipliers,
+   * and `aim` = how much of your speed is left while aiming or scoped. */
+  weight?: { speed?: number; jump?: number; aim?: number };
   modes: WeaponPackMode[];
 };
 
@@ -76,12 +79,12 @@ const REVOLVER: Stats = {
 };
 const SMG: Stats = {
   kind: 'hitscan', shopPrice: 150, damage: 13, range: 11, cooldownMs: 100, coneRadians: 0.26,
-  fireMode: 'auto', pellets: 1, adsZoomFov: 64, adsConeScale: 0.7, hipfireConeScale: 1.3,
+  fireMode: 'auto', pellets: 1, adsZoomFov: 64, adsConeScale: 0.8, hipfireConeScale: 1.05,
   magSize: 30, reserveAmmo: 120, reloadMs: 1700,
 };
 const RIFLE: Stats = {
   kind: 'hitscan', shopPrice: 300, damage: 18, range: 18, cooldownMs: 120, coneRadians: 0.18,
-  fireMode: 'auto', pellets: 1, adsZoomFov: 64, adsConeScale: 0.6, hipfireConeScale: 1.3,
+  fireMode: 'auto', pellets: 1, adsZoomFov: 64, adsConeScale: 0.55, hipfireConeScale: 1.45,
   magSize: 30, reserveAmmo: 90, reloadMs: 2000,
 };
 const SHOTGUN: Stats = {
@@ -159,15 +162,20 @@ export const WEAPON_PACK: WeaponPackDef[] = [
     shopPrice: 225, cooldownMs: 800,
   }),
   // Snipers
-  def('pack_sniper_1', 'Sniper Rifle', 'Bolt-action · ADS zoom', 'sniper', 'Sniper Rifle/SniperRifle_1.fbx', SNIPER),
-  def('pack_sniper_3', 'Marksman', 'Faster bolt, less damage', 'sniper', 'Sniper Rifle/SniperRifle_3.fbx', SNIPER, {
-    shopPrice: 400, damage: 70, cooldownMs: 1000,
+  def('pack_sniper_1', 'Sniper Rifle', 'Bolt-action all-rounder, two zoom levels', 'sniper', 'Sniper Rifle/SniperRifle_1.fbx', SNIPER, {
+    weight: { aim: 0.5 },
   }),
-  def('pack_sniper_4', 'Scout', 'Light sniper, quick handling', 'sniper', 'Sniper Rifle/SniperRifle_4.fbx', SNIPER, {
-    shopPrice: 350, damage: 65, cooldownMs: 900, adsZoomFov: 32,
+  def('pack_sniper_3', 'Marksman', 'Fast follow-up shots, two to kill, one zoom', 'sniper', 'Sniper Rifle/SniperRifle_3.fbx', SNIPER, {
+    shopPrice: 400, damage: 60, cooldownMs: 650, adsZoomFov: 38, magSize: 10, reserveAmmo: 30, reloadMs: 2300,
+    hipfireConeScale: 2.5, weight: { speed: 0.88, jump: 0.92, aim: 0.6 },
   }),
-  def('pack_sniper_5', 'Heavy Sniper', 'Bipod-mounted, max damage', 'sniper', 'Sniper Rifle/SniperRifle_5.fbx', SNIPER, {
-    shopPrice: 550, damage: 100, cooldownMs: 1600, reloadMs: 2900,
+  def('pack_sniper_4', 'Scout', 'Quick-scope: light, moves and hip-fires well, two to kill', 'sniper', 'Sniper Rifle/SniperRifle_4.fbx', SNIPER, {
+    shopPrice: 350, damage: 55, cooldownMs: 850, adsZoomFov: 42, adsConeScale: 0.45, hipfireConeScale: 1.5,
+    magSize: 6, reserveAmmo: 24, reloadMs: 2000, weight: { speed: 0.95, jump: 0.97, aim: 0.85 },
+  }),
+  def('pack_sniper_5', 'Heavy Sniper', 'One shot kills at any range, but slow and nearly rooted while scoped', 'sniper', 'Sniper Rifle/SniperRifle_5.fbx', SNIPER, {
+    shopPrice: 550, damage: 100, cooldownMs: 1700, adsZoomFov: 22, adsConeScale: 0.15, hipfireConeScale: 6,
+    magSize: 3, reserveAmmo: 12, reloadMs: 3300, range: 30, weight: { speed: 0.72, jump: 0.8, aim: 0.3 },
   }),
   // Melee
   def('pack_bayonet', 'Bayonet', 'Fast melee stab', 'melee', 'Bayonet/Bayonet.fbx', MELEE),
@@ -268,14 +276,39 @@ export function packShopItem(p: WeaponPackDef) {
   };
 }
 
+/** Bare hands: nothing held, attacks are punches. */
+export const HANDS_ID = 'hands';
+/** Holding aim this long (ms) before letting go makes the punch a heavy one. */
+export const HANDS_CHARGE_MS = 250;
+export const HANDS_HEAVY_MULT = 2.5;
+export const BARE_HANDS_ITEM = {
+  id: HANDS_ID,
+  kind: 'melee' as const,
+  shopPrice: 0,
+  modelUrl: '',
+  damage: 10,
+  range: 1.8,
+  cooldownMs: 450,
+  coneRadians: 0.6,
+  fireMode: 'semi' as const,
+  pellets: 1,
+  adsZoomFov: 0,
+  adsConeScale: 1,
+  hipfireConeScale: 1,
+  magSize: 0,
+  reserveAmmo: 0,
+  reloadMs: 0,
+};
+
 /**
  * Everything that can be tried in a test play: the whole pack, with the map's
  * own entries (tuned stats, extra weapons) taking its place by id.
  */
 export function testShopPool<T extends { id: string }>(mapItems: readonly T[]) {
-  const pool = new Map<string, T | ReturnType<typeof packShopItem>>(
+  const pool = new Map<string, T | ReturnType<typeof packShopItem> | typeof BARE_HANDS_ITEM>(
     WEAPON_PACK.map((p) => [p.id, packShopItem(p)])
   );
+  pool.set(HANDS_ID, BARE_HANDS_ITEM);
   for (const item of mapItems) pool.set(item.id, item);
   return [...pool.values()];
 }

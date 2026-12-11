@@ -313,6 +313,9 @@ export type PlayerAnimSlot =
   | 'crouch_right'
   | 'wall_run_left'
   | 'wall_run_right'
+  | 'wall_climb'
+  | 'wall_kick'
+  | 'wall_jump'
   | 'back'
   | 'die'
   | 'attack'
@@ -363,6 +366,9 @@ export const PLAYER_ANIM_SLOTS: { id: PlayerAnimSlot; label: string; hint?: stri
   { id: 'crouch_right', label: 'Crouch Strafe Right', hint: 'Aiming, crouched, moving right' },
   { id: 'wall_run_left', label: 'Wall Run (wall on left)', hint: 'Hold jump against a wall' },
   { id: 'wall_run_right', label: 'Wall Run (wall on right)', hint: 'Hold jump against a wall' },
+  { id: 'wall_climb', label: 'Wall Climb', hint: 'Sprint into a wall you can get up' },
+  { id: 'wall_kick', label: 'Wall Flip Kick', hint: 'Facing a wall too tall to climb, press jump' },
+  { id: 'wall_jump', label: 'Jump From Wall', hint: 'Kicking off a wall run or off the climb' },
   { id: 'back', label: 'Walk Back (S)' },
   { id: 'attack', label: 'Attack / Swing', hint: 'Weapon swing or shoot pose' },
   { id: 'punch', label: 'Punch / Unarmed', hint: 'Fallback when no weapon' },
@@ -404,6 +410,9 @@ export const PLAYER_ANIM_SLOTS: { id: PlayerAnimSlot; label: string; hint?: stri
  * generic clip — without a matching take the behaviour is simply skipped.
  */
 export const OPTIONAL_ANIM_SLOTS: PlayerAnimSlot[] = [
+  'wall_climb',
+  'wall_kick',
+  'wall_jump',
   'punch_left',
   'punch_right',
   'punch_heavy',
@@ -505,6 +514,9 @@ export const PLAYER_ANIM_MATCH: Record<
   crouch_right: { keys: ['crouch strafe right'] },
   wall_run_left: { keys: ['wall run left'] },
   wall_run_right: { keys: ['wall run right'] },
+  wall_climb: { keys: ['wall climb'] },
+  wall_kick: { keys: ['wall kick', 'flip kick'] },
+  wall_jump: { keys: ['wall jump', 'jump from wall'] },
   attack: { keys: ['attack', 'slash', 'swing', 'shoot', 'fire'] },
   punch: { keys: ['punch', 'jab', 'melee', 'hit'], exclude: ['idle', 'reaction'] },
   punch_left: { keys: ['attack_hand_1', 'punch left', 'left jab'] },
@@ -692,6 +704,9 @@ export const ONE_SHOT_SLOTS: PlayerAnimSlot[] = [
   'crouch_sprint',
   'hit',
   'rifle_reload',
+  'wall_climb',
+  'wall_kick',
+  'wall_jump',
 ];
 
 /**

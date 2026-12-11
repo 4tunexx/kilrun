@@ -68,6 +68,19 @@ import {
   WALL_JUMP_ENABLED_DEFAULT,
   WALL_JUMP_HORIZ_VEL,
   WALL_JUMP_LOCKOUT_MS,
+  CLIMB_ENERGY_COST,
+  CLIMB_MAX_HEIGHT,
+  CLIMB_MIN_HEIGHT,
+  CLIMB_MS,
+  CLIMB_RISE_SHARE,
+  WALL_ACTION_CLIMB,
+  WALL_ACTION_JUMP,
+  WALL_ACTION_KICK,
+  WALL_JUMP_ANIM_MS,
+  WALL_KICK_HORIZ,
+  WALL_KICK_LOCKOUT_MS,
+  WALL_KICK_MS,
+  WALL_KICK_VERT,
   WALL_JUMP_VERT_VEL,
   WALL_SLIDE_GRAV_MULT,
 } from './sim-constants.js';
@@ -109,6 +122,8 @@ export interface CoreSolidResult {
   touchingWall: boolean;
   wallNormalX: number;
   wallNormalY: number;
+  /** Height of the top of the wall last touched. */
+  wallTopZ: number;
 }
 
 /** A door that is currently open must not support or block the player. */
@@ -261,6 +276,7 @@ export function resolveSolidPads<T extends CorePad>(
   let touchingWall = false;
   let wallNormalX = 0;
   let wallNormalY = 0;
+  let wallTopZ = 0;
 
   const solids: T[] = [];
   for (const pad of pads) {
@@ -321,10 +337,11 @@ export function resolveSolidPads<T extends CorePad>(
       const nWorld = fromPadLocal(nLx, nLy, 0, 0, yaw);
       wallNormalX = nWorld.x;
       wallNormalY = nWorld.y;
+      wallTopZ = topZ;
     }
   }
 
-  return { x, y, z, touchingWall, wallNormalX, wallNormalY };
+  return { x, y, z, touchingWall, wallNormalX, wallNormalY, wallTopZ };
 }
 
 /**
@@ -422,7 +439,18 @@ export interface CoreScratch {
   jumpCount: number;
   touchingWallX: number;
   touchingWallY: number;
+  /** Top of the wall in reach (see touchingWallX). */
+  touchingWallTopZ: number;
   wallJumpLockoutMs: number;
+  /** Time left rising up a wall; 0 = not climbing. */
+  climbMs: number;
+  climbTopZ: number;
+  climbVz: number;
+  climbNormalX: number;
+  climbNormalY: number;
+  /** WALL_ACTION_*: which wall move is on show (for the animation). */
+  wallAction: number;
+  wallActionMs: number;
   supportPadId: string | null;
   slideMs: number;
   slideCooldownMs: number;
@@ -524,7 +552,15 @@ export function createCoreScratch(): CoreScratch {
     jumpCount: 0,
     touchingWallX: 0,
     touchingWallY: 0,
+    touchingWallTopZ: 0,
     wallJumpLockoutMs: 0,
+    climbMs: 0,
+    climbTopZ: 0,
+    climbVz: 0,
+    climbNormalX: 0,
+    climbNormalY: 0,
+    wallAction: 0,
+    wallActionMs: 0,
     supportPadId: null,
     slideMs: 0,
     slideCooldownMs: 0,
@@ -572,6 +608,11 @@ function jumpPadBoostOf(pad: CoreGameplayPad): number {
 function endWallRun(scratch: CoreScratch) {
   scratch.wallRunMs = 0;
   scratch.wallRunSide = 0;
+}
+
+function endClimb(scratch: CoreScratch) {
+  scratch.climbMs = 0;
+  scratch.climbVz = 0;
 }
 
 export function stepSim(
@@ -848,6 +889,45 @@ export function stepSim(
     !scratch.exhausted &&
     body.energy >= JUMP_ENERGY_COST;
   if (wallRunStart) scratch.jumpBufferMs = 0;
+
+  // Walls in front. Sprint into one you can get up and you climb it; facing
+  // one that is too tall, a jump kicks off it; any other jump from a wall
+  // pushes away from it.
+  const wallsOn = physOpts?.wallJumpEnabled ?? WALL_JUMP_ENABLED_DEFAULT;
+  const touchingNow = scratch.touchingWallX !== 0 || scratch.touchingWallY !== 0;
+  const facingWall =
+    touchingNow &&
+    keyForward > 0.4 &&
+    Math.cos(yawNow) * -scratch.touchingWallX + Math.sin(yawNow) * -scratch.touchingWallY > 0.65;
+  const wallHeight = scratch.touchingWallTopZ - body.z;
+  const wallMovesFree =
+    wallsOn &&
+    !flyActive &&
+    scratch.flipMs <= 0 &&
+    scratch.wallJumpLockoutMs <= 0 &&
+    scratch.wallRunMs <= 0;
+  const energyOk = !scratch.exhausted && body.energy >= JUMP_ENERGY_COST;
+  const climbKick = jumpEdge && scratch.climbMs > 0 && energyOk;
+  const climbStart =
+    wallMovesFree &&
+    scratch.climbMs <= 0 &&
+    sprinting &&
+    facingWall &&
+    wallHeight >= CLIMB_MIN_HEIGHT &&
+    wallHeight <= CLIMB_MAX_HEIGHT &&
+    body.energy >= CLIMB_ENERGY_COST &&
+    !jumpEdge;
+  const wallKickStart =
+    jumpEdge &&
+    wallMovesFree &&
+    scratch.climbMs <= 0 &&
+    facingWall &&
+    wallHeight > CLIMB_MAX_HEIGHT &&
+    energyOk &&
+    !wallRunStart;
+  // Jumping off the wall in mid-climb; a wall run's kick-off plays the same take.
+  const wallJumpNow = climbKick;
+  if (wallKickStart || wallJumpNow) scratch.jumpBufferMs = 0;
   const jumpReleased = !input.jumpPressed && scratch.wasJumpHeld;
   if (jumpReleased && body.vz > 0 && scratch.jumpCount === 1) {
     body.vz *= JUMP_CUT;
@@ -862,7 +942,7 @@ export function stepSim(
   const wasTouchingWall = scratch.touchingWallX !== 0 || scratch.touchingWallY !== 0;
   if (grounded) scratch.wallRunUsed = false;
 
-  if (jumpEdge && !wallRunStart && !wallRunKick) {
+  if (jumpEdge && !wallRunStart && !wallRunKick && !wallKickStart && !wallJumpNow) {
     if (scratch.jumpCount === 0 || scratch.jumpCount === 2) {
       if (!grounded && (scratch.extraAirJumps || 0) > 0 && body.energy >= JUMP_ENERGY_COST * 0.2) {
         scratch.extraAirJumps -= 1;
@@ -934,6 +1014,79 @@ export function stepSim(
     scratch.velY += (support.pad.conveyorDirY ?? 0) * spd;
   }
 
+  if (wallKickStart) {
+    const nx = scratch.touchingWallX;
+    const ny = scratch.touchingWallY;
+    body.vz = WALL_KICK_VERT;
+    scratch.velX = nx * WALL_KICK_HORIZ;
+    scratch.velY = ny * WALL_KICK_HORIZ;
+    scratch.wallJumpLockoutMs = WALL_KICK_LOCKOUT_MS;
+    scratch.jumpCount = 2;
+    scratch.coyoteMs = 0;
+    body.isGrounded = false;
+    grounded = false;
+    body.energy = Math.max(0, body.energy - JUMP_ENERGY_COST);
+    scratch.wallAction = WALL_ACTION_KICK;
+    scratch.wallActionMs = WALL_KICK_MS;
+  } else if (wallJumpNow) {
+    const nx = scratch.climbNormalX;
+    const ny = scratch.climbNormalY;
+    endClimb(scratch);
+    body.vz = wallJumpVertVel;
+    scratch.velX = nx * wallJumpHorizVel;
+    scratch.velY = ny * wallJumpHorizVel;
+    scratch.wallJumpLockoutMs = WALL_JUMP_LOCKOUT_MS;
+    scratch.jumpCount = 1;
+    scratch.coyoteMs = 0;
+    body.isGrounded = false;
+    grounded = false;
+    body.energy = Math.max(0, body.energy - JUMP_ENERGY_COST);
+    scratch.wallAction = WALL_ACTION_JUMP;
+    scratch.wallActionMs = WALL_JUMP_ANIM_MS;
+  } else if (scratch.climbMs > 0) {
+    const nx = scratch.climbNormalX;
+    const ny = scratch.climbNormalY;
+    scratch.climbMs = Math.max(0, scratch.climbMs - dt * 1000);
+    const letGo = keyForward < 0.1 || flyActive || scratch.flipMs > 0 || !touchingNow;
+    if (letGo) {
+      // Let go of forward (or lose the wall) and you drop.
+      endClimb(scratch);
+      scratch.wallAction = 0;
+      scratch.wallActionMs = 0;
+    } else if (body.z >= scratch.climbTopZ - 0.08 || scratch.climbMs <= 0) {
+      // Over the top: step onto it and carry on.
+      endClimb(scratch);
+      body.z = Math.max(body.z, scratch.climbTopZ) + 0.02;
+      body.x -= nx * (PLAYER_BODY_RADIUS + 0.45);
+      body.y -= ny * (PLAYER_BODY_RADIUS + 0.45);
+      body.vz = 0;
+      scratch.velX = -nx * 2.5;
+      scratch.velY = -ny * 2.5;
+      scratch.wallJumpLockoutMs = 160;
+      scratch.jumpCount = 0;
+    } else {
+      // Pressed into the wall, rising at a steady pace.
+      scratch.velX = -nx * 0.8;
+      scratch.velY = -ny * 0.8;
+      body.isGrounded = false;
+      grounded = false;
+    }
+  } else if (climbStart) {
+    const rise = (CLIMB_MS * CLIMB_RISE_SHARE) / 1000;
+    scratch.climbMs = CLIMB_MS * CLIMB_RISE_SHARE;
+    scratch.climbTopZ = scratch.touchingWallTopZ;
+    scratch.climbNormalX = scratch.touchingWallX;
+    scratch.climbNormalY = scratch.touchingWallY;
+    scratch.climbVz = (scratch.touchingWallTopZ + 0.05 - body.z) / rise;
+    scratch.coyoteMs = 0;
+    scratch.jumpCount = 2;
+    body.isGrounded = false;
+    grounded = false;
+    body.energy = Math.max(0, body.energy - CLIMB_ENERGY_COST);
+    scratch.wallAction = WALL_ACTION_CLIMB;
+    scratch.wallActionMs = CLIMB_MS;
+  }
+
   if (scratch.wallRunMs > 0) {
     const nx = scratch.wallRunNormalX;
     const ny = scratch.wallRunNormalY;
@@ -950,6 +1103,8 @@ export function stepSim(
       scratch.wallJumpLockoutMs = WALL_JUMP_LOCKOUT_MS;
       // The leap is the end of the run, not a fresh set of jumps.
       scratch.jumpCount = 2;
+      scratch.wallAction = WALL_ACTION_JUMP;
+      scratch.wallActionMs = WALL_JUMP_ANIM_MS;
       endWallRun(scratch);
     } else if (lost || scratch.wallRunMs <= 0 || body.energy <= 0 || !wallRunHeld(nx, ny)) {
       endWallRun(scratch);
@@ -1002,6 +1157,7 @@ export function stepSim(
   );
   scratch.touchingWallX = near.touchingWall ? near.wallNormalX : 0;
   scratch.touchingWallY = near.touchingWall ? near.wallNormalY : 0;
+  scratch.touchingWallTopZ = near.touchingWall ? near.wallTopZ : 0;
 
   if (body.isGrounded) {
     let post = findSupportPad(body.x, body.y, body.z, pads, PLAYER_BODY_RADIUS, LAND_STEP_DESCEND);
@@ -1033,6 +1189,8 @@ export function stepSim(
     body.vz = Math.max(-MAX_FALL, body.vz - gravityThisTick * dt);
     // Running a wall holds your height; only a slow sink.
     if (scratch.wallRunMs > 0) body.vz = Math.max(body.vz, -0.3);
+    // Climbing rises at a steady pace whatever gravity says.
+    if (scratch.climbMs > 0) body.vz = scratch.climbVz;
     body.z += body.vz * dt;
 
     const baseSnap = body.vz < -4 ? LAND_SNAP_FAST : LAND_SNAP_SLOW;
@@ -1085,6 +1243,18 @@ export function stepSim(
     scratch.supportPadId = under ? padIdOf(under.pad) : null;
   } else {
     scratch.supportPadId = null;
+  }
+
+  // The wall-move pose runs its course; a kick or jump ends on touchdown.
+  if (scratch.wallActionMs > 0) {
+    scratch.wallActionMs = Math.max(0, scratch.wallActionMs - dt * 1000);
+    if (
+      scratch.wallActionMs <= 0 ||
+      (body.isGrounded && scratch.wallAction !== WALL_ACTION_CLIMB && scratch.wallActionMs < WALL_KICK_MS - 200)
+    ) {
+      scratch.wallAction = 0;
+      scratch.wallActionMs = 0;
+    }
   }
 
   scratch.fallDamageThisTick = 0;

@@ -86,7 +86,7 @@ export async function upsertStoreItemAsStaff(input: UpsertStoreItemInput) {
   if (isSkin) {
     if (!input.cosmeticConfig) {
       throw new Error(
-        'Skins require a mesh config. Use Cosmetics Studio → Skins or Model Editor → Publish to shop.'
+        'Skins require a mesh config. Use Cosmetics Studio → Skins or Skin Editor → Publish to shop.'
       );
     }
     const parsed = parseSkinConfig(input.cosmeticConfig);

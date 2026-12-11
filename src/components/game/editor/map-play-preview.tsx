@@ -1705,7 +1705,8 @@ export function MapPlayPreview({
               physOptsRef.current,
               ensureCombatSettings(playDoc).weaponWeight,
               playWeaponModel,
-              heldKind
+              heldKind,
+              aimHeldUi
             )
           );
           if (scratch.wallJumpLockoutMs > 0 && prevWallLock <= 0) playMoveSfx('wall_jump');
@@ -2126,7 +2127,7 @@ export function MapPlayPreview({
         // GTA: RMB aim = face camera + strafe; free = face walk direction
         // A flip keeps its facing, so the camera can look around mid-air.
         const facingLocked = aimNow || performance.now() < drawnUntil;
-        if (scratch.flipMs <= 0) {
+        if (scratch.flipMs <= 0 && !scratch.wallAction) {
           const targetYaw =
             scratch.wallRunMs > 0
               ? Math.atan2(scratch.velY, scratch.velX)
@@ -2385,6 +2386,7 @@ export function MapPlayPreview({
             aiming: aimNow,
             facingLocked: locked,
             wallRun: scratch.wallRunSide,
+            wallAction: scratch.wallAction,
             customMoveId: scratch.customMoveActiveId,
           });
           const holder = playGrip ? findWeaponHolder(playerRoot) : null;

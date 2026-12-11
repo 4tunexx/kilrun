@@ -24,7 +24,9 @@ export function skinViewForAttachments(attachments: SkinAttachment[]): SkinView 
   if (attachments.every((a) => a.slot === 'weapon')) {
     return { attachments, mode: 'weapon', modes: ['weapon'] };
   }
-  const wholeBody = attachments.some((a) => WHOLE_BODY_SLOTS.has(a.slot));
+  // Whole-body costumes and body shells only make sense on the character.
+  const wholeBody =
+    attachments.some((a) => WHOLE_BODY_SLOTS.has(a.slot)) || attachments.every((a) => a.shell);
   return { attachments, mode: 'worn', modes: wholeBody ? ['worn'] : ['worn', 'part'] };
 }
 
