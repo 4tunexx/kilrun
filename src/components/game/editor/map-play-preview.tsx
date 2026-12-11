@@ -4,8 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { weaponMuzzle } from '../entities/muzzle';
 import { placeScopeCamera, scopeLevels } from '../effects/scope';
 import { SniperScope } from '../ui/sniper-scope';
-import { CustomHud } from '../ui/custom-hud';
-import { sanitizeHudSettings } from '../ui/hud-settings';
+import { CustomHud, defaultHudHints } from '../ui/custom-hud';
+import { HUD_PRESETS, sanitizeHudSettings } from '../ui/hud-settings';
 import { SprintParticles } from '../effects/sprint-particles';
 import {
   SPEED_FOV_KICK,
@@ -14,7 +14,6 @@ import {
   landingImpact,
   stepSpeedFx,
 } from '../effects/speed-feel';
-import { WeaponPanel } from '../ui/weapon-panel';
 import { weaponIconModel } from '../ui/weapon-icon';
 import { catalogWeaponLabel } from '@/lib/weapon-catalog';
 import * as THREE from 'three';
@@ -518,10 +517,16 @@ export function MapPlayPreview({
   const [hp, setHp] = useState(100);
   const [ammoUi, setAmmoUi] = useState('');
   const [energyUi, setEnergyUi] = useState(100);
-  const customHud = useMemo(() => {
+  // The map's own HUD design, or the live game's look when it has none.
+  const hudDesign = useMemo(() => {
     const settings = sanitizeHudSettings(doc.hudSettings);
-    return settings.enabled ? settings : null;
+    return settings.enabled ? settings : { enabled: true, elements: HUD_PRESETS[0]!.build() };
   }, [doc.hudSettings]);
+  const [playSeconds, setPlaySeconds] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setPlaySeconds((s) => s + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [abilityUi, setAbilityUi] = useState(() => defaultAbilityHostState());
   // Live text readout of player Z vs. the nearest collision pad's top —
   // lets you SEE the exact sink/float amount on screen (e.g. "legs inside
@@ -2584,12 +2589,19 @@ export function MapPlayPreview({
         <div ref={hostRef} className="absolute inset-0 touch-none" />
         <Crosshair visible={aimingHud && !scopeHud} style={tpsHud.crosshair} />
         {scopeHud > 0 && <SniperScope level={scopeHud} />}
-        {customHud && !loading && (
+        {!loading && (
           <CustomHud
-            settings={customHud}
+            settings={hudDesign}
             data={{
               hp,
               energy: energyUi,
+              level: 1,
+              levelPercent: 0,
+              username: 'You',
+              roleLabel: 'RUNNER',
+              timeLabel: `${Math.floor(playSeconds / 60)}:${String(playSeconds % 60).padStart(2, '0')}`,
+              aliveLabel: 'RUNNERS LEFT: 1',
+              hints: `I All weapons · ${WEAPON_SLOT_HINT} · 4 Hands // ${defaultHudHints()}`,
               weapon: {
                 name: hudWeapon?.name ?? '',
                 modelUrl: hudWeapon?.model ?? '',
@@ -2691,20 +2703,6 @@ export function MapPlayPreview({
           </>
         )}
       </div>
-      {!embedded && !paused && !shopOpen && hudWeapon && (
-        <div className="absolute bottom-24 right-4 z-[135]">
-          {!customHud && (
-          <WeaponPanel
-            name={hudWeapon.name}
-            modelUrl={hudWeapon.model}
-            textureUrl={hudWeapon.texture}
-            ammo={ammoUi}
-            hint={`I All weapons · ${WEAPON_SLOT_HINT} · 4 Hands`}
-            onClick={() => setShopOpen(true)}
-          />
-          )}
-        </div>
-      )}
       {!embedded && !paused && shopOpen && (
         <WeaponShop
           free

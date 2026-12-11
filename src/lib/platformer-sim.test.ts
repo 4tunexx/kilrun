@@ -64,39 +64,69 @@ describe('stepPlatformer (Foundry feel)', () => {
     expect(mashJump(true)).toBeLessThan(5);
   });
 
-  it('runs a wall from a ground jump without pushing into it', () => {
+  // The wall is on the left (+y) of a run along +x, so it is forward + left.
+  const alongWall = { ...run, moveX: 1, moveY: 1, sprint: false, cameraYaw: 0 };
+  const wall: SimPad = { x: 0, y: 1, z: 6, width: 400, depth: 1, kind: 'solid', height: 8 };
+  const world = [{ ...floor, width: 400 }, wall];
+  const wide = { ...bounds, minX: -200, maxX: 200 };
+
+  it('starts a wall run from the ground with forward + the wall side + jump', () => {
     const body = groundedBody({ y: 0.1 });
     const scratch = createSimScratch();
-    // Purely alongside: no input towards the wall.
-    const held = { ...run, sprint: false, jumpPressed: true };
-    let ran = 0;
-    let peak = 0;
-    for (let i = 0; i < 150; i++) {
-      stepPlatformer(body, held, 1 / 60, [{ ...floor, width: 60 }, tall], scratch, { ...bounds, maxX: 40 });
-      if (scratch.wallRunMs > 0) ran++;
-      peak = Math.max(peak, body.z);
-    }
-    expect(ran).toBeGreaterThan(30);
-    expect(peak).toBeLessThan(4);
-    expect(body.isGrounded).toBe(true);
+    stepPlatformer(body, { ...alongWall, jumpPressed: false }, 1 / 60, world, scratch, wide);
+    stepPlatformer(body, { ...alongWall, jumpPressed: true }, 1 / 60, world, scratch, wide);
+    expect(scratch.wallRunMs).toBeGreaterThan(0);
+    expect(scratch.wallRunSide).not.toBe(0);
   });
 
-  it('runs along a wall while jump is held and leaps off on release', () => {
-    // A tall wall just to the side of a run along +x.
-    const wall: SimPad = { x: 0, y: 1, z: 6, width: 18, depth: 1, kind: 'solid', height: 8 };
-    const body = groundedBody({ y: 0.1, z: 1, isGrounded: false });
+  it('keeps running while the keys stay held, until the energy runs out', () => {
+    const body = groundedBody({ y: 0.1 });
     const scratch = createSimScratch();
-    const held = { ...run, moveY: 0.5, jumpPressed: true };
-    for (let i = 0; i < 12; i++) stepPlatformer(body, held, 1 / 60, [floor, wall], scratch, bounds);
+    stepPlatformer(body, { ...alongWall, jumpPressed: false }, 1 / 60, world, scratch, wide);
+    let ranTicks = 0;
+    let lowest = 9;
+    for (let i = 0; i < 1200 && (i === 0 || scratch.wallRunMs > 0); i++) {
+      stepPlatformer(body, { ...alongWall, jumpPressed: i === 0 }, 1 / 60, world, scratch, wide);
+      if (scratch.wallRunMs > 0) ranTicks++;
+      lowest = Math.min(lowest, body.z);
+    }
+    expect(ranTicks).toBeGreaterThan(120);
+    expect(body.energy).toBeLessThan(10);
+    expect(lowest).toBeGreaterThan(-0.1);
+  });
+
+  it('drops without a leap when a key is let go', () => {
+    const body = groundedBody({ y: 0.1 });
+    const scratch = createSimScratch();
+    stepPlatformer(body, { ...alongWall, jumpPressed: false }, 1 / 60, world, scratch, wide);
+    for (let i = 0; i < 20; i++) stepPlatformer(body, { ...alongWall, jumpPressed: i === 0 }, 1 / 60, world, scratch, wide);
     expect(scratch.wallRunMs).toBeGreaterThan(0);
-    const alongBefore = body.x;
-    stepPlatformer(body, held, 1 / 60, [floor, wall], scratch, bounds);
-    expect(body.x).toBeGreaterThan(alongBefore);
+    // W released.
+    stepPlatformer(body, { ...alongWall, moveX: 0, moveY: 1, jumpPressed: false }, 1 / 60, world, scratch, wide);
+    expect(scratch.wallRunMs).toBe(0);
+    expect(body.vz).toBeLessThan(3);
+  });
+
+  it('kicks off away from the wall when jump is pressed again', () => {
+    const body = groundedBody({ y: 0.1 });
+    const scratch = createSimScratch();
+    stepPlatformer(body, { ...alongWall, jumpPressed: false }, 1 / 60, world, scratch, wide);
+    for (let i = 0; i < 20; i++) stepPlatformer(body, { ...alongWall, jumpPressed: i === 0 }, 1 / 60, world, scratch, wide);
+    stepPlatformer(body, { ...alongWall, jumpPressed: false }, 1 / 60, world, scratch, wide);
     const outBefore = body.y;
-    stepPlatformer(body, { ...held, jumpPressed: false }, 1 / 60, [floor, wall], scratch, bounds);
+    stepPlatformer(body, { ...alongWall, jumpPressed: true }, 1 / 60, world, scratch, wide);
     expect(scratch.wallRunMs).toBe(0);
     expect(body.vz).toBeGreaterThan(3);
     expect(body.y).toBeLessThan(outBefore);
+  });
+
+  it('does not run without the side key', () => {
+    const body = groundedBody({ y: 0.1 });
+    const scratch = createSimScratch();
+    const forwardOnly = { ...alongWall, moveY: 0 };
+    stepPlatformer(body, { ...forwardOnly, jumpPressed: false }, 1 / 60, world, scratch, wide);
+    stepPlatformer(body, { ...forwardOnly, jumpPressed: true }, 1 / 60, world, scratch, wide);
+    expect(scratch.wallRunMs).toBe(0);
   });
 
   it('jumps with coyote after walking off a ledge', () => {

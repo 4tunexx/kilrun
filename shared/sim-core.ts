@@ -39,7 +39,6 @@ import {
   WALL_RUN_LIFT,
   WALL_RUN_GRAV_MULT,
   WALL_RUN_REACH,
-  WALL_RUN_START_VZ,
   FLIP_VELOCITY,
   GRAVITY,
   GROUND_FOLLOW_SPEED,
@@ -824,6 +823,31 @@ export function stepSim(
   }
 
   const jumpEdge = input.jumpPressed && !scratch.wasJumpHeld;
+  // Wall run: with a wall at your side, hold forward plus that side key and
+  // press jump. Let go of either key and you drop; press jump again to kick
+  // off the wall; or it ends when the energy does.
+  const yawNow = input.cameraYaw ?? 0;
+  const keyForward = wishX * Math.cos(yawNow) + wishY * Math.sin(yawNow);
+  const keyStrafe = wishX * Math.sin(yawNow) - wishY * Math.cos(yawNow);
+  // Is the held side key pointing into the wall that is touching?
+  const sideIntoWall = (nx: number, ny: number) =>
+    Math.abs(keyStrafe) > 0.3 &&
+    Math.sign(keyStrafe) * (Math.sin(yawNow) * -nx + -Math.cos(yawNow) * -ny) > 0.45;
+  const wallRunHeld = (nx: number, ny: number) => keyForward > 0.3 && sideIntoWall(nx, ny);
+  const wallRunKick = scratch.wallRunMs > 0 && jumpEdge;
+  const wallRunStart =
+    jumpEdge &&
+    scratch.wallRunMs <= 0 &&
+    (physOpts?.wallJumpEnabled ?? WALL_JUMP_ENABLED_DEFAULT) &&
+    !physOpts?.flyActive &&
+    !scratch.wallRunUsed &&
+    (scratch.touchingWallX !== 0 || scratch.touchingWallY !== 0) &&
+    wallRunHeld(scratch.touchingWallX, scratch.touchingWallY) &&
+    scratch.flipMs <= 0 &&
+    scratch.wallJumpLockoutMs <= 0 &&
+    !scratch.exhausted &&
+    body.energy >= JUMP_ENERGY_COST;
+  if (wallRunStart) scratch.jumpBufferMs = 0;
   const jumpReleased = !input.jumpPressed && scratch.wasJumpHeld;
   if (jumpReleased && body.vz > 0 && scratch.jumpCount === 1) {
     body.vz *= JUMP_CUT;
@@ -838,7 +862,7 @@ export function stepSim(
   const wasTouchingWall = scratch.touchingWallX !== 0 || scratch.touchingWallY !== 0;
   if (grounded) scratch.wallRunUsed = false;
 
-  if (jumpEdge) {
+  if (jumpEdge && !wallRunStart && !wallRunKick) {
     if (scratch.jumpCount === 0 || scratch.jumpCount === 2) {
       if (!grounded && (scratch.extraAirJumps || 0) > 0 && body.energy >= JUMP_ENERGY_COST * 0.2) {
         scratch.extraAirJumps -= 1;
@@ -859,7 +883,7 @@ export function stepSim(
       scratch.jumpCount = 2;
       body.energy = Math.max(0, body.energy - JUMP_ENERGY_COST);
     }
-  } else {
+  } else if (!jumpEdge) {
     scratch.jumpBufferMs = Math.max(0, scratch.jumpBufferMs - dt * 1000);
   }
   scratch.wallJumpLockoutMs = Math.max(0, scratch.wallJumpLockoutMs - dt * 1000);
@@ -910,7 +934,6 @@ export function stepSim(
     scratch.velY += (support.pad.conveyorDirY ?? 0) * spd;
   }
 
-  // Wall run: hold jump against a wall to run along it, let go to leap off.
   if (scratch.wallRunMs > 0) {
     const nx = scratch.wallRunNormalX;
     const ny = scratch.wallRunNormalY;
@@ -918,7 +941,9 @@ export function stepSim(
     const ty = nx * scratch.wallRunDir;
     scratch.wallRunMs = Math.max(0, scratch.wallRunMs - dt * 1000);
     const lost = body.isGrounded || flyActive || !wasTouchingWall || scratch.flipMs > 0;
-    if (!input.jumpPressed && !lost) {
+    body.energy = Math.max(0, body.energy - ENERGY_DRAIN_RATE * 0.5 * dt);
+    if (body.energy <= 0) scratch.exhausted = true;
+    if (wallRunKick && !lost) {
       body.vz = wallJumpVertVel;
       scratch.velX = nx * wallJumpHorizVel + tx * WALL_RUN_SPEED * 0.5;
       scratch.velY = ny * wallJumpHorizVel + ty * WALL_RUN_SPEED * 0.5;
@@ -926,31 +951,19 @@ export function stepSim(
       // The leap is the end of the run, not a fresh set of jumps.
       scratch.jumpCount = 2;
       endWallRun(scratch);
-    } else if (lost || scratch.wallRunMs <= 0) {
+    } else if (lost || scratch.wallRunMs <= 0 || body.energy <= 0 || !wallRunHeld(nx, ny)) {
       endWallRun(scratch);
     } else {
       // A little push into the wall keeps the contact alive.
       scratch.velX = tx * WALL_RUN_SPEED - nx * 1.5;
       scratch.velY = ty * WALL_RUN_SPEED - ny * 1.5;
     }
-  } else if (
-    wallJumpEnabled &&
-    !grounded &&
-    !flyActive &&
-    wasTouchingWall &&
-    !scratch.wallRunUsed &&
-    body.vz <= WALL_RUN_START_VZ &&
-    input.jumpPressed &&
-    scratch.flipMs <= 0 &&
-    scratch.wallJumpLockoutMs <= 0 &&
-    wishMag > 0.2 &&
-    !scratch.exhausted &&
-    body.energy >= JUMP_ENERGY_COST
-  ) {
+  } else if (wallRunStart) {
     const nx = scratch.touchingWallX;
     const ny = scratch.touchingWallY;
-    const along = wishX * -ny + wishY * nx;
-    // Heading straight at the wall is a climb, not a run.
+    // Which way along the wall "forward" points.
+    const along = Math.cos(yawNow) * -ny + Math.sin(yawNow) * nx;
+    // Facing straight at the wall is a climb, not a run.
     if (Math.abs(along) > 0.3) {
       scratch.wallRunMs = WALL_RUN_MAX_MS;
       scratch.wallRunNormalX = nx;
@@ -959,6 +972,11 @@ export function stepSim(
       // Running along t with the wall at -n: its side is the sign of n × t.
       scratch.wallRunSide = scratch.wallRunDir > 0 ? -1 : 1;
       body.vz = WALL_RUN_LIFT;
+      body.isGrounded = false;
+      grounded = false;
+      scratch.coyoteMs = 0;
+      // A run is not a jump: no cut on release, no double jump from it.
+      scratch.jumpCount = 2;
       scratch.wallRunUsed = true;
       body.energy = Math.max(0, body.energy - JUMP_ENERGY_COST);
     }
@@ -1013,6 +1031,8 @@ export function stepSim(
         ? GRAVITY_EFF * APEX_GRAV_MULT
         : GRAVITY_EFF;
     body.vz = Math.max(-MAX_FALL, body.vz - gravityThisTick * dt);
+    // Running a wall holds your height; only a slow sink.
+    if (scratch.wallRunMs > 0) body.vz = Math.max(body.vz, -0.3);
     body.z += body.vz * dt;
 
     const baseSnap = body.vz < -4 ? LAND_SNAP_FAST : LAND_SNAP_SLOW;
