@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { PowerupShopSection } from '@/components/powerups/powerup-shop-section';
 import { getStoreItems } from '@/lib/actions';
 import { getAvailableSlotPacks, purchaseSlotPack, purchaseStoreItem } from '@/lib/social-actions';
 import type { StoreItem } from '@/generated/prisma';
@@ -344,6 +345,8 @@ export default function StoreView({
           </div>
         </div>
       )}
+
+      <PowerupShopSection />
 
       {isLoading ? (
         <HubLoadingState label="Loading the store" className="p-6" />

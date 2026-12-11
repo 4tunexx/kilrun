@@ -14,6 +14,7 @@ import {
   CLIMB_MS,
   FLIP_DURATION_MS,
   WALL_JUMP_ANIM_MS,
+  POWERUP_ANIM_MS,
   WALL_KICK_MS,
 } from '@shared/sim-constants';
 import { splitTrackName } from '../editor/mixamo-import';
@@ -60,6 +61,8 @@ export interface PlayerAnimFrame {
   wallRun?: number;
   /** Wall move: 1 climbing, 2 flip kick, 3 jump from the wall. */
   wallAction?: number;
+  /** Power-up activation counter; a change plays the cast pose. */
+  powerupFx?: number;
   /** Server-active custom move id ('' = none). */
   customMoveId?: string;
 }
@@ -140,6 +143,8 @@ export class PlayerAnimController {
   private reloadMs = 0;
   private equipUntil = 0;
   private hitUntil = 0;
+  private powerupUntil = 0;
+  private powerupFxSeen: number | null = null;
   private shotAt = -1e9;
   private shotStrength = 1;
   private airSince = 0;
@@ -407,7 +412,15 @@ export class PlayerAnimController {
       this.crouchEvent = 'sprint';
     }
     if (now >= this.crouchEventUntil) this.crouchEvent = null;
+    // A change in the activation counter is a cast; the first value seen is not.
+    if (frame.powerupFx !== undefined) {
+      if (this.powerupFxSeen !== null && frame.powerupFx !== this.powerupFxSeen && this.has('powerup')) {
+        this.powerupUntil = now + POWERUP_ANIM_MS;
+      }
+      this.powerupFxSeen = frame.powerupFx;
+    }
     if (!frame.alive) {
+      this.powerupUntil = 0;
       this.attackUntil = this.reloadUntil = this.equipUntil = this.landUntil = this.hitUntil = 0;
       this.shotAt = -1e9;
     }
@@ -416,6 +429,7 @@ export class PlayerAnimController {
       ...frame,
       stance: this.stance,
       airMs: frame.grounded ? 0 : now - this.airSince,
+      powerupCast: now < this.powerupUntil,
       attacking: now < this.attackUntil ? this.attackStyle : null,
       charging: this.charge > 0,
       reloading: now < this.reloadUntil,
@@ -475,7 +489,9 @@ export class PlayerAnimController {
             ? this.reloadMs
             : layer.fit === 'flip'
               ? FLIP_DURATION_MS
-              : layer.fit === 'wall'
+              : layer.fit === 'powerup'
+                ? POWERUP_ANIM_MS
+                : layer.fit === 'wall'
                 ? layer.slot === 'wall_climb'
                   ? CLIMB_MS
                   : layer.slot === 'wall_kick'

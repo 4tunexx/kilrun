@@ -8,9 +8,11 @@ export function pendingImpactCue(opts: {
   fireKind: ImpactFireKind;
   hitConfirmed: boolean;
   metalHit: boolean;
+  /** Bare hands: the punch already sounded, there is no blade to whoosh. */
+  bareHands?: boolean;
 }): 'melee_miss' | 'hit_metal' | null {
   if (opts.hitConfirmed) return null;
-  if (opts.fireKind === 'melee') return 'melee_miss';
+  if (opts.fireKind === 'melee') return opts.bareHands ? null : 'melee_miss';
   if (opts.fireKind === 'hitscan' && opts.metalHit) return 'hit_metal';
   return null;
 }

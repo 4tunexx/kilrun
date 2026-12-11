@@ -69,6 +69,15 @@ import {
 import { getBurstEffectStatsByKey } from '../../../shared/ability-progression.js';
 import { powersEnabled } from '../../../shared/power-rules.js';
 import { applyPowerUp } from '../sim/power-ups.js';
+import {
+  afterPowerupDamage,
+  initPlayerPowerups,
+  powerupAdjustDamage,
+  startRoundPowerups,
+  tickPowerupAuras,
+  usePowerupSlot,
+  type PowerupWorld,
+} from '../sim/powerups.js';
 import { assignCompetitiveColor } from '../lib/body-colors.js';
 import { broadcastKillFeed } from '../../../shared/kill-feed.js';
 import {
@@ -584,6 +593,15 @@ export class CompetitiveRoom extends Room<RoomState> {
       if (powersEnabled(this.state.modeTag)) void refreshPlayerAbilitiesFromTrustedLoadout(player);
     });
 
+    this.onMessage('usePowerup', (client, payload: { slot?: number } | undefined) => {
+      if (this.state.phase !== 'playing' || this.state.adminPaused) return;
+      if (!powersEnabled(this.state.modeTag)) return;
+      const player = this.state.players.get(client.sessionId);
+      const slot = Number(payload?.slot);
+      if (!player || !Number.isInteger(slot) || slot < 0 || slot > 4) return;
+      void usePowerupSlot(player, slot, { world: this.powerupWorld() });
+    });
+
     this.onMessage('activateAbility', (client, payload: { ability?: string } | undefined) => {
       // No thunder bolts during the buy time or after the match.
       if (this.state.phase !== 'playing') return;
@@ -1023,6 +1041,8 @@ export class CompetitiveRoom extends Room<RoomState> {
     const powers = powersEnabled(this.state.modeTag) ? trusted : null;
     applyAbilityStatsToPlayer(player, powers?.abilityStatBonuses);
     applyAbilityLevelsToPlayer(player, powers?.abilityLevels ?? null);
+    // Shop power-ups: none in Ranked, same as skill-tree powers.
+    await initPlayerPowerups(player, powersEnabled(this.state.modeTag));
     player.health = getMaxHealth(player);
     player.energy = getMaxEnergyFor(player);
 
@@ -1046,6 +1066,9 @@ export class CompetitiveRoom extends Room<RoomState> {
     this.applyTeamSpawn(player);
     player.credits = this.startingCredits;
     this.state.players.set(client.sessionId, player);
+    if (this.state.phase === 'playing' && powersEnabled(this.state.modeTag)) {
+      void startRoundPowerups(player, String(this.state.roundIndex), this.powerupWorld());
+    }
     this.latestInputs.set(client.sessionId, defaultInput());
     this.simScratch.set(client.sessionId, createSimScratch());
   }
@@ -1277,6 +1300,11 @@ export class CompetitiveRoom extends Room<RoomState> {
   private startRound() {
     this.state.roundIndex += 1;
     this.betweenRounds = false;
+    if (powersEnabled(this.state.modeTag)) {
+      for (const p of this.state.players.values()) {
+        void startRoundPowerups(p, String(this.state.roundIndex), this.powerupWorld());
+      }
+    }
     this.overtimeApplied = false;
     this.pushWinPending = null;
     this.state.phase = 'playing';
@@ -1790,9 +1818,20 @@ export class CompetitiveRoom extends Room<RoomState> {
     }
   }
 
+  /** What shop power-ups need from the room: pads for blinking, enemies for novas. */
+  private powerupWorld(): PowerupWorld {
+    return {
+      padsAt: (x, y) => this.padIndex.nearby(x, y),
+      bounds: this.worldBounds,
+      players: Array.from(this.state.players.values()),
+      isEnemy: (a, b) => a.role !== b.role,
+    };
+  }
+
   private tickPlayers(dtMs: number, platformDeltas: PlatformDelta[] = []) {
     const dtSeconds = dtMs / 1000;
     const now = Date.now();
+    tickPowerupAuras(this.powerupWorld(), now);
 
     this.state.players.forEach((player, sessionId) => {
       if (!player.isAlive) return;
@@ -1920,13 +1959,17 @@ export class CompetitiveRoom extends Room<RoomState> {
       return;
     }
     const wasAlive = player.isAlive && player.health > 0;
-    let dmg = amount;
+    const strikeAt = Date.now();
+    let dmg = powerupAdjustDamage(player, amount, shooter, strikeAt);
     if (player.shieldHp > 0) {
       const absorbed = Math.min(player.shieldHp, dmg);
       player.shieldHp -= absorbed;
       dmg -= absorbed;
     }
-    if (dmg > 0) player.health = Math.max(0, player.health - dmg);
+    if (dmg > 0) {
+      player.health = Math.max(0, player.health - dmg);
+      afterPowerupDamage(player, dmg, shooter, strikeAt, (who, n) => this.damagePlayer(who, n));
+    }
     if (player.health <= 0) {
       if (wasAlive) {
         player.deaths = (player.deaths || 0) + 1;

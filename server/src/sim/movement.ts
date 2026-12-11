@@ -19,6 +19,8 @@ import {
   WORLD_WIDTH,
 } from './constants.js';
 import { getMaxEnergyFor } from './ability-stats.js';
+import { applyPowerupPhys } from '../../../shared/powerups.js';
+import { playerPowerupMods } from './powerups.js';
 import { isFlyActive, getPlayerAbilityLevels } from './active-abilities.js';
 import type { CustomMoveDef } from '../../../shared/custom-moves.js';
 import {
@@ -303,7 +305,7 @@ export function applyMovement(
     platforms,
     scratch,
     bounds,
-    coreOpts
+    applyPowerupPhys(coreOpts, playerPowerupMods(player, nowMs))
   );
 
   player.ability.extraAirJumps = scratch.extraAirJumps;

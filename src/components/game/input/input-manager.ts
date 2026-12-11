@@ -183,6 +183,19 @@ export class InputManager {
     return true;
   }
 
+  private powerupWasDown = [false, false, false, false, false];
+
+  /** Edge press of a power-up slot key (0-4), or null. */
+  public consumePowerupPulse(): number | null {
+    let pressed: number | null = null;
+    for (let i = 0; i < 5; i += 1) {
+      const down = this.keyboard.isPressed(this.bindings[`powerup_${i + 1}` as KeyBindAction]);
+      if (down && !this.powerupWasDown[i] && pressed == null) pressed = i;
+      this.powerupWasDown[i] = down;
+    }
+    return pressed;
+  }
+
   public consumeAbilityPulse(
     ability: 'hook' | 'berserk' | 'bullet' | 'thunder' | 'visibility' | 'fly' | 'backflip'
   ): string | null {

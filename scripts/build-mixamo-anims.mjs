@@ -85,6 +85,8 @@ const RECIPES = {
   // Facing a wall too tall to climb: kick off it and flip away.
   'Flip Kick.fbx': [{ name: 'Wall Kick', trim: [0.55, 1.65], hipY: (y) => compress(y, 0.52, 0.25) }],
   'Jump From Wall.fbx': [{ name: 'Wall Jump', hipY: (y) => compress(y, 0.52, 0.25) }],
+  // Shop power-up activated: a one-shot cast, played over the running legs.
+  'Power-up.fbx': [{ name: 'Power Up', hipY: (y) => compress(y, 0.52, 0.25) }],
   'Strafe.fbx': [
     { name: 'Strafe Left', loop: true },
     { name: 'Strafe Right', loop: true, mirror: true },

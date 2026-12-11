@@ -8,6 +8,8 @@ import * as matchResult from '@/lib/api-routes/game/match-result';
 import * as playerLoadout from '@/lib/api-routes/game/player-loadout';
 import * as pluginModes from '@/lib/api-routes/game/plugin-modes';
 import * as gamePlugins from '@/lib/api-routes/game/plugins';
+import * as powerupDefinitions from '@/lib/api-routes/game/powerup-definitions';
+import * as powerupState from '@/lib/api-routes/game/powerup-state';
 import * as powerDefinitions from '@/lib/api-routes/game/power-definitions';
 import * as progression from '@/lib/api-routes/game/progression';
 import * as weaponDefinitions from '@/lib/api-routes/game/weapon-definitions';
@@ -30,6 +32,8 @@ const routes = {
     PATCH: powerDefinitions.PATCH,
     DELETE: powerDefinitions.DELETE,
   },
+  'powerup-definitions': { GET: powerupDefinitions.GET },
+  'powerup-state': { GET: powerupState.GET, POST: powerupState.POST },
   progression: { GET: progression.GET, POST: progression.POST },
   'weapon-definitions': {
     GET: weaponDefinitions.GET,

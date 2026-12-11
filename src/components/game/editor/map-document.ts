@@ -316,6 +316,7 @@ export type PlayerAnimSlot =
   | 'wall_climb'
   | 'wall_kick'
   | 'wall_jump'
+  | 'powerup'
   | 'back'
   | 'die'
   | 'attack'
@@ -369,6 +370,7 @@ export const PLAYER_ANIM_SLOTS: { id: PlayerAnimSlot; label: string; hint?: stri
   { id: 'wall_climb', label: 'Wall Climb', hint: 'Sprint into a wall you can get up' },
   { id: 'wall_kick', label: 'Wall Flip Kick', hint: 'Facing a wall too tall to climb, press jump' },
   { id: 'wall_jump', label: 'Jump From Wall', hint: 'Kicking off a wall run or off the climb' },
+  { id: 'powerup', label: 'Power-up Cast', hint: 'Plays when a shop power-up is activated' },
   { id: 'back', label: 'Walk Back (S)' },
   { id: 'attack', label: 'Attack / Swing', hint: 'Weapon swing or shoot pose' },
   { id: 'punch', label: 'Punch / Unarmed', hint: 'Fallback when no weapon' },
@@ -413,6 +415,7 @@ export const OPTIONAL_ANIM_SLOTS: PlayerAnimSlot[] = [
   'wall_climb',
   'wall_kick',
   'wall_jump',
+  'powerup',
   'punch_left',
   'punch_right',
   'punch_heavy',
@@ -517,6 +520,7 @@ export const PLAYER_ANIM_MATCH: Record<
   wall_climb: { keys: ['wall climb'] },
   wall_kick: { keys: ['wall kick', 'flip kick'] },
   wall_jump: { keys: ['wall jump', 'jump from wall'] },
+  powerup: { keys: ['power up', 'powerup', 'power-up'] },
   attack: { keys: ['attack', 'slash', 'swing', 'shoot', 'fire'] },
   punch: { keys: ['punch', 'jab', 'melee', 'hit'], exclude: ['idle', 'reaction'] },
   punch_left: { keys: ['attack_hand_1', 'punch left', 'left jab'] },
@@ -707,6 +711,7 @@ export const ONE_SHOT_SLOTS: PlayerAnimSlot[] = [
   'wall_climb',
   'wall_kick',
   'wall_jump',
+  'powerup',
 ];
 
 /**

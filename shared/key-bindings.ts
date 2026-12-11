@@ -34,7 +34,12 @@ export type KeyBindAction =
   | 'power_thunder'
   | 'power_visibility'
   | 'power_fly'
-  | 'power_backflip';
+  | 'power_backflip'
+  | 'powerup_1'
+  | 'powerup_2'
+  | 'powerup_3'
+  | 'powerup_4'
+  | 'powerup_5';
 
 export type KeyBindGroup = 'Movement' | 'Actions' | 'Interface' | 'Powers';
 
@@ -76,6 +81,11 @@ export const DEFAULT_KEY_BINDINGS: Record<KeyBindAction, string> = {
   power_visibility: 'z',
   power_fly: 'x',
   power_backflip: 'q',
+  powerup_1: '1',
+  powerup_2: '2',
+  powerup_3: '3',
+  powerup_4: '4',
+  powerup_5: '5',
 };
 
 export const KEY_BIND_ACTIONS: KeyBindActionMeta[] = [
@@ -102,6 +112,11 @@ export const KEY_BIND_ACTIONS: KeyBindActionMeta[] = [
   { action: 'power_visibility', label: 'Power: Invisibility', group: 'Powers' },
   { action: 'power_fly', label: 'Power: Fly', group: 'Powers' },
   { action: 'power_backflip', label: 'Power: Backflip (dash)', group: 'Powers' },
+  { action: 'powerup_1', label: 'Power-up slot 1', group: 'Powers' },
+  { action: 'powerup_2', label: 'Power-up slot 2', group: 'Powers' },
+  { action: 'powerup_3', label: 'Power-up slot 3', group: 'Powers' },
+  { action: 'powerup_4', label: 'Power-up slot 4', group: 'Powers' },
+  { action: 'powerup_5', label: 'Power-up slot 5', group: 'Powers' },
 ];
 
 export function canonicalBindKey(key: string): string {

@@ -928,6 +928,7 @@ export class ThreeCharacter {
         facingLocked: locked,
         wallRun: player.wallRunSide ?? 0,
         wallAction: player.customMoves?.wallAction ?? 0,
+        powerupFx: player.customMoves?.powerupFx,
         customMoveId: activeCustomMoveId,
       });
     }

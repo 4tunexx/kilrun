@@ -190,6 +190,11 @@ import {
 } from '@shared/power-definitions';
 import { AbilityRingIcon } from '../ui/ability-hud';
 import { getKeyBindings } from '@/lib/key-bindings-config';
+import { applyPowerupPhys, setPowerupDefs, type PowerupHost } from '@shared/powerups';
+import { LocalPowerups } from '@/lib/powerup-local';
+import { PowerupHud } from '@/components/game/ui/powerup-hud';
+import { PowerupTrails } from '@/components/game/effects/powerup-trail';
+import { getMyPowerups } from '@/lib/powerup-actions';
 import { DEFAULT_KEY_BINDINGS, eventMatchesBind, formatBindKey, keyBindToCodes, mouseButtonFromBind, type KeyBindAction } from '@shared/key-bindings';
 import { customMoveSoundKey } from '@shared/custom-moves';
 
@@ -515,6 +520,7 @@ export function MapPlayPreview({
   const tpsRef = useRef<TpsViewSettings>(resolvedTps);
   const onCloseRef = useRef(onClose);
   const [hp, setHp] = useState(100);
+  const [powerupNet, setPowerupNet] = useState<ReturnType<LocalPowerups['asNet']> | null>(null);
   const [ammoUi, setAmmoUi] = useState('');
   const [energyUi, setEnergyUi] = useState(100);
   // The map's own HUD design, or the live game's look when it has none.
@@ -691,6 +697,25 @@ export function MapPlayPreview({
       energy: 100,
     };
     snapBodyToPads(body, pads);
+    // Shop power-ups: the player's equipped slots, free to use here (nothing is
+    // spent or saved in Play Test) and run through the same shared maths as live.
+    const localPowerups = new LocalPowerups();
+    const powerupTrails = new PowerupTrails(scene);
+    let powerupsDisposed = false;
+    const powerupWasDown = [false, false, false, false, false];
+    let lastTrailAt = performance.now();
+    getMyPowerups()
+      .then(({ defs, inventory }) => {
+        if (powerupsDisposed) return;
+        setPowerupDefs(defs);
+        const slots = inventory.owned
+          .filter((o) => o.slot != null && o.slot < 5)
+          .map((o) => ({ slot: o.slot as number, slug: o.slug, qty: o.quantity }));
+        localPowerups.load(slots, inventory.owned.find((o) => o.slot === 5)?.slug ?? '');
+        localPowerups.startRound(Date.now());
+        setPowerupNet(localPowerups.asNet());
+      })
+      .catch(() => undefined);
     // Fixed-timestep interpolation state (see FIXED_DT / accumulator below):
     // the pose from the tick BEFORE the most recently completed one, so the
     // render can smoothly blend between two known simulated poses instead of
@@ -1701,12 +1726,15 @@ export function MapPlayPreview({
             pads,
             scratch,
             bounds,
-            weighted(
-              physOptsRef.current,
-              ensureCombatSettings(playDoc).weaponWeight,
-              playWeaponModel,
-              heldKind,
-              aimHeldUi
+            applyPowerupPhys(
+              weighted(
+                physOptsRef.current,
+                ensureCombatSettings(playDoc).weaponWeight,
+                playWeaponModel,
+                heldKind,
+                aimHeldUi
+              ),
+              localPowerups.mods(Date.now())
             )
           );
           if (scratch.wallJumpLockoutMs > 0 && prevWallLock <= 0) playMoveSfx('wall_jump');
@@ -1716,6 +1744,45 @@ export function MapPlayPreview({
           if (scratch.fallDamageThisTick > 0) {
             hpLocal = Math.max(0, hpLocal - scratch.fallDamageThisTick);
             setHp(hpLocal);
+          }
+
+          // Shop power-ups: timers, regen and the slot hotkeys (1-5 by default).
+          {
+            const puNow = Date.now();
+            localPowerups.tick(puNow);
+            const puMods = localPowerups.mods(puNow);
+            if (puMods.regenPerSec > 0 && hpLocal > 0 && hpLocal < 100) {
+              hpLocal = Math.min(100, hpLocal + puMods.regenPerSec * dt);
+              setHp(Math.round(hpLocal));
+            }
+            for (let i = 0; i < 5; i += 1) {
+              const down = keyBindToCodes(bindingsRef.current[`powerup_${i + 1}` as KeyBindAction]).some((c) => keys.has(c));
+              if (down && !powerupWasDown[i]) {
+                const host: PowerupHost = {
+                  x: body.x,
+                  y: body.y,
+                  z: body.z,
+                  vz: body.vz,
+                  health: hpLocal,
+                  maxHealth: 100,
+                  shieldHp: 0,
+                  energy: body.energy,
+                  maxEnergy: 100,
+                };
+                const used = localPowerups.use(i, host, { aimYaw: yaw }, puNow);
+                if (used) {
+                  body.x = host.x;
+                  body.y = host.y;
+                  body.z = host.z;
+                  body.vz = host.vz;
+                  body.energy = host.energy;
+                  hpLocal = host.health;
+                  setHp(Math.round(hpLocal));
+                  playSound('power_visibility');
+                }
+              }
+              powerupWasDown[i] = down;
+            }
           }
 
           // Powers — sync the local ability host from the sim body, process
@@ -2118,6 +2185,17 @@ export function MapPlayPreview({
           scopeLevel === 0 &&
           !(liveTps.player.hideWhenClose && liveTps.camera.boomDistance < liveTps.player.hideDistance);
         playerRoot.position.set(tx, (meshY ?? ty) + liveTps.player.offsetY, tz);
+        {
+          const trailNow = performance.now();
+          powerupTrails.update(
+            'local',
+            localPowerups.trail,
+            playerRoot.position,
+            Math.min(0.05, (trailNow - lastTrailAt) / 1000),
+            hpLocal <= 0
+          );
+          lastTrailAt = trailNow;
+        }
         const tpsScale = liveTps.player.scale || 1;
         playerRoot.scale.set(
           playerBaseScale[0] * tpsScale,
@@ -2313,6 +2391,7 @@ export function MapPlayPreview({
                 fireKind: combat.kind,
                 hitConfirmed: false,
                 metalHit,
+                bareHands: playWeaponModel === HANDS_ID,
               });
               if (cue) playSound(cue);
             }
@@ -2387,6 +2466,7 @@ export function MapPlayPreview({
             facingLocked: locked,
             wallRun: scratch.wallRunSide,
             wallAction: scratch.wallAction,
+            powerupFx: localPowerups.fxSeq,
             customMoveId: scratch.customMoveActiveId,
           });
           const holder = playGrip ? findWeaponHolder(playerRoot) : null;
@@ -2482,6 +2562,8 @@ export function MapPlayPreview({
         disposeClonedMaterials(root);
         disposeOwnedGeometry(root);
       });
+      powerupsDisposed = true;
+      powerupTrails.dispose();
       bloom.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement);
@@ -2563,6 +2645,13 @@ export function MapPlayPreview({
               );
             })}
         </div>
+        {powerupNet && (
+          <PowerupHud
+            customMoves={powerupNet}
+            keys={[1, 2, 3, 4, 5].map((n) => bindingsRef.current[`powerup_${n}` as KeyBindAction])}
+            className="ml-3 flex items-end gap-1.5 scale-75 origin-bottom-left"
+          />
+        )}
         <div className="flex-1" />
         {ghostLabel && (
           <button

@@ -647,6 +647,10 @@ export class GameConnection {
     this.safeSend('activateAbility', { ability });
   }
 
+  public sendUsePowerup(slot: number): void {
+    this.safeSend('usePowerup', { slot });
+  }
+
   public sendRefreshAbilities(): void {
     this.safeSend('refreshAbilities', {});
   }

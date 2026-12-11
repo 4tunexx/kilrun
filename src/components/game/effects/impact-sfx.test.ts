@@ -18,6 +18,12 @@ describe('pendingImpactCue', () => {
     ).toBeNull();
   });
 
+  it('has no blade whoosh for a missed bare-hand punch', () => {
+    expect(
+      pendingImpactCue({ fireKind: 'melee', hitConfirmed: false, metalHit: false, bareHands: true })
+    ).toBeNull();
+  });
+
   it('plays hit_metal for a gunshot that hits world geometry', () => {
     expect(
       pendingImpactCue({ fireKind: 'hitscan', hitConfirmed: false, metalHit: true })

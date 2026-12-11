@@ -135,6 +135,8 @@ export const WALL_KICK_VERT = 10;
 export const WALL_KICK_LOCKOUT_MS = 320;
 /** How long the jump-from-wall take plays. */
 export const WALL_JUMP_ANIM_MS = 850;
+/** The cast pose when a shop power-up is activated. */
+export const POWERUP_ANIM_MS = 1500;
 /** What the body is doing on a wall, for the animation. */
 export const WALL_ACTION_NONE = 0;
 export const WALL_ACTION_CLIMB = 1;

@@ -32,6 +32,8 @@ export interface AnimSelectInput {
   wallRun?: number;
   /** Wall move: 1 climbing, 2 flip kick, 3 jump from the wall. */
   wallAction?: number;
+  /** A power-up cast is in progress. */
+  powerupCast?: boolean;
   /** Timed one-shots currently in progress. */
   attacking: AttackAnim | null;
   /** Bare hands winding up a heavy punch. */
@@ -50,7 +52,7 @@ export interface AnimLayer {
   /** Play backwards (backpedal on a forward take). */
   reverse?: boolean;
   /** Stretch the take to fill the running one-shot's duration. */
-  fit?: 'attack' | 'reload' | 'flip' | 'crouch' | 'wall';
+  fit?: 'attack' | 'reload' | 'flip' | 'crouch' | 'wall' | 'powerup';
 }
 
 export interface AnimSelection {
@@ -95,6 +97,11 @@ export function selectPlayerAnim(input: AnimSelectInput, has: Has): AnimSelectio
   }
 
   const standing = input.grounded && !input.moving && !input.crouch && !input.sliding;
+  // Casting a power-up: the whole body standing still, the arms alone on the move.
+  if (input.powerupCast && has('powerup')) {
+    if (standing) return full({ slot: 'powerup', loop: false, fit: 'powerup' });
+    return { base: selectBase(input, stance, has, first), upper: { slot: 'powerup', loop: false, fit: 'powerup' } };
+  }
   const meleeSwing = stance === 'melee' && has('melee_attack');
 
   // Bare-handed swings (guns recoil procedurally instead). Standing still

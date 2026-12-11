@@ -246,3 +246,26 @@ describe('wall moves', () => {
     expect(pick(3)).toMatchObject({ slot: 'wall_jump', loop: false });
   });
 });
+
+describe('power-up cast', () => {
+  it('binds the baked take', () => {
+    expect(bindings.powerup).toBe('Power Up');
+  });
+
+  it('takes the whole body standing still, only the arms on the move', () => {
+    const still = selectPlayerAnim({ ...idle, powerupCast: true }, has);
+    expect(still.base).toMatchObject({ slot: 'powerup', loop: false, fit: 'powerup' });
+    expect(still.upper).toBeNull();
+
+    const running = selectPlayerAnim(
+      { ...idle, powerupCast: true, moving: true, speed: 6, sprint: true },
+      has
+    );
+    expect(running.base.slot).not.toBe('powerup');
+    expect(running.upper).toMatchObject({ slot: 'powerup', fit: 'powerup' });
+  });
+
+  it('is ignored without the cast flag', () => {
+    expect(select({}).base.slot).not.toBe('powerup');
+  });
+});

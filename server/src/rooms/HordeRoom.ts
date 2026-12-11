@@ -86,6 +86,14 @@ import {
 } from '../sim/active-abilities.js';
 import { getBurstEffectStatsByKey } from '../../../shared/ability-progression.js';
 import { applyPowerUp } from '../sim/power-ups.js';
+import {
+  initPlayerPowerups,
+  playerPowerupMods,
+  powerupAdjustDamage,
+  startRoundPowerups,
+  usePowerupSlot,
+  type PowerupWorld,
+} from '../sim/powerups.js';
 import { nextHordeColor } from '../lib/body-colors.js';
 import { broadcastKillFeed } from '../../../shared/kill-feed.js';
 import {
@@ -605,6 +613,14 @@ export class HordeRoom extends Room<RoomState> {
       void refreshPlayerAbilitiesFromTrustedLoadout(player);
     });
 
+    this.onMessage('usePowerup', (client, payload: { slot?: number } | undefined) => {
+      if (this.state.phase !== 'playing' || this.state.adminPaused) return;
+      const player = this.state.players.get(client.sessionId);
+      const slot = Number(payload?.slot);
+      if (!player || !Number.isInteger(slot) || slot < 0 || slot > 4) return;
+      void usePowerupSlot(player, slot, { world: this.powerupWorld() });
+    });
+
     this.onMessage('activateAbility', (client, payload: { ability?: string } | undefined) => {
       // Nothing to use a power on before the first wave or after the match.
       if (this.state.phase !== 'playing') return;
@@ -1039,6 +1055,7 @@ export class HordeRoom extends Room<RoomState> {
     applyLoadoutToPlayer(player, trusted ?? options);
     applyAbilityStatsToPlayer(player, trusted?.abilityStatBonuses);
     applyAbilityLevelsToPlayer(player, trusted?.abilityLevels ?? null);
+    await initPlayerPowerups(player, true);
     player.health = getMaxHealth(player);
     player.energy = getMaxEnergyFor(player);
     this.applySpawnPosition(player, this.state.players.size);
@@ -1047,6 +1064,9 @@ export class HordeRoom extends Room<RoomState> {
     player.credits = this.startingCredits;
 
     this.state.players.set(client.sessionId, player);
+    if (this.state.phase === 'playing') {
+      void startRoundPowerups(player, this.state.matchId, this.powerupWorld());
+    }
     this.latestInputs.set(client.sessionId, defaultInput());
     this.simScratch.set(client.sessionId, createSimScratch());
   }
@@ -1222,6 +1242,9 @@ export class HordeRoom extends Room<RoomState> {
     this.state.phase = 'playing';
     this.state.matchTimeRemainingMs = this.matchDurationMs;
     this.matchElapsedMs = 0;
+    for (const p of this.state.players.values()) {
+      void startRoundPowerups(p, this.state.matchId, this.powerupWorld());
+    }
     this.platformMotion.clear();
     // Never reset before — this room cycles results -> lobby -> new match
     // without disposing, so the squad's 3-timeout budget (and any leftover
@@ -1669,6 +1692,16 @@ export class HordeRoom extends Room<RoomState> {
     if (!free || !blocked?.has(navCellKey(mon.x, mon.y + dy))) mon.y += dy;
   }
 
+  /** What shop power-ups need from the room: pads for blinking, enemies for novas. */
+  private powerupWorld(): PowerupWorld {
+    return {
+      padsAt: (x, y) => this.padIndex.nearby(x, y),
+      bounds: this.worldBounds,
+      players: Array.from(this.state.players.values()),
+      isEnemy: () => false,
+    };
+  }
+
   private tickPlayers(dtMs: number, platformDeltas: PlatformDelta[] = []) {
     const dtSeconds = dtMs / 1000;
     const now = Date.now();
@@ -1838,9 +1871,14 @@ export class HordeRoom extends Room<RoomState> {
       else dmgById.set(best.id, { mon: best, dmg: shotDamage });
     }
 
-    for (const { mon, dmg } of dmgById.values()) {
+    const shooterMods = playerPowerupMods(shooter, Date.now());
+    for (const { mon, dmg: baseDmg } of dmgById.values()) {
+      const dmg = baseDmg * shooterMods.damageMult;
       mon.hp -= dmg;
       mon.net.hp = Math.max(0, mon.hp);
+      if (shooterMods.lifesteal > 0 && shooter.isAlive) {
+        shooter.health = Math.min(getMaxHealth(shooter), shooter.health + dmg * shooterMods.lifesteal);
+      }
       this.sendHitFx(shooterSessionId, dmg, mon.x, mon.y, mon.z + mon.height * 0.85, 'monster');
       if (mon.hp <= 0) {
         this.killMonster(mon.id, shooterSessionId);
@@ -1897,7 +1935,7 @@ export class HordeRoom extends Room<RoomState> {
     if (isBerserkActive(player, Date.now())) {
       return;
     }
-    let dmg = amount;
+    let dmg = powerupAdjustDamage(player, amount, undefined, Date.now());
     if (player.shieldHp > 0) {
       const absorbed = Math.min(player.shieldHp, dmg);
       player.shieldHp -= absorbed;

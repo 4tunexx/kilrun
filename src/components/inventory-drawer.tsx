@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { PowerupsInventoryTab } from '@/components/powerups/powerups-inventory-tab';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -85,7 +86,7 @@ import { HubLoadingState } from '@/components/ui/hub-loading-state';
 type InventoryRow = Awaited<ReturnType<typeof getMyInventory>>[number];
 type SortMode = 'newest' | 'oldest' | 'name' | 'value';
 
-type PageTabId = 'skins' | 'weapons' | 'cosmetics' | 'powers' | 'crates';
+type PageTabId = 'skins' | 'weapons' | 'cosmetics' | 'powers' | 'powerups' | 'crates';
 type SubTabId = ShopTabId | 'equipped';
 
 const PAGE_TABS: { id: PageTabId; label: string; includes: ShopTabId[] }[] = [
@@ -106,8 +107,14 @@ const PAGE_TABS: { id: PageTabId; label: string; includes: ShopTabId[] }[] = [
   },
   {
     id: 'powers',
-    label: 'Powers',
+    label: 'Boosts',
     includes: ['perks', 'boosts'],
+  },
+  {
+    // Shop power-ups: 5 equip slots, x5 stacks (see shared/powerups.ts).
+    id: 'powerups',
+    label: 'Powers',
+    includes: [],
   },
   {
     // Crates are not equippable — this page bypasses the equip-slot UI
@@ -999,13 +1006,15 @@ export function InventoryDrawer({
           <div
             className={cn(
               'flex-1 min-h-0 grid gap-0 overflow-y-auto md:overflow-hidden overscroll-contain',
-              invCfg.showPreviewColumn && pageTab !== 'crates'
+              invCfg.showPreviewColumn && pageTab !== 'crates' && pageTab !== 'powerups'
                 ? 'grid-cols-1 md:grid-cols-[1.15fr_0.95fr] md:grid-rows-[minmax(0,1fr)]'
                 : 'grid-cols-1 md:grid-rows-[minmax(0,1fr)]'
             )}
           >
             <section className="relative flex flex-col md:min-h-0 border-b md:border-b-0 md:border-r border-white/10 bg-slate-900/20 p-4 sm:p-5 gap-4">
-              {pageTab === 'crates' ? (
+              {pageTab === 'powerups' ? (
+                <PowerupsInventoryTab />
+              ) : pageTab === 'crates' ? (
                 <div className="md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1 md:-mr-1 space-y-3">
                   <div className="flex items-center justify-between">
                     <p className="text-[11px] uppercase tracking-[0.2em] text-slate-400 font-bold">
@@ -1535,7 +1544,7 @@ export function InventoryDrawer({
               )}
             </section>
 
-            {invCfg.showPreviewColumn && pageTab !== 'crates' && (
+            {invCfg.showPreviewColumn && pageTab !== 'crates' && pageTab !== 'powerups' && (
             <section className="relative md:min-h-0 flex flex-col p-4 sm:p-5 gap-4 md:overflow-y-auto bg-gradient-to-br from-slate-900/40 via-slate-800/30 to-slate-900/50">
               <div className="absolute inset-0 pointer-events-none opacity-40">
                 <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(239,68,68,0.14),transparent_60%)]" />

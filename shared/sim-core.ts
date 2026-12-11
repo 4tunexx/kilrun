@@ -673,7 +673,7 @@ export function stepSim(
   else if (walking) maxSpeed *= WALK_GAIT_MULTIPLIER;
   if (input.meleeActive) maxSpeed *= MELEE_MOVE_MULT;
   if (sprinting || running) {
-    const drain = sprinting ? ENERGY_DRAIN_RATE : ENERGY_RUN_DRAIN_RATE;
+    const drain = physOpts?.freeEnergy ? 0 : sprinting ? ENERGY_DRAIN_RATE : ENERGY_RUN_DRAIN_RATE;
     body.energy = Math.max(0, body.energy - drain * dt);
     if (body.energy <= 0) scratch.exhausted = true;
   } else {

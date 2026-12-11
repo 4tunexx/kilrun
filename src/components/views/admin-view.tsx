@@ -60,6 +60,7 @@ import { LogoStyleEditor } from '@/components/views/admin/logo-style-editor';
 import { AdminDashboardPanel } from '@/components/views/admin/admin-dashboard-panel';
 import { AdminMapEditorPanel } from '@/components/views/admin/admin-map-editor-panel';
 import { AdminPowersPanel } from '@/components/views/admin/admin-powers-panel';
+import { AdminPowerupsPanel } from '@/components/views/admin/admin-powerups-panel';
 import { AdminSiteLayoutPanel } from '@/components/views/admin/admin-site-layout-panel';
 import { AdminNewsPanel } from '@/components/views/admin/admin-news-panel';
 import { AdminGuidesPanel } from '@/components/views/admin/admin-guides-panel';
@@ -156,6 +157,7 @@ const TAB_META: Record<string, { label: string; icon: ReactNode }> = {
   maps: { label: 'Map Editor', icon: <MapIcon className="h-3.5 w-3.5" /> },
   engineInvites: { label: 'Engine invites', icon: <Hammer className="h-3.5 w-3.5" /> },
   powers: { label: 'Powers', icon: <Sparkles className="h-3.5 w-3.5" /> },
+  powerups: { label: 'Power-ups', icon: <Flame className="h-3.5 w-3.5 text-amber-300" /> },
   weapons: { label: 'Weapons', icon: <Target className="h-3.5 w-3.5" /> },
   balance: { label: 'Game Balance', icon: <Flame className="h-3.5 w-3.5" /> },
   content: { label: 'Content', icon: <FileText className="h-3.5 w-3.5" /> },
@@ -188,6 +190,7 @@ const ADMIN_TABS = [
   'maps',
   'engineInvites',
   'powers',
+  'powerups',
   'weapons',
   'balance',
   'content',
@@ -2396,6 +2399,12 @@ export default function AdminView({
         {isAdmin && (
           <TabsContent value="powers" className="mt-4">
             <AdminPowersPanel />
+          </TabsContent>
+        )}
+
+        {isAdmin && (
+          <TabsContent value="powerups" className="mt-4">
+            <AdminPowerupsPanel />
           </TabsContent>
         )}
 

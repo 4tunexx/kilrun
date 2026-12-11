@@ -109,7 +109,7 @@ export const BUFF_PARAM_SPECS: PowerupParamSpec[] = [
   { key: 'damageTakenMult', label: 'Damage taken multiplier', min: 0.3, max: 1.5, step: 0.05, default: 1 },
   { key: 'regenPerSec', label: 'Health per second', min: 0, max: 10, step: 0.5, default: 0 },
   { key: 'invisible', label: 'Invisible (1 = yes)', min: 0, max: 1, step: 1, default: 0 },
-  { key: 'magnetRadius', label: 'Pickup magnet radius (m)', min: 0, max: 15, step: 0.5, default: 0 },
+  { key: 'reflect', label: 'Damage reflected to attacker', min: 0, max: 0.6, step: 0.05, default: 0 },
   { key: 'slowRadius', label: 'Slow aura radius (m)', min: 0, max: 12, step: 0.5, default: 0 },
   { key: 'lifesteal', label: 'Lifesteal (share of damage)', min: 0, max: 0.5, step: 0.05, default: 0 },
 ];
@@ -224,7 +224,7 @@ const GAMEPLAY_SEEDS: Seed[] = [
   { slug: 'iron_skin', name: 'Iron Skin', icon: 'lucide:ShieldCheck', description: 'Take 25% less damage for 1 minute.', effect: 'buff', params: { damageTakenMult: 0.75 }, durationMs: MIN, cooldownMs: 0, vpPrice: 280, rarity: 'rare', activation: 'round_start' },
   { slug: 'regen', name: 'Regeneration', icon: 'lucide:HeartHandshake', description: 'Recover 2 health every second for 40 seconds.', effect: 'buff', params: { regenPerSec: 2 }, durationMs: 40_000, cooldownMs: 0, vpPrice: 240, rarity: 'rare', activation: 'round_start' },
   { slug: 'invisibility', name: 'Cloak', icon: 'lucide:EyeOff', description: 'Become invisible to other players for 20 seconds.', effect: 'buff', params: { invisible: 1 }, durationMs: 20_000, cooldownMs: 30_000, vpPrice: 350, rarity: 'epic' },
-  { slug: 'magnet', name: 'Magnet', icon: 'lucide:Magnet', description: 'Pulls pickups within 8 m to you for 1 minute.', effect: 'buff', params: { magnetRadius: 8 }, durationMs: MIN, cooldownMs: 0, vpPrice: 160, rarity: 'uncommon', activation: 'round_start' },
+  { slug: 'thorns', name: 'Thorns', icon: 'lucide:Cog', description: 'Reflect 30% of the damage you take back at the attacker for 45 seconds.', effect: 'buff', params: { reflect: 0.3 }, durationMs: 45_000, cooldownMs: 0, vpPrice: 220, rarity: 'uncommon', activation: 'round_start' },
   { slug: 'slow_field', name: 'Slow Field', icon: 'lucide:Radar', description: 'Enemies within 6 m move at half speed for 30 seconds.', effect: 'buff', params: { slowRadius: 6 }, durationMs: 30_000, cooldownMs: 20_000, vpPrice: 320, rarity: 'epic' },
   { slug: 'vampirism', name: 'Vampirism', icon: 'lucide:Droplets', description: 'Heal for 20% of the damage you deal for 45 seconds.', effect: 'buff', params: { lifesteal: 0.2 }, durationMs: 45_000, cooldownMs: 0, vpPrice: 380, rarity: 'epic', activation: 'round_start' },
   { slug: 'adrenaline', name: 'Adrenaline', icon: 'lucide:Syringe', description: '+45% speed and +15% jump for 20 seconds.', effect: 'buff', params: { speedMult: 1.45, jumpMult: 1.15 }, durationMs: 20_000, cooldownMs: 40_000, vpPrice: 450, rarity: 'legendary' },
@@ -318,7 +318,7 @@ export interface PowerupMods {
   damageTakenMult: number;
   regenPerSec: number;
   invisible: boolean;
-  magnetRadius: number;
+  reflect: number;
   slowRadius: number;
   lifesteal: number;
 }
@@ -335,7 +335,7 @@ export function emptyMods(): PowerupMods {
     damageTakenMult: 1,
     regenPerSec: 0,
     invisible: false,
-    magnetRadius: 0,
+    reflect: 0,
     slowRadius: 0,
     lifesteal: 0,
   };
@@ -376,7 +376,7 @@ export function computeMods(
     m.damageTakenMult *= num(p, 'damageTakenMult', 1);
     m.airJumps += Math.round(num(p, 'airJumps', 0));
     m.regenPerSec += num(p, 'regenPerSec', 0);
-    m.magnetRadius = Math.max(m.magnetRadius, num(p, 'magnetRadius', 0));
+    m.reflect += num(p, 'reflect', 0);
     m.slowRadius = Math.max(m.slowRadius, num(p, 'slowRadius', 0));
     m.lifesteal += num(p, 'lifesteal', 0);
     if (num(p, 'freeEnergy', 0) > 0) m.freeEnergy = true;
@@ -391,6 +391,7 @@ export function computeMods(
   m.airJumps = Math.min(3, m.airJumps);
   m.regenPerSec = Math.min(10, m.regenPerSec);
   m.lifesteal = Math.min(0.5, m.lifesteal);
+  m.reflect = Math.min(0.6, m.reflect);
   return m;
 }
 

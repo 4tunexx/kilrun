@@ -158,6 +158,9 @@ import {
   type SimScratch,
 } from '@/lib/platformer-sim';
 import { weighted } from '@shared/weighted-physics';
+import { applyPowerupPhys } from '@shared/powerups';
+import { ensurePowerupDefsLoaded, netPowerupMods } from '@/lib/powerup-client';
+import { PowerupTrails } from './effects/powerup-trail';
 import { weaponKick } from '@shared/weapon-weight';
 import { advanceMovingPads, applyPadCarry } from '@shared/moving-platform';
 import {
@@ -848,6 +851,9 @@ export default function KilrunEngine({
     // entities are appended once loading finishes below.
     let cameraCollidables: THREE.Object3D[] = [map.root];
     const characters = new Map<string, ThreeCharacter>();
+    // Shop power-ups: admin-tuned numbers for prediction + HUD, and cosmetic trails.
+    void ensurePowerupDefsLoaded();
+    const powerupTrails = new PowerupTrails(world.scene);
     let shotFx: ShotFx | null = null;
     let shotFxAt = performance.now();
     const shotAim = new THREE.Raycaster();
@@ -884,6 +890,7 @@ export default function KilrunEngine({
         kind: 'melee' | 'hitscan';
         range: number;
         hitConfirmed: boolean;
+        bareHands?: boolean;
       } | null;
     } = { current: null };
     let predictedHitUntil = 0;
@@ -1109,6 +1116,7 @@ export default function KilrunEngine({
       onPlayerRemove: (sessionId) => {
         characters.get(sessionId)?.destroy();
         characters.delete(sessionId);
+        powerupTrails.remove(sessionId);
       },
       onObstacleAdd: (obstacle) => {
         // Custom map overlay owns visuals; net obstacles are sim-only (avoids
@@ -1365,12 +1373,17 @@ export default function KilrunEngine({
                 predictedPads,
                 predictedScratch,
                 predictedBounds,
-                weighted(
-                  predictedPhysOpts,
-                  ensureCombatSettings(customDocRef.current ?? ({} as MapDocument)).weaponWeight,
-                  localState?.weaponId,
-                  localState?.weaponKind,
-                  aimHeld
+                // Shop power-up buffs (speed, jump, gravity...) from the server's synced
+                // timers, through the same shared maths the server runs.
+                applyPowerupPhys(
+                  weighted(
+                    predictedPhysOpts,
+                    ensureCombatSettings(customDocRef.current ?? ({} as MapDocument)).weaponWeight,
+                    localState?.weaponId,
+                    localState?.weaponKind,
+                    aimHeld
+                  ),
+                  netPowerupMods(localState?.customMoves, Date.now())
                 )
               );
               if (predictedScratch.wallJumpLockoutMs > 0 && prevWallLock <= 0) {
@@ -1469,6 +1482,7 @@ export default function KilrunEngine({
           fireKind: pending.kind,
           hitConfirmed: pending.hitConfirmed,
           metalHit,
+          bareHands: pending.bareHands,
         });
         if (cue) playSound(cue);
       }
@@ -1580,6 +1594,13 @@ export default function KilrunEngine({
       characters.forEach((view, sessionId) => {
         const player = playersRef.current.get(sessionId);
         if (!player) return;
+        powerupTrails.update(
+          sessionId,
+          player.customMoves?.trail,
+          view.root.position,
+          dt,
+          player.isAlive === false
+        );
         if (typeof player.bodyColorIndex === 'number') {
           view.setBodyColor(player.bodyColorIndex);
         }
@@ -1724,6 +1745,7 @@ export default function KilrunEngine({
                   isAiming: player.customMoves?.isAiming,
                   heavyAttack: player.customMoves?.heavyAttack,
                   wallAction: predictedScratch.wallAction,
+                  powerupFx: player.customMoves?.powerupFx,
                 },
                 // Your own gait follows your keys at once, as in Play Test.
                 isCrouching: inputManager.isCrouchPressed(),
@@ -2017,6 +2039,10 @@ export default function KilrunEngine({
           if (blocked) toast({ title: blocked });
           playSound(gate.ok && !blocked ? `power_${abilityPulse}` : 'power_denied');
         }
+        const powerupSlot = inputManager.consumePowerupPulse();
+        if (powerupSlot != null && !gameMenuOpenRef.current && localSessionId && powersEnabled(roomName)) {
+          connectionRef.current?.sendUsePowerup(powerupSlot);
+        }
         const shootNow = inputManager.isShootPressed() || inputManager.isAttackPressed();
         const localWep = localSessionId ? playersRef.current.get(localSessionId) : undefined;
         const fireMode = (localWep?.weaponFireMode || 'semi') as string;
@@ -2114,6 +2140,7 @@ export default function KilrunEngine({
               kind: isMelee ? 'melee' : 'hitscan',
               range,
               hitConfirmed: Boolean(predicted),
+              bareHands: localWep?.weaponId === HANDS_ID,
             };
           }
           // Weapon Editor's Recoil tab documents "0 = use Combat Editor
@@ -2216,6 +2243,7 @@ export default function KilrunEngine({
       stopIngameMusic();
       if (document.pointerLockElement) document.exitPointerLock?.();
       characters.forEach((c) => c.destroy());
+      powerupTrails.dispose();
       sprintParticles.dispose();
       damageNumbers.dispose();
       overlay.destroy();

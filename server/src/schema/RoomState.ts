@@ -66,6 +66,16 @@ export class CustomMoveState extends Schema {
   @type('boolean') heavyAttack = false;
   /** Wall move on show: 0 none, 1 climb, 2 flip kick, 3 jump from wall. */
   @type('int8') wallAction = 0;
+  /** Shop power-ups: running timed buff slug -> wall-clock epoch ms it ends. */
+  @type({ map: 'number' }) powerups = new MapSchema<number>();
+  /** Equipped power-up slug -> epoch ms it can be used again. */
+  @type({ map: 'number' }) powerupCooldowns = new MapSchema<number>();
+  /** Equipped slots, "slot:slug:qty,..." (see encodeLoadout in shared/powerups.ts). */
+  @type('string') powerLoadout = '';
+  /** Counts power-up activations (wraps at 255); clients play the cast pose on change. */
+  @type('uint8') powerupFx = 0;
+  /** Equipped cosmetic trail slug (empty = none). */
+  @type('string') trail = '';
 }
 
 /** A single networked player -- position/aim are authoritative (server-simulated). */

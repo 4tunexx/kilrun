@@ -11,6 +11,7 @@ import type { HudSettings } from './hud-settings';
 import type { NetPlayerState, NetRoomState } from '../net/types';
 import { RunnerHud } from '../modes/deathrun/runner-hud';
 import { AbilityCooldownRow, MovementCooldownRow } from './ability-hud';
+import { PowerupHud } from './powerup-hud';
 import type { CustomMoveDef } from '@shared/custom-moves';
 import type { WeaponCombatKind } from '@/lib/weapons';
 import type { GameProgressionSnapshot } from '@shared/ability-progression';
@@ -177,6 +178,13 @@ export const HUD: React.FC<{
           slideCooldownMs={slideCooldownMs}
         />
       </div>
+
+      {/* Shop power-ups: always shown, even under a custom HUD design. */}
+      <PowerupHud
+        customMoves={player.customMoves}
+        keys={[1, 2, 3, 4, 5].map((n) => keyBindings[`powerup_${n}` as KeyBindAction])}
+        className="absolute bottom-16 left-1/2 flex -translate-x-1/2 items-end gap-2"
+      />
 
       {!isTrapper && (
         <div className={`absolute top-[88px] left-1/2 -translate-x-1/2 sm:top-24${customHud ? ' !hidden' : ''}`}>

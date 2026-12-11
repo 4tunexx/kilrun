@@ -63,6 +63,14 @@ import {
 import { getBurstEffectStatsByKey } from '../../../shared/ability-progression.js';
 import { powerBlockReason } from '../../../shared/power-rules.js';
 import { applyPowerUp } from '../sim/power-ups.js';
+import {
+  initPlayerPowerups,
+  powerupAdjustDamage,
+  startRoundPowerups,
+  tickPowerupAuras,
+  usePowerupSlot,
+  type PowerupWorld,
+} from '../sim/powerups.js';
 import { assignDeathrunColors, BODY_COLOR_NONE } from '../lib/body-colors.js';
 import { broadcastKillFeed } from '../../../shared/kill-feed.js';
 import {
@@ -586,6 +594,14 @@ export class DeathrunRoom extends Room<RoomState> {
       void refreshPlayerAbilitiesFromTrustedLoadout(player);
     });
 
+    this.onMessage('usePowerup', (client, payload: { slot?: number } | undefined) => {
+      if (this.state.phase !== 'playing' || this.state.adminPaused) return;
+      const player = this.state.players.get(client.sessionId);
+      const slot = Number(payload?.slot);
+      if (!player || !Number.isInteger(slot) || slot < 0 || slot > 4) return;
+      void usePowerupSlot(player, slot, { world: this.powerupWorld() });
+    });
+
     this.onMessage('activateAbility', (client, payload: { ability?: string } | undefined) => {
       // Radius-damage abilities (thunder/bullet-time burst etc.) could
       // otherwise strike other players during lobby/results, before
@@ -931,6 +947,7 @@ export class DeathrunRoom extends Room<RoomState> {
     });
     applyAbilityStatsToPlayer(player, trusted?.abilityStatBonuses);
     applyAbilityLevelsToPlayer(player, trusted?.abilityLevels ?? null);
+    await initPlayerPowerups(player, true);
     this.applySpawnPosition(player, this.state.players.size);
     player.health = getMaxHealth(player);
     player.energy = getMaxEnergyFor(player);
@@ -939,6 +956,9 @@ export class DeathrunRoom extends Room<RoomState> {
     this.applyRoleWeapon(player, client.sessionId);
 
     this.state.players.set(client.sessionId, player);
+    if (this.state.phase === 'playing') {
+      void startRoundPowerups(player, this.state.matchId, this.powerupWorld());
+    }
     this.latestInputs.set(client.sessionId, defaultInput());
     this.simScratch.set(client.sessionId, createSimScratch());
   }
@@ -1221,6 +1241,9 @@ export class DeathrunRoom extends Room<RoomState> {
     this.state.phase = 'playing';
     this.state.matchTimeRemainingMs = this.matchDurationMs;
     this.state.winnerRole = '';
+    for (const p of this.state.players.values()) {
+      void startRoundPowerups(p, this.state.matchId, this.powerupWorld());
+    }
     this.matchElapsedMs = 0;
     this.platformMotion.clear();
     // Neither was ever cleared between rounds — with a short custom
@@ -1324,11 +1347,22 @@ export class DeathrunRoom extends Room<RoomState> {
     });
   }
 
+  /** What shop power-ups need from the room: pads for blinking, enemies for novas. */
+  private powerupWorld(): PowerupWorld {
+    return {
+      padsAt: (x, y) => this.padIndex.nearby(x, y),
+      bounds: this.worldBounds,
+      players: Array.from(this.state.players.values()),
+      isEnemy: (a, b) => a.role !== b.role,
+    };
+  }
+
   private tickPlayers(
     dtMs: number,
     platformDeltas: import('../sim/moving-platforms.js').PlatformDelta[] = []
   ) {
     const dtSeconds = dtMs / 1000;
+    tickPowerupAuras(this.powerupWorld(), Date.now());
     const now = Date.now();
 
     this.state.players.forEach((player, sessionId) => {
@@ -1587,7 +1621,7 @@ export class DeathrunRoom extends Room<RoomState> {
     if (isBerserkActive(player, Date.now())) {
       return;
     }
-    let dmg = amount;
+    let dmg = powerupAdjustDamage(player, amount, undefined, Date.now());
     if (player.shieldHp > 0) {
       const absorbed = Math.min(player.shieldHp, dmg);
       player.shieldHp -= absorbed;

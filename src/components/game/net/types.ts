@@ -36,6 +36,12 @@ export interface NetAbilityLoadoutState {
   levelsJson?: string;
 }
 
+/** A Colyseus MapSchema<number> (or a plain Map in Play Test). */
+export interface PowerupMapLike {
+  get(key: string): number | undefined;
+  forEach(cb: (value: number, key: string) => void): void;
+}
+
 export interface NetPlayerState {
   sessionId: string;
   userId: string;
@@ -77,6 +83,16 @@ export interface NetPlayerState {
     heavyAttack?: boolean;
     /** Wall move on show: 0 none, 1 climb, 2 flip kick, 3 jump from wall. */
     wallAction?: number;
+    /** Power-up activation counter: the cast pose plays when it changes. */
+    powerupFx?: number;
+    /** Shop power-ups: running buff slug -> epoch ms it ends (MapSchema; use .forEach / .get). */
+    powerups?: PowerupMapLike;
+    /** Equipped power-up slug -> epoch ms it can be used again. */
+    powerupCooldowns?: PowerupMapLike;
+    /** Equipped slots, "slot:slug:qty,..." */
+    powerLoadout?: string;
+    /** Equipped cosmetic trail slug. */
+    trail?: string;
   };
   isReady: boolean;
   kp?: number;
