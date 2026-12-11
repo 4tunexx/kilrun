@@ -11,6 +11,15 @@ export interface ShotFxSettings {
   muzzleFlash?: number;
   /** Spark size in metres; 0 turns impacts off. */
   impactSize: number;
+  /** Leave bullet holes on what a shot hits. Default on. */
+  bulletHoles?: boolean;
+}
+
+export interface ShotShape {
+  /** Pellets in one shot: each leaves its own hole. */
+  pellets?: number;
+  /** How far pellets scatter over the wall, metres. */
+  spread?: number;
 }
 
 interface Live {
@@ -29,6 +38,8 @@ const TRACER_S = 0.09;
 const IMPACT_S = 0.28;
 const SPARKS = 10;
 const MAX_LIVE = 48;
+/** Bullet holes kept at once; the oldest is reused when they run out. */
+export const MAX_BULLET_HOLES = 96;
 
 export class ShotFx {
   private live: Live[] = [];
@@ -37,6 +48,10 @@ export class ShotFx {
   private light = new THREE.PointLight(0xffb866, 0, 4, 2);
   private blast: THREE.Sprite;
   private blastLeft = 0;
+  private holes: THREE.Mesh[] = [];
+  private holeNext = 0;
+  private holeGroup: THREE.Group | null = null;
+  private holeMaterial: THREE.MeshLambertMaterial | null = null;
 
   constructor(private scene: THREE.Object3D) {
     this.blast = new THREE.Sprite(
@@ -96,7 +111,8 @@ export class ShotFx {
     range: number,
     collidables: THREE.Object3D[],
     settings: ShotFxSettings,
-    ignore?: THREE.Object3D | null
+    ignore?: THREE.Object3D | null,
+    shape?: ShotShape
   ) {
     this.ray.set(aim.origin, aim.direction);
     // The camera sits behind the shooter; skip anything between the two.
@@ -108,6 +124,63 @@ export class ShotFx {
     const end = hit ? hit.point.clone() : aim.at(this.ray.far, new THREE.Vector3());
     if (settings.tracerEnabled) this.tracer(from, end, settings.tracerColor);
     if (hit && settings.impactSize > 0) this.impact(end, aim.direction, settings);
+    if (hit?.face && settings.bulletHoles !== false) {
+      const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+      this.bulletHole(end, normal, aim.direction, 0);
+      const pellets = Math.min(12, Math.max(1, Math.round(shape?.pellets ?? 1)));
+      for (let i = 1; i < pellets; i++) this.bulletHole(end, normal, aim.direction, shape?.spread ?? 0.3);
+    }
+  }
+
+  /** A mark where a bullet went in, lying flat on the surface it hit. */
+  bulletHole(at: THREE.Vector3, normal: THREE.Vector3, shotDir: THREE.Vector3, scatter: number) {
+    const n = normal.clone().normalize();
+    if (n.dot(shotDir) > 0) n.negate();
+    if (!this.holeGroup) {
+      this.holeGroup = new THREE.Group();
+      this.holeGroup.name = 'bullet_holes';
+      this.scene.add(this.holeGroup);
+      this.holeMaterial = new THREE.MeshLambertMaterial({
+        map: holeTexture(),
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4,
+      });
+    }
+    const mesh =
+      this.holes.length < MAX_BULLET_HOLES
+        ? new THREE.Mesh(HOLE_GEOMETRY, this.holeMaterial!)
+        : this.holes[this.holeNext++ % MAX_BULLET_HOLES]!;
+    if (!this.holes.includes(mesh)) {
+      mesh.frustumCulled = false;
+      this.holes.push(mesh);
+      this.holeGroup.add(mesh);
+    }
+    const pos = at.clone();
+    if (scatter > 0) {
+      const tangent = new THREE.Vector3().crossVectors(n, Math.abs(n.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize();
+      const bitangent = new THREE.Vector3().crossVectors(n, tangent);
+      const r = scatter * Math.sqrt(Math.random());
+      const a = Math.random() * Math.PI * 2;
+      pos.addScaledVector(tangent, Math.cos(a) * r).addScaledVector(bitangent, Math.sin(a) * r);
+    }
+    mesh.position.copy(pos).addScaledVector(n, 0.004);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    mesh.rotateZ(Math.random() * Math.PI * 2);
+    mesh.scale.setScalar(0.13 + Math.random() * 0.07);
+  }
+
+  /** Bullet holes drawn right now. */
+  get holeCount(): number {
+    return this.holes.length;
+  }
+
+  clearHoles() {
+    this.holes.forEach((h) => h.removeFromParent());
+    this.holes = [];
+    this.holeNext = 0;
   }
 
   tracer(from: THREE.Vector3, to: THREE.Vector3, color: string) {
@@ -211,12 +284,56 @@ export class ShotFx {
   }
 
   dispose() {
+    this.clearHoles();
+    this.holeGroup?.removeFromParent();
+    this.holeMaterial?.map?.dispose();
+    this.holeMaterial?.dispose();
     this.light.removeFromParent();
     this.blast.removeFromParent();
     this.blast.material.dispose();
     this.live.forEach((entry) => this.remove(entry));
     this.live = [];
   }
+}
+
+const HOLE_GEOMETRY = new THREE.PlaneGeometry(1, 1);
+let holeMap: THREE.Texture | null = null;
+
+/** A dark pit with a scorched rim and a few chips, on a clear background. */
+function holeTexture(): THREE.Texture | null {
+  if (holeMap || typeof document === 'undefined') return holeMap;
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const c = size / 2;
+  const scorch = ctx.createRadialGradient(c, c, 4, c, c, c);
+  scorch.addColorStop(0, 'rgba(20,18,16,0.85)');
+  scorch.addColorStop(0.55, 'rgba(40,36,32,0.45)');
+  scorch.addColorStop(1, 'rgba(40,36,32,0)');
+  ctx.fillStyle = scorch;
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = 'rgba(4,4,4,1)';
+  ctx.beginPath();
+  ctx.arc(c, c, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(225,218,205,0.55)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(c, c, 8, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + 0.4;
+    ctx.strokeStyle = 'rgba(10,10,10,0.55)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(c + Math.cos(a) * 8, c + Math.sin(a) * 8);
+    ctx.lineTo(c + Math.cos(a) * (14 + (i % 3) * 5), c + Math.sin(a) * (14 + (i % 3) * 5));
+    ctx.stroke();
+  }
+  holeMap = new THREE.CanvasTexture(canvas);
+  return holeMap;
 }
 
 let dot: THREE.Texture | null = null;

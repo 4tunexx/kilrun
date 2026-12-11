@@ -14,6 +14,8 @@ export interface TrailStyle {
   glow: number;
   length: number;
   size: number;
+  /** How fast particles drift away from the body (1 = default). */
+  speed: number;
   rainbow: boolean;
 }
 
@@ -29,6 +31,7 @@ export function trailStyleOf(def: Pick<PowerupDef, 'params'> | undefined): Trail
     glow: n(p.glow, 0.6),
     length: n(p.length, 1),
     size: n(p.size, 1),
+    speed: n(p.speed, 1),
     rainbow: n(p.rainbow, 0) > 0,
   };
 }
@@ -37,6 +40,15 @@ export const TRAIL_MAX_PARTICLES = 80;
 /** Metres moved before the next particle is dropped. */
 export const TRAIL_SPACING = 0.18;
 const BASE_LIFE = 0.9;
+/** Metres behind the back anchor a particle is born, so it never starts inside the body. */
+export const TRAIL_BACK_OFFSET = 0.28;
+/** Metres per second a particle drifts further away from the body (at speed 1). */
+export const TRAIL_DRIFT = 0.7;
+
+/** Unit vector (x, z) pointing behind a body facing `yaw` (Three space: forward = sin, cos). */
+export function behindOf(yaw: number): { x: number; z: number } {
+  return { x: -Math.sin(yaw), z: -Math.cos(yaw) };
+}
 
 export interface TrailParticle {
   x: number;
@@ -45,17 +57,25 @@ export interface TrailParticle {
   age: number;
   life: number;
   seed: number;
+  /** Which way is "away from the body" for this particle (x, z). */
+  bx: number;
+  bz: number;
 }
 
 export class TrailEmitter {
   readonly particles: TrailParticle[] = [];
   private last: { x: number; y: number; z: number } | null = null;
   private carried = 0;
+  private yaw = 0;
 
   constructor(private readonly max = TRAIL_MAX_PARTICLES) {}
 
-  /** Advance by dt, dropping particles along the path from the last position. */
-  update(x: number, y: number, z: number, dt: number, lengthMult: number): void {
+  /**
+   * Advance by dt, dropping particles along the path of the back anchor. `yaw`
+   * is the way the body faces; particles are born behind it, not on it.
+   */
+  update(x: number, y: number, z: number, dt: number, lengthMult: number, yaw = 0): void {
+    this.yaw = yaw;
     for (const p of this.particles) p.age += dt;
     for (let i = this.particles.length - 1; i >= 0; i -= 1) {
       if (this.particles[i]!.age >= this.particles[i]!.life) this.particles.splice(i, 1);
@@ -82,7 +102,17 @@ export class TrailEmitter {
 
   private push(x: number, y: number, z: number, lengthMult: number): void {
     if (this.particles.length >= this.max) this.particles.shift();
-    this.particles.push({ x, y, z, age: 0, life: BASE_LIFE * lengthMult, seed: Math.random() });
+    const back = behindOf(this.yaw);
+    this.particles.push({
+      x: x + back.x * TRAIL_BACK_OFFSET,
+      y,
+      z: z + back.z * TRAIL_BACK_OFFSET,
+      age: 0,
+      life: BASE_LIFE * lengthMult,
+      seed: Math.random(),
+      bx: back.x,
+      bz: back.z,
+    });
   }
 
   clear(): void {
@@ -186,7 +216,7 @@ const FRAG = /* glsl */ `
   }
 `;
 
-class TrailView {
+export class TrailView {
   readonly emitter = new TrailEmitter();
   readonly points: THREE.Points;
   private readonly geo = new THREE.BufferGeometry();
@@ -198,7 +228,7 @@ class TrailView {
   private readonly tmp = new THREE.Color();
   private clock = 0;
 
-  constructor(readonly slug: string, readonly style: TrailStyle) {
+  constructor(readonly slug: string, public style: TrailStyle) {
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     this.geo.setAttribute('aColor', new THREE.BufferAttribute(this.col, 3));
     this.geo.setAttribute('aAlpha', new THREE.BufferAttribute(this.alpha, 1));
@@ -216,9 +246,19 @@ class TrailView {
     this.points.renderOrder = 5;
   }
 
-  update(x: number, y: number, z: number, dt: number): void {
+  /** Restyle live (the admin preview): a new shape swaps the texture, the rest applies next frame. */
+  setStyle(style: TrailStyle): void {
+    if (style.shape !== this.style.shape) {
+      const old = this.material.uniforms.map!.value as THREE.Texture;
+      this.material.uniforms.map!.value = shapeTexture(style.shape);
+      old.dispose();
+    }
+    this.style = style;
+  }
+
+  update(x: number, y: number, z: number, yaw: number, dt: number): void {
     this.clock += dt;
-    this.emitter.update(x, y, z, dt, this.style.length);
+    this.emitter.update(x, y, z, dt, this.style.length, yaw);
     const ps = this.emitter.particles;
     const s = this.style;
     for (let i = 0; i < TRAIL_MAX_PARTICLES; i += 1) {
@@ -228,9 +268,11 @@ class TrailView {
         continue;
       }
       const k = p.age / p.life;
-      this.pos[i * 3] = p.x;
-      this.pos[i * 3 + 1] = p.y + 0.9 * (1 - k * 0.6) + (s.shape === 'bubbles' || s.shape === 'hearts' ? k * 0.5 : 0);
-      this.pos[i * 3 + 2] = p.z;
+      // Drifts further from the back as it ages; the anchor is already at mid-back height.
+      const drift = p.age * TRAIL_DRIFT * s.speed;
+      this.pos[i * 3] = p.x + p.bx * drift;
+      this.pos[i * 3 + 1] = p.y + (s.shape === 'bubbles' || s.shape === 'hearts' ? k * 0.5 : -k * 0.12);
+      this.pos[i * 3 + 2] = p.z + p.bz * drift;
       if (s.rainbow) this.tmp.setHSL((this.clock * 0.6 + p.seed * 0.3 + k * 0.4) % 1, 1, 0.55);
       else this.tmp.copy(s.color).lerp(s.color2, k);
       this.col[i * 3] = this.tmp.r;
@@ -258,8 +300,19 @@ export class PowerupTrails {
 
   constructor(private readonly scene: THREE.Scene) {}
 
-  /** Call every frame per player. `trailSlug` empty/undefined removes the trail. */
-  update(sessionId: string, trailSlug: string | undefined, pos: THREE.Vector3, dt: number, hidden = false): void {
+  /**
+   * Call every frame per player. `anchor` is the world position of the middle
+   * of their back, `yaw` the way the body faces (Three Y rotation). An empty
+   * `trailSlug` removes the trail.
+   */
+  update(
+    sessionId: string,
+    trailSlug: string | undefined,
+    anchor: THREE.Vector3,
+    yaw: number,
+    dt: number,
+    hidden = false
+  ): void {
     let view = this.views.get(sessionId);
     if (!trailSlug || hidden) {
       if (view) {
@@ -282,11 +335,11 @@ export class PowerupTrails {
       this.views.set(sessionId, view);
       this.scene.add(view.points);
     }
-    view.update(pos.x, pos.y, pos.z, dt);
+    view.update(anchor.x, anchor.y, anchor.z, yaw, dt);
   }
 
   remove(sessionId: string): void {
-    this.update(sessionId, undefined, new THREE.Vector3(), 0);
+    this.update(sessionId, undefined, new THREE.Vector3(), 0, 0);
   }
 
   dispose(): void {

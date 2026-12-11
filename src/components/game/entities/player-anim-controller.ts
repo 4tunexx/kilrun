@@ -609,6 +609,14 @@ export class PlayerAnimController {
     return this.findBone(/^DEF-spine\.?003$/i);
   }
 
+  /** World position of the middle of the back (for trails). False when the rig has no spine. */
+  backAnchor(out: THREE.Vector3): boolean {
+    const bone = this.findBone(/^DEF-spine\.?002$/i) ?? this.chest;
+    if (!bone) return false;
+    bone.getWorldPosition(out);
+    return true;
+  }
+
   private headingOf(clip: THREE.AnimationClip): number {
     const chest = this.chestRoot;
     if (!chest) return 0;

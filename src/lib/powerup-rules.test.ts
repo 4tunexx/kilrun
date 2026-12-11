@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_POWERUPS, type PowerupDef } from '@shared/powerups';
-import { afterUse, checkPurchase, planEquip, type OwnedEntry } from './powerup-rules';
+import { afterUse, checkPurchase, effectiveExpiry, liveOwned, planEquip, type OwnedEntry } from './powerup-rules';
 
 const speed = DEFAULT_POWERUPS.find((d) => d.slug === 'speed_boost')!;
 const trail = DEFAULT_POWERUPS.find((d) => d.slug === 'trail_ember')!;
@@ -57,5 +57,37 @@ describe('afterUse', () => {
     expect(afterUse(3)).toBe(2);
     expect(afterUse(1)).toBe(0);
     expect(afterUse(0)).toBe(0);
+  });
+});
+
+describe('VIP-only and award-only purchases', () => {
+  it('refuses VIP items to non-VIPs and allows active VIPs', () => {
+    const vipItem: PowerupDef = { ...speed, availability: 'vip' };
+    expect(checkPurchase({ def: vipItem, owned: 0, qty: 1, vp: 9999 })).toMatchObject({ ok: false, error: 'VIP members only' });
+    expect(checkPurchase({ def: vipItem, owned: 0, qty: 1, vp: 9999, isVip: true }).ok).toBe(true);
+  });
+  it('never sells award items, even to VIPs', () => {
+    const award: PowerupDef = { ...speed, availability: 'award' };
+    expect(checkPurchase({ def: award, owned: 0, qty: 1, vp: 9999, isVip: true }).ok).toBe(false);
+  });
+  it('refuses something whose fixed expiry date has passed', () => {
+    const old: PowerupDef = { ...speed, fixedExpiry: new Date(Date.now() - 1000).toISOString() };
+    expect(checkPurchase({ def: old, owned: 0, qty: 1, vp: 9999 })).toMatchObject({ ok: false, error: 'This power has expired' });
+  });
+});
+
+describe('expiry of owned copies', () => {
+  const now = 1_000_000;
+  const own = (slug: string, expiresAt: number | null): OwnedEntry => ({ slug, quantity: 1, slot: 0, expiresAt });
+  it('keeps permanent and future copies, drops expired ones', () => {
+    const kept = liveOwned([own('a', null), own('b', now + 10), own('c', now - 1), own('d', now)], () => undefined, now);
+    expect(kept.map((o) => o.slug)).toEqual(['a', 'b']);
+  });
+  it('a definition moved to an earlier fixed date ends copies granted before', () => {
+    const defOf = () => ({ fixedExpiry: new Date(now - 5).toISOString() });
+    expect(liveOwned([own('a', null), own('b', now + 99)], defOf, now)).toEqual([]);
+    expect(effectiveExpiry(now + 100, { fixedExpiry: new Date(now + 50).toISOString() })).toBe(now + 50);
+    expect(effectiveExpiry(now + 20, { fixedExpiry: new Date(now + 50).toISOString() })).toBe(now + 20);
+    expect(effectiveExpiry(null, undefined)).toBeNull();
   });
 });

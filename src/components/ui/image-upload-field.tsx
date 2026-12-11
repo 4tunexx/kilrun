@@ -20,6 +20,8 @@ export function ImageUploadField({
   onChange,
   className,
   kind = 'misc',
+  accept,
+  maxBytes = MAX_BYTES,
   widePreview = false,
 }: {
   label: string;
@@ -27,7 +29,11 @@ export function ImageUploadField({
   onChange: (value: string) => void;
   className?: string;
   /** Controls resize/strip pipeline on the server. */
-  kind?: 'mark' | 'wordmark' | 'hero' | 'bg' | 'misc' | 'sky';
+  kind?: 'mark' | 'wordmark' | 'hero' | 'bg' | 'misc' | 'sky' | 'icon';
+  /** Restrict the picker to these MIME types (default: any image). */
+  accept?: string;
+  /** Largest file in bytes (default 2.5 MB). */
+  maxBytes?: number;
   /** Use a wider preview box (wordmarks / heroes). */
   widePreview?: boolean;
 }) {
@@ -37,13 +43,18 @@ export function ImageUploadField({
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      toast({ title: 'Please choose an image file', variant: 'destructive' });
+    const allowed = accept ? accept.split(',').map((t) => t.trim()) : null;
+    if (!file.type.startsWith('image/') || (allowed && !allowed.includes(file.type))) {
+      toast({
+        title: allowed ? 'Wrong file type' : 'Please choose an image file',
+        description: allowed ? 'Use ' + allowed.map((t) => t.replace('image/', '').toUpperCase()).join(' or ') + '.' : undefined,
+        variant: 'destructive',
+      });
       return;
     }
-    if (file.size > MAX_BYTES) {
+    if (file.size > maxBytes) {
       toast({
-        title: 'Image too large (max 2.5MB)',
+        title: `Image too large (max ${Math.round(maxBytes / 1024) >= 1024 ? (maxBytes / 1_048_576).toFixed(1) + ' MB' : Math.round(maxBytes / 1024) + ' KB'})`,
         description: 'Compress the file or paste a hosted image URL instead.',
         variant: 'destructive',
       });
@@ -88,7 +99,7 @@ export function ImageUploadField({
         <input
           ref={inputRef}
           type="file"
-          accept="image/*"
+          accept={accept ?? 'image/*'}
           className="hidden"
           onChange={(e) => void handleFile(e.target.files?.[0])}
         />

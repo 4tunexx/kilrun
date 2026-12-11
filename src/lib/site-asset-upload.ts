@@ -3,7 +3,7 @@ import { mkdir } from 'fs/promises';
 import path from 'path';
 import sharp from 'sharp';
 
-export type SiteImageKind = 'mark' | 'wordmark' | 'hero' | 'bg' | 'misc' | 'sky';
+export type SiteImageKind = 'mark' | 'wordmark' | 'hero' | 'bg' | 'misc' | 'sky' | 'icon';
 export const SITE_IMAGE_KINDS = new Set<SiteImageKind>([
   'mark',
   'wordmark',
@@ -11,6 +11,7 @@ export const SITE_IMAGE_KINDS = new Set<SiteImageKind>([
   'bg',
   'misc',
   'sky',
+  'icon',
 ]);
 
 const UPLOAD_DIR = path.join(process.cwd(), 'public', 'uploads', 'site');
@@ -82,6 +83,9 @@ export async function persistSiteImage(
       fit: 'inside',
       withoutEnlargement: true,
     });
+  } else if (kind === 'icon') {
+    // Small square icons (power-ups): keeps data URLs tiny on serverless hosts.
+    pipeline = pipeline.resize({ width: 128, height: 128, fit: 'inside', withoutEnlargement: true });
   } else if (kind === 'sky') {
     pipeline = pipeline.resize({
       width: 4096,

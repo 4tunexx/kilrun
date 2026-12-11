@@ -161,7 +161,8 @@ import { weighted } from '@shared/weighted-physics';
 import { applyPowerupPhys } from '@shared/powerups';
 import { ensurePowerupDefsLoaded, netPowerupMods } from '@/lib/powerup-client';
 import { PowerupTrails } from './effects/powerup-trail';
-import { weaponKick } from '@shared/weapon-weight';
+import { packDefFor, weaponKick } from '@shared/weapon-weight';
+import { RecoilTracker } from '@shared/recoil-pattern';
 import { advanceMovingPads, applyPadCarry } from '@shared/moving-platform';
 import {
   predictCombatHit,
@@ -854,6 +855,7 @@ export default function KilrunEngine({
     // Shop power-ups: admin-tuned numbers for prediction + HUD, and cosmetic trails.
     void ensurePowerupDefsLoaded();
     const powerupTrails = new PowerupTrails(world.scene);
+    const trailAnchor = new THREE.Vector3();
     let shotFx: ShotFx | null = null;
     let shotFxAt = performance.now();
     const shotAim = new THREE.Raycaster();
@@ -984,6 +986,7 @@ export default function KilrunEngine({
     let interactPulse = false;
     /** Visual-only recoil (does not corrupt aimPitch sent to server). */
     let recoilPitch = 0;
+    const recoilTracker = new RecoilTracker();
     let shakeAmp = 0;
     let airFallSpeed = 0;
     /** The camera sinks briefly on a hard landing. */
@@ -1597,7 +1600,8 @@ export default function KilrunEngine({
         powerupTrails.update(
           sessionId,
           player.customMoves?.trail,
-          view.root.position,
+          view.backAnchor(trailAnchor),
+          view.facingYaw,
           dt,
           player.isAlive === false
         );
@@ -2150,7 +2154,15 @@ export default function KilrunEngine({
           const kickDeg =
             (mapWeaponDef?.recoilKickDeg || combatFeel.recoilKickDeg || 2) *
             weaponKick(localWep?.weaponId, combat.kind);
-          recoilPitch += (kickDeg * Math.PI) / 180;
+          // Each gun sprays in its own fixed pattern: up, and a little to one side.
+          const spray = recoilTracker.next(
+            localWep?.weaponId,
+            combat.kind,
+            performance.now(),
+            localWep?.weaponCooldownMs ?? 120
+          );
+          recoilPitch += (kickDeg * spray.pitch * Math.PI) / 180;
+          cameraYaw -= (kickDeg * spray.yaw * Math.PI) / 180;
           shakeAmp = Math.max(shakeAmp, combatFeel.shakeOnFire ?? 0.015);
           // Prefer authored map weaponDef clip names, then attachment combat.
           localView?.fireShot({ fireClip: mapWeaponDef?.fireClip });
@@ -2167,7 +2179,8 @@ export default function KilrunEngine({
               localWep?.weaponRange || combat.range || 14,
               cameraCollidables,
               combatFeel,
-              localView.root
+              localView.root,
+              { pellets: packDefFor(localWep?.weaponId ?? '')?.pellets, spread: 0.35 }
             );
           }
           if (combat.kind === 'melee' || localWep?.weaponKind === 'melee') {

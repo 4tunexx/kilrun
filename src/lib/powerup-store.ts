@@ -3,8 +3,12 @@
  * not a server-action file, so API routes and server actions share it.
  */
 import { prisma } from '@/lib/prisma';
+import { isVipActive } from '@/lib/vip';
 import {
   DEFAULT_POWERUPS,
+  computeGrantExpiry,
+  grantAlreadyExpired,
+  isExpired,
   POWERUP_TRAIL_SLOT,
   clampPowerupDef,
   getPowerupDef,
@@ -15,7 +19,14 @@ import {
   type PowerupEffect,
   type PowerupParams,
 } from '@shared/powerups';
-import { afterUse, checkPurchase, planEquip, stackCapFor, type OwnedEntry } from '@/lib/powerup-rules';
+import {
+  afterUse,
+  checkPurchase,
+  effectiveExpiry,
+  planEquip,
+  stackCapFor,
+  type OwnedEntry,
+} from '@/lib/powerup-rules';
 
 type DefRow = {
   slug: string;
@@ -34,6 +45,9 @@ type DefRow = {
   listFrom: Date | null;
   listUntil: Date | null;
   sortOrder: number;
+  availability: string | null;
+  grantDays: number | null;
+  fixedExpiry: Date | null;
 };
 
 export function rowToDef(row: DefRow): PowerupDef {
@@ -54,6 +68,9 @@ export function rowToDef(row: DefRow): PowerupDef {
     listFrom: row.listFrom ? row.listFrom.toISOString() : null,
     listUntil: row.listUntil ? row.listUntil.toISOString() : null,
     sortOrder: row.sortOrder,
+    availability: (row.availability ?? 'shop') as PowerupDef['availability'],
+    grantDays: row.grantDays ?? 0,
+    fixedExpiry: row.fixedExpiry ? row.fixedExpiry.toISOString() : null,
   });
 }
 
@@ -74,6 +91,9 @@ function defToData(def: PowerupDef) {
     listFrom: def.listFrom ? new Date(def.listFrom) : null,
     listUntil: def.listUntil ? new Date(def.listUntil) : null,
     sortOrder: def.sortOrder,
+    availability: def.availability,
+    grantDays: def.grantDays,
+    fixedExpiry: def.fixedExpiry ? new Date(def.fixedExpiry) : null,
   };
 }
 
@@ -111,12 +131,32 @@ export async function loadPowerupDef(slug: string): Promise<PowerupDef | undefin
 }
 
 export interface PowerupInventory {
-  owned: Array<OwnedEntry & { acquiredAt: string }>;
+  owned: Array<OwnedEntry & { acquiredAt: string; expiresAt: number | null; source: string }>;
   active: Array<{ slug: string; startedAt: string; expiresAt: string }>;
 }
 
-export async function getPowerupInventory(userId: string): Promise<PowerupInventory> {
-  const now = new Date();
+/**
+ * Drop this player's expired copies (and with them their slots). Expiry is a
+ * server timestamp, so the client never decides it; a definition whose fixed
+ * date was moved earlier also ends the copies that were granted before.
+ */
+async function purgeExpired(userId: string, nowMs: number): Promise<void> {
+  await prisma.userPowerup.deleteMany({ where: { userId, expiresAt: { lte: new Date(nowMs) } } });
+  const rows = await prisma.userPowerup.findMany({ where: { userId }, select: { id: true, slug: true } });
+  if (!rows.length) return;
+  const defs = new Map((await loadAllPowerupDefs()).map((d) => [d.slug, d]));
+  const dead = rows
+    .filter((r) => {
+      const fixed = defs.get(r.slug)?.fixedExpiry;
+      return fixed != null && Date.parse(fixed) <= nowMs;
+    })
+    .map((r) => r.id);
+  if (dead.length) await prisma.userPowerup.deleteMany({ where: { id: { in: dead } } });
+}
+
+export async function getPowerupInventory(userId: string, nowMs = Date.now()): Promise<PowerupInventory> {
+  const now = new Date(nowMs);
+  await purgeExpired(userId, nowMs);
   const [owned, active] = await Promise.all([
     prisma.userPowerup.findMany({ where: { userId }, orderBy: { acquiredAt: 'asc' } }),
     prisma.activePowerup.findMany({ where: { userId, expiresAt: { gt: now } } }),
@@ -127,6 +167,8 @@ export async function getPowerupInventory(userId: string): Promise<PowerupInvent
       quantity: o.quantity,
       slot: o.slot,
       acquiredAt: o.acquiredAt.toISOString(),
+      expiresAt: o.expiresAt ? o.expiresAt.getTime() : null,
+      source: o.source ?? 'shop',
     })),
     active: active.map((a) => ({
       slug: a.slug,
@@ -139,12 +181,24 @@ export async function getPowerupInventory(userId: string): Promise<PowerupInvent
 export async function purchasePowerupForUser(userId: string, slug: string, qty: number) {
   const defs = await loadAllPowerupDefs();
   const def = defs.find((d) => d.slug === slug);
+  const nowMs = Date.now();
+  await purgeExpired(userId, nowMs);
   const [user, row] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId }, select: { vpCurrency: true } }),
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { vpCurrency: true, isVip: true, role: true, vipExpiresAt: true },
+    }),
     prisma.userPowerup.findUnique({ where: { userId_slug: { userId, slug } } }),
   ]);
   if (!user) return { ok: false as const, error: 'User not found' };
-  const check = checkPurchase({ def, owned: row?.quantity ?? 0, qty, vp: user.vpCurrency });
+  const check = checkPurchase({
+    def,
+    owned: row?.quantity ?? 0,
+    qty,
+    vp: user.vpCurrency,
+    isVip: isVipActive(user, nowMs),
+    now: nowMs,
+  });
   if (!check.ok || !def) return { ok: false as const, error: check.ok ? 'Unavailable' : check.error };
 
   if (check.total > 0) {
@@ -156,11 +210,13 @@ export async function purchasePowerupForUser(userId: string, slug: string, qty: 
   }
 
   const cap = stackCapFor(def);
+  const expMs = computeGrantExpiry(def, nowMs);
+  const expiresAt = expMs == null ? null : new Date(expMs);
   try {
     const saved = await prisma.userPowerup.upsert({
       where: { userId_slug: { userId, slug } },
-      create: { userId, slug, quantity: check.qty },
-      update: { quantity: { increment: check.qty } },
+      create: { userId, slug, quantity: check.qty, expiresAt, source: 'shop' },
+      update: { quantity: { increment: check.qty }, expiresAt },
     });
     if (saved.quantity > cap) {
       // A parallel purchase slipped past the check: undo this one.
@@ -184,6 +240,7 @@ export async function purchasePowerupForUser(userId: string, slug: string, qty: 
 export async function equipPowerupForUser(userId: string, slug: string, slot: number | null) {
   const defs = await loadAllPowerupDefs();
   const def = defs.find((d) => d.slug === slug);
+  await purgeExpired(userId, Date.now());
   const owned = await prisma.userPowerup.findMany({ where: { userId } });
   const plan = planEquip(
     owned.map((o) => ({ slug: o.slug, quantity: o.quantity, slot: o.slot })),
@@ -223,6 +280,10 @@ export async function spendPowerupForUser(userId: string, slug: string, now = Da
   const row = await prisma.userPowerup.findUnique({ where: { userId_slug: { userId, slug } } });
   if (!row || row.quantity < 1 || row.slot == null || row.slot >= POWERUP_TRAIL_SLOT) {
     return { ok: false, error: 'Not equipped' };
+  }
+  if (isExpired(effectiveExpiry(row.expiresAt ? row.expiresAt.getTime() : null, def), now)) {
+    await prisma.userPowerup.deleteMany({ where: { id: row.id } });
+    return { ok: false, error: 'This power has expired' };
   }
   const kind = powerupKind(def);
   if (kind === 'timed') {
@@ -279,4 +340,80 @@ export async function deletePowerupDef(slug: string): Promise<{ ok: boolean; err
   await prisma.powerupDef.deleteMany({ where: { slug } });
   await prisma.activePowerup.deleteMany({ where: { slug } });
   return { ok: true };
+}
+
+// ---- awards ----------------------------------------------------------------
+
+export interface AwardResult {
+  ok: boolean;
+  error?: string;
+  /** Players who received the power. */
+  granted: number;
+  /** Players who already held the maximum (their expiry was refreshed instead). */
+  alreadyHeld: number;
+  /** Total players matched. */
+  matched: number;
+}
+
+export type AwardTarget = { kind: 'user'; query: string } | { kind: 'allVips' };
+
+async function findAwardUsers(target: AwardTarget, nowMs: number): Promise<Array<{ id: string }>> {
+  if (target.kind === 'allVips') {
+    const vips = await prisma.user.findMany({
+      where: { isBanned: false, OR: [{ isVip: true }, { role: 'vip' }] },
+      select: { id: true, isVip: true, role: true, vipExpiresAt: true },
+    });
+    return vips.filter((u) => isVipActive(u, nowMs)).map((u) => ({ id: u.id }));
+  }
+  const q = target.query.trim();
+  if (!q) return [];
+  const byId = /^[0-9a-f]{24}$/i.test(q) ? [{ id: q }] : [];
+  const user = await prisma.user.findFirst({
+    where: { OR: [...byId, { steamId: q }, { username: { equals: q, mode: 'insensitive' } }] },
+    select: { id: true },
+  });
+  return user ? [{ id: user.id }] : [];
+}
+
+/**
+ * Staff award: gives one copy of a power or trail to a player, or to every
+ * active VIP. `days` overrides the definition's own duration; the fixed date
+ * on the definition still caps it. A player already at the stack cap keeps
+ * their copies and only has the expiry refreshed.
+ */
+export async function awardPowerup(
+  slug: string,
+  target: AwardTarget,
+  days?: number | null,
+  nowMs = Date.now()
+): Promise<AwardResult> {
+  const fail = (error: string): AwardResult => ({ ok: false, error, granted: 0, alreadyHeld: 0, matched: 0 });
+  const defs = await loadAllPowerupDefs();
+  const def = defs.find((d) => d.slug === slug);
+  if (!def) return fail('Unknown power');
+  const safeDays = days != null && Number.isFinite(days) ? Math.min(3650, Math.max(0, Math.round(days))) : null;
+  if (grantAlreadyExpired(def, nowMs, safeDays)) return fail('Its fixed expiry date has already passed');
+  const users = await findAwardUsers(target, nowMs);
+  if (!users.length) return fail(target.kind === 'allVips' ? 'No active VIPs found' : 'Player not found');
+
+  const expMs = computeGrantExpiry(def, nowMs, safeDays);
+  const expiresAt = expMs == null ? null : new Date(expMs);
+  const cap = stackCapFor(def);
+  let granted = 0;
+  let alreadyHeld = 0;
+  for (const u of users) {
+    const row = await prisma.userPowerup.findUnique({ where: { userId_slug: { userId: u.id, slug } } });
+    if (row && row.quantity >= cap) {
+      await prisma.userPowerup.update({ where: { id: row.id }, data: { expiresAt } });
+      alreadyHeld += 1;
+      continue;
+    }
+    await prisma.userPowerup.upsert({
+      where: { userId_slug: { userId: u.id, slug } },
+      create: { userId: u.id, slug, quantity: 1, expiresAt, source: 'award' },
+      update: { quantity: { increment: 1 }, expiresAt },
+    });
+    granted += 1;
+  }
+  return { ok: true, granted, alreadyHeld, matched: users.length };
 }

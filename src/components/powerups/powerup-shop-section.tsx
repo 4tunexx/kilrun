@@ -1,17 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Coins, Loader2, Minus, Plus, Timer, Zap } from 'lucide-react';
+import { Coins, Crown, Hourglass, Loader2, Minus, Plus, Timer, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { buyPowerup, getMyPowerups, getShopPowerups } from '@/lib/powerup-actions';
+import { buyPowerup, getMyPowerupAccess, getMyPowerups, getShopPowerups } from '@/lib/powerup-actions';
 import { stackCapFor } from '@/lib/powerup-rules';
 import { powerupKind, type PowerupDef } from '@shared/powerups';
 import { PowerupIcon, RARITY_STYLES } from './powerup-icon';
-import { describeDuration } from './powerup-format';
+import { describeDuration, describeLifetime } from './powerup-format';
+import { PowerupPreviewButton } from './powerup-preview-dialog';
 
 type Filter = 'all' | 'instant' | 'timed' | 'cosmetic';
 const FILTERS: Array<{ id: Filter; label: string }> = [
@@ -29,11 +30,13 @@ export function PowerupShopSection() {
   const [filter, setFilter] = useState<Filter>('all');
   const [qty, setQty] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [isVip, setIsVip] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [shop, mine] = await Promise.all([getShopPowerups(), getMyPowerups()]);
+      const [shop, mine, access] = await Promise.all([getShopPowerups(), getMyPowerups(), getMyPowerupAccess()]);
       setDefs(shop);
+      setIsVip(access.isVip);
       setOwned(Object.fromEntries(mine.inventory.owned.map((o) => [o.slug, o.quantity])));
     } catch {
       setDefs((cur) => cur ?? []);
@@ -108,6 +111,8 @@ export function PowerupShopSection() {
           const n = Math.min(qty[def.slug] ?? 1, Math.max(1, room));
           const style = RARITY_STYLES[def.rarity] ?? RARITY_STYLES.common!;
           const kind = powerupKind(def);
+          const vipLocked = def.availability === 'vip' && !isVip;
+          const lifetime = describeLifetime(def);
           return (
             <Card
               key={def.slug}
@@ -130,7 +135,22 @@ export function PowerupShopSection() {
                     )}
                   </div>
                   {have > 0 && <Badge className="bg-slate-700 text-white">x{have}</Badge>}
+                  <PowerupPreviewButton def={def} />
                 </div>
+                {(def.availability === 'vip' || lifetime) && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide">
+                    {def.availability === 'vip' && (
+                      <span className="flex items-center gap-1 rounded bg-orange-500/20 px-1.5 py-0.5 text-orange-300">
+                        <Crown className="h-3 w-3" /> VIP
+                      </span>
+                    )}
+                    {lifetime && (
+                      <span className="flex items-center gap-1 rounded bg-slate-700/60 px-1.5 py-0.5 text-slate-300">
+                        <Hourglass className="h-3 w-3" /> {lifetime}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <p className="text-xs text-slate-400 min-h-[2.5rem]">{def.description}</p>
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-bold text-yellow-400 flex items-center gap-1">
@@ -161,9 +181,11 @@ export function PowerupShopSection() {
                         </button>
                       </div>
                     )}
-                    <Button size="sm" disabled={busy === def.slug || room < 1} onClick={() => void buy(def)}>
+                    <Button size="sm" disabled={busy === def.slug || room < 1 || vipLocked} onClick={() => void buy(def)}>
                       {busy === def.slug ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : vipLocked ? (
+                        'VIP only'
                       ) : room < 1 ? (
                         kind === 'cosmetic' ? 'Owned' : 'Max x5'
                       ) : (

@@ -49,6 +49,13 @@ export const POWERUP_RARITIES: readonly PowerupRarity[] = [
 
 export type PowerupActivation = 'manual' | 'round_start';
 
+/** Who can get it: buy in the shop, buy only as VIP, or be awarded by staff. */
+export type PowerupAvailability = 'shop' | 'vip' | 'award';
+export const POWERUP_AVAILABILITIES: readonly PowerupAvailability[] = ['shop', 'vip', 'award'];
+
+const DAY_MS = 86_400_000;
+export const POWERUP_MAX_GRANT_DAYS = 3650;
+
 export type PowerupParams = Record<string, number | string>;
 
 export interface PowerupDef {
@@ -73,6 +80,12 @@ export interface PowerupDef {
   listFrom?: string | null;
   listUntil?: string | null;
   sortOrder: number;
+  /** Shop (anyone), VIP-only purchase, or awarded by staff only. */
+  availability: PowerupAvailability;
+  /** Days an owned copy lasts after it is bought or awarded (0 = permanent). */
+  grantDays: number;
+  /** ISO date after which every copy is gone, whatever the days say (null = none). */
+  fixedExpiry?: string | null;
 }
 
 export type PowerupKind = 'instant' | 'timed' | 'cosmetic';
@@ -96,6 +109,10 @@ export interface PowerupParamSpec {
   default: number;
   kind?: 'number' | 'color' | 'select';
   options?: string[];
+  /** Shown after the value on the editor's slider ("×", "m", "%"). */
+  unit?: string;
+  /** Editor section the slider sits in. */
+  group?: string;
 }
 
 export const BUFF_PARAM_SPECS: PowerupParamSpec[] = [
@@ -135,9 +152,43 @@ export const EFFECT_PARAM_SPECS: Record<PowerupEffect, PowerupParamSpec[]> = {
     { key: 'glow', label: 'Glow', min: 0, max: 1, step: 0.05, default: 0.6 },
     { key: 'length', label: 'Length', min: 0.3, max: 3, step: 0.1, default: 1 },
     { key: 'size', label: 'Size', min: 0.3, max: 3, step: 0.1, default: 1 },
+    { key: 'speed', label: 'Drift speed', min: 0.2, max: 3, step: 0.1, default: 1 },
     { key: 'rainbow', label: 'Rainbow (1 = yes)', min: 0, max: 1, step: 1, default: 0 },
   ],
 };
+
+// Editor metadata for the specs above: unit shown on the slider + section.
+const SPEC_META: Record<string, { unit?: string; group: string }> = {
+  speedMult: { unit: '×', group: 'Movement' },
+  jumpMult: { unit: '×', group: 'Movement' },
+  gravityMult: { unit: '×', group: 'Movement' },
+  airJumps: { group: 'Movement' },
+  freeEnergy: { group: 'Movement' },
+  fallImmune: { group: 'Movement' },
+  damageMult: { unit: '×', group: 'Combat' },
+  damageTakenMult: { unit: '×', group: 'Combat' },
+  reflect: { unit: '×', group: 'Combat' },
+  lifesteal: { unit: '×', group: 'Combat' },
+  regenPerSec: { unit: 'hp/s', group: 'Support' },
+  invisible: { group: 'Support' },
+  slowRadius: { unit: 'm', group: 'Support' },
+  distance: { unit: 'm', group: 'Effect' },
+  amount: { group: 'Effect' },
+  vz: { unit: 'm/s', group: 'Effect' },
+  radius: { unit: 'm', group: 'Effect' },
+  slowMs: { unit: 'ms', group: 'Effect' },
+  color: { group: 'Look' },
+  color2: { group: 'Look' },
+  shape: { group: 'Look' },
+  glow: { group: 'Look' },
+  rainbow: { group: 'Look' },
+  length: { unit: '×', group: 'Motion' },
+  size: { unit: '×', group: 'Look' },
+  speed: { unit: '×', group: 'Motion' },
+};
+for (const specs of Object.values(EFFECT_PARAM_SPECS)) {
+  for (const spec of specs) Object.assign(spec, SPEC_META[spec.key] ?? { group: 'Effect' });
+}
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -159,6 +210,29 @@ export function sanitizePowerupParams(effect: PowerupEffect, raw: unknown): Powe
   return out;
 }
 
+/** Uploaded-icon data URLs stay small (they are resized to 128 px on upload). */
+const MAX_ICON_DATA_CHARS = 120_000;
+
+/**
+ * An icon is a lucide name, a hosted image URL, a site upload path or a small
+ * PNG/JPEG data URL. Anything else (javascript:, svg data, ...) falls back.
+ */
+export function sanitizeIcon(raw: unknown): string {
+  const icon = String(raw ?? '').trim();
+  if (!icon) return 'lucide:Zap';
+  if (/^lucide:[A-Za-z0-9]{1,40}$/.test(icon)) return icon;
+  if (/^https:\/\/[^\s"'<>]{3,400}$/i.test(icon)) return icon;
+  if (/^\/uploads\/[A-Za-z0-9._\-/]{1,200}$/.test(icon) && !icon.includes('..')) return icon;
+  if (/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(icon) && icon.length <= MAX_ICON_DATA_CHARS) return icon;
+  return 'lucide:Zap';
+}
+
+function isoOrNull(v: unknown): string | null {
+  if (typeof v !== 'string' || !v) return null;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? new Date(t).toISOString() : null;
+}
+
 export function clampPowerupDef(raw: PowerupDef): PowerupDef {
   const effect = POWERUP_EFFECTS.includes(raw.effect) ? raw.effect : 'buff';
   const isTrail = effect === 'trail';
@@ -167,7 +241,7 @@ export function clampPowerupDef(raw: PowerupDef): PowerupDef {
     ...raw,
     slug: String(raw.slug).trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_').slice(0, 40),
     name: String(raw.name || raw.slug).trim().slice(0, 60),
-    icon: String(raw.icon || 'lucide:Zap').slice(0, 300),
+    icon: sanitizeIcon(raw.icon),
     description: String(raw.description || '').slice(0, 300),
     effect,
     params: sanitizePowerupParams(effect, raw.params),
@@ -180,7 +254,66 @@ export function clampPowerupDef(raw: PowerupDef): PowerupDef {
     rarity: POWERUP_RARITIES.includes(raw.rarity) ? raw.rarity : 'common',
     activation: raw.activation === 'round_start' ? 'round_start' : 'manual',
     sortOrder: Math.round(raw.sortOrder || 0),
+    availability: POWERUP_AVAILABILITIES.includes(raw.availability) ? raw.availability : 'shop',
+    grantDays: Math.min(POWERUP_MAX_GRANT_DAYS, Math.max(0, Math.round(raw.grantDays || 0))),
+    fixedExpiry: isoOrNull(raw.fixedExpiry),
   };
+}
+
+/**
+ * Epoch ms an owned copy granted at `now` stops existing, or null for never.
+ * `days` overrides the definition's own duration (an admin award with its own
+ * expiry); the fixed date always caps it.
+ */
+export function computeGrantExpiry(
+  def: Pick<PowerupDef, 'grantDays' | 'fixedExpiry'>,
+  now: number,
+  days?: number | null
+): number | null {
+  const d = days != null && days > 0 ? days : def.grantDays;
+  const byDays = d > 0 ? now + d * DAY_MS : null;
+  const fixed = def.fixedExpiry ? Date.parse(def.fixedExpiry) : NaN;
+  const byDate = Number.isFinite(fixed) ? fixed : null;
+  if (byDays == null) return byDate;
+  if (byDate == null) return byDays;
+  return Math.min(byDays, byDate);
+}
+
+/** True once a stored expiry has passed (null = never expires). */
+export function isExpired(expiresAt: number | string | Date | null | undefined, now: number = Date.now()): boolean {
+  if (expiresAt == null) return false;
+  const t = expiresAt instanceof Date ? expiresAt.getTime() : typeof expiresAt === 'number' ? expiresAt : Date.parse(expiresAt);
+  return Number.isFinite(t) && t <= now;
+}
+
+/** "Expires in 12d" / "5h" / "20m"; empty for permanent. */
+export function describeExpiry(expiresAt: number | string | Date | null | undefined, now: number = Date.now()): string {
+  if (expiresAt == null) return '';
+  const t = expiresAt instanceof Date ? expiresAt.getTime() : typeof expiresAt === 'number' ? expiresAt : Date.parse(expiresAt);
+  if (!Number.isFinite(t)) return '';
+  const left = t - now;
+  if (left <= 0) return 'Expired';
+  const days = Math.floor(left / DAY_MS);
+  if (days >= 1) return `Expires in ${days}d`;
+  const hours = Math.floor(left / 3_600_000);
+  if (hours >= 1) return `Expires in ${hours}h`;
+  return `Expires in ${Math.max(1, Math.ceil(left / 60_000))}m`;
+}
+
+/** The grant can't be made at all: the fixed date has already gone by. */
+export function grantAlreadyExpired(def: Pick<PowerupDef, 'grantDays' | 'fixedExpiry'>, now: number, days?: number | null): boolean {
+  const e = computeGrantExpiry(def, now, days);
+  return e != null && e <= now;
+}
+
+export type BuyGate = { ok: true } | { ok: false; error: string };
+
+/** May this player buy it? Award items never; VIP items only for active VIPs. */
+export function purchaseGate(def: Pick<PowerupDef, 'availability' | 'grantDays' | 'fixedExpiry'>, isVip: boolean, now: number): BuyGate {
+  if (def.availability === 'award') return { ok: false, error: 'This power is only given as an award' };
+  if (def.availability === 'vip' && !isVip) return { ok: false, error: 'VIP members only' };
+  if (grantAlreadyExpired(def, now)) return { ok: false, error: 'This power has expired' };
+  return { ok: true };
 }
 
 export function isListedInShop(def: PowerupDef, now: number = Date.now()): boolean {
@@ -200,7 +333,10 @@ export function isListedInShop(def: PowerupDef, now: number = Date.now()): boole
 // The 20 seeded gameplay powers + cosmetic trails
 // ---------------------------------------------------------------------------
 
-type Seed = Omit<PowerupDef, 'sortOrder' | 'listedInShop' | 'stackLimit' | 'activation' | 'listFrom' | 'listUntil'> &
+type Seed = Omit<
+  PowerupDef,
+  'sortOrder' | 'listedInShop' | 'stackLimit' | 'activation' | 'listFrom' | 'listUntil' | 'availability' | 'grantDays' | 'fixedExpiry'
+> &
   Partial<Pick<PowerupDef, 'activation' | 'stackLimit'>>;
 
 const MIN = 60_000;
@@ -273,6 +409,9 @@ function seedToDef(seed: Seed, index: number): PowerupDef {
     listFrom: null,
     listUntil: null,
     sortOrder: index,
+    availability: 'shop',
+    grantDays: 0,
+    fixedExpiry: null,
   });
 }
 

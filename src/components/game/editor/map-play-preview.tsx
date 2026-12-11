@@ -2,6 +2,11 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { weaponMuzzle } from '../entities/muzzle';
+import { TestBots } from './test-bots';
+import { RecoilTracker } from '@shared/recoil-pattern';
+import { TestBotPanel } from './test-bot-panel';
+import { TestPowerPanel } from './test-power-panel';
+import { packWeaponUrl } from '@shared/weapon-pack';
 import { placeScopeCamera, scopeLevels } from '../effects/scope';
 import { SniperScope } from '../ui/sniper-scope';
 import { CustomHud, defaultHudHints } from '../ui/custom-hud';
@@ -126,7 +131,7 @@ import {
   type SimPhysicsOpts,
 } from '@/lib/platformer-sim';
 import { weighted } from '@shared/weighted-physics';
-import { weaponKick as recoilScale } from '@shared/weapon-weight';
+import { packDefFor, weaponKick as recoilScale } from '@shared/weapon-weight';
 import { advanceMovingPads, applyPadCarry, movingPlatformU } from '@shared/moving-platform';
 import {
   applyGhostPose,
@@ -190,7 +195,14 @@ import {
 } from '@shared/power-definitions';
 import { AbilityRingIcon } from '../ui/ability-hud';
 import { getKeyBindings } from '@/lib/key-bindings-config';
-import { applyPowerupPhys, setPowerupDefs, type PowerupHost } from '@shared/powerups';
+import {
+  applyPowerupPhys,
+  getAllPowerupDefs,
+  powerupKind,
+  setPowerupDefs,
+  type PowerupDef,
+  type PowerupHost,
+} from '@shared/powerups';
 import { LocalPowerups } from '@/lib/powerup-local';
 import { PowerupHud } from '@/components/game/ui/powerup-hud';
 import { PowerupTrails } from '@/components/game/effects/powerup-trail';
@@ -419,6 +431,15 @@ export function MapPlayPreview({
         : 'horde';
   // Test armory (I): any weapon or skin, free, swapped on the spot.
   const [shopOpen, setShopOpen] = useState(false);
+  // Practice bots (N): spawn a target or an opponent with any weapon.
+  const [botMenuOpen, setBotMenuOpen] = useState(false);
+  const [testBots, setTestBots] = useState<TestBots | null>(null);
+  const spawnBotRef = useRef<((weaponId: string, aggressive: boolean) => void) | null>(null);
+  const botMenuWasOpen = useRef(false);
+  useEffect(() => {
+    if (botMenuOpen && document.pointerLockElement) document.exitPointerLock?.();
+    botMenuWasOpen.current = botMenuOpen;
+  }, [botMenuOpen]);
   const shopOpenRef = useRef(false);
   shopOpenRef.current = shopOpen;
   const [testWeapon, setTestWeapon] = useState<{ id?: string; skinId?: string }>({});
@@ -521,6 +542,16 @@ export function MapPlayPreview({
   const onCloseRef = useRef(onClose);
   const [hp, setHp] = useState(100);
   const [powerupNet, setPowerupNet] = useState<ReturnType<LocalPowerups['asNet']> | null>(null);
+  // Power-up picker (P): five slots and a trail, free to swap while testing.
+  const [powerMenuOpen, setPowerMenuOpen] = useState(false);
+  const [powerDefs, setPowerDefs] = useState<PowerupDef[]>([]);
+  const [powerSlugs, setPowerSlugs] = useState<string[]>(['', '', '', '', '']);
+  const [powerTrail, setPowerTrail] = useState('');
+  const applyPowersRef = useRef<((slugs: string[], trail: string) => void) | null>(null);
+  const resetPowersRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (powerMenuOpen && document.pointerLockElement) document.exitPointerLock?.();
+  }, [powerMenuOpen]);
   const [ammoUi, setAmmoUi] = useState('');
   const [energyUi, setEnergyUi] = useState(100);
   // The map's own HUD design, or the live game's look when it has none.
@@ -701,21 +732,50 @@ export function MapPlayPreview({
     // spent or saved in Play Test) and run through the same shared maths as live.
     const localPowerups = new LocalPowerups();
     const powerupTrails = new PowerupTrails(scene);
+    const trailAnchor = new THREE.Vector3();
     let powerupsDisposed = false;
     const powerupWasDown = [false, false, false, false, false];
     let lastTrailAt = performance.now();
+    // Five slots at a time with plenty of copies, like a full live loadout.
+    const applyPowers = (slugs: string[], trail: string) => {
+      const slots = slugs
+        .map((slug, slot) => ({ slot, slug, qty: 5 }))
+        .filter((s) => s.slug);
+      localPowerups.load(slots, trail);
+      localPowerups.startRound(Date.now());
+      setPowerSlugs([0, 1, 2, 3, 4].map((i) => slugs[i] ?? ''));
+      setPowerTrail(trail);
+      setPowerupNet(localPowerups.asNet());
+    };
+    applyPowersRef.current = applyPowers;
+    resetPowersRef.current = () => {
+      const slugs = [0, 1, 2, 3, 4].map((i) => localPowerups.slots.find((s) => s.slot === i)?.slug ?? '');
+      applyPowers(slugs, localPowerups.trail);
+    };
+    const startPowers = (owned: { slot: number | null; slug: string }[]) => {
+      setPowerDefs(getAllPowerupDefs());
+      const slugs = ['', '', '', '', ''];
+      owned.forEach((o) => {
+        if (o.slot != null && o.slot >= 0 && o.slot < 5) slugs[o.slot] = o.slug;
+      });
+      // Nothing equipped (or not signed in): hand over the first five powers.
+      if (!slugs.some(Boolean)) {
+        getAllPowerupDefs()
+          .filter((d) => powerupKind(d) !== 'cosmetic')
+          .slice(0, 5)
+          .forEach((d, i) => (slugs[i] = d.slug));
+      }
+      applyPowers(slugs, owned.find((o) => o.slot === 5)?.slug ?? '');
+    };
     getMyPowerups()
       .then(({ defs, inventory }) => {
         if (powerupsDisposed) return;
         setPowerupDefs(defs);
-        const slots = inventory.owned
-          .filter((o) => o.slot != null && o.slot < 5)
-          .map((o) => ({ slot: o.slot as number, slug: o.slug, qty: o.quantity }));
-        localPowerups.load(slots, inventory.owned.find((o) => o.slot === 5)?.slug ?? '');
-        localPowerups.startRound(Date.now());
-        setPowerupNet(localPowerups.asNet());
+        startPowers(inventory.owned);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!powerupsDisposed) startPowers([]);
+      });
     // Fixed-timestep interpolation state (see FIXED_DT / accumulator below):
     // the pose from the tick BEFORE the most recently completed one, so the
     // render can smoothly blend between two known simulated poses instead of
@@ -775,6 +835,13 @@ export function MapPlayPreview({
     sun.shadow.bias = -0.0009;
     sun.shadow.normalBias = 0.045;
     scene.add(sun);
+    const bots = new TestBots();
+    scene.add(bots.group);
+    setTestBots(bots);
+    spawnBotRef.current = (weaponId, aggressive) => {
+      const at = new THREE.Vector3(playerPos.x + Math.sin(yaw) * 6, playerPos.y, playerPos.z + Math.cos(yaw) * 6);
+      bots.spawn(at, yaw + Math.PI, weaponId, aggressive);
+    };
     const hemi = new THREE.HemisphereLight(0x88aacc, 0x1a2740, 0.45);
     scene.add(hemi);
 
@@ -878,6 +945,7 @@ export function MapPlayPreview({
     const keys = new Set<string>();
     const playGait = new GaitKeys();
     let yaw = 0;
+    const recoilTracker = new RecoilTracker();
     let pitch = initialTps.camera.defaultPitch;
     let interactPulse = false;
     let attackPulse = false;
@@ -1354,6 +1422,16 @@ export function MapPlayPreview({
       if (!embedded && e.code === 'KeyI' && !pausedRef.current) {
         e.preventDefault();
         if (!e.repeat) setShopOpen((open) => !open);
+        return;
+      }
+      if (!embedded && e.code === 'KeyP' && !pausedRef.current && !e.repeat) {
+        e.preventDefault();
+        setPowerMenuOpen((open) => !open);
+        return;
+      }
+      if (!embedded && e.code === 'KeyN' && !pausedRef.current && !e.repeat) {
+        e.preventDefault();
+        setBotMenuOpen((open) => !open);
         return;
       }
       if (!embedded && eventMatchesBind(e, bindingsRef.current.pause)) {
@@ -2190,7 +2268,10 @@ export function MapPlayPreview({
           powerupTrails.update(
             'local',
             localPowerups.trail,
-            playerRoot.position,
+            playAnim?.backAnchor(trailAnchor)
+              ? trailAnchor
+              : trailAnchor.set(playerRoot.position.x, playerRoot.position.y + PLAYER_HEIGHT * 0.6, playerRoot.position.z),
+            playerRoot.rotation.y,
             Math.min(0.05, (trailNow - lastTrailAt) / 1000),
             hpLocal <= 0
           );
@@ -2243,6 +2324,20 @@ export function MapPlayPreview({
         if (hpLocal <= 0 && wasAliveForSound) playSound('player_death');
         wasAliveForSound = hpLocal > 0;
 
+        bots.update(frameDt, {
+          collidables: cameraCollidables,
+          target: playerPos,
+          targetAlive: hpLocal > 0 && !finishedLocal,
+          camera,
+          now: performance.now(),
+          damagePlayer: (amount) => {
+            if (hpLocal <= 0) return;
+            hpLocal = Math.max(0, hpLocal - amount);
+            setHp(hpLocal);
+          },
+          onAttack: (w) =>
+            playWeaponFireSfx(w.id === HANDS_ID ? HANDS_ID : packWeaponUrl(w.id), w.kind, { volume: 0.45 }),
+        });
         const weaponAtt = handsOnly
           ? undefined
           : playWeaponAtt ?? findWeaponAttachment(previewSkins ? avatarEntity?.playerSkins : undefined);
@@ -2324,7 +2419,10 @@ export function MapPlayPreview({
               const kickDeg =
                 (wepDef?.recoilKickDeg || combatFeel.recoilKickDeg || 2) *
                 recoilScale(playWeaponModel, combat.kind);
-              recoilPitch += (kickDeg * Math.PI) / 180;
+              // Each gun sprays in its own fixed pattern: up, and a little to one side.
+              const spray = recoilTracker.next(playWeaponModel, combat.kind, now, combat.cooldownMs);
+              recoilPitch += (kickDeg * spray.pitch * Math.PI) / 180;
+              yaw -= (kickDeg * spray.yaw * Math.PI) / 180;
               shakeAmp = Math.max(shakeAmp, combatFeel.shakeOnFire ?? 0.015);
               weaponKick = Math.max(
                 weaponKick,
@@ -2338,10 +2436,14 @@ export function MapPlayPreview({
                 if (holder && weaponMuzzle(holder, muzzle, barrel)) {
                   if (scopeLevel === 0) shotFx.muzzleBlast(muzzle, barrel, combatFeel.muzzleFlash);
                   impactRay.setFromCamera(impactNdc, camera);
-                  shotFx.shoot(muzzle, impactRay.ray, Math.max(1.2, combat.range), cameraCollidables, combatFeel, playerRoot);
+                  shotFx.shoot(muzzle, impactRay.ray, Math.max(1.2, combat.range), cameraCollidables, combatFeel, playerRoot, {
+                    pellets: packDefFor(playWeaponModel ?? '')?.pellets,
+                    spread: 0.35,
+                  });
                 }
               }
               let metalHit = false;
+              let wallDist = Infinity;
               if (combat.kind !== 'cosmetic') {
                 const cosP = Math.cos(pitch);
                 const sinP = Math.sin(pitch);
@@ -2382,14 +2484,36 @@ export function MapPlayPreview({
                     }
                     if (!skip) {
                       metalHit = true;
+                      wallDist = h.distance;
                       break;
                     }
                   }
                 }
               }
+              // Practice bots.
+              let botHit = false;
+              const nowT = performance.now();
+              if (combat.kind === 'hitscan') {
+                impactRay.setFromCamera(impactNdc, camera);
+                const camDist = camera.position.distanceTo(playerPos);
+                const hit = bots.hitscan(impactRay.ray, Math.min(wallDist, combat.range + camDist));
+                if (hit) {
+                  const shotgun = (combat.pellets ?? 1) > 1;
+                  const fall = shotgun ? 1 - Math.min(0.7, (hit.dist / Math.max(1, combat.range + camDist)) * 0.7) : 1;
+                  const dmg = combat.damage * (shotgun ? combat.pellets ?? 1 : 1) * fall * (hit.head ? 1.5 : 1);
+                  bots.damage(hit.id, dmg, nowT);
+                  botHit = true;
+                }
+              } else if (combat.kind === 'melee') {
+                const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+                const ids = bots.meleeTargets(playerPos.clone().setY(playerPos.y + 1.1), fwd, combat.range);
+                ids.forEach((id) => bots.damage(id, combat.damage, nowT));
+                botHit = ids.length > 0;
+              }
+              if (botHit) playSound('hit_dealt');
               const cue = pendingImpactCue({
                 fireKind: combat.kind,
-                hitConfirmed: false,
+                hitConfirmed: botHit,
                 metalHit,
                 bareHands: playWeaponModel === HANDS_ID,
               });
@@ -2532,6 +2656,9 @@ export function MapPlayPreview({
       sprintParticles.dispose();
       speedOverlay.remove();
       host.removeEventListener('contextmenu', onContextMenu);
+      bots.clear();
+      spawnBotRef.current = null;
+      setTestBots(null);
       joy?.destroy();
       joystickRef.current = null;
       if (document.pointerLockElement) document.exitPointerLock?.();
@@ -2563,6 +2690,8 @@ export function MapPlayPreview({
         disposeOwnedGeometry(root);
       });
       powerupsDisposed = true;
+      applyPowersRef.current = null;
+      resetPowersRef.current = null;
       powerupTrails.dispose();
       bloom.dispose();
       renderer.dispose();
@@ -2692,7 +2821,7 @@ export function MapPlayPreview({
               roleLabel: 'RUNNER',
               timeLabel: `${Math.floor(playSeconds / 60)}:${String(playSeconds % 60).padStart(2, '0')}`,
               aliveLabel: 'RUNNERS LEFT: 1',
-              hints: `I All weapons · ${WEAPON_SLOT_HINT} · 4 Hands // ${defaultHudHints()}`,
+              hints: `I All weapons · N Bots · P Powers · ${WEAPON_SLOT_HINT} · 4 Hands // ${defaultHudHints()}`,
               weapon: {
                 name: hudWeapon?.name ?? '',
                 modelUrl: hudWeapon?.model ?? '',
@@ -2794,6 +2923,23 @@ export function MapPlayPreview({
           </>
         )}
       </div>
+      {!embedded && !paused && powerMenuOpen && (
+        <TestPowerPanel
+          defs={powerDefs}
+          slugs={powerSlugs}
+          trail={powerTrail}
+          onChange={(s, t) => applyPowersRef.current?.(s, t)}
+          onResetTimers={() => resetPowersRef.current?.()}
+          onClose={() => setPowerMenuOpen(false)}
+        />
+      )}
+      {!embedded && !paused && botMenuOpen && (
+        <TestBotPanel
+          bots={testBots}
+          onSpawn={(w, a) => spawnBotRef.current?.(w, a)}
+          onClose={() => setBotMenuOpen(false)}
+        />
+      )}
       {!embedded && !paused && shopOpen && (
         <WeaponShop
           free

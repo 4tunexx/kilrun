@@ -5,10 +5,12 @@ import { prisma } from '@/lib/prisma';
 import { isAdminRole } from '@/lib/roles';
 import { writeAuditLog } from '@/lib/audit';
 import { isListedInShop, type PowerupDef } from '@shared/powerups';
+import { isVipActive } from '@/lib/vip';
 import {
   deletePowerupDef,
   equipPowerupForUser,
   getPowerupInventory,
+  awardPowerup,
   loadAllPowerupDefs,
   purchasePowerupForUser,
   unequipPowerupForUser,
@@ -35,7 +37,14 @@ async function staffUser() {
 /** Powers currently on sale, for the shop grid. */
 export async function getShopPowerups(): Promise<PowerupDef[]> {
   const defs = await loadAllPowerupDefs();
-  return defs.filter((d) => isListedInShop(d));
+  // Award-only items are never sold; VIP-only ones are shown (locked for non-VIPs).
+  return defs.filter((d) => isListedInShop(d) && d.availability !== 'award');
+}
+
+/** Is the signed-in player an active VIP (for the shop's VIP locks)? */
+export async function getMyPowerupAccess(): Promise<{ isVip: boolean }> {
+  const user = await sessionUser();
+  return { isVip: isVipActive(user) };
 }
 
 /** Every definition (for the inventory to label what players own, even if unlisted). */
@@ -78,7 +87,7 @@ export async function adminSavePowerup(def: PowerupDef): Promise<PowerupDef> {
     actorId: staff.id,
     actorUsername: staff.username,
     action: 'powerup_save',
-    detail: `${saved.slug} · ${saved.effect} · ${saved.vpPrice} VP · ${saved.listedInShop ? 'listed' : 'unlisted'}`,
+    detail: `${saved.slug} · ${saved.effect} · ${saved.vpPrice} VP · ${saved.availability} · ${saved.listedInShop ? 'listed' : 'unlisted'}`,
   }).catch(() => undefined);
   return saved;
 }
@@ -94,5 +103,28 @@ export async function adminDeletePowerup(slug: string) {
       detail: slug,
     }).catch(() => undefined);
   }
+  return res;
+}
+
+/** Give one copy of a power/trail to a player (name, Steam id or user id) or to every active VIP. */
+export async function adminAwardPowerup(input: {
+  slug: string;
+  target: 'user' | 'allVips';
+  player?: string;
+  days?: number | null;
+}) {
+  const staff = await staffUser();
+  const slug = String(input.slug);
+  const target =
+    input.target === 'allVips'
+      ? ({ kind: 'allVips' } as const)
+      : ({ kind: 'user', query: String(input.player ?? '') } as const);
+  const res = await awardPowerup(slug, target, input.days ?? null);
+  await writeAuditLog({
+    actorId: staff.id,
+    actorUsername: staff.username,
+    action: 'powerup_award',
+    detail: `${slug} → ${target.kind === 'allVips' ? 'all VIPs' : target.query} · granted ${res.granted}, refreshed ${res.alreadyHeld}${input.days ? ` · ${input.days}d` : ''}${res.ok ? '' : ` · failed: ${res.error}`}`,
+  }).catch(() => undefined);
   return res;
 }

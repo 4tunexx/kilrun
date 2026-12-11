@@ -1,22 +1,26 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2, Timer, X } from 'lucide-react';
+import { Hourglass, Loader2, Timer, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { equipPowerup, getMyPowerups, unequipPowerup } from '@/lib/powerup-actions';
 import type { PowerupInventory } from '@/lib/powerup-store';
+import { effectiveExpiry } from '@/lib/powerup-rules';
 import {
   POWERUP_MAX_SLOTS,
   POWERUP_TRAIL_SLOT,
+  describeExpiry,
   formatRemaining,
+  isExpired,
   powerupKind,
   type PowerupDef,
 } from '@shared/powerups';
 import { PowerupIcon, RARITY_STYLES } from './powerup-icon';
 import { describeDuration } from './powerup-format';
+import { PowerupPreviewButton } from './powerup-preview-dialog';
 
 /** Inventory → Powers: five equip slots, a trail slot, and every stack you own (x1-x5). */
 export function PowerupsInventoryTab() {
@@ -68,9 +72,11 @@ export function PowerupsInventoryTab() {
     );
   }
 
-  const bySlot = new Map(inv.owned.filter((o) => o.slot != null).map((o) => [o.slot as number, o]));
+  // The server drops expired copies on every read; this also hides one that expires while the tab is open.
+  const live = inv.owned.filter((o) => !isExpired(effectiveExpiry(o.expiresAt, defs.get(o.slug)), now));
+  const bySlot = new Map(live.filter((o) => o.slot != null).map((o) => [o.slot as number, o]));
   const activeBySlug = new Map(inv.active.map((a) => [a.slug, Date.parse(a.expiresAt)]));
-  const stacks = inv.owned.filter((o) => defs.has(o.slug));
+  const stacks = live.filter((o) => defs.has(o.slug));
 
   const renderSlot = (slot: number, label: string) => {
     const o = bySlot.get(slot);
@@ -103,6 +109,10 @@ export function PowerupsInventoryTab() {
               <PowerupIcon icon={def.icon} className="h-8 w-8" />
             </div>
             <p className="line-clamp-2 text-[11px] font-semibold leading-tight text-slate-100">{def.name}</p>
+            {(() => {
+              const left = describeExpiry(effectiveExpiry(o.expiresAt, def), now);
+              return left ? <p className="text-[9px] font-bold text-amber-300">{left}</p> : null;
+            })()}
             {powerupKind(def) !== 'cosmetic' && (
               <Badge className="absolute right-1 top-1 h-4 bg-slate-700 px-1 text-[10px] text-white">x{o.quantity}</Badge>
             )}
@@ -173,7 +183,16 @@ export function PowerupsInventoryTab() {
                     <div className="flex items-center gap-2">
                       <p className="truncate text-sm font-semibold text-slate-100">{def.name}</p>
                       {!isTrail && <Badge className="bg-slate-700 text-white">x{o.quantity}</Badge>}
+                      <PowerupPreviewButton def={def} className="ml-auto" />
                     </div>
+                    {(() => {
+                      const left = describeExpiry(effectiveExpiry(o.expiresAt, def), now);
+                      return left ? (
+                        <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-amber-300">
+                          <Hourglass className="h-3 w-3" /> {left}
+                        </p>
+                      ) : null;
+                    })()}
                     <p className="line-clamp-2 text-[11px] text-slate-400">{def.description}</p>
                     {kind === 'timed' && (
                       <p className="mt-0.5 flex items-center gap-1 text-[11px] text-emerald-300">

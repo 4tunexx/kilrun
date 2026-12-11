@@ -27,7 +27,7 @@ export const WEAPON_WEIGHTS: Record<string, WeaponWeight> = {
 };
 
 /** The pack weapon for an id or a model URL (Play Test hands over either). */
-function packDefFor(idOrUrl: string): WeaponPackDef | undefined {
+export function packDefFor(idOrUrl: string): WeaponPackDef | undefined {
   const direct = findWeaponPackDef(idOrUrl);
   if (direct || !idOrUrl.includes('/')) return direct;
   let path = idOrUrl.split('?')[0]!;
@@ -60,7 +60,7 @@ export function weaponKick(weaponId?: string | null, kind?: string | null): numb
   return 0.9;
 }
 
-function weaponCategory(id: string, kind?: string | null): string {
+export function weaponCategory(id: string, kind?: string | null): string {
   if (id === 'hands') return 'hands';
   return (
     packDefFor(id)?.category ??

@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_POWERUPS,
+  EFFECT_PARAM_SPECS,
   applyInstantPowerup,
   applyPowerupPhys,
   clampPowerupDef,
+  computeGrantExpiry,
   computeMods,
   decodeLoadout,
+  describeExpiry,
   emptyMods,
   encodeLoadout,
   getPowerupDef,
+  isExpired,
   isListedInShop,
   powerupKind,
+  purchaseGate,
+  sanitizeIcon,
   sanitizePowerupParams,
   type PowerupHost,
 } from './powerups';
@@ -168,5 +174,75 @@ describe('listing window and loadout codec', () => {
     expect(s).toBe('0:teleport:1,2:regen:2');
     expect(decodeLoadout(s)).toHaveLength(2);
     expect(decodeLoadout('9:x:1,a:b:c,,')).toEqual([]);
+  });
+});
+
+describe('grant expiry, access and icons', () => {
+  const base = { grantDays: 0, fixedExpiry: null as string | null };
+  const now = Date.UTC(2026, 5, 1);
+  const DAY = 86_400_000;
+
+  it('computes the expiry from days, a fixed date, or the earlier of the two', () => {
+    expect(computeGrantExpiry(base, now)).toBeNull();
+    expect(computeGrantExpiry({ ...base, grantDays: 10 }, now)).toBe(now + 10 * DAY);
+    const fixed = new Date(now + 3 * DAY).toISOString();
+    expect(computeGrantExpiry({ ...base, fixedExpiry: fixed }, now)).toBe(now + 3 * DAY);
+    expect(computeGrantExpiry({ grantDays: 10, fixedExpiry: fixed }, now)).toBe(now + 3 * DAY);
+    expect(computeGrantExpiry({ grantDays: 2, fixedExpiry: fixed }, now)).toBe(now + 2 * DAY);
+  });
+
+  it('lets an award override the days but never the fixed date', () => {
+    const fixed = new Date(now + 5 * DAY).toISOString();
+    expect(computeGrantExpiry({ grantDays: 30, fixedExpiry: null }, now, 7)).toBe(now + 7 * DAY);
+    expect(computeGrantExpiry({ grantDays: 0, fixedExpiry: fixed }, now, 90)).toBe(now + 5 * DAY);
+  });
+
+  it('knows when something has expired and says so', () => {
+    expect(isExpired(null, now)).toBe(false);
+    expect(isExpired(now - 1, now)).toBe(true);
+    expect(isExpired(now + 1, now)).toBe(false);
+    expect(describeExpiry(null, now)).toBe('');
+    expect(describeExpiry(now + 12 * DAY + 5000, now)).toBe('Expires in 12d');
+    expect(describeExpiry(now + 5 * 3_600_000, now)).toBe('Expires in 5h');
+    expect(describeExpiry(now + 20 * 60_000, now)).toBe('Expires in 20m');
+    expect(describeExpiry(now - 5, now)).toBe('Expired');
+  });
+
+  it('gates purchases by availability, VIP status and a passed fixed date', () => {
+    expect(purchaseGate({ ...base, availability: 'shop' }, false, now)).toEqual({ ok: true });
+    expect(purchaseGate({ ...base, availability: 'vip' }, false, now).ok).toBe(false);
+    expect(purchaseGate({ ...base, availability: 'vip' }, true, now)).toEqual({ ok: true });
+    expect(purchaseGate({ ...base, availability: 'award' }, true, now).ok).toBe(false);
+    const past = new Date(now - DAY).toISOString();
+    expect(purchaseGate({ ...base, availability: 'shop', fixedExpiry: past }, false, now).ok).toBe(false);
+  });
+
+  it('clamps the new fields on a definition', () => {
+    const def = clampPowerupDef({
+      ...DEFAULT_POWERUPS[0]!,
+      availability: 'nonsense' as never,
+      grantDays: 99_999,
+      fixedExpiry: 'not a date',
+    });
+    expect(def.availability).toBe('shop');
+    expect(def.grantDays).toBe(3650);
+    expect(def.fixedExpiry).toBeNull();
+  });
+
+  it('only lets safe icons through', () => {
+    expect(sanitizeIcon('lucide:Rocket')).toBe('lucide:Rocket');
+    expect(sanitizeIcon('https://cdn.example.com/a.png')).toBe('https://cdn.example.com/a.png');
+    expect(sanitizeIcon('/uploads/site/icon-1.png')).toBe('/uploads/site/icon-1.png');
+    expect(sanitizeIcon('data:image/png;base64,iVBORw0KGgo=')).toContain('data:image/png');
+    for (const bad of ['javascript:alert(1)', 'data:image/svg+xml;base64,PHN2Zz4=', 'http://insecure.example/a.png', '/uploads/../etc/passwd', '<img onerror=x>', '']) {
+      expect(sanitizeIcon(bad)).toBe('lucide:Zap');
+    }
+    expect(sanitizeIcon(`data:image/png;base64,${'A'.repeat(130_000)}`)).toBe('lucide:Zap');
+  });
+
+  it('trail specs carry a drift-speed slider and every slider has a group', () => {
+    const trail = EFFECT_PARAM_SPECS.trail;
+    expect(trail.some((s) => s.key === 'speed')).toBe(true);
+    for (const specs of Object.values(EFFECT_PARAM_SPECS)) for (const s of specs) expect(s.group).toBeTruthy();
   });
 });

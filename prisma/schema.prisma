@@ -1154,6 +1154,14 @@ model PowerupDef {
   listFrom    DateTime?
   listUntil   DateTime?
   sortOrder   Int      @default(0)
+  /// shop | vip (VIP-only purchase) | award (staff / rewards only)
+  /// (Optional on purpose: documents written before these fields existed have none, and Prisma on Mongo
+  /// refuses to read a missing required field. null reads as "shop" / 0.)
+  availability String?
+  /// Days an owned copy lasts after purchase or award. 0/null = permanent.
+  grantDays   Int?
+  /// Every copy disappears after this date, whatever grantDays says.
+  fixedExpiry DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -1167,6 +1175,10 @@ model UserPowerup {
   /// 0-4 = gameplay slot, 5 = trail slot, null = not equipped.
   slot      Int?
   acquiredAt DateTime @default(now())
+  /// Wall-clock end of ownership (null = permanent). Enforced server-side on every read.
+  expiresAt DateTime?
+  /// shop | award (null on older rows = shop)
+  source    String?
 
   @@unique([userId, slug])
   @@index([userId])

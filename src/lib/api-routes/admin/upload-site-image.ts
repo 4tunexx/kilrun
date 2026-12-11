@@ -38,6 +38,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing file' }, { status: 400 });
     }
 
+    if (kind === 'icon') {
+      // Power-up icons: PNG or JPEG only, small.
+      if (file.type !== 'image/png' && file.type !== 'image/jpeg') {
+        return NextResponse.json({ error: 'Icons must be a PNG or JPG file' }, { status: 400 });
+      }
+      if (file.size > 512 * 1024) {
+        return NextResponse.json({ error: 'Icon too large (max 512 KB)' }, { status: 400 });
+      }
+    }
+
     const url = await persistUploadedImageFile(file, kind);
     return NextResponse.json({ url });
   } catch (err: unknown) {

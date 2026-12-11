@@ -961,6 +961,12 @@ export class ThreeCharacter {
   /** Camera pitch of this player's crosshair (radians, + = up). */
   public aimPitch = 0;
 
+  /** World position of the middle of the back, for trails (falls back to chest height above the feet). */
+  public backAnchor(out: THREE.Vector3): THREE.Vector3 {
+    if (this.anim?.backAnchor(out)) return out;
+    return out.set(this.root.position.x, this.root.position.y + 1.0, this.root.position.z);
+  }
+
   /** The direction the body faces, for moves that go "backwards". */
   public get facingYaw(): number {
     return this.bodyYaw;
