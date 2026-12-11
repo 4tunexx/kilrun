@@ -9,6 +9,7 @@ import {
   type PreviewMode,
 } from '@/components/game/effects/powerup-preview-stage';
 import { cn } from '@/lib/utils';
+import { PowerupPreviewFallback } from './powerup-preview-fallback';
 
 /**
  * Live 3D preview: the game's own avatar running with the trail behind it, or
@@ -40,8 +41,9 @@ export function PowerupPreview({
     if (!host) return;
     let stage: PowerupStage;
     try {
-      stage = createPowerupStage();
-    } catch {
+      stage = createPowerupStage({ onFail: () => setFailed(true) });
+    } catch (err) {
+      console.warn('[powerup-preview] 3D stage unavailable, showing the 2D preview', err);
       setFailed(true);
       return;
     }
@@ -98,11 +100,11 @@ export function PowerupPreview({
         </div>
       )}
       {failed && (
-        <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-xs text-slate-500">
-          3D preview is not available in this browser.
-        </p>
+        <div className="absolute inset-0 bg-slate-950">
+          <PowerupPreviewFallback def={def} />
+        </div>
       )}
-      {showModes && (
+      {showModes && !failed && (
         <div className="absolute bottom-2 left-2 flex gap-1 rounded-md bg-slate-900/80 p-1 text-[10px]">
           {(['auto', 'run', 'cast'] as const).map((m) => (
             <button

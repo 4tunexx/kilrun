@@ -34,10 +34,52 @@ export const SHOP_TABS: { id: ShopTabId; label: string }[] = [
 
 export const SHOP_SORTS: { id: ShopSortId; label: string }[] = [
   { id: 'popular', label: 'Popular' },
-  { id: 'cheapest', label: 'Cheapest' },
-  { id: 'highest', label: 'Highest price' },
   { id: 'newest', label: 'Newest' },
+  { id: 'cheapest', label: 'Cheapest first' },
+  { id: 'highest', label: 'Most expensive first' },
 ];
+
+export type ShopPriceBandId = 'any' | 'under100' | '100to500' | 'over500';
+
+export const SHOP_PRICE_BANDS: { id: ShopPriceBandId; label: string; min: number; max: number }[] = [
+  { id: 'any', label: 'Any price', min: 0, max: Infinity },
+  { id: 'under100', label: 'Under 100', min: 0, max: 99 },
+  { id: '100to500', label: '100 – 500', min: 100, max: 500 },
+  { id: 'over500', label: '500+', min: 501, max: Infinity },
+];
+
+/** Keep items whose current price (after any sale) is inside the band. */
+export function filterByPriceBand<T extends StoreItemLike>(items: T[], band: ShopPriceBandId, now = new Date()): T[] {
+  const b = SHOP_PRICE_BANDS.find((x) => x.id === band);
+  if (!b || band === 'any') return items;
+  return items.filter((i) => {
+    const p = getEffectiveVpPrice(i, now);
+    return p >= b.min && p <= b.max;
+  });
+}
+
+/** Case-insensitive match on name, category and SKU. Empty query keeps everything. */
+export function searchShopItems<T extends StoreItemLike & { itemName?: string | null; itemSku?: string | null }>(
+  items: T[],
+  query: string
+): T[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return items;
+  return items.filter((i) => {
+    const hay = `${i.itemName ?? ''} ${i.itemCategory ?? ''} ${i.itemSku ?? ''}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}
+
+/** Lowest current price in a list, or null when empty. */
+export function lowestPrice<T extends StoreItemLike>(items: T[], now = new Date()): number | null {
+  let best: number | null = null;
+  for (const i of items) {
+    const p = getEffectiveVpPrice(i, now);
+    if (best === null || p < best) best = p;
+  }
+  return best;
+}
 
 export type StoreItemLike = {
   itemCategory?: string | null;

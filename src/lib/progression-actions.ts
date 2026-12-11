@@ -115,6 +115,9 @@ async function notify(
 export async function grantXp(userId: string, amount: number, reason?: string) {
   if (amount <= 0) return null;
   await assertCanMutateUser(userId);
+  // An XP Boost the player switched on multiplies every XP reward.
+  const { boosted } = await import('@/lib/booster-core');
+  amount = await boosted(userId, amount, 'xp');
   const before = await prisma.user.findUnique({ where: { id: userId } });
   if (!before) return null;
 
@@ -418,7 +421,7 @@ export async function progressMissions(
         data: { currentCount: next, isCompleted: true },
       });
       if (claimed.count !== 1) continue;
-      await grantXp(userId, m.rewardXp, `Mission: ${m.title}`);
+      await grantXp(userId, await (await import('@/lib/booster-core')).boosted(userId, m.rewardXp, 'mission_xp'), `Mission: ${m.title}`);
       await grantRewardCaseIfAny(userId, m.rewardCaseId, 'mission');
       await notify(
         userId,
@@ -1067,7 +1070,7 @@ async function syncMissionProgressFromCount(userId: string, metric: string) {
         data: { currentCount: next, isCompleted: true },
       });
       if (claimed.count !== 1) continue;
-      await grantXp(userId, m.rewardXp, `Mission: ${m.title}`);
+      await grantXp(userId, await (await import('@/lib/booster-core')).boosted(userId, m.rewardXp, 'mission_xp'), `Mission: ${m.title}`);
       await grantRewardCaseIfAny(userId, m.rewardCaseId, 'mission');
       await notify(
         userId,
@@ -1742,6 +1745,10 @@ export async function sendGlobalChat(body: string) {
   if (!settings.chatEnabled) throw new Error('Chat disabled');
   const text = body.trim().slice(0, 300);
   if (!text) throw new Error('Empty');
+  // :emote: stickers only for emotes the sender owns.
+  const { missingEmotes } = await import('@/lib/booster-actions');
+  const notOwned = await missingEmotes(user.id, text);
+  if (notOwned.length) throw new Error(`You do not own the emote :${notOwned[0]}:`);
   const msg = await prisma.globalChatMessage.create({
     data: { userId: user.id, body: text },
   });

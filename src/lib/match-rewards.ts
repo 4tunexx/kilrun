@@ -5,6 +5,7 @@
  */
 
 import { prisma } from '@/lib/prisma';
+import { boosted } from '@/lib/booster-core';
 import { Prisma } from '@/generated/prisma';
 import {
   applyKpDelta,
@@ -285,7 +286,7 @@ async function applyDeathrunPlayer(
 
   await prisma.user.update({
     where: { id: player.userId },
-    data: { vpCurrency: { increment: reward.vp } },
+    data: { vpCurrency: { increment: await boosted(player.userId, reward.vp, 'vp') } },
   });
 
   await grantXp(player.userId, reward.xp, 'Deathrun match');
@@ -350,7 +351,7 @@ async function applyHordePlayer(
 
   await prisma.user.update({
     where: { id: player.userId },
-    data: { vpCurrency: { increment: reward.vp } },
+    data: { vpCurrency: { increment: await boosted(player.userId, reward.vp, 'vp') } },
   });
 
   await grantXp(player.userId, xpEarned, 'Horde match');
@@ -481,7 +482,7 @@ async function applyCompetitivePlayer(
 
   await prisma.user.update({
     where: { id: player.userId },
-    data: { vpCurrency: { increment: reward.vp } },
+    data: { vpCurrency: { increment: await boosted(player.userId, reward.vp, 'vp') } },
   });
 
   await grantXp(

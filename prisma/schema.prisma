@@ -87,6 +87,11 @@ model User {
   equippedNicknameItemName String?
   equippedNicknameConfig   Json?
 
+  /// Equipped signature emote (EmoteConfig JSON snapshot), shown on the
+  /// profile, hover card and as a sticker in chat.
+  equippedEmoteItemName String?
+  equippedEmoteConfig   Json?
+
   /// Equipped body skins from Model Editor (Record<slot, skinConfig>).
   equippedSkins Json?
 
@@ -208,6 +213,43 @@ model MatchAbandonPenalty {
   level         Int       @default(0)
   cooldownUntil DateTime?
   lastAbandonAt DateTime?
+}
+
+/// A booster a player has switched on (see src/lib/boosters.ts). Expiry is
+/// wall-clock, so it keeps running while the player is away.
+model ActiveBooster {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  /// xp | vp | mission_xp | chat_highlight | spotlight
+  kind      String
+  itemName  String
+  /// BoosterConfig snapshot taken when it was activated.
+  config    Json?
+  startedAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([userId, kind])
+  @@index([expiresAt])
+}
+
+/// Admin-made shop bundle: several items and powers sold together at one price.
+model StoreBundle {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  name         String
+  description  String    @default("")
+  imageUrl     String?
+  vpPrice      Int
+  /// StoreItem ids in the bundle.
+  itemIds      String[]
+  /// Power / trail slugs in the bundle.
+  powerupSlugs String[]
+  isAvailable  Boolean   @default(false)
+  sortOrder    Int       @default(0)
+  listFrom     DateTime?
+  listUntil    DateTime?
+  purchaseCount Int      @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 }
 
 model StoreItem {

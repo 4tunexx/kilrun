@@ -70,6 +70,8 @@ import { AdminRanksPanel } from '@/components/views/admin/admin-ranks-panel';
 import { AdminAnnouncementCarouselPanel } from '@/components/views/admin/admin-announcement-carousel-panel';
 import { AdminAssetBrowser } from '@/components/views/admin/admin-asset-browser';
 import { AdminShopItemsPanel } from '@/components/views/admin/admin-shop-items-panel';
+import { AdminBundlesPanel } from '@/components/views/admin/admin-bundles-panel';
+import { AdminBoostersPanel } from '@/components/views/admin/admin-boosters-panel';
 import { AdminRequirementTypesPanel } from '@/components/views/admin/admin-requirement-types-panel';
 import { AdminInventoryPanel } from '@/components/views/admin/admin-inventory-panel';
 import { AdminWeaponCatalogPanel } from '@/components/views/admin/admin-weapon-catalog-panel';
@@ -2334,6 +2336,9 @@ export default function AdminView({
               }
               onChanged={reload}
             />
+
+            <AdminBundlesPanel />
+            <AdminBoostersPanel />
           </TabsContent>
         )}
 

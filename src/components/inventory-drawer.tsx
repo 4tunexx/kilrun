@@ -64,6 +64,10 @@ import {
 } from '@/lib/inventory-config';
 import { getSiteSettings } from '@/lib/progression-actions';
 import { resolveShopImageUrl } from '@/lib/shop-images';
+import { activateBooster } from '@/lib/booster-actions';
+import { sanitizeBoosterConfig, sanitizeEmoteConfig } from '@/lib/boosters';
+import { BoosterTile, EmoteBadge } from '@/components/booster-ui';
+import { ActiveBoostersStrip } from '@/components/active-boosters-strip';
 import { resolveShopTab, type ShopTabId } from '@/lib/shop-catalog';
 import {
   finishClassOfItem,
@@ -464,6 +468,21 @@ function InventoryPreview({
       </div>
     );
   }
+  const booster = sanitizeBoosterConfig(item.cosmeticConfig);
+  if (booster) return <BoosterTile config={booster} imageUrl={resolveShopImageUrl(item.imageUrl)} />;
+  if (item.cosmeticSlot === 'emote') {
+    const emote = sanitizeEmoteConfig({
+      ...((item.cosmeticConfig as object) ?? {}),
+      imageUrl: (item.cosmeticConfig as { imageUrl?: string } | null)?.imageUrl || resolveShopImageUrl(item.imageUrl) || '',
+    });
+    if (emote) {
+      return (
+        <div className="h-16 w-full flex items-center justify-center bg-slate-950">
+          <EmoteBadge config={emote} size={44} title={item.itemName} />
+        </div>
+      );
+    }
+  }
   const imageSrc = resolveShopImageUrl(item.imageUrl);
   if (imageSrc) {
     return (
@@ -780,6 +799,14 @@ export function InventoryDrawer({
     }
   };
 
+  const [boosterRefresh, setBoosterRefresh] = useState(0);
+  const useBooster = (item: InventoryRow) =>
+    withBusy(item.id, async () => {
+      const r = await activateBooster(item.id);
+      if (!r.ok) throw new Error(r.error);
+      toast({ title: `${item.itemName} is on` });
+      setBoosterRefresh((n) => n + 1);
+    });
   const withBusy = async (id: string, action: () => Promise<void>) => {
     setBusyId(id);
     try {
@@ -1310,6 +1337,7 @@ export function InventoryDrawer({
               </div>
 
               <div className="md:min-h-0 md:flex-1 md:overflow-hidden flex flex-col gap-3">
+                <ActiveBoostersStrip refreshKey={boosterRefresh} />
                 <div className="flex items-center justify-between">
                   <p className="text-[11px] uppercase tracking-[0.2em] text-slate-400 font-bold">
                     {subTab === 'equipped' ? 'Equipped list' : 'Backpack'}
@@ -1403,6 +1431,19 @@ export function InventoryDrawer({
                                   : item.itemCategory}
                               </p>
                               <div className="flex flex-wrap gap-1 pt-1">
+                                {sanitizeBoosterConfig(item.cosmeticConfig) && (
+                                  <Button
+                                    size="sm"
+                                    className="h-6 text-[10px] flex-1 px-1.5 bg-emerald-600 hover:bg-emerald-500"
+                                    disabled={busyId === item.id}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      void useBooster(item);
+                                    }}
+                                  >
+                                    {busyId === item.id ? <Loader2 className="w-3 h-3 animate-spin" /> : 'Use'}
+                                  </Button>
+                                )}
                                 {item.cosmeticSlot &&
                                   (item.isEquipped ? (
                                     <Button

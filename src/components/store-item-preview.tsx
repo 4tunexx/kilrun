@@ -41,6 +41,9 @@ function previewAvatar(viewer?: StoreItemViewer | null) {
 }
 
 /** Shared catalog preview — banners/frames/nicknames use live cosmetic config. */
+import { sanitizeBoosterConfig, sanitizeEmoteConfig } from '@/lib/boosters';
+import { BoosterTile, EmoteBadge } from '@/components/booster-ui';
+
 export function StoreItemPreview({
   item,
   viewer,
@@ -51,6 +54,27 @@ export function StoreItemPreview({
   viewer?: StoreItemViewer | null;
   className?: string;
 }) {
+  const booster = sanitizeBoosterConfig(item.cosmeticConfig);
+  if (booster) {
+    return (
+      <div className={cn('absolute inset-0', className)}>
+        <BoosterTile config={booster} imageUrl={item.imageUrl} className="h-full" />
+      </div>
+    );
+  }
+  if (item.cosmeticSlot === 'emote') {
+    const raw = (item.cosmeticConfig && typeof item.cosmeticConfig === 'object' ? item.cosmeticConfig : {}) as {
+      imageUrl?: string;
+    };
+    const emote = sanitizeEmoteConfig({ ...raw, imageUrl: raw.imageUrl || item.imageUrl || '' });
+    if (emote) {
+      return (
+        <div className={cn('absolute inset-0 flex items-center justify-center bg-slate-950/70', className)}>
+          <EmoteBadge config={emote} size={76} title={item.itemName} />
+        </div>
+      );
+    }
+  }
   if (item.bannerConfig) {
     const cfg = normalizeBannerConfig(item.bannerConfig);
     return <BannerFill banner={cfg} className={cn('absolute inset-0', className)} />;

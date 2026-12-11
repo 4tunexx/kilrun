@@ -92,7 +92,18 @@ function groundTexture(): THREE.CanvasTexture {
   return t;
 }
 
-export function createPowerupStage(): PowerupStage {
+/** True when this browser can give us a WebGL context at all. */
+export function webglAvailable(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    return Boolean(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+export function createPowerupStage(opts: { onFail?: (err: unknown) => void } = {}): PowerupStage {
+  if (!webglAvailable()) throw new Error('WebGL is not available');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -102,10 +113,10 @@ export function createPowerupStage(): PowerupStage {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromScene(new RoomEnvironment(), 0.04);
   scene.environment = env.texture;
-  scene.add(
-    new THREE.HemisphereLight(0xcfe3ff, 0x1c2333, 0.9),
-    Object.assign(new THREE.DirectionalLight(0xfff1dc, 1.8), { position: new THREE.Vector3(2.5, 4, -2) })
-  );
+  // (Object3D.position is read-only: it has to be set in place, not assigned.)
+  const key = new THREE.DirectionalLight(0xfff1dc, 1.8);
+  key.position.set(2.5, 4, -2);
+  scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x1c2333, 0.9), key);
 
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 80);
   // Behind and to the side of a character that faces +Z: the back and the trail are in view.
@@ -181,6 +192,7 @@ export function createPowerupStage(): PowerupStage {
       await waitForTextures(body);
     } catch (err) {
       console.error('[powerup-preview] avatar failed', err);
+      opts.onFail?.(err);
     }
   })();
 
@@ -193,7 +205,9 @@ export function createPowerupStage(): PowerupStage {
 
   const syncTrail = () => {
     const isTrail = def?.effect === 'trail';
-    const style = isTrail ? trailStyleOf(def!) : null;
+    const base = isTrail ? trailStyleOf(def!) : null;
+    // The stage camera is close, so particles read small: draw them larger than in a match.
+    const style = base ? { ...base, size: base.size * 2.4 } : null;
     if (!style) {
       if (trail) {
         trailLayer.remove(trail.points);

@@ -1305,6 +1305,9 @@ export async function deleteAllNotifications() {
  *  when the player already owns one — anything without a unique equip slot
  *  or per-item cosmetic config (boosts, consumable perks, emotes, etc). */
 function isStackableCategory(item: { cosmeticSlot: string | null; bannerConfig: unknown; cosmeticConfig: unknown }) {
+  // Boosters carry a config but are consumables, so they stack like plain items.
+  const cfg = item.cosmeticConfig as { kind?: unknown } | null;
+  if (!item.cosmeticSlot && !item.bannerConfig && cfg && typeof cfg.kind === 'string') return true;
   return !item.cosmeticSlot && !item.bannerConfig && !item.cosmeticConfig;
 }
 
@@ -1876,6 +1879,16 @@ export async function equipInventoryItem(
         cosmeticEquipCount: { increment: 1 },
       },
     });
+  } else if (item.cosmeticSlot === 'emote') {
+    // Signature emote: shown on the profile and hover card.
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        equippedEmoteItemName: item.itemName,
+        equippedEmoteConfig: item.cosmeticConfig ?? undefined,
+        cosmeticEquipCount: { increment: 1 },
+      },
+    });
   } else {
     await prisma.user.update({
       where: { id: user.id },
@@ -1917,6 +1930,11 @@ export async function unequipCosmeticSlot(cosmeticSlot: string) {
         equippedNicknameConfig: null,
       },
     });
+  } else if (cosmeticSlot === 'emote') {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { equippedEmoteItemName: null, equippedEmoteConfig: null },
+    });
   } else if (isSkinCosmeticSlot(cosmeticSlot)) {
     const prev = await prisma.user.findUnique({
       where: { id: user.id },
@@ -1957,6 +1975,11 @@ async function clearEquippedSnapshot(
     await prisma.user.update({
       where: { id: userId },
       data: { equippedNicknameItemName: null, equippedNicknameConfig: null },
+    });
+  } else if (slot === 'emote') {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { equippedEmoteItemName: null, equippedEmoteConfig: null },
     });
   } else if (slot && isSkinCosmeticSlot(slot)) {
     const prev = await prisma.user.findUnique({

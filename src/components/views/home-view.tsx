@@ -17,6 +17,8 @@ import {
   Target,
 } from 'lucide-react';
 import AnimatedCounter from '@/components/ui/animated-counter';
+import { ChatBody, EmotePicker, useChatFlair } from '@/components/chat-emotes';
+import { HighlightedBubble } from '@/components/booster-ui';
 import { HomePromoBanner } from '@/components/home-promo-banner';
 import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -133,6 +135,8 @@ export default function HomeView({
   const [heroSrc, setHeroSrc] = useState(resolveHomeHeroImage(homeHeroImage));
   const heroParallax = usePointerParallax(22);
   const { toast } = useToast();
+
+  const { styles: chatStyles, emotes: chatEmotes } = useChatFlair(chat);
 
   const refreshChat = useCallback(async () => {
     const messages = await getGlobalChat(40);
@@ -451,9 +455,12 @@ export default function HomeView({
                                 })}
                               </span>
                             </div>
-                            <p className="text-sm text-slate-300 break-words">
-                              {msg.body}
-                            </p>
+                            <HighlightedBubble
+                              style={chatStyles[msg.user.id]}
+                              className="text-sm text-slate-300 break-words"
+                            >
+                              <ChatBody body={msg.body} emotes={chatEmotes} />
+                            </HighlightedBubble>
                           </div>
                         </div>
                       ))
@@ -469,6 +476,9 @@ export default function HomeView({
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') handleSend();
                       }}
+                    />
+                    <EmotePicker
+                      onPick={(code) => setChatInput((v) => `${v}${v && !v.endsWith(' ') ? ' ' : ''}${code} `.slice(0, 300))}
                     />
                     <Button onClick={handleSend} disabled={sending || !chatInput.trim()}>
                       {sending ? (

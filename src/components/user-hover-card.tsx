@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { ShowcaseChips } from '@/components/showcase-chips';
+import { UserFlair } from '@/components/user-flair';
 import { AvatarWithFrame } from '@/components/avatar-with-frame';
 import { NicknameEffectText } from '@/components/nickname-effect';
 import { useHoverCapable } from '@/hooks/use-hover-capable';
@@ -160,7 +161,7 @@ export function UserHoverCard({
             <Loader2 className="h-5 w-5 animate-spin" />
           </div>
         ) : (
-          <MiniProfileCard summary={summary} onViewProfile={() => openProfile(userId)} />
+          <MiniProfileCard summary={summary} userId={userId} onViewProfile={() => openProfile(userId)} />
         )}
       </PopoverContent>
     </Popover>
@@ -170,12 +171,15 @@ export function UserHoverCard({
 /** Standalone mini profile used by hover cards and the showcase live preview. */
 export function MiniProfileCard({
   summary,
+  userId,
   onViewProfile,
   layoutOverride,
   className,
   markLogoUrl,
 }: {
   summary: MiniProfileSummary;
+  /** When set, the player's signature emote and spotlight show on the card. */
+  userId?: string;
   onViewProfile?: () => void;
   layoutOverride?: Partial<ShowcaseLayout>;
   className?: string;
@@ -266,6 +270,7 @@ export function MiniProfileCard({
             />
           </div>
         </div>
+        {userId && <UserFlair userId={userId} className="mt-2 flex flex-wrap items-center gap-2" />}
         <div className="mt-2.5">
           <LevelBar
             level={summary.level}

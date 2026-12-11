@@ -27,6 +27,7 @@ import { LevelBar } from '@/components/ui/level-bar';
 import { RankLabel } from '@/components/ui/rank-badge';
 import { AvatarWithFrame } from '@/components/avatar-with-frame';
 import { NicknameEffectText } from '@/components/nickname-effect';
+import { UserFlair } from '@/components/user-flair';
 import {
   removeFriend,
   respondFriendRequest,
@@ -318,6 +319,7 @@ export default function PublicProfileView({
               {profile.isVip && (
                 <Badge className="bg-yellow-500 text-black h-5 px-1.5 text-[10px]">VIP</Badge>
               )}
+              <UserFlair userId={userId} size={30} showCaption={false} />
             </h2>
           }
           subtitle={

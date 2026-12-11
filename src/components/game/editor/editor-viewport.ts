@@ -989,6 +989,38 @@ export function createEditorViewport(
   groupProxy.name = 'selection-group-proxy';
   scene.add(groupProxy);
   let proxyActive = false;
+
+  /**
+   * Single selections: when the camera is zoomed in on (or inside) a big
+   * object, its centre can be far away or behind the camera and the move /
+   * scale handles are unreachable. The gizmo then rides on this invisible
+   * anchor, kept in front of the camera on the object; the drag is mapped
+   * back onto the real object, which still moves / scales / rotates about its
+   * own centre.
+   */
+  const gizmoAnchor = new THREE.Object3D();
+  gizmoAnchor.name = 'selection-gizmo-anchor';
+  let anchorActive = false;
+  const anchorDragStart = { objPos: new THREE.Vector3(), anchorPos: new THREE.Vector3() };
+
+  /** Where the gizmo should sit for a single selection, or null for the object's own centre. */
+  const desiredAnchorPos = (id: string): THREE.Vector3 | null => {
+    const box = worldBoxForIds([id]);
+    if (!box) return null;
+    const center = box.getCenter(new THREE.Vector3());
+    const radius = box.getSize(new THREE.Vector3()).length() / 2;
+    const dist = camera.position.distanceTo(center);
+    // Stay on the centre until the camera is within reach of the object's size
+    // (wider band while already anchored so it does not flicker at the edge).
+    const reach = radius * (anchorActive ? 1.8 : 1.4) + 3;
+    if (dist <= 6 || dist > reach) return null;
+    const fwd = camera.getWorldDirection(new THREE.Vector3());
+    const want = camera.position.clone().addScaledVector(fwd, 6);
+    const pos = box.clampPoint(want, new THREE.Vector3());
+    if (pos.distanceTo(camera.position) < 2.5) pos.copy(camera.position).addScaledVector(fwd, 2.5);
+    return pos;
+  };
+
   type ProxyMemberStart = {
     id: string;
     localPos: THREE.Vector3;
@@ -1146,6 +1178,8 @@ export function createEditorViewport(
         const root = roots.get(selectedId)!;
         lastPrimaryPos.copy(root.position);
         lastPrimaryScale.copy(root.scale);
+        anchorDragStart.objPos.copy(root.position);
+        anchorDragStart.anchorPos.copy(gizmoAnchor.position);
       }
       if (transform.mode === 'scale') {
         // Record which side of the object the grabbed handle sits on, in the
@@ -1413,6 +1447,13 @@ export function createEditorViewport(
     const ent = doc.entities.find((x) => x.id === selectedId);
     const obj = roots.get(selectedId);
     if (!ent || !obj) return;
+    if ((transform as unknown as { object?: THREE.Object3D }).object === gizmoAnchor) {
+      // The gizmo is riding on the camera-side anchor: copy its drag onto the real object.
+      obj.position.copy(anchorDragStart.objPos).add(gizmoAnchor.position).sub(anchorDragStart.anchorPos);
+      obj.quaternion.copy(gizmoAnchor.quaternion);
+      obj.rotation.setFromQuaternion(obj.quaternion);
+      obj.scale.copy(gizmoAnchor.scale);
+    }
     const layer = layerMeta(ent.layerId);
     if (layer?.locked || ent.locked) {
       // Locked build level or entity — snap visual back to stored pose and ignore the drag.
@@ -2276,7 +2317,49 @@ export function createEditorViewport(
       transform.detach();
       return;
     }
+    const anchorPos = desiredAnchorPos(selectedId);
+    if (anchorPos && isSaneGizmoPosition(anchorPos)) {
+      gizmoAnchor.position.copy(anchorPos);
+      gizmoAnchor.quaternion.copy(obj.quaternion);
+      gizmoAnchor.scale.copy(obj.scale);
+      if (!gizmoAnchor.parent) scene.add(gizmoAnchor);
+      anchorActive = true;
+      transform.attach(gizmoAnchor);
+      return;
+    }
+    anchorActive = false;
     transform.attach(obj);
+  }
+
+  /** Each frame: keep the gizmo near the camera when zoomed in on a big object. */
+  function syncGizmoAnchor(): boolean {
+    if (!selectedId || freeFly || proxyActive || transformDragging || placingToolActive()) return false;
+    if (selectionTransformIds().length >= 2) return false;
+    const obj = roots.get(selectedId);
+    if (!obj || !obj.parent) return false;
+    const current = (transform as unknown as { object?: THREE.Object3D | null }).object;
+    if (!current) return false;
+    const want = desiredAnchorPos(selectedId);
+    if (!want) {
+      if (current === gizmoAnchor) {
+        anchorActive = false;
+        transform.attach(obj);
+        return true;
+      }
+      return false;
+    }
+    if (current !== gizmoAnchor) {
+      attachSelectionGizmo();
+      return true;
+    }
+    let changed = false;
+    if (gizmoAnchor.position.distanceToSquared(want) > 1e-4) {
+      gizmoAnchor.position.copy(want);
+      changed = true;
+    }
+    gizmoAnchor.quaternion.copy(obj.quaternion);
+    gizmoAnchor.scale.copy(obj.scale);
+    return changed;
   }
 
   /** Remove an entity root safely — never leave TransformControls attached to a detached mesh. */
@@ -3515,6 +3598,7 @@ export function createEditorViewport(
       if (orbit.update()) drawThisFrame = true;
     }
     // Guard: TransformControls errors if its target left the scene (rebuild/delete/resync).
+    if (syncGizmoAnchor()) drawThisFrame = true;
     const attached = (transform as unknown as { object?: THREE.Object3D | null }).object;
     if (attached && !attached.parent) {
       transform.detach();
