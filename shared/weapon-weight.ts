@@ -2,7 +2,7 @@
  * Heavier weapons slow you down and cut your jump. Shared by the game server,
  * client prediction and Play Test so all three move the same.
  */
-import { findWeaponPackDef } from './weapon-pack';
+import { findWeaponPackDef } from './weapon-pack.js';
 
 export interface WeaponWeight {
   /** Multiplies ground speed. */
