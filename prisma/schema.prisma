@@ -1125,3 +1125,62 @@ model CaseOpenLog {
   @@index([userId, openedAt])
   @@index([caseId])
 }
+
+// ---------------------------------------------------------------------------
+// Shop power-ups ("Powers" tab) — see shared/powerups.ts
+// ---------------------------------------------------------------------------
+
+/// Admin-editable power-up definition. The 20 launch powers are seeded from
+/// DEFAULT_POWERUPS in shared/powerups.ts the first time the catalog is read.
+model PowerupDef {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  slug        String   @unique
+  name        String
+  icon        String   @default("lucide:Zap")
+  description String   @default("")
+  /// buff | teleport | heal | shield | energy | launch | nova | trail
+  effect      String
+  /// Effect numbers (see EFFECT_PARAM_SPECS in shared/powerups.ts).
+  params      Json
+  durationMs  Int      @default(0)
+  cooldownMs  Int      @default(0)
+  vpPrice     Int      @default(0)
+  stackLimit  Int      @default(5)
+  /// common | uncommon | rare | epic | legendary
+  rarity      String   @default("common")
+  /// manual | round_start
+  activation  String   @default("manual")
+  listedInShop Boolean @default(false)
+  listFrom    DateTime?
+  listUntil   DateTime?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// A stack of one power-up in a player's inventory (max x5), optionally equipped.
+model UserPowerup {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  slug      String
+  quantity  Int      @default(1)
+  /// 0-4 = gameplay slot, 5 = trail slot, null = not equipped.
+  slot      Int?
+  acquiredAt DateTime @default(now())
+
+  @@unique([userId, slug])
+  @@index([userId])
+}
+
+/// A running timed buff. expiresAt is wall-clock, so it keeps counting down
+/// while the player is disconnected.
+model ActivePowerup {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  slug      String
+  startedAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@unique([userId, slug])
+  @@index([userId])
+}

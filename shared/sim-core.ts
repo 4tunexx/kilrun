@@ -476,6 +476,8 @@ export interface CoreScratch {
   customMoveActiveUntil: number;
   customMoveCooldownEndsAt: Map<string, number>;
   extraAirJumps: number;
+  /** Power-up air jumps spent since leaving the ground. */
+  bonusJumpsUsed: number;
   minAirVz: number;
   fallDamageThisTick: number;
   slowUntil: number;
@@ -530,6 +532,10 @@ export interface CorePhysOpts {
   wallSlideGravMult?: number;
   customMoves?: CustomMoveDef[];
   fallDamageReduction?: number;
+  /** Power-up: extra air jumps per trip (on top of the double jump). */
+  bonusAirJumps?: number;
+  /** Power-up: nothing costs energy. */
+  freeEnergy?: boolean;
   maxEnergy?: number;
   nowMs?: number;
   slowUntil?: number;
@@ -582,6 +588,7 @@ export function createCoreScratch(): CoreScratch {
     customMoveActiveUntil: 0,
     customMoveCooldownEndsAt: new Map(),
     extraAirJumps: 0,
+    bonusJumpsUsed: 0,
     minAirVz: 0,
     fallDamageThisTick: 0,
     slowUntil: 0,
@@ -637,6 +644,11 @@ export function stepSim(
   const CROUCH_MULT = physOpts?.crouchMult ?? CROUCH_SPEED_MULTIPLIER;
   const doubleJumpEnabled = physOpts?.doubleJumpEnabled ?? true;
   const energyCap = physOpts?.maxEnergy ?? MAX_ENERGY;
+  if (physOpts?.freeEnergy) {
+    // Endurance power-up: every cost below finds a full bar.
+    body.energy = energyCap;
+    scratch.exhausted = false;
+  }
   const nowMs = physOpts?.nowMs ?? Date.now();
   const slowUntil = physOpts?.slowUntil ?? scratch.slowUntil;
   const flyActive = !!physOpts?.flyActive;
@@ -847,6 +859,7 @@ export function stepSim(
     glueToSupport(body, support.topZ, dt, !wasGroundedLastTick);
     scratch.coyoteMs = COYOTE_MS;
     scratch.jumpCount = 0;
+    scratch.bonusJumpsUsed = 0;
   } else {
     if (scratch.jumpCount === 0 && scratch.coyoteMs <= 0) {
       scratch.jumpCount = 1;
@@ -911,12 +924,12 @@ export function stepSim(
   const climbStart =
     wallMovesFree &&
     scratch.climbMs <= 0 &&
-    sprinting &&
+    // Sprinting into it, or jumping at it (on the ground or from the air).
+    (sprinting || jumpEdge || !grounded) &&
     facingWall &&
-    wallHeight >= CLIMB_MIN_HEIGHT &&
+    wallHeight >= (grounded ? CLIMB_MIN_HEIGHT : 0.3) &&
     wallHeight <= CLIMB_MAX_HEIGHT &&
-    body.energy >= CLIMB_ENERGY_COST &&
-    !jumpEdge;
+    body.energy >= CLIMB_ENERGY_COST;
   const wallKickStart =
     jumpEdge &&
     wallMovesFree &&
@@ -927,7 +940,7 @@ export function stepSim(
     !wallRunStart;
   // Jumping off the wall in mid-climb; a wall run's kick-off plays the same take.
   const wallJumpNow = climbKick;
-  if (wallKickStart || wallJumpNow) scratch.jumpBufferMs = 0;
+  if (wallKickStart || wallJumpNow || climbStart) scratch.jumpBufferMs = 0;
   const jumpReleased = !input.jumpPressed && scratch.wasJumpHeld;
   if (jumpReleased && body.vz > 0 && scratch.jumpCount === 1) {
     body.vz *= JUMP_CUT;
@@ -942,9 +955,20 @@ export function stepSim(
   const wasTouchingWall = scratch.touchingWallX !== 0 || scratch.touchingWallY !== 0;
   if (grounded) scratch.wallRunUsed = false;
 
-  if (jumpEdge && !wallRunStart && !wallRunKick && !wallKickStart && !wallJumpNow) {
+  if (jumpEdge && !wallRunStart && !wallRunKick && !wallKickStart && !wallJumpNow && !climbStart) {
     if (scratch.jumpCount === 0 || scratch.jumpCount === 2) {
-      if (!grounded && (scratch.extraAirJumps || 0) > 0 && body.energy >= JUMP_ENERGY_COST * 0.2) {
+      if (
+        !grounded &&
+        scratch.jumpCount === 2 &&
+        scratch.bonusJumpsUsed < (physOpts?.bonusAirJumps || 0) &&
+        body.energy >= JUMP_ENERGY_COST * 0.2
+      ) {
+        scratch.bonusJumpsUsed += 1;
+        body.vz = DOUBLE_JUMP_VEL;
+        body.isGrounded = false;
+        scratch.coyoteMs = 0;
+        body.energy = Math.max(0, body.energy - JUMP_ENERGY_COST);
+      } else if (!grounded && (scratch.extraAirJumps || 0) > 0 && body.energy >= JUMP_ENERGY_COST * 0.2) {
         scratch.extraAirJumps -= 1;
         body.vz = DOUBLE_JUMP_VEL;
         body.isGrounded = false;
@@ -1263,7 +1287,7 @@ export function stepSim(
   } else if (!wasGroundedLastTick) {
     if (scratch.minAirVz < -FALL_DAMAGE_SPEED) {
       const excess = -scratch.minAirVz - FALL_DAMAGE_SPEED;
-      const red = Math.min(0.9, Math.max(0, physOpts?.fallDamageReduction || 0));
+      const red = Math.min(1, Math.max(0, physOpts?.fallDamageReduction || 0));
       scratch.fallDamageThisTick = excess * FALL_DAMAGE_PER_MS * (1 - red);
     }
     scratch.minAirVz = 0;

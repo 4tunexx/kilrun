@@ -792,3 +792,24 @@ describe('wall climb, wall kick', () => {
     expect(body.z).toBeLessThan(0.5);
   });
 });
+
+describe('jumping at a climbable wall', () => {
+  const b = { minX: -40, maxX: 40, minY: -40, maxY: 40 };
+  const ground: SimPad = { x: 0, y: 0, z: 0, width: 80, depth: 80, kind: 'solid', height: 0.25, topOnly: true };
+  const wall: SimPad = { x: 3, y: 0, z: 2, width: 6, depth: 20, kind: 'solid', height: 2 };
+  it('climbs instead of just hopping when jump is pressed at the wall', () => {
+    const body: SimBody = { x: 1.5, y: 0, z: 0, vz: 0, isGrounded: true, energy: 100 };
+    const scratch = createSimScratch();
+    let climbed = false;
+    let peak = 0;
+    for (let i = 0; i < 200; i++) {
+      // Walk up (no sprint), tap jump once next to the wall.
+      const input = { moveX: 1, moveY: 0, jumpPressed: i >= 20 && i < 24, sprint: false, crouch: false, cameraYaw: 0 };
+      stepPlatformer(body, input, 1 / 60, [ground, wall], scratch, b);
+      if (scratch.wallAction === 1) climbed = true;
+      peak = Math.max(peak, body.z);
+    }
+    expect(climbed).toBe(true);
+    expect(peak).toBeGreaterThan(1.9);
+  });
+});
