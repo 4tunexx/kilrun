@@ -121,6 +121,8 @@ const RECIPES = {
   'Pistol Aim.fbx': [{ name: 'Pistol Aim', loop: true }],
   'Crouch Idle.fbx': [{ name: 'Crouch', loop: true, override: true }],
   'Walking Backwards.fbx': [{ name: 'Walk Back', loop: true }],
+  // Backpedal (S while the camera faces away from the travel direction).
+  'Walking Backward.fbx': [{ name: 'Walk Back', loop: true, override: true }],
   'Strafe Right.fbx': [{ name: 'Strafe Right', loop: true, override: true }],
   'Slide.fbx': [{ name: 'Slide', loop: true }],
   'Landing.fbx': [{ name: 'Land' }],

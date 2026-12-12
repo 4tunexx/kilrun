@@ -133,6 +133,12 @@ describe('selectPlayerAnim', () => {
     expect(select({ stance: 'pistol', moving: true, speed: 5 }).base.slot).toBe('pistol_walk');
   });
 
+  it('has a dedicated Walking Backward take bound to the back slot and plays it on S', () => {
+    expect(clipNames).toContain('Walk Back');
+    expect(bindings.back).toBe('Walk Back');
+    expect(selectPlayerAnim({ ...idle, moving: true, speed: 2, fwd: -1, right: 0 }, has).base.slot).toBe('back');
+  });
+
   it('crouches, backpedals, strafes, lands hard and dies', () => {
     expect(select({ crouch: true, moving: true, speed: 2 }).base.slot).toBe('crouch_walk');
     const back = select({ moving: true, speed: 4, fwd: -1 }).base;
