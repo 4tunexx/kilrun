@@ -800,7 +800,7 @@ export function InventoryDrawer({
   };
 
   const [boosterRefresh, setBoosterRefresh] = useState(0);
-  const useBooster = (item: InventoryRow) =>
+  const runBooster = (item: InventoryRow) =>
     withBusy(item.id, async () => {
       const r = await activateBooster(item.id);
       if (!r.ok) throw new Error(r.error);
@@ -1438,7 +1438,7 @@ export function InventoryDrawer({
                                     disabled={busyId === item.id}
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      void useBooster(item);
+                                      void runBooster(item);
                                     }}
                                   >
                                     {busyId === item.id ? <Loader2 className="w-3 h-3 animate-spin" /> : 'Use'}

@@ -132,7 +132,7 @@ export default function StoreView({
   const inspectView = useMemo(() => (inspecting ? skinViewForItem(inspecting) : null), [inspecting]);
   const [sort, setSort] = useState<ShopSortId>('popular');
   const [crates, setCrates] = useState<CaseDto[]>([]);
-  const [cratesLoading, setCratesLoading] = useState(true);
+  const [, setCratesLoading] = useState(true);
   const [buyingCrateId, setBuyingCrateId] = useState<string | null>(null);
   const [slotPacks, setSlotPacks] = useState<Awaited<ReturnType<typeof getAvailableSlotPacks>>>([]);
   const [buyingSlotPackId, setBuyingSlotPackId] = useState<string | null>(null);
