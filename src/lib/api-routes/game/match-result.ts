@@ -29,6 +29,7 @@ type BodyPlayer = {
   distance?: number;
   wavesCleared?: number;
   opponentAvgKp?: number;
+  placement?: number;
   roundsWon?: number;
   roundsLost?: number;
 };
@@ -58,6 +59,8 @@ const MODES = new Set<MatchRewardMode>([
   'horde',
   'competitive',
   'competitive_ranked',
+  'battleroyale',
+  'battleroyale_ranked',
 ]);
 
 export async function POST(req: NextRequest) {
@@ -103,7 +106,7 @@ export async function POST(req: NextRequest) {
   const queue =
     body.queue === 'ranked' || body.queue === 'casual'
       ? body.queue
-      : mode === 'competitive_ranked'
+      : mode === 'competitive_ranked' || mode === 'battleroyale_ranked'
         ? 'ranked'
         : 'casual';
 
@@ -159,6 +162,8 @@ export async function POST(req: NextRequest) {
         wavesCleared,
         opponentAvgKp:
           typeof p.opponentAvgKp === 'number' ? p.opponentAvgKp : undefined,
+        placement:
+          typeof p.placement === 'number' ? Math.max(1, Math.min(3, Math.floor(p.placement))) : undefined,
         roundsWon,
         roundsLost,
         queue,

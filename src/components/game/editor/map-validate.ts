@@ -53,6 +53,8 @@ export function validateMapForPublish(doc: MapDocument): MapValidationIssue[] {
   const modeIssues =
     base === 'horde'
       ? validateHordeMap(doc)
+      : getMapGameMode(doc) === 'battleroyale'
+        ? validateBattleRoyaleMap(doc)
       : base === 'competitive'
         ? validateCompetitiveMap(doc)
         : validateDeathrunMap(doc);
@@ -200,6 +202,28 @@ function validateHordeMap(doc: MapDocument): MapValidationIssue[] {
 
   pushOrphanWarnings(ents, issues);
   pushCreatorEngineChecks(doc, issues);
+  return issues;
+}
+
+function validateBattleRoyaleMap(doc: MapDocument): MapValidationIssue[] {
+  const issues: MapValidationIssue[] = [];
+  const ents = doc.entities ?? [];
+  const teams: Array<['team_a' | 'team_b' | 'team_c', string, string]> = [
+    ['team_a', 'spawn_team_a', 'Team A'],
+    ['team_b', 'spawn_team_b', 'Team B'],
+    ['team_c', 'spawn_team_c', 'Team C'],
+  ];
+  for (const [fix, kind, label] of teams) {
+    const n = ents.filter((e) => e.kind === kind).length;
+    if (n === 0) {
+      issues.push({ level: 'error', message: `Add ${label} spawns (2 per team).`, fix } as MapValidationIssue);
+    } else if (n < 2) {
+      issues.push({ level: 'warn', message: `${label} has ${n} spawn — Battle Royale is 2v2v2.`, fix } as MapValidationIssue);
+    }
+  }
+  if (ents.filter(entityExportsAsPlatform).length < 1) {
+    issues.push({ level: 'error', message: 'Need a solid arena floor for the Battle Royale.' });
+  }
   return issues;
 }
 

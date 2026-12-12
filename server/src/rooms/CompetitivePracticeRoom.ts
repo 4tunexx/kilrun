@@ -20,7 +20,7 @@ export class CompetitivePracticeRoom extends CompetitiveRoom {
     }
   }
 
-  protected async reportRewards(_matchWinner: 'team_a' | 'team_b'): Promise<void> {
+  protected async reportRewards(_matchWinner: string): Promise<void> {
     for (const player of this.state.players.values()) {
       player.xpEarned = 0;
       player.vpEarned = 0;

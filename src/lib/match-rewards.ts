@@ -77,7 +77,9 @@ export type MatchRewardMode =
   | 'deathrun'
   | 'horde'
   | 'competitive'
-  | 'competitive_ranked';
+  | 'competitive_ranked'
+  | 'battleroyale'
+  | 'battleroyale_ranked';
 
 export type ServerMatchPlayerInput = {
   userId: string;
@@ -92,6 +94,8 @@ export type ServerMatchPlayerInput = {
   roundsWon?: number;
   roundsLost?: number;
   queue?: 'casual' | 'ranked';
+  /** Battle Royale finishing place (1 = winner). */
+  placement?: number;
 };
 
 export type ServerMatchBatchInput = {
@@ -394,7 +398,7 @@ async function applyCompetitivePlayer(
   player: ServerMatchPlayerInput,
   mode: MatchRewardMode
 ): Promise<PlayerAward> {
-  const { computeCompetitiveKpDelta, KP_DEFAULT, getRankForKp } = await import(
+  const { computeCompetitiveKpDelta, computeBattleRoyaleKpDelta, KP_DEFAULT, getRankForKp } = await import(
     '@/lib/kp'
   );
   const { isPremiumActive } = await import('@/lib/premium');
@@ -427,7 +431,8 @@ async function applyCompetitivePlayer(
 
   const requested =
     player.queue ??
-    (mode === 'competitive_ranked' ? 'ranked' : 'casual');
+    (mode === 'competitive_ranked' || mode === 'battleroyale_ranked' ? 'ranked' : 'casual');
+  const isBr = mode === 'battleroyale' || mode === 'battleroyale_ranked';
   const queue =
     requested === 'ranked' && (premium || freeWeek) ? 'ranked' : 'casual';
 
@@ -439,20 +444,31 @@ async function applyCompetitivePlayer(
   const outcome: 'win' | 'loss' = player.outcome === 'win' ? 'win' : 'loss';
   const kpDelta =
     queue === 'ranked'
-      ? computeCompetitiveKpDelta({
-          playerKp,
-          opponentAvgKp: player.opponentAvgKp ?? KP_DEFAULT,
-          won: outcome === 'win',
-          roundsWon: player.roundsWon,
-          roundsLost: player.roundsLost,
-        })
+      ? isBr
+        ? computeBattleRoyaleKpDelta({
+            playerKp,
+            opponentAvgKp: player.opponentAvgKp ?? KP_DEFAULT,
+            placement: player.placement ?? (outcome === 'win' ? 1 : 3),
+          })
+        : computeCompetitiveKpDelta({
+            playerKp,
+            opponentAvgKp: player.opponentAvgKp ?? KP_DEFAULT,
+            won: outcome === 'win',
+            roundsWon: player.roundsWon,
+            roundsLost: player.roundsLost,
+          })
       : 0;
 
   const cfg = await getActiveMatchRewardsConfig();
-  const reward = cfg.competitive[outcome];
-  const modeTag = queue === 'ranked' ? 'competitive_ranked' : 'competitive';
+  const reward = isBr
+    ? cfg.battleroyale[outcome === 'win' ? 'win' : player.placement === 2 ? 'second' : 'loss']
+    : cfg.competitive[outcome];
+  const baseTag = isBr ? 'battleroyale' : 'competitive';
+  const modeTag = queue === 'ranked' ? `${baseTag}_ranked` : baseTag;
   const team =
-    player.role === 'team_b' || player.role === 'team_a' ? player.role : 'team_a';
+    player.role === 'team_b' || player.role === 'team_a' || player.role === 'team_c'
+      ? player.role
+      : 'team_a';
   const kills = clampNonNegInt(player.kills, 100);
   const deaths = clampNonNegInt(player.deaths, 100);
   const roundsWon = clampNonNegInt(player.roundsWon, 50);
@@ -488,7 +504,7 @@ async function applyCompetitivePlayer(
   await grantXp(
     player.userId,
     reward.xp,
-    queue === 'ranked' ? 'Competitive Ranked' : 'Competitive Casual'
+    `${isBr ? 'Battle Royale' : 'Competitive'} ${queue === 'ranked' ? 'Ranked' : 'Casual'}`
   );
   await grantInGameXpForMatch(
     row.id,
@@ -500,7 +516,11 @@ async function applyCompetitivePlayer(
   let nextKp = playerKp;
   let rank = user.currentRank || getRankForKp(playerKp);
   if (queue === 'ranked' && kpDelta) {
-    const kpResult = await applyKpDelta(player.userId, kpDelta, 'Competitive Ranked');
+    const kpResult = await applyKpDelta(
+      player.userId,
+      kpDelta,
+      isBr ? 'Battle Royale Ranked' : 'Competitive Ranked'
+    );
     nextKp = kpResult?.kp ?? playerKp + kpDelta;
     rank = kpResult?.rank ?? getRankForKp(nextKp);
   }
@@ -576,7 +596,12 @@ export function derivePlayerOutcome(input: {
     if (survived) return input.isAlive ? 'win' : 'survived';
     return input.isAlive ? 'loss' : 'eliminated';
   }
-  if (input.mode === 'competitive' || input.mode === 'competitive_ranked') {
+  if (
+    input.mode === 'competitive' ||
+    input.mode === 'competitive_ranked' ||
+    input.mode === 'battleroyale' ||
+    input.mode === 'battleroyale_ranked'
+  ) {
     return input.winnerRole === input.role ? 'win' : 'loss';
   }
   // deathrun

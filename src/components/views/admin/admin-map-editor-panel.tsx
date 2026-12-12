@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Skull,
   Swords,
+  Crosshair,
   Users,
   ArrowLeft,
   Puzzle,
@@ -67,6 +68,7 @@ const MODE_ICONS: Record<CoreKilrunMode, typeof Skull> = {
   deathrun: Skull,
   horde: Users,
   competitive: Swords,
+  battleroyale: Crosshair,
 };
 
 export function AdminMapEditorPanel() {

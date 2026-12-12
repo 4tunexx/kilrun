@@ -12,6 +12,8 @@ export type MatchRewardsConfig = {
   deathrun: Record<'win' | 'loss' | 'survived' | 'eliminated', RewardEntry>;
   horde: Record<'win' | 'loss' | 'survived' | 'eliminated', RewardEntry>;
   competitive: Record<'win' | 'loss', RewardEntry>;
+  /** Battle Royale by finishing place: 1st / 2nd / 3rd. */
+  battleroyale: Record<'win' | 'second' | 'loss', RewardEntry>;
   /** In-game (Powers/skill-tree) XP bonus formula constants — see computeInGameXp(). */
   inGameXpBaseMultiplier: number;
   killXpPerKill: number;
@@ -41,6 +43,11 @@ export const DEFAULT_MATCH_REWARDS_CONFIG: MatchRewardsConfig = {
   competitive: {
     win: { xp: 140, vp: 35 },
     loss: { xp: 50, vp: 12 },
+  },
+  battleroyale: {
+    win: { xp: 220, vp: 55 },
+    second: { xp: 120, vp: 28 },
+    loss: { xp: 70, vp: 14 },
   },
   inGameXpBaseMultiplier: 0.6,
   killXpPerKill: 6,
@@ -81,6 +88,7 @@ export function parseMatchRewardsConfig(raw: unknown): MatchRewardsConfig {
   const deathrunRaw = (obj.deathrun ?? {}) as Record<string, unknown>;
   const hordeRaw = (obj.horde ?? {}) as Record<string, unknown>;
   const competitiveRaw = (obj.competitive ?? {}) as Record<string, unknown>;
+  const brRaw = (obj.battleroyale ?? {}) as Record<string, unknown>;
 
   return {
     deathrun: {
@@ -98,6 +106,11 @@ export function parseMatchRewardsConfig(raw: unknown): MatchRewardsConfig {
     competitive: {
       win: parseRewardEntry(competitiveRaw.win, base.competitive.win),
       loss: parseRewardEntry(competitiveRaw.loss, base.competitive.loss),
+    },
+    battleroyale: {
+      win: parseRewardEntry(brRaw.win, base.battleroyale.win),
+      second: parseRewardEntry(brRaw.second, base.battleroyale.second),
+      loss: parseRewardEntry(brRaw.loss, base.battleroyale.loss),
     },
     inGameXpBaseMultiplier: Math.max(0, num(obj.inGameXpBaseMultiplier, base.inGameXpBaseMultiplier)),
     killXpPerKill: Math.max(0, num(obj.killXpPerKill, base.killXpPerKill)),

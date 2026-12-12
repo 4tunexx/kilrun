@@ -6,7 +6,7 @@ import { mintMyGameJoinToken, getSessionUser } from '@/lib/actions';
 import { isKilrunEngineDesktop } from '@/lib/engine/runtime';
 import { hasEngineSession, mintEngineJoinToken } from '@/lib/engine/platform-client';
 import type { CoreKilrunMode, KilrunMode } from '@/lib/game-modes';
-import { isCoreKilrunMode, resolveModeBase } from '@/lib/game-modes';
+import { getKilrunModeInfo, isCoreKilrunMode, listKilrunModes, resolveModeBase } from '@/lib/game-modes';
 import type { MapDocument } from './map-document';
 import { prepareDocForPlayTest } from './prefab-storage';
 import type { GameRoomName } from '../net/connection';
@@ -18,6 +18,7 @@ const PRACTICE_ROOM: Record<CoreKilrunMode, GameRoomName> = {
   deathrun: 'deathrun_practice',
   horde: 'horde_practice',
   competitive: 'competitive_practice',
+  battleroyale: 'battleroyale_practice',
 };
 
 const DEFAULT_EDITOR_USER = {
@@ -63,7 +64,7 @@ export function PlayTestEngine({
   doc,
   onClose,
   playTestRole,
-  mode = 'deathrun',
+  mode: initialMode = 'deathrun',
 }: {
   doc: MapDocument;
   onClose: () => void;
@@ -81,6 +82,25 @@ export function PlayTestEngine({
   const [offlineSimMode, setOfflineSimMode] = useState(false);
   const [liveJoinFailed, setLiveJoinFailed] = useState(false);
   const [mintAttempt, setMintAttempt] = useState(0);
+
+  // Test play can run the map under ANY mode (defaults to the map's own).
+  const [mode, setMode] = useState<KilrunMode>(initialMode);
+  const modePicker = (
+    <label className="flex items-center gap-1.5 rounded-md border border-white/15 bg-black/60 px-2 py-1 text-xs text-white/80 backdrop-blur">
+      Test mode
+      <select
+        value={mode}
+        onChange={(e) => setMode(e.target.value as KilrunMode)}
+        className="rounded bg-slate-900 px-1.5 py-0.5 text-xs font-semibold text-white outline-none"
+      >
+        {listKilrunModes().map((m) => (
+          <option key={m} value={m}>
+            {getKilrunModeInfo(m).title}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 
   const simMode = resolveModeBase(mode);
   const practiceRoom: GameRoomName = isCoreKilrunMode(mode)
@@ -189,7 +209,10 @@ export function PlayTestEngine({
     };
   }, [mintAttempt]);
 
-  const draftDoc = useMemo(() => prepareDocForPlayTest(doc).doc, [doc]);
+  const draftDoc = useMemo(
+    () => ({ ...prepareDocForPlayTest(doc).doc, gameMode: mode }) as MapDocument,
+    [doc, mode]
+  );
 
   const joinOptions = useMemo(
     () => ({
@@ -219,6 +242,8 @@ export function PlayTestEngine({
                 : 'Full physics, weapons, & AAA HUD'}
             </span>
           </div>
+          <div className="flex items-center gap-2">
+          {modePicker}
           <Button
             size="sm"
             variant="outline"
@@ -232,6 +257,7 @@ export function PlayTestEngine({
           >
             <Wifi className="w-3.5 h-3.5 mr-1" /> Try Live Server Again
           </Button>
+          </div>
         </div>
         <div className="flex-1 relative">
           <MapPlayPreview
@@ -265,8 +291,10 @@ export function PlayTestEngine({
         >
           <Play className="w-3.5 h-3.5 mr-1.5 text-emerald-400" /> Switch to Offline Sim
         </Button>
+        {modePicker}
       </div>
       <KilrunEngine
+        key={mode}
         mode={mode}
         roomNameOverride={practiceRoom}
         draftDoc={draftDoc}

@@ -3,6 +3,7 @@ import {
   getRewardDisplayValue,
   isPracticeRoom,
   lockFirstValidCompetitiveTeam,
+  type CompetitiveTeam,
 } from './results-state';
 
 describe('match results display state', () => {
@@ -18,7 +19,7 @@ describe('match results display state', () => {
   });
 
   it('keeps the first valid team across later assignments and reconnect values', () => {
-    let locked: 'team_a' | 'team_b' | null = null;
+    let locked: CompetitiveTeam | null = null;
     locked = lockFirstValidCompetitiveTeam(locked, 'runner');
     expect(locked).toBeNull();
     locked = lockFirstValidCompetitiveTeam(locked, 'team_b');
@@ -29,7 +30,7 @@ describe('match results display state', () => {
   });
 
   it('keeps the first valid match winner when subsequent room updates disagree', () => {
-    let winner: 'team_a' | 'team_b' | null = null;
+    let winner: CompetitiveTeam | null = null;
     winner = lockFirstValidCompetitiveTeam(winner, 'team_a');
     winner = lockFirstValidCompetitiveTeam(winner, 'team_b');
     expect(winner).toBe('team_a');

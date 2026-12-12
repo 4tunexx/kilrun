@@ -11,6 +11,8 @@ import { HordeRoom } from './rooms/HordeRoom.js';
 import { HordePracticeRoom } from './rooms/HordePracticeRoom.js';
 import { CompetitiveRoom } from './rooms/CompetitiveRoom.js';
 import { CompetitivePracticeRoom } from './rooms/CompetitivePracticeRoom.js';
+import { BattleRoyaleRoom } from './rooms/BattleRoyaleRoom.js';
+import { BattleRoyalePracticeRoom } from './rooms/BattleRoyalePracticeRoom.js';
 import { syncPluginRooms } from './plugin-rooms.js';
 import { isJoinTokenRequired } from './join-token.js';
 
@@ -366,6 +368,10 @@ gameServer.define('competitive_practice', CompetitivePracticeRoom);
 gameServer
   .define('competitive_ranked', CompetitiveRoom)
   .filterBy(['rankKey']);
+
+gameServer.define('battleroyale', BattleRoyaleRoom);
+gameServer.define('battleroyale_practice', BattleRoyalePracticeRoom);
+gameServer.define('battleroyale_ranked', BattleRoyaleRoom).filterBy(['rankKey']);
 
 void syncPluginRooms(gameServer);
 setInterval(() => {

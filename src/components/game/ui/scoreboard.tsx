@@ -9,6 +9,7 @@ const ROLE_LABEL: Record<string, string> = {
   survivor: 'Survivor',
   team_a: 'Team A',
   team_b: 'Team B',
+  team_c: 'Team C',
 };
 
 const ROLE_ACCENT: Record<string, string> = {
@@ -17,6 +18,7 @@ const ROLE_ACCENT: Record<string, string> = {
   survivor: 'text-emerald-300',
   team_a: 'text-sky-300',
   team_b: 'text-orange-300',
+  team_c: 'text-emerald-300',
 };
 
 /**

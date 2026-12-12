@@ -12,7 +12,7 @@ export interface PowerRules {
 }
 
 export function powersEnabled(modeTag: string): boolean {
-  return modeTag !== 'competitive_ranked';
+  return modeTag !== 'competitive_ranked' && modeTag !== 'battleroyale_ranked';
 }
 
 /** Why this power can't be used here, or null when it can. */

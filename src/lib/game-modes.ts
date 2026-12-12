@@ -4,11 +4,11 @@
  * reuse a core sim ("base") without an EXE rebuild.
  */
 
-export type CoreKilrunMode = 'deathrun' | 'horde' | 'competitive';
+export type CoreKilrunMode = 'deathrun' | 'horde' | 'competitive' | 'battleroyale';
 /** Core mode or a plugin slug such as `gauntlet`. */
 export type KilrunMode = CoreKilrunMode | (string & {});
 
-export const KILRUN_MODES: CoreKilrunMode[] = ['deathrun', 'horde', 'competitive'];
+export const KILRUN_MODES: CoreKilrunMode[] = ['deathrun', 'horde', 'competitive', 'battleroyale'];
 
 export const PLUGIN_MODE_ID_RE = /^[a-z][a-z0-9-]{1,31}$/;
 
@@ -16,6 +16,8 @@ const RESERVED_MODE_IDS = new Set<string>([
   'deathrun',
   'horde',
   'competitive',
+  'battleroyale',
+  'battleroyale_practice',
   'deathrun_practice',
   'horde_practice',
   'competitive_practice',
@@ -83,12 +85,26 @@ export const KILRUN_MODE_INFO: Record<CoreKilrunMode, KilrunModeInfo> = {
     badgeClass: 'bg-sky-600/80',
     base: 'competitive',
   },
+  battleroyale: {
+    id: 'battleroyale',
+    title: 'Battle Royale 2v2v2',
+    shortTitle: 'Battle Royale',
+    description:
+      'Three teams of two drop into one arena. No respawns — the last team standing wins the match.',
+    players: '2v2v2 · last team standing',
+    editorBlurb: 'Team A / B / C spawns, loot-free arena, cover, hazards and a shrinking-zone-ready layout.',
+    accentClass: 'from-emerald-500/20 to-amber-500/20 border-emerald-500/40',
+    badgeClass: 'bg-emerald-600/80',
+    base: 'competitive',
+  },
 };
 
 const pluginModes = new Map<string, KilrunModeInfo>();
 
 export function isCoreKilrunMode(value: unknown): value is CoreKilrunMode {
-  return value === 'deathrun' || value === 'horde' || value === 'competitive';
+  return (
+    value === 'deathrun' || value === 'horde' || value === 'competitive' || value === 'battleroyale'
+  );
 }
 
 export function isPluginModeId(value: unknown): value is string {
@@ -111,7 +127,8 @@ export function normalizeKilrunMode(value: unknown): KilrunMode {
 
 export function resolveModeBase(mode: string | null | undefined): CoreKilrunMode {
   const id = normalizeKilrunMode(mode);
-  if (isCoreKilrunMode(id)) return id;
+  // Core modes may reuse another core sim (Battle Royale runs on the Competitive sim).
+  if (isCoreKilrunMode(id)) return KILRUN_MODE_INFO[id].base;
   const spec = pluginModes.get(id);
   return spec?.base && isCoreKilrunMode(spec.base) ? spec.base : 'deathrun';
 }
@@ -207,4 +224,14 @@ export function registerModesFromPluginRuntime(
   for (const bundle of runtime) {
     for (const spec of bundle.modes ?? []) registerPluginMode(spec);
   }
+}
+
+/** Modes with a Casual / Ranked (Premium, KP) queue. */
+export function hasRankedQueue(mode: string | null | undefined): boolean {
+  return mode === 'competitive' || mode === 'battleroyale';
+}
+
+/** Colyseus room name for a mode + queue (e.g. battleroyale + ranked → battleroyale_ranked). */
+export function queueRoomName(mode: string, ranked: boolean): string {
+  return ranked && hasRankedQueue(mode) ? `${mode}_ranked` : mode;
 }

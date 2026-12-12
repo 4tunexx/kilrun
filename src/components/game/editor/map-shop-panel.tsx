@@ -659,7 +659,7 @@ export function MapShopPanel({
                         : 'border-white/10 text-white/35'
                     }`}
                   >
-                    Competitive
+                    Comp / BR
                   </button>
                   <button
                     type="button"
@@ -805,7 +805,7 @@ export function MapShopPanel({
                         : 'border-white/10 text-white/35'
                     }`}
                   >
-                    Competitive
+                    Comp / BR
                   </button>
                   <button
                     type="button"

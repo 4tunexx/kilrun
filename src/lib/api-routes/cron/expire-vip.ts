@@ -116,6 +116,12 @@ export async function GET(req: NextRequest) {
           data: { isEquipped: false },
         });
         unequipped += un.count;
+        try {
+          const { revokeVipPerkItems } = await import('@/lib/vip-perks');
+          await revokeVipPerkItems(e.id);
+        } catch {
+          /* perks are also filtered by VIP state on read */
+        }
 
         // Clear the denormalised snapshot ONLY where it still names a VIP item.
         const clear = vipSnapshotFieldsToClear(row);

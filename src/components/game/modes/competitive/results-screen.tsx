@@ -63,7 +63,8 @@ export const CompetitiveResultsScreen: React.FC<Props> = ({
   lockedWinnerRef.current = lockFirstValidCompetitiveTeam(lockedWinnerRef.current, room.winnerRole);
   const resultKnown = lockedWinnerRef.current !== null;
   const won = lockedWinnerRef.current === team;
-  const ranked = queue === 'ranked' || room.modeTag === 'competitive_ranked';
+  const ranked = queue === 'ranked' || room.modeTag === 'competitive_ranked' || room.modeTag === 'battleroyale_ranked';
+  const isBr = room.modeTag === 'battleroyale' || room.modeTag === 'battleroyale_ranked';
 
   // Only accept the server-authored reward snapshot. Client-side stats are
   // display data, not evidence that a reward was granted.
@@ -140,11 +141,13 @@ export const CompetitiveResultsScreen: React.FC<Props> = ({
           !resultKnown ? 'text-slate-300' : won ? 'text-yellow-400' : 'text-red-500'
         }`}
       >
-        {!resultKnown ? 'Result Pending' : won ? 'Match Win' : 'Match Loss'}
+        {!resultKnown ? 'Result Pending' : won ? (isBr ? 'Last Team Standing!' : 'Match Win') : 'Match Loss'}
       </h2>
       <p className="text-slate-400 uppercase font-bold tracking-widest mb-2">
-        {ranked ? 'Ranked Premium' : 'Casual'} · {room.scoreA ?? 0} – {room.scoreB ?? 0} · Team{' '}
-        {lockedTeamRef.current ? (team === 'team_a' ? 'A' : 'B') : '—'}
+        {isBr ? 'Battle Royale · ' : ''}
+        {ranked ? 'Ranked Premium' : 'Casual'}
+        {isBr ? '' : ` · ${room.scoreA ?? 0} – ${room.scoreB ?? 0}`} · Team{' '}
+        {lockedTeamRef.current ? (team === 'team_a' ? 'A' : team === 'team_b' ? 'B' : 'C') : '—'}
       </p>
       <div className="bg-slate-900/60 p-6 rounded-2xl border border-white/5 mb-10 flex gap-8 flex-wrap justify-center">
         <div className="text-center">

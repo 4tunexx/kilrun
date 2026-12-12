@@ -63,6 +63,8 @@ const MODE_LABEL: Record<string, string> = {
   horde: 'Horde',
   competitive: 'Competitive',
   competitive_ranked: 'Competitive (Ranked)',
+  battleroyale: 'Battle Royale 2v2v2',
+  battleroyale_ranked: 'Battle Royale (Ranked)',
 };
 
 const ROLE_LABEL: Record<string, string> = {
@@ -71,6 +73,7 @@ const ROLE_LABEL: Record<string, string> = {
   survivor: 'Survivor',
   team_a: 'Team A',
   team_b: 'Team B',
+  team_c: 'Team C',
 };
 
 const MUTE_DURATIONS = [5, 15, 60] as const;

@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Puzzle,
   RotateCcw,
+  Crosshair,
 } from 'lucide-react';
 import {
   Card,
@@ -25,7 +26,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { getSiteSettings } from '@/lib/progression-actions';
 import { resolveGameDisabled } from '@/lib/branding';
-import { getKilrunModeInfo, isCoreKilrunMode, registerPluginMode, type KilrunMode } from '@/lib/game-modes';
+import { getKilrunModeInfo, hasRankedQueue, queueRoomName, isCoreKilrunMode, registerPluginMode, type KilrunMode } from '@/lib/game-modes';
 import { PartyPanel } from '@/components/party-panel';
 import {
   getMyParty,
@@ -58,6 +59,7 @@ const modes: ModeDefinition[] = [
   { id: 'deathrun', icon: Skull, isLive: true },
   { id: 'horde', icon: Users, isLive: true },
   { id: 'competitive', icon: Swords, isLive: true },
+  { id: 'battleroyale', icon: Crosshair, isLive: true },
 ];
 
 interface PlayViewProps {
@@ -111,7 +113,9 @@ export default function PlayView({
     });
     const stored = getStoredRejoin();
     if (stored) {
-      if (stored.roomName === 'competitive_ranked' || stored.roomName === 'competitive') {
+      if (stored.roomName === 'battleroyale_ranked' || stored.roomName === 'battleroyale') {
+        setRejoinRoom('battleroyale');
+      } else if (stored.roomName === 'competitive_ranked' || stored.roomName === 'competitive') {
         setRejoinRoom('competitive');
       } else if (stored.roomName && !stored.roomName.endsWith('_practice')) {
         setRejoinRoom(stored.roomName.replace(/_ranked$/, '') as KilrunMode);
@@ -149,12 +153,7 @@ export default function PlayView({
     try {
       const party = await getMyParty();
       if (party?.isLeader) {
-        const partyMode =
-          mode === 'competitive'
-            ? opts?.competitiveQueue === 'ranked'
-              ? 'competitive_ranked'
-              : 'competitive'
-            : mode;
+        const partyMode = queueRoomName(mode, hasRankedQueue(mode) && opts?.competitiveQueue === 'ranked');
         await setPartyMode(partyMode);
       } else if (party && !party.isLeader) {
         // Members wait for leader — ignore solo queue clicks while in a party.
@@ -234,7 +233,7 @@ export default function PlayView({
           const Icon = mode.icon;
           const canPlay = mode.isLive && !gameDisabled;
 
-          if (mode.id === 'competitive') {
+          if (hasRankedQueue(mode.id)) {
             const canComp = canPlay && pulsarOn && !cooldownActive;
             return (
               <Card
@@ -247,7 +246,9 @@ export default function PlayView({
                     {info.title}
                   </CardTitle>
                   <CardDescription className="text-slate-300/90">
-                    4v4 · 6 rounds. Pick Casual (XP / KD only) or Premium Ranked (KP Elo).
+                    {mode.id === 'battleroyale'
+                      ? '2v2v2 · closing death zone · loot & contracts. Last team standing wins. Casual or Premium Ranked (KP by placement).'
+                      : '4v4 · 6 rounds. Pick Casual (XP / KD only) or Premium Ranked (KP Elo).'}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2.5">
@@ -260,7 +261,7 @@ export default function PlayView({
                         onOpenPulsar?.();
                         return;
                       }
-                      void startQueue('competitive', { competitiveQueue: 'casual' });
+                      void startQueue(mode.id, { competitiveQueue: 'casual' });
                     }}
                   >
                     {!pulsarOn ? (
@@ -283,7 +284,7 @@ export default function PlayView({
                         onOpenPremium?.();
                         return;
                       }
-                      void startQueue('competitive', { competitiveQueue: 'ranked' });
+                      void startQueue(mode.id, { competitiveQueue: 'ranked' });
                     }}
                   >
                     {!pulsarOn ? (

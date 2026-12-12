@@ -2,7 +2,7 @@
  * Per-mode stats aggregated from MatchResult (Deathrun / Horde / Competitive / Ranked).
  */
 
-export type ModeStatsKey = 'deathrun' | 'horde' | 'competitive' | 'competitive_ranked';
+export type ModeStatsKey = 'deathrun' | 'horde' | 'competitive' | 'competitive_ranked' | 'battleroyale';
 
 export type ModeStatsSummary = {
   mode: ModeStatsKey;
@@ -85,6 +85,9 @@ export function aggregateModeStats(
   const filtered = rows.filter((r) => {
     if (mode === 'competitive') {
       return r.mode === 'competitive' || r.mode === 'competitive_ranked';
+    }
+    if (mode === 'battleroyale') {
+      return r.mode === 'battleroyale' || r.mode === 'battleroyale_ranked';
     }
     return r.mode === mode;
   });

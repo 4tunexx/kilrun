@@ -65,6 +65,7 @@ export type EditorEntityKind =
   // Competitive
   | 'spawn_team_a'
   | 'spawn_team_b'
+  | 'spawn_team_c'
   | 'push_rail'
   | 'push_block';
 
@@ -82,6 +83,7 @@ export const INVISIBLE_MARKER_KINDS: EditorEntityKind[] = [
   'spawn_monster',
   'spawn_team_a',
   'spawn_team_b',
+  'spawn_team_c',
   'wave_anchor',
   'action',
   'checkpoint',
@@ -157,7 +159,12 @@ export function entityShowsGameplayMaterial(
   if (isPlatformPlayerKind(ent.kind)) return false;
   if (isInvisibleMarkerKind(ent.kind)) return false;
   if (ent.kind === 'light') return false;
-  if (ent.kind === 'spawn_team_a' || ent.kind === 'spawn_team_b' || ent.kind === 'spawn_monster') {
+  if (
+    ent.kind === 'spawn_team_a' ||
+    ent.kind === 'spawn_team_b' ||
+    ent.kind === 'spawn_team_c' ||
+    ent.kind === 'spawn_monster'
+  ) {
     return false;
   }
   // Button is a pure interact trigger — it isn't stood on or collided with,
@@ -1352,7 +1359,22 @@ export interface CompetitiveModeSettings {
   respawnInRound: boolean;
 }
 
+/** Battle Royale 2v2v2 (Settings tab). */
+export interface BattleRoyaleModeSettings extends CompetitiveModeSettings {
+  /** Loot crates kept on the map at once. */
+  lootCount: number;
+  /** Seconds before a collected crate slot is refilled. */
+  lootRespawnSec: number;
+  /** Queue: seconds to wait for more players before starting with whoever is in (min 2). */
+  queueFillSec: number;
+  /** Per-player contracts (missions) that pay credits. */
+  contracts: boolean;
+  /** Closing death-zone schedule. */
+  zonePhases: Array<{ holdSec: number; shrinkSec: number; endScale: number; dps: number }>;
+}
+
 export interface MapModeSettings {
+  battleroyale?: Partial<BattleRoyaleModeSettings>;
   deathrun?: Partial<DeathrunModeSettings>;
   horde?: Partial<HordeModeSettings>;
   competitive?: Partial<CompetitiveModeSettings>;
@@ -1392,6 +1414,33 @@ export const DEFAULT_COMPETITIVE_SETTINGS: CompetitiveModeSettings = {
   friendlyFire: false,
   respawnInRound: false,
 };
+
+export const DEFAULT_BATTLEROYALE_SETTINGS: BattleRoyaleModeSettings = {
+  ...DEFAULT_COMPETITIVE_SETTINGS,
+  warmupSec: 20,
+  buyTimeSec: 15,
+  roundTimeSec: 1200,
+  roundCount: 1,
+  overtimeSec: 0,
+  maxPlayersPerTeam: 2,
+  friendlyFire: false,
+  respawnInRound: false,
+  lootCount: 14,
+  lootRespawnSec: 15,
+  queueFillSec: 20,
+  contracts: true,
+  zonePhases: [
+    { holdSec: 60, shrinkSec: 30, endScale: 0.6, dps: 3 },
+    { holdSec: 45, shrinkSec: 25, endScale: 0.35, dps: 6 },
+    { holdSec: 35, shrinkSec: 20, endScale: 0.18, dps: 10 },
+    { holdSec: 25, shrinkSec: 15, endScale: 0.08, dps: 16 },
+    { holdSec: 20, shrinkSec: 12, endScale: 0, dps: 25 },
+  ],
+};
+
+export function ensureBattleRoyaleSettings(doc: MapDocument): BattleRoyaleModeSettings {
+  return { ...DEFAULT_BATTLEROYALE_SETTINGS, ...doc.modeSettings?.battleroyale };
+}
 
 export function ensureDeathrunSettings(doc: MapDocument): DeathrunModeSettings {
   return { ...DEFAULT_DEATHRUN_SETTINGS, ...doc.modeSettings?.deathrun };
@@ -2794,6 +2843,8 @@ export function entityKindLabel(kind: EditorEntityKind): string {
       return 'Player A Spawn';
     case 'spawn_team_b':
       return 'Player B Spawn';
+    case 'spawn_team_c':
+      return 'Player C Spawn';
     case 'spinner':
       return 'Rotating hazard';
     case 'push_rail':
@@ -2819,6 +2870,8 @@ export function entityKindHint(kind: EditorEntityKind): string | null {
       return 'Invisible Team A / Player A spawn marker. Spawn point only — no model upload.';
     case 'spawn_team_b':
       return 'Invisible Team B / Player B spawn marker. Spawn point only — no model upload.';
+    case 'spawn_team_c':
+      return 'Invisible Team C / Player C spawn marker (Battle Royale). Place 2 per team, spread around the arena edge.';
     case 'spawn_monster':
       return 'Enemy spawn for Horde — set type, level, model, HP / damage in Enemy Editor.';
     case 'prop':
@@ -2872,10 +2925,24 @@ export function entityKindsForMode(mode: KilrunMode): EditorEntityKind[] {
       'player',
     ];
   }
+  if (mode === 'battleroyale') {
+    return [
+      'spawn_team_a',
+      'spawn_team_b',
+      'spawn_team_c',
+      'hazard',
+      'spinner',
+      'light',
+      'door',
+      'jump_pad',
+      'player',
+    ];
+  }
   if (base === 'competitive') {
     return [
       'spawn_team_a',
       'spawn_team_b',
+      'spawn_team_c',
       'push_rail',
       'push_block',
       'hazard',
@@ -3027,6 +3094,8 @@ export function createEmptyMap(
   const doc =
     base === 'horde'
       ? createEmptyHordeMap(name)
+      : mode === 'battleroyale'
+        ? createEmptyBattleRoyaleMap(name)
       : base === 'competitive'
         ? createEmptyCompetitiveMap(name)
         : createEmptyDeathrunMap(name);
@@ -3243,6 +3312,57 @@ function createEmptyHordeMap(name: string): MapDocument {
     },
     meta: { createdAt: now, updatedAt: now },
   };
+}
+
+/** 2v2v2 arena: three spawn pairs around a large floor with cover and a centre building. */
+function createEmptyBattleRoyaleMap(name: string): MapDocument {
+  const doc = createEmptyCompetitiveMap(name);
+  const spawnsId = doc.layers.find((l) => /spawn/i.test(l.name))?.id ?? doc.entities[0]!.layerId;
+  const floorId = doc.layers.find((l) => /floor/i.test(l.name))?.id ?? spawnsId;
+  doc.entities = doc.entities.filter((e) => e.kind !== 'spawn_team_a' && e.kind !== 'spawn_team_b');
+  const floor = doc.entities.find((e) => e.name === 'Arena Floor');
+  if (floor) floor.scale = [36, 1, 36];
+  const spawn = (team: 'a' | 'b' | 'c', index: number, pos: [number, number, number]): EditorEntity => ({
+    id: generateId(),
+    name: `Player ${team.toUpperCase()} Spawn ${index}`,
+    kind: team === 'a' ? 'spawn_team_a' : team === 'b' ? 'spawn_team_b' : 'spawn_team_c',
+    layerId: spawnsId,
+    position: pos,
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1],
+    color: team === 'a' ? '#38bdf8' : team === 'b' ? '#ef4444' : '#22c55e',
+    animation: defaultAnimation(),
+  });
+  const cover = (n: number, pos: [number, number, number], scale: [number, number, number]): EditorEntity => ({
+    id: generateId(),
+    name: `Cover ${n}`,
+    kind: 'prop',
+    model: 'wall',
+    layerId: floorId,
+    position: pos,
+    rotation: [0, 0, 0],
+    scale,
+    color: '#475569',
+    solid: true,
+    animation: defaultAnimation(),
+  });
+  doc.entities.push(
+    // Team A — north, Team B — south-west, Team C — south-east (120° apart).
+    spawn('a', 1, [-2, 0, -15]),
+    spawn('a', 2, [2, 0, -15]),
+    spawn('b', 1, [-15, 0, 10]),
+    spawn('b', 2, [-12, 0, 13]),
+    spawn('c', 1, [12, 0, 13]),
+    spawn('c', 2, [15, 0, 10]),
+    cover(1, [0, 0.5, 0], [6, 1.6, 0.6]),
+    cover(2, [0, 0.5, 0], [0.6, 1.6, 6]),
+    cover(3, [-8, 0.5, -4], [3, 1.2, 0.5]),
+    cover(4, [8, 0.5, -4], [3, 1.2, 0.5]),
+    cover(5, [0, 0.5, 9], [3, 1.2, 0.5])
+  );
+  doc.gameMode = 'battleroyale';
+  doc.modeSettings = { battleroyale: { ...DEFAULT_BATTLEROYALE_SETTINGS } };
+  return doc;
 }
 
 function createEmptyCompetitiveMap(name: string): MapDocument {

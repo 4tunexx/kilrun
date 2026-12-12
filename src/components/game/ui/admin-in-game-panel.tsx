@@ -10,6 +10,7 @@ const ROLE_LABEL: Record<string, string> = {
   survivor: 'Survivor',
   team_a: 'Team A',
   team_b: 'Team B',
+  team_c: 'Team C',
 };
 
 /**

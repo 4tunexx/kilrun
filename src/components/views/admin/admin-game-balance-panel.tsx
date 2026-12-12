@@ -165,6 +165,23 @@ function MatchRewardsSection() {
             ))}
           </CardContent>
         </Card>
+        <Card className="bg-slate-900/50 border-emerald-700/40">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Battle Royale 2v2v2 (by place)</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {([['win', '1st — last team standing'], ['second', '2nd place'], ['loss', '3rd place']] as const).map(([k, label]) => (
+              <RewardRow
+                key={k}
+                label={label}
+                entry={cfg.battleroyale[k]}
+                onChange={(next) =>
+                  setCfg((c) => ({ ...c, battleroyale: { ...c.battleroyale, [k]: next } }))
+                }
+              />
+            ))}
+          </CardContent>
+        </Card>
       </div>
 
       <Card className="bg-slate-900/50 border-slate-700/40">

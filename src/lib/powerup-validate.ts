@@ -60,10 +60,10 @@ export function validatePowerupDraft(
     else if (t <= now) err('fixedExpiry', 'The fixed expiry date is in the past — every copy would vanish immediately.');
   }
 
-  if (def.availability === 'award' && def.listedInShop) {
-    warn('availability', 'Award-only powers are never sold, so "listed in the shop" has no effect.');
+  if ((def.availability === 'award' || def.availability === 'vip_perk') && def.listedInShop) {
+    warn('availability', 'This power is never sold (award / VIP perk), so "listed in the shop" has no effect.');
   }
-  if (def.availability !== 'award' && def.vpPrice === 0 && def.listedInShop) {
+  if (def.availability !== 'award' && def.availability !== 'vip_perk' && def.vpPrice === 0 && def.listedInShop) {
     warn('vpPrice', 'It costs 0 VP, so everyone who can buy it gets it for free.');
   }
   if (def.availability === 'vip' && !def.listedInShop) {

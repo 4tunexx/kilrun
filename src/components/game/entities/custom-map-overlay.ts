@@ -125,6 +125,7 @@ export class CustomMapOverlay {
       'spawn_trapper',
       'spawn_team_a',
       'spawn_team_b',
+      'spawn_team_c',
       'spawn_monster',
       'wave_anchor',
       'action',

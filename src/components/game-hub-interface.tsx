@@ -128,6 +128,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
+import { hasRankedQueue } from '@/lib/game-modes';
 import { EmailVerificationForm } from '@/components/email-verification-form';
 
 export interface SessionPlayer {
@@ -606,7 +607,7 @@ export default function GameHubInterface({
     mode: KilrunMode,
     opts?: { competitiveQueue?: CompetitiveQueue }
   ) => {
-    if (mode === 'competitive') {
+    if (hasRankedQueue(mode)) {
       if (!pulsarOn) {
         toast({
           title: 'Pulsar required',
@@ -636,7 +637,7 @@ export default function GameHubInterface({
     mode: KilrunMode,
     opts?: { competitiveQueue?: CompetitiveQueue }
   ) => {
-    if (mode === 'competitive') {
+    if (hasRankedQueue(mode)) {
       if (!pulsarOn) {
         toast({
           title: 'Pulsar required',
@@ -662,7 +663,7 @@ export default function GameHubInterface({
   };
 
   const handleAgreeAndPlay = () => {
-    if (!pulsarOn && pendingCompetitiveMode === 'competitive') {
+    if (!pulsarOn && hasRankedQueue(pendingCompetitiveMode)) {
       toast({
         title: 'Pulsar required',
         description: 'Activate Pulsar anticheat before Competitive.',
@@ -839,7 +840,7 @@ export default function GameHubInterface({
           kp,
           isPremium,
           rankedAccess,
-          competitiveQueue: lobbyMode === 'competitive' ? competitiveQueue : 'casual',
+          competitiveQueue: hasRankedQueue(lobbyMode) ? competitiveQueue : 'casual',
           ...(clanLobbyQueueId ? { clanLobbyId: clanLobbyQueueId } : {}),
         };
       } else if (currentPage === 'messages') {
@@ -951,7 +952,7 @@ export default function GameHubInterface({
           kp={kp}
           isPremium={isPremium}
           rankedAccess={rankedAccess}
-          competitiveQueue={lobbyMode === 'competitive' ? competitiveQueue : 'casual'}
+          competitiveQueue={hasRankedQueue(lobbyMode) ? competitiveQueue : 'casual'}
           {...(clanLobbyQueueId ? { clanLobbyId: clanLobbyQueueId } : {})}
         />
       </ProfileNavigationProvider>

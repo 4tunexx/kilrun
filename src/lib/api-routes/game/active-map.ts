@@ -87,6 +87,7 @@ export async function GET(req: NextRequest) {
       waveAnchors: mapDocWaveAnchors(prepared),
       teamASpawns: mapDocTeamSpawns(prepared).teamA,
       teamBSpawns: mapDocTeamSpawns(prepared).teamB,
+      teamCSpawns: mapDocTeamSpawns(prepared).teamC,
       healthFloors: mapDocHealthFloors(prepared),
       redZones: mapDocRedZones(prepared),
       revivePads: mapDocRevivePads(prepared),

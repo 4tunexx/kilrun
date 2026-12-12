@@ -38,7 +38,7 @@ async function staffUser() {
 export async function getShopPowerups(): Promise<PowerupDef[]> {
   const defs = await loadAllPowerupDefs();
   // Award-only items are never sold; VIP-only ones are shown (locked for non-VIPs).
-  return defs.filter((d) => isListedInShop(d) && d.availability !== 'award');
+  return defs.filter((d) => isListedInShop(d) && d.availability !== 'award' && d.availability !== 'vip_perk');
 }
 
 /** Is the signed-in player an active VIP (for the shop's VIP locks)? */

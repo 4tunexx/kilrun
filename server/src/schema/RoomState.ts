@@ -1,6 +1,6 @@
 import { Schema, type, MapSchema, ArraySchema } from '@colyseus/schema';
 
-export type PlayerRole = 'trapper' | 'runner' | 'survivor' | 'team_a' | 'team_b';
+export type PlayerRole = 'trapper' | 'runner' | 'survivor' | 'team_a' | 'team_b' | 'team_c';
 export type MatchPhase = 'lobby' | 'countdown' | 'playing' | 'results';
 export type MatchOutcome = 'win' | 'loss' | 'survived' | 'eliminated';
 
@@ -188,6 +188,17 @@ export class PlayerState extends Schema {
   @type(AbilityLoadoutState) ability = new AbilityLoadoutState();
 }
 
+/** Battle Royale loot crate — walk into it to collect credits / armor. */
+export class LootCrateState extends Schema {
+  @type('string') id = '';
+  @type('number') x = 0;
+  @type('number') y = 0;
+  @type('number') z = 0;
+  /** credits | armor | heal */
+  @type('string') kind = 'credits';
+  @type('number') amount = 0;
+}
+
 /** Solid walkable surface for the shared platformer physics. */
 export class PlatformState extends Schema {
   @type('string') id = '';
@@ -303,6 +314,20 @@ export class RoomState extends Schema {
   @type({ map: PlayerState }) players = new MapSchema<PlayerState>();
   @type([ObstacleState]) obstacles = new ArraySchema<ObstacleState>();
   @type([PlatformState]) platforms = new ArraySchema<PlatformState>();
+  /** Battle Royale loot crates currently on the map. */
+  @type([LootCrateState]) loot = new ArraySchema<LootCrateState>();
+  /** Battle Royale closing zone (death circle). radius<=0 = no zone. */
+  @type('number') zoneX = 0;
+  @type('number') zoneY = 0;
+  @type('number') zoneRadius = 0;
+  /** Radius the zone is shrinking toward (== zoneRadius while holding). */
+  @type('number') zoneTargetRadius = 0;
+  /** 0 = pre-zone, 1.. = phase index. */
+  @type('number') zonePhase = 0;
+  /** ms until the next shrink starts (holding) or until it ends (shrinking). */
+  @type('number') zoneTimerMs = 0;
+  @type('boolean') zoneShrinking = false;
+  @type('number') zoneDamagePerSec = 0;
 
   @type('string') phase: MatchPhase = 'lobby';
   @type('number') countdownMs = 0;
@@ -327,6 +352,10 @@ export class RoomState extends Schema {
   @type('number') scoreA = 0;
   /** Competitive: Team B rounds won. */
   @type('number') scoreB = 0;
+  /** Battle Royale: Team C rounds won (unused elsewhere). */
+  @type('number') scoreC = 0;
+  /** Battle Royale: teams still standing (0 outside the mode). */
+  @type('number') teamsAlive = 0;
   /**
    * Buy-phase remaining ms (Horde between-wave window + Competitive buy countdown).
    * 0 = shop closed. Synced so clients can show WeaponShop without guessing.

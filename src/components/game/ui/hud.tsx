@@ -102,7 +102,7 @@ export const HUD: React.FC<{
               ? 'HUNT'
               : player.role === 'survivor'
                 ? `SURVIVORS: ${runnersLeft}`
-                : player.role === 'team_a' || player.role === 'team_b'
+                : player.role === 'team_a' || player.role === 'team_b' || player.role === 'team_c'
                   ? `ALIVE: ${runnersLeft}`
                   : `RUNNERS LEFT: ${runnersLeft}`}
           </span>
@@ -117,7 +117,8 @@ export const HUD: React.FC<{
         </p>
         {(player.role === 'survivor' ||
           player.role === 'team_a' ||
-          player.role === 'team_b') && (
+          player.role === 'team_b' ||
+          player.role === 'team_c') && (
           <div className="mt-3">
             <p className="text-[10px] font-bold tracking-[0.2em] text-amber-300/80">CREDITS</p>
             <p className="text-[22px] font-black text-amber-200 tabular-nums leading-none">
@@ -248,11 +249,11 @@ export const HUD: React.FC<{
               ? 'HUNT'
               : player.role === 'survivor'
                 ? `SURVIVORS: ${runnersLeft}`
-                : player.role === 'team_a' || player.role === 'team_b'
+                : player.role === 'team_a' || player.role === 'team_b' || player.role === 'team_c'
                   ? `ALIVE: ${runnersLeft}`
                   : `RUNNERS LEFT: ${runnersLeft}`,
             credits:
-              player.role === 'survivor' || player.role === 'team_a' || player.role === 'team_b'
+              player.role === 'survivor' || player.role === 'team_a' || player.role === 'team_b' || player.role === 'team_c'
                 ? player.credits ?? 0
                 : undefined,
             hints: defaultHudHints(keyBindings),

@@ -628,7 +628,7 @@ export function MapEditorToolstrip(p: MapEditorToolstripProps) {
                 </ToolBtn>
               </>
             )}
-            {gameMode === 'competitive' && (
+            {(gameMode === 'competitive' || gameMode === 'battleroyale') && (
               <>
                 <ToolBtn
                   onClick={() => armPlaceSpawn('spawn_team_a')}
@@ -642,6 +642,14 @@ export function MapEditorToolstrip(p: MapEditorToolstripProps) {
                 >
                   <Flag className="w-4 h-4 text-red-500" />
                 </ToolBtn>
+                {gameMode === 'battleroyale' && (
+                  <ToolBtn
+                    onClick={() => armPlaceSpawn('spawn_team_c')}
+                    title="Player C spawn (invisible)"
+                  >
+                    <Flag className="w-4 h-4 text-emerald-400" />
+                  </ToolBtn>
+                )}
                 <ToolBtn
                   onClick={() => armPlaceEntity('hazard')}
                   title="Death zone / hazard"

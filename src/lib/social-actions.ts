@@ -408,6 +408,13 @@ export async function purchaseVipWithVp(offerId?: string) {
   }
 
   try {
+    const { syncVipPerkItems } = await import('@/lib/vip-perks');
+    await syncVipPerkItems(user.id, { isVip: true, role: plan.nextRole, vipExpiresAt: plan.nextExpiresAt });
+  } catch {
+    /* retried on next inventory read */
+  }
+
+  try {
     await grantVipCosmetics(user.id, { fillEmptySlotsOnly: plan.isRenewal || user.vipExpiresAt != null });
   } catch (err) {
     await writeSystemAuditLog({
@@ -1320,8 +1327,16 @@ export async function purchaseStoreItem(itemId: string) {
     throw new Error('Use purchaseSlotPack() for slot packs');
   }
 
+  if (item.unlockType === 'vip_perk') {
+    return { ok: false as const, error: 'This item is included automatically with VIP.' };
+  }
+  if (item.unlockType === 'vip_shop') {
+    const { isVipActive } = await import('@/lib/vip');
+    if (!isVipActive(user)) return { ok: false as const, error: 'VIP members only — get VIP to buy this item.' };
+  }
+
   // Earned items (event / mission / achievement / badge rewards) are not buyable.
-  if (item.unlockType && item.unlockType !== 'purchase') {
+  if (item.unlockType && item.unlockType !== 'purchase' && item.unlockType !== 'vip_shop') {
     const label =
       item.unlockType === 'event'
         ? 'an event reward'
@@ -1561,6 +1576,12 @@ export async function adminClearFireSale(itemIds?: string[]) {
 
 export async function getMyInventory() {
   const user = await requireSessionUser();
+  try {
+    const { syncVipPerkItems } = await import('@/lib/vip-perks');
+    await syncVipPerkItems(user.id, user);
+  } catch {
+    /* best-effort VIP perk grant */
+  }
   return prisma.inventoryItem.findMany({
     where: { userId: user.id },
     orderBy: [{ isEquipped: 'desc' }, { acquiredAt: 'desc' }],

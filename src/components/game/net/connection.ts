@@ -56,9 +56,11 @@ export interface JoinOptions {
   };
   /** Clan Wars: explicit team seat request so both clan lobbies land on
    * opposite sides of a Competitive match. */
-  teamRequest?: 'team_a' | 'team_b';
+  teamRequest?: 'team_a' | 'team_b' | 'team_c';
   /** Clan Wars: ClanLobby id the joining player belongs to. */
   clanLobbyId?: string;
+  /** Party id — Battle Royale keeps party members on one team. */
+  partyId?: string;
 }
 
 export type GameRoomName = string;
@@ -71,6 +73,9 @@ const CORE_JOIN_ROOMS = new Set([
   'competitive',
   'competitive_practice',
   'competitive_ranked',
+  'battleroyale',
+  'battleroyale_practice',
+  'battleroyale_ranked',
 ]);
 
 async function sleep(ms: number) {
@@ -262,7 +267,7 @@ export class GameConnection {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
-    const isRanked = roomName === 'competitive_ranked';
+    const isRanked = roomName === 'competitive_ranked' || roomName === 'battleroyale_ranked';
     const preferredKey =
       options.rankKey && options.rankKey !== 'open' ? options.rankKey : null;
     const waitSec = Math.max(3, options.mmWaitSec ?? 12);
@@ -534,6 +539,8 @@ export class GameConnection {
         roundIndex: s.roundIndex,
         scoreA: s.scoreA,
         scoreB: s.scoreB,
+        scoreC: s.scoreC,
+        teamsAlive: s.teamsAlive,
         buyPhaseMs: (s as { buyPhaseMs?: number }).buyPhaseMs ?? 0,
         matchId: s.matchId,
         rewardsReady: s.rewardsReady,
@@ -559,6 +566,8 @@ export class GameConnection {
       'roundIndex',
       'scoreA',
       'scoreB',
+      'scoreC',
+      'teamsAlive',
       'buyPhaseMs',
       'matchId',
       'rewardsReady',
@@ -751,6 +760,30 @@ export class GameConnection {
     }
   }
 
+  /** Battle Royale zone + loot, read straight from the synced room state (null if not BR). */
+  public getBattleRoyaleSnapshot(): {
+    zone: { x: number; y: number; radius: number; target: number; phase: number; timerMs: number; shrinking: boolean; dps: number };
+    loot: Array<{ id: string; x: number; y: number; z: number; kind: string; amount: number }>;
+  } | null {
+    const s = this.room?.state as unknown as Record<string, unknown> | undefined;
+    if (!s || typeof s.zoneRadius !== 'number') return null;
+    const loot: Array<{ id: string; x: number; y: number; z: number; kind: string; amount: number }> = [];
+    const raw = s.loot as { forEach?: (cb: (c: Record<string, unknown>) => void) => void } | undefined;
+    raw?.forEach?.((c) => loot.push({ id: String(c.id), x: Number(c.x), y: Number(c.y), z: Number(c.z), kind: String(c.kind), amount: Number(c.amount) }));
+    return {
+      zone: {
+        x: Number(s.zoneX), y: Number(s.zoneY), radius: Number(s.zoneRadius), target: Number(s.zoneTargetRadius),
+        phase: Number(s.zonePhase), timerMs: Number(s.zoneTimerMs), shrinking: Boolean(s.zoneShrinking), dps: Number(s.zoneDamagePerSec),
+      },
+      loot,
+    };
+  }
+
+  /** Subscribe to an arbitrary server message (Battle Royale contracts / loot toasts). */
+  public onRoomMessage(type: string, cb: (payload: unknown) => void): void {
+    this.room?.onMessage(type, cb);
+  }
+
   /** Colyseus room id after a successful connect (for party queue sync). */
   public get roomId(): string | undefined {
     return this.room?.roomId;
@@ -862,6 +895,7 @@ export class GameConnection {
     }[];
     waveAnchors?: { waveNumber: number; difficultyMultiplier: number }[];
     teamASpawns?: { x: number; y: number; z: number }[];
+    teamCSpawns?: { x: number; y: number; z: number }[];
     teamBSpawns?: { x: number; y: number; z: number }[];
     pushPayloads?: {
       railId: string;

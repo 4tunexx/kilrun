@@ -21,6 +21,7 @@ import {
   setClanLobbyQueueRoom,
   type ClanLobbyDto,
 } from '@/lib/clan-lobby-actions';
+import { hasRankedQueue } from '@/lib/game-modes';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 
 interface LobbyViewProps {
@@ -65,7 +66,7 @@ const LobbyView: React.FC<LobbyViewProps> = ({
 }) => {
   const [equippedSkins, setEquippedSkins] = useState<SkinAttachment[]>([]);
   const [skinsReady, setSkinsReady] = useState(false);
-  const [rankReady, setRankReady] = useState(mode !== 'competitive');
+  const [rankReady, setRankReady] = useState(!hasRankedQueue(mode));
   const [rankKey, setRankKey] = useState(RANK_MM_OPEN_KEY);
   const [mmWaitSec, setMmWaitSec] = useState(12);
   const [minSameRankPlayers, setMinSameRankPlayers] = useState(4);
@@ -122,7 +123,7 @@ const LobbyView: React.FC<LobbyViewProps> = ({
   }, [userId]);
 
   useEffect(() => {
-    if (mode !== 'competitive' || competitiveQueue !== 'ranked') {
+    if (!hasRankedQueue(mode) || competitiveQueue !== 'ranked') {
       setRankReady(true);
       setRankKey(RANK_MM_OPEN_KEY);
       return;
@@ -289,7 +290,9 @@ const LobbyView: React.FC<LobbyViewProps> = ({
       weaponCombat: loadout.weaponCombat,
       ...(loadoutToken ? { loadoutToken } : {}),
       ...(joinByRoomId ? { joinByRoomId } : {}),
-      ...(mode === 'competitive' && competitiveQueue === 'ranked'
+      // Party members stay on the same Battle Royale team.
+      ...(party?.id ? { partyId: party.id } : {}),
+      ...(hasRankedQueue(mode) && competitiveQueue === 'ranked'
         ? { rankKey, mmWaitSec, minSameRankPlayers }
         : {}),
       // Clan Wars: deterministic team split (lower lobby id -> team_a) so
@@ -321,6 +324,7 @@ const LobbyView: React.FC<LobbyViewProps> = ({
       minSameRankPlayers,
       loadout,
       joinByRoomId,
+      party?.id,
       clanLobby,
     ]
   );
@@ -355,7 +359,7 @@ const LobbyView: React.FC<LobbyViewProps> = ({
               ? clanLobbyId
                 ? 'Waiting for your clan lobby leader'
                 : 'Waiting for party leader'
-              : mode === 'competitive' && competitiveQueue === 'ranked'
+              : hasRankedQueue(mode) && competitiveQueue === 'ranked'
                 ? 'Finding Ranked match'
                 : 'Loading avatar skins'
           }

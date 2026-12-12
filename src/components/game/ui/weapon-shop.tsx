@@ -15,6 +15,7 @@ import {
 } from '@/components/game/editor/map-document';
 import { playSound } from '../effects/soundboard';
 import { MenuSfxRoot } from '../effects/menu-sfx';
+import { WeaponIcon, weaponIconModel } from './weapon-icon';
 
 export interface WeaponPreset {
   id: string;
@@ -294,6 +295,29 @@ interface WeaponShopProps {
   onBuySkin?: (skin: WeaponSkinPreset) => void;
 }
 
+/** 0–1 stat bar value. */
+function bar(v: number, max: number) {
+  return Math.max(0.04, Math.min(1, v / max));
+}
+
+const CAT_ACCENT: Record<string, { text: string; glow: string; ring: string }> = {
+  pistol: { text: 'text-sky-300', glow: 'from-sky-500/25', ring: 'border-sky-400/50' },
+  smg: { text: 'text-emerald-300', glow: 'from-emerald-500/25', ring: 'border-emerald-400/50' },
+  rifle: { text: 'text-lime-300', glow: 'from-lime-500/25', ring: 'border-lime-400/50' },
+  shotgun: { text: 'text-orange-300', glow: 'from-orange-500/25', ring: 'border-orange-400/50' },
+  sniper: { text: 'text-amber-300', glow: 'from-amber-500/25', ring: 'border-amber-400/50' },
+  melee: { text: 'text-rose-300', glow: 'from-rose-500/25', ring: 'border-rose-400/50' },
+};
+
+const StatBar: React.FC<{ label: string; value: number; color: string }> = ({ label, value, color }) => (
+  <div className="flex items-center gap-1.5">
+    <span className="w-7 shrink-0 text-[8px] font-bold uppercase tracking-wide text-white/45">{label}</span>
+    <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10">
+      <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.round(value * 100)}%` }} />
+    </div>
+  </div>
+);
+
 export const WeaponShop: React.FC<WeaponShopProps> = ({
   buySecondsLeft = 0,
   free = false,
@@ -310,6 +334,7 @@ export const WeaponShop: React.FC<WeaponShopProps> = ({
   onBuySkin,
 }) => {
   const [category, setCategory] = React.useState<ShopCategory>('all');
+  const [hovered, setHovered] = React.useState<string | null>(null);
   if (!free && buySecondsLeft <= 0) return null;
   const full = items === undefined ? WEAPON_PRESETS : items;
   const presentCats = SHOP_CATEGORIES.filter(
@@ -319,13 +344,20 @@ export const WeaponShop: React.FC<WeaponShopProps> = ({
   const list = activeCat === 'all' ? full : full.filter((p) => shopCategoryOf(p) === activeCat);
 
   return (
-    <MenuSfxRoot className="absolute bottom-24 left-1/2 -translate-x-1/2 z-[135] w-full max-w-xl px-3 pointer-events-auto">
-      <div className="rounded-2xl border border-white/20 bg-slate-950/85 backdrop-blur-md p-3 shadow-2xl">
-        <div className="flex items-center justify-between mb-2">
-          <p className="text-[11px] font-black uppercase tracking-widest text-amber-300 flex items-center gap-1.5">
-            <ShoppingCart className="w-3.5 h-3.5" />
-            {free ? 'Test Armory · everything free' : 'Buy Phase'}
-          </p>
+    <MenuSfxRoot className="absolute bottom-20 left-1/2 -translate-x-1/2 z-[135] w-full max-w-3xl px-3 pointer-events-auto">
+      <div className="relative overflow-hidden rounded-2xl border border-amber-400/25 bg-gradient-to-b from-slate-900/95 to-slate-950/95 shadow-[0_20px_60px_rgba(0,0,0,0.65)] backdrop-blur-md">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-300/70 to-transparent" />
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-black/30 px-4 py-2.5">
+          <div className="flex items-center gap-2">
+            <ShoppingCart className="h-4 w-4 text-amber-300" />
+            <p className="text-[12px] font-black uppercase tracking-[0.25em] text-white">
+              {free ? 'Test Armory' : 'Armory'}
+            </p>
+            <span className="rounded bg-amber-400/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-300">
+              {free ? 'Everything free' : buySecondsLeft > 3600 ? 'Open — buy any time' : 'Buy phase'}
+            </span>
+          </div>
           {free ? (
             <button
               type="button"
@@ -335,188 +367,230 @@ export const WeaponShop: React.FC<WeaponShopProps> = ({
               Close (I)
             </button>
           ) : (
-            <div className="flex items-center gap-3">
-              <p className="text-[11px] font-bold text-amber-200 tabular-nums flex items-center gap-1">
-                <Coins className="w-3.5 h-3.5" />
+            <div className="flex items-center gap-4">
+              <p className="flex items-center gap-1.5 rounded-lg border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-sm font-black tabular-nums text-amber-200">
+                <Coins className="h-4 w-4" />
                 {Math.floor(credits)}
               </p>
-              <div className="flex items-center gap-1.5">
-                <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-                <p className="text-[11px] font-bold text-white tabular-nums">{buySecondsLeft}s</p>
-              </div>
+              {buySecondsLeft > 3600 && onClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-lg border border-white/15 px-2 py-1 text-[10px] font-bold uppercase text-white/70 hover:text-white"
+                >
+                  Close (B)
+                </button>
+              )}
+              {buySecondsLeft <= 3600 && (
+                <div className="flex items-center gap-1.5">
+                  <div className="h-2 w-2 animate-pulse rounded-full bg-amber-400" />
+                  <p className="text-sm font-black tabular-nums text-white">{buySecondsLeft}s</p>
+                </div>
+              )}
             </div>
           )}
         </div>
-        {presentCats.length > 2 && (
-          <div className="flex gap-1 mb-2 overflow-x-auto pb-0.5" role="tablist" aria-label="Weapon categories">
-            {presentCats.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                role="tab"
-                aria-selected={activeCat === c.id}
-                onClick={() => setCategory(c.id)}
-                className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold uppercase tracking-wide transition-colors ${
-                  activeCat === c.id
-                    ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
-                    : 'border-white/10 bg-white/5 text-white/55 hover:text-white/80'
-                }`}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-[38vh] overflow-y-auto pr-0.5">
-          {list.map((preset) => {
-            const price = preset.shopPrice ?? 0;
-            const locked = !!preset.locked;
-            const canAfford = !locked && (price <= 0 || credits >= price);
-            const isActive =
-              (currentWeaponId != null && currentWeaponId === preset.id) ||
-              (currentWeaponId == null && currentWeaponKind === preset.id);
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => {
-                  if (!canAfford) {
-                    playSound('ui_error');
-                    return;
-                  }
-                  playSound('purchase');
-                  onBuy(preset);
-                }}
-                className={`flex flex-col items-start gap-1 rounded-xl border px-2.5 py-2 text-left transition-all active:scale-95 ${
-                  canAfford ? preset.accentClass : 'border-white/10 bg-white/5 opacity-40 cursor-not-allowed'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 w-full">
-                  {preset.icon}
-                  <span className="text-xs font-bold text-white truncate">{preset.label}</span>
-                  {locked && (
-                    <span className="ml-auto text-[9px] font-bold text-amber-300/90 uppercase tracking-wide shrink-0">
-                      Locked
-                    </span>
-                  )}
-                  {!locked && isActive && (
-                    <span className="ml-auto text-[9px] font-bold text-emerald-300 uppercase tracking-wide shrink-0">
-                      Equipped
-                    </span>
-                  )}
-                </div>
-                <p className="text-[9px] text-white/55 leading-snug">
-                  {locked ? preset.unlockHint || 'Locked' : preset.description}
-                </p>
-                <p className="text-[9px] font-bold text-amber-200/90">
-                  {locked ? '—' : price > 0 ? `${price} cr` : 'FREE'}
-                </p>
-              </button>
-            );
-          })}
-        </div>
 
-        {skins && skins.length > 0 && onBuySkin && (
-          <div className="mt-2 pt-2 border-t border-white/10">
-            <p className="text-[10px] font-bold uppercase tracking-wide text-cyan-300 mb-1.5">
-              Weapon skins
-            </p>
-            <div className="grid grid-cols-4 gap-1.5">
-              {skins.map((sk) => {
-                const canAfford = sk.shopPrice <= 0 || credits >= sk.shopPrice;
-                const isActive = currentSkinId === sk.id;
+        <div className="flex gap-3 p-3">
+          {/* Category rail */}
+          {presentCats.length > 2 && (
+            <div className="flex w-24 shrink-0 flex-col gap-1" role="tablist" aria-label="Weapon categories">
+              {presentCats.map((c) => {
+                const on = activeCat === c.id;
                 return (
                   <button
-                    key={sk.id}
+                    key={c.id}
                     type="button"
+                    role="tab"
+                    aria-selected={on}
+                    onClick={() => setCategory(c.id)}
+                    className={`rounded-lg border px-2 py-2 text-left text-[10px] font-black uppercase tracking-wider transition-all ${
+                      on
+                        ? 'border-amber-400/70 bg-gradient-to-r from-amber-500/30 to-amber-500/5 text-amber-100 shadow-[inset_2px_0_0_theme(colors.amber.400)]'
+                        : 'border-white/10 bg-white/[0.03] text-white/50 hover:bg-white/[0.07] hover:text-white/85'
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="min-w-0 flex-1">
+            <div className="grid max-h-[44vh] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
+              {list.map((preset) => {
+                const price = preset.shopPrice ?? 0;
+                const locked = !!preset.locked;
+                const canAfford = !locked && (price <= 0 || credits >= price);
+                const isActive =
+                  (currentWeaponId != null && currentWeaponId === preset.id) ||
+                  (currentWeaponId == null && currentWeaponKind === preset.id);
+                const cat = shopCategoryOf(preset);
+                const accent = CAT_ACCENT[cat] ?? CAT_ACCENT.pistol!;
+                const pellets = Math.max(1, preset.pellets ?? 1);
+                const dps = ((preset.damage * pellets) / Math.max(120, preset.cooldownMs)) * 1000;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onMouseEnter={() => setHovered(preset.id)}
+                    onMouseLeave={() => setHovered((h) => (h === preset.id ? null : h))}
                     onClick={() => {
                       if (!canAfford) {
                         playSound('ui_error');
                         return;
                       }
                       playSound('purchase');
-                      onBuySkin(sk);
+                      onBuy(preset);
                     }}
-                    className={`rounded-xl border px-2 py-1.5 text-left ${
-                      canAfford
-                        ? 'border-cyan-400/50 bg-cyan-500/15 hover:bg-cyan-500/25'
-                        : 'border-white/10 opacity-40 cursor-not-allowed'
-                    }`}
+                    className={`group relative flex flex-col overflow-hidden rounded-xl border text-left transition-all active:scale-[0.97] ${
+                      isActive
+                        ? 'border-emerald-400/70 shadow-[0_0_0_1px_rgba(52,211,153,0.4)]'
+                        : canAfford
+                          ? `${accent.ring} hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/40`
+                          : 'border-white/10 opacity-45 cursor-not-allowed'
+                    } bg-gradient-to-b ${accent.glow} to-slate-950/60`}
                   >
-                    {sk.textureUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={sk.textureUrl}
-                        alt=""
-                        className="h-8 w-full rounded object-cover mb-1 border border-white/10"
+                    <div className="relative h-16 w-full px-2 pt-2">
+                      <div className="absolute inset-0 flex items-center justify-center opacity-25">{preset.icon}</div>
+                      <WeaponIcon
+                        modelUrl={preset.modelUrl || weaponIconModel(preset.id, preset.kind)}
+                        textureUrl={preset.textureUrl}
+                        className="relative h-full w-full object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.6)]"
                       />
-                    ) : (
-                      <div
-                        className="h-8 w-full rounded mb-1 border border-white/10"
-                        style={{
-                          background: sk.design
-                            ? `linear-gradient(${sk.design.base.angle}deg, ${sk.design.base.colorA}, ${sk.design.base.colorB})`
-                            : undefined,
-                        }}
-                      />
-                    )}
-                    <p className="text-[10px] font-bold text-white truncate">{sk.label}</p>
-                    {sk.design && sk.design.finish.type !== 'matte' && (
-                      <p className="text-[8px] font-bold uppercase tracking-wide text-fuchsia-300/90">
-                        {sk.design.finish.type}
-                      </p>
-                    )}
-                    <div className="flex items-center justify-between gap-1">
-                      <p className="text-[9px] text-amber-200/80">
-                        {sk.shopPrice > 0 ? `${sk.shopPrice} cr` : 'FREE'}
-                      </p>
+                      <span className={`absolute left-2 top-1.5 text-[8px] font-black uppercase tracking-widest ${accent.text}`}>
+                        {cat}
+                      </span>
                       {isActive && (
-                        <span className="text-[8px] font-bold text-emerald-300 uppercase">On</span>
+                        <span className="absolute right-1.5 top-1.5 rounded bg-emerald-500/90 px-1 text-[8px] font-black uppercase text-black">
+                          Equipped
+                        </span>
                       )}
+                      {locked && (
+                        <span className="absolute right-1.5 top-1.5 rounded bg-black/70 px-1 text-[8px] font-black uppercase text-amber-300">
+                          Locked
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-1 px-2.5 pb-2 pt-1">
+                      <p className="truncate text-xs font-black text-white">{preset.label}</p>
+                      {locked ? (
+                        <p className="text-[9px] text-amber-300/90">{preset.unlockHint || 'Locked'}</p>
+                      ) : (
+                        <>
+                          <StatBar label="DMG" value={bar(preset.damage * pellets, 140)} color="bg-rose-400" />
+                          <StatBar label="RoF" value={bar(1000 / Math.max(60, preset.cooldownMs), 12)} color="bg-amber-400" />
+                          <StatBar label="RNG" value={bar(preset.range, 80)} color="bg-sky-400" />
+                          {hovered === preset.id && (
+                            <p className="text-[9px] leading-snug text-white/55">
+                              ~{Math.round(dps)} dps{preset.magSize ? ` · ${preset.magSize} rd mag` : ''}
+                            </p>
+                          )}
+                        </>
+                      )}
+                      <div
+                        className={`mt-1 flex items-center justify-between rounded-md px-1.5 py-0.5 text-[11px] font-black tabular-nums ${
+                          locked ? 'bg-white/5 text-white/30' : canAfford ? 'bg-amber-400/15 text-amber-200' : 'bg-rose-500/15 text-rose-300'
+                        }`}
+                      >
+                        <span>{locked ? '—' : price > 0 ? price : 'FREE'}</span>
+                        {price > 0 && !locked && <Coins className="h-3 w-3" />}
+                      </div>
                     </div>
                   </button>
                 );
               })}
             </div>
-          </div>
-        )}
 
-        {powerUps && powerUps.length > 0 && onBuyPowerUp && (
-          <div className="mt-2 pt-2 border-t border-white/10">
-            <p className="text-[10px] font-bold uppercase tracking-wide text-violet-300 mb-1.5">
-              Power-ups
-            </p>
-            <div className="grid grid-cols-4 gap-1.5">
-              {powerUps.map((pu) => {
-                const canAfford = pu.shopPrice <= 0 || credits >= pu.shopPrice;
-                return (
-                  <button
-                    key={pu.id}
-                    type="button"
-                    onClick={() => {
-                      if (!canAfford) {
-                        playSound('ui_error');
-                        return;
-                      }
-                      playSound('purchase');
-                      onBuyPowerUp(pu);
-                    }}
-                    className={`rounded-xl border px-2 py-1.5 text-left ${
-                      canAfford
-                        ? 'border-violet-400/50 bg-violet-500/15 hover:bg-violet-500/25'
-                        : 'border-white/10 opacity-40 cursor-not-allowed'
-                    }`}
-                  >
-                    <p className="text-[10px] font-bold text-white truncate">{pu.label}</p>
-                    <p className="text-[9px] text-amber-200/80">
-                      {pu.shopPrice > 0 ? `${pu.shopPrice} cr` : 'FREE'}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
+            {skins && skins.length > 0 && onBuySkin && (
+              <div className="mt-3 border-t border-white/10 pt-2">
+                <p className="mb-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-cyan-300">Weapon skins</p>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {skins.map((sk) => {
+                    const canAfford = sk.shopPrice <= 0 || credits >= sk.shopPrice;
+                    const isActive = currentSkinId === sk.id;
+                    return (
+                      <button
+                        key={sk.id}
+                        type="button"
+                        onClick={() => {
+                          if (!canAfford) {
+                            playSound('ui_error');
+                            return;
+                          }
+                          playSound('purchase');
+                          onBuySkin(sk);
+                        }}
+                        className={`rounded-xl border px-2 py-1.5 text-left transition-all active:scale-95 ${
+                          isActive
+                            ? 'border-emerald-400/70 bg-emerald-500/10'
+                            : canAfford
+                              ? 'border-cyan-400/40 bg-cyan-500/10 hover:bg-cyan-500/20'
+                              : 'border-white/10 opacity-40 cursor-not-allowed'
+                        }`}
+                      >
+                        {sk.textureUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={sk.textureUrl} alt="" className="mb-1 h-8 w-full rounded border border-white/10 object-cover" />
+                        ) : (
+                          <div
+                            className="mb-1 h-8 w-full rounded border border-white/10"
+                            style={{
+                              background: sk.design
+                                ? `linear-gradient(${sk.design.base.angle}deg, ${sk.design.base.colorA}, ${sk.design.base.colorB})`
+                                : undefined,
+                            }}
+                          />
+                        )}
+                        <p className="truncate text-[10px] font-bold text-white">{sk.label}</p>
+                        {sk.design && sk.design.finish.type !== 'matte' && (
+                          <p className="text-[8px] font-bold uppercase tracking-wide text-fuchsia-300/90">{sk.design.finish.type}</p>
+                        )}
+                        <div className="flex items-center justify-between gap-1">
+                          <p className="text-[9px] text-amber-200/80">{sk.shopPrice > 0 ? `${sk.shopPrice} cr` : 'FREE'}</p>
+                          {isActive && <span className="text-[8px] font-bold uppercase text-emerald-300">On</span>}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {powerUps && powerUps.length > 0 && onBuyPowerUp && (
+              <div className="mt-3 border-t border-white/10 pt-2">
+                <p className="mb-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-violet-300">Upgrades &amp; power-ups</p>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {powerUps.map((pu) => {
+                    const canAfford = pu.shopPrice <= 0 || credits >= pu.shopPrice;
+                    return (
+                      <button
+                        key={pu.id}
+                        type="button"
+                        title={pu.description}
+                        onClick={() => {
+                          if (!canAfford) {
+                            playSound('ui_error');
+                            return;
+                          }
+                          playSound('purchase');
+                          onBuyPowerUp(pu);
+                        }}
+                        className={`rounded-xl border px-2 py-1.5 text-left transition-all active:scale-95 ${
+                          canAfford ? 'border-violet-400/40 bg-violet-500/10 hover:bg-violet-500/20' : 'border-white/10 opacity-40 cursor-not-allowed'
+                        }`}
+                      >
+                        <p className="truncate text-[10px] font-bold text-white">{pu.label}</p>
+                        <p className="text-[9px] font-black text-amber-200/90">{pu.shopPrice > 0 ? `${pu.shopPrice} cr` : 'FREE'}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
     </MenuSfxRoot>
   );

@@ -18,6 +18,9 @@ const CORE = new Set([
   'competitive',
   'competitive_practice',
   'competitive_ranked',
+  'battleroyale',
+  'battleroyale_practice',
+  'battleroyale_ranked',
 ]);
 
 const defined = new Set<string>(CORE);

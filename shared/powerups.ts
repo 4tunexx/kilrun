@@ -50,8 +50,9 @@ export const POWERUP_RARITIES: readonly PowerupRarity[] = [
 export type PowerupActivation = 'manual' | 'round_start';
 
 /** Who can get it: buy in the shop, buy only as VIP, or be awarded by staff. */
-export type PowerupAvailability = 'shop' | 'vip' | 'award';
-export const POWERUP_AVAILABILITIES: readonly PowerupAvailability[] = ['shop', 'vip', 'award'];
+/** `vip_perk` = every active VIP receives it automatically (no purchase). */
+export type PowerupAvailability = 'shop' | 'vip' | 'vip_perk' | 'award';
+export const POWERUP_AVAILABILITIES: readonly PowerupAvailability[] = ['shop', 'vip', 'vip_perk', 'award'];
 
 const DAY_MS = 86_400_000;
 export const POWERUP_MAX_GRANT_DAYS = 3650;
@@ -311,6 +312,7 @@ export type BuyGate = { ok: true } | { ok: false; error: string };
 /** May this player buy it? Award items never; VIP items only for active VIPs. */
 export function purchaseGate(def: Pick<PowerupDef, 'availability' | 'grantDays' | 'fixedExpiry'>, isVip: boolean, now: number): BuyGate {
   if (def.availability === 'award') return { ok: false, error: 'This power is only given as an award' };
+  if (def.availability === 'vip_perk') return { ok: false, error: 'Included automatically with VIP' };
   if (def.availability === 'vip' && !isVip) return { ok: false, error: 'VIP members only' };
   if (grantAlreadyExpired(def, now)) return { ok: false, error: 'This power has expired' };
   return { ok: true };

@@ -1,6 +1,6 @@
 import { testShopPool } from '../../../shared/weapon-pack.js';
 import { Client, Room } from 'colyseus';
-import { PlayerState, PlatformState, RoomState } from '../schema/RoomState.js';
+import { PlayerState, PlatformState, RoomState, type PlayerRole } from '../schema/RoomState.js';
 import type { CustomMoveDef } from '../../../shared/custom-moves.js';
 import { PadSpatialIndex } from '../../../shared/platform-spatial.js';
 import {
@@ -145,6 +145,8 @@ interface JoinOptions {
   /** Clan Wars: ClanLobby id the joining player belongs to — recorded so the
    * final match-result report can attribute team_a/team_b to a clan. */
   clanLobbyId?: string;
+  /** Party id: party members are seated on the same team when it has room. */
+  partyId?: string;
 }
 
 interface SpawnPoint {
@@ -243,7 +245,7 @@ export class CompetitiveRoom extends Room<RoomState> {
    *  full-auto regardless of the declared mode. */
   private wasShootHeld = new Map<string, boolean>();
   private resultsElapsedMs = 0;
-  private worldBounds: WorldBounds = { ...DEFAULT_WORLD_BOUNDS };
+  protected worldBounds: WorldBounds = { ...DEFAULT_WORLD_BOUNDS };
   private hostSessionId: string | null = null;
   private customMapLoaded = false;
   /** Practice rooms set false — never load/replace with published MAIN. */
@@ -271,8 +273,10 @@ export class CompetitiveRoom extends Room<RoomState> {
     startedAt: number;
   } | null = null;
 
-  private teamASpawns: SpawnPoint[] = [];
-  private teamBSpawns: SpawnPoint[] = [];
+  protected teamASpawns: SpawnPoint[] = [];
+  protected teamBSpawns: SpawnPoint[] = [];
+  /** Battle Royale only (3rd team). Empty for Competitive. */
+  protected teamCSpawns: SpawnPoint[] = [];
   private betweenRounds = false;
   private betweenRoundMs = 0;
   private matchStarted = false;
@@ -285,20 +289,20 @@ export class CompetitiveRoom extends Room<RoomState> {
   private rankKey = 'open';
   private mmWaitMs = DEFAULT_MM_WAIT_MS;
   private minSameRank = DEFAULT_MIN_SAME_RANK;
-  private lobbyElapsedMs = 0;
+  protected lobbyElapsedMs = 0;
   private openedToAll = false;
   private lobbyCountdownMs = LOBBY_COUNTDOWN_MS;
   private roundCountdownMs = ROUND_COUNTDOWN_MS;
-  private roundTimeMs = ROUND_TIME_MS;
-  private maxRounds = MAX_ROUNDS;
+  protected roundTimeMs = ROUND_TIME_MS;
+  protected maxRounds = MAX_ROUNDS;
   private buyTimeMs = 0;
   private overtimeMs = 60_000;
-  private maxPlayersPerTeam = 3;
+  protected maxPlayersPerTeam = 3;
   /** Clan Wars: lobby ids for team_a / team_b, set from join options when a
    * clan-war client connects. Undefined for normal matchmaking. */
   private clanLobbyIdByTeam: { team_a?: string; team_b?: string } = {};
-  private friendlyFire = false;
-  private respawnInRound = false;
+  protected friendlyFire = false;
+  protected respawnInRound = false;
   private combatPhysOpts: MovementPhysicsOpts = {};
   private shopItems: Array<{
     id: string;
@@ -362,7 +366,7 @@ export class CompetitiveRoom extends Room<RoomState> {
       this.minSameRank = Math.max(2, Math.floor(options.minSameRankPlayers));
     }
 
-    if (this.state.modeTag === 'competitive_ranked') {
+    if (this.isRankedRoom()) {
       this.setMetadata({ rankKey: this.rankKey });
     }
 
@@ -417,11 +421,11 @@ export class CompetitiveRoom extends Room<RoomState> {
       coneRadians?: number;
     }) => {
       if (!preset || typeof preset !== 'object') return;
-      if (!this.freeShop && this.state.phase !== 'countdown') return;
+      if (!this.canBuyNow(client.sessionId)) return;
       const buyRemaining = this.matchStarted
         ? this.state.countdownMs - this.roundCountdownMs
         : this.state.countdownMs;
-      if (!this.freeShop && buyRemaining <= 0) return;
+      if (!this.freeShop && buyRemaining <= 0 && !this.buyAnytime()) return;
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
 
@@ -638,11 +642,11 @@ export class CompetitiveRoom extends Room<RoomState> {
     });
 
     this.onMessage('buyPowerUp', (client, data: { powerUpId?: string }) => {
-      if (!this.freeShop && this.state.phase !== 'countdown') return;
+      if (!this.canBuyNow(client.sessionId)) return;
       const buyRemaining = this.matchStarted
         ? this.state.countdownMs - this.roundCountdownMs
         : this.state.countdownMs;
-      if (!this.freeShop && buyRemaining <= 0) return;
+      if (!this.freeShop && buyRemaining <= 0 && !this.buyAnytime()) return;
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
       const id = typeof data?.powerUpId === 'string' ? data.powerUpId : '';
@@ -662,11 +666,11 @@ export class CompetitiveRoom extends Room<RoomState> {
     });
 
     this.onMessage('buyWeaponSkin', (client, data: { skinId?: string }) => {
-      if (!this.freeShop && this.state.phase !== 'countdown') return;
+      if (!this.canBuyNow(client.sessionId)) return;
       const buyRemaining = this.matchStarted
         ? this.state.countdownMs - this.roundCountdownMs
         : this.state.countdownMs;
-      if (!this.freeShop && buyRemaining <= 0) return;
+      if (!this.freeShop && buyRemaining <= 0 && !this.buyAnytime()) return;
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
       const id = typeof data?.skinId === 'string' ? data.skinId : '';
@@ -697,9 +701,10 @@ export class CompetitiveRoom extends Room<RoomState> {
       this.customMapLoaded = true;
 
       const settings = (
-        data?.modeSettings as { competitive?: CompetitiveModeSettings } | undefined
-      )?.competitive;
+        data?.modeSettings as Record<string, CompetitiveModeSettings | undefined> | undefined
+      )?.[this.modeSettingsKey];
       if (settings) {
+        this.applyExtraModeSettings(settings as unknown as Record<string, unknown>);
         if (typeof settings.warmupSec === 'number' && Number.isFinite(settings.warmupSec)) {
           this.lobbyCountdownMs = Math.max(0, settings.warmupSec) * 1000;
         }
@@ -727,7 +732,7 @@ export class CompetitiveRoom extends Room<RoomState> {
         ) {
           this.maxPlayersPerTeam = Math.max(1, Math.min(8, Math.floor(settings.maxPlayersPerTeam)));
           // +1 reserved staff-only seat — see the claims.isStaff guard in onJoin.
-          this.maxClients = this.maxPlayersPerTeam * 2 + 1;
+          this.maxClients = this.maxPlayersPerTeam * this.teamRoles().length + 1;
         }
         if (typeof settings.friendlyFire === 'boolean') {
           this.friendlyFire = settings.friendlyFire;
@@ -792,6 +797,8 @@ export class CompetitiveRoom extends Room<RoomState> {
 
       const teamA = data?.teamASpawns as SpawnPoint[] | undefined;
       const teamB = data?.teamBSpawns as SpawnPoint[] | undefined;
+      const teamC = data?.teamCSpawns as SpawnPoint[] | undefined;
+      if (Array.isArray(teamC) && teamC.length) this.teamCSpawns = teamC.map((s) => ({ ...s }));
       if (Array.isArray(teamA) && teamA.length) {
         this.teamASpawns = teamA.map((s) => ({ ...s }));
       }
@@ -913,6 +920,8 @@ export class CompetitiveRoom extends Room<RoomState> {
       }
       const teamA = data.teamASpawns as { x: number; y: number; z: number }[] | undefined;
       const teamB = data.teamBSpawns as { x: number; y: number; z: number }[] | undefined;
+      const teamC = data.teamCSpawns as { x: number; y: number; z: number }[] | undefined;
+      if (Array.isArray(teamC) && teamC.length) this.teamCSpawns = teamC.map((s) => ({ ...s }));
       if (Array.isArray(teamA) && teamA.length) this.teamASpawns = teamA.map((s) => ({ ...s }));
       if (Array.isArray(teamB) && teamB.length) this.teamBSpawns = teamB.map((s) => ({ ...s }));
       const payloads = data.pushPayloads as PushPayloadSim[] | undefined;
@@ -1003,7 +1012,7 @@ export class CompetitiveRoom extends Room<RoomState> {
 
   async onJoin(client: Client, options: JoinOptions) {
     const claims = claimsFromAuth(client.auth, options);
-    const ranked = this.state.modeTag === 'competitive_ranked';
+    const ranked = this.isRankedRoom();
     const allowed = !!(
       claims.isPremium ||
       claims.rankedAccess ||
@@ -1016,7 +1025,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     // The last seat (maxClients = maxPlayersPerTeam*2 + 1) is reserved for
     // staff — regular players cap out at maxPlayersPerTeam*2 even though
     // maxClients is higher.
-    const baseCapacity = this.maxPlayersPerTeam * 2;
+    const baseCapacity = this.maxPlayersPerTeam * this.teamRoles().length;
     if (!claims.isStaff && this.state.players.size - this.staffSessions.size >= baseCapacity) {
       throw new Error('Room is full');
     }
@@ -1047,16 +1056,9 @@ export class CompetitiveRoom extends Room<RoomState> {
     player.energy = getMaxEnergyFor(player);
 
     // Balance by current team sizes
-    const aCount = Array.from(this.state.players.values()).filter((p) => p.role === 'team_a').length;
-    const bCount = Array.from(this.state.players.values()).filter((p) => p.role === 'team_b').length;
-    const requested = options.teamRequest;
-    if (requested === 'team_a' && aCount < this.maxPlayersPerTeam) {
-      player.role = 'team_a';
-    } else if (requested === 'team_b' && bCount < this.maxPlayersPerTeam) {
-      player.role = 'team_b';
-    } else {
-      player.role = aCount <= bCount ? 'team_a' : 'team_b';
-    }
+    const partyId = typeof options.partyId === 'string' ? options.partyId.slice(0, 64) : '';
+    if (partyId) this.partyIdBySession.set(client.sessionId, partyId);
+    player.role = this.pickTeamForJoin(options.teamRequest, partyId) as PlayerRole;
     if (typeof options.clanLobbyId === 'string' && options.clanLobbyId) {
       const team = player.role === 'team_b' ? 'team_b' : 'team_a';
       this.clanLobbyIdByTeam[team] = options.clanLobbyId;
@@ -1116,6 +1118,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     this.lastChatAt.delete(client.sessionId);
     this.mutedUntil.delete(client.sessionId);
     this.steamIdBySession.delete(client.sessionId);
+    this.partyIdBySession.delete(client.sessionId);
     if (this.hostSessionId === client.sessionId) {
       this.hostSessionId = this.state.players.keys().next().value ?? null;
     }
@@ -1124,24 +1127,73 @@ export class CompetitiveRoom extends Room<RoomState> {
     }
   }
 
+  /** Ranked queue (Premium required). Battle Royale overrides to include its own ranked tag. */
+  protected isRankedRoom(): boolean {
+    return this.state.modeTag === 'competitive_ranked';
+  }
+
+  /** Team roles in play. Competitive = A/B; Battle Royale overrides with A/B/C. */
+  protected teamRoles(): string[] {
+    return ['team_a', 'team_b'];
+  }
+
+  /** Least-populated team (honouring a valid, non-full request). */
+  protected partyIdBySession = new Map<string, string>();
+
+  protected pickTeamForJoin(requested?: string, partyId?: string): string {
+    const roles = this.teamRoles();
+    if (partyId) {
+      // Seat with party-mates already in the room if their team still has space.
+      for (const [sid, pid] of this.partyIdBySession) {
+        if (pid !== partyId) continue;
+        const mate = this.state.players.get(sid);
+        if (!mate || !roles.includes(mate.role)) continue;
+        const size = Array.from(this.state.players.values()).filter((p) => p.role === mate.role).length;
+        if (size < this.maxPlayersPerTeam) return mate.role;
+      }
+    }
+    const counts = roles.map(
+      (r) => Array.from(this.state.players.values()).filter((p) => p.role === r).length
+    );
+    const wanted = requested ? roles.indexOf(requested) : -1;
+    if (wanted >= 0 && counts[wanted]! < this.maxPlayersPerTeam) return roles[wanted]!;
+    let best = 0;
+    for (let i = 1; i < roles.length; i += 1) if (counts[i]! < counts[best]!) best = i;
+    return roles[best]!;
+  }
+
+  protected spawnsFor(role: string): SpawnPoint[] {
+    if (role === 'team_c') return this.teamCSpawns.length ? this.teamCSpawns : this.teamASpawns;
+    return role === 'team_b' ? this.teamBSpawns : this.teamASpawns;
+  }
+
+  /** Lobby → countdown gate. Battle Royale overrides this to fill-or-start-smaller. */
+  protected lobbyReady(minToStart: number, _dtMs: number): boolean {
+    return this.state.players.size >= minToStart;
+  }
+
   private assignTeamsAndSpawn() {
     const players = Array.from(this.state.players.values());
+    const seated = new Map<string, number>();
     players.forEach((player, i) => {
-      if (player.role !== 'team_a' && player.role !== 'team_b') {
-        player.role = i % 2 === 0 ? 'team_a' : 'team_b';
+      const roles = this.teamRoles();
+      if (!roles.includes(player.role)) {
+        player.role = roles[i % roles.length]! as PlayerRole;
       }
       player.bodyColorIndex = assignCompetitiveColor(player.role);
-      this.applyTeamSpawn(player);
+      const slot = seated.get(player.role) ?? 0;
+      seated.set(player.role, slot + 1);
+      this.applyTeamSpawn(player, slot);
       player.vz = 0;
     });
   }
 
-  private applyTeamSpawn(player: PlayerState) {
-    const list = player.role === 'team_b' ? this.teamBSpawns : this.teamASpawns;
+  private applyTeamSpawn(player: PlayerState, slot?: number) {
+    const list = this.spawnsFor(player.role);
     const teammates = Array.from(this.state.players.values()).filter(
       (p) => p.role === player.role && p.sessionId !== player.sessionId
     );
-    const index = teammates.length % Math.max(1, list.length);
+    const index = (slot ?? teammates.length) % Math.max(1, list.length);
     const spawn = list[index] ?? list[0];
     if (spawn) {
       player.x = spawn.x;
@@ -1149,7 +1201,7 @@ export class CompetitiveRoom extends Room<RoomState> {
       player.z = spawn.z;
       return;
     }
-    player.x = player.role === 'team_b' ? 6 : -6;
+    player.x = player.role === 'team_b' ? 6 : player.role === 'team_c' ? 0 : -6;
     player.y = (((index % 4) + 1) / 5) * WORLD_HEIGHT;
     player.z = SPAWN_Z;
   }
@@ -1178,7 +1230,7 @@ export class CompetitiveRoom extends Room<RoomState> {
         this.lobbyElapsedMs += dtMs;
         // Same-rank bracket opens to everyone if not enough peers after wait.
         if (
-          this.state.modeTag === 'competitive_ranked' &&
+          this.isRankedRoom() &&
           !this.openedToAll &&
           this.rankKey !== 'open' &&
           this.lobbyElapsedMs >= this.mmWaitMs &&
@@ -1193,12 +1245,12 @@ export class CompetitiveRoom extends Room<RoomState> {
         }
         // Same-rank bracket waits for minSameRank; after open (or casual) use 2+.
         const minToStart =
-          this.state.modeTag === 'competitive_ranked' &&
+          this.isRankedRoom() &&
           !this.openedToAll &&
           this.rankKey !== 'open'
             ? this.minSameRank
             : this.minPlayersToStart;
-        if (this.state.players.size >= minToStart) {
+        if (this.lobbyReady(minToStart, dtMs)) {
           this.state.phase = 'countdown';
           this.state.countdownMs = this.lobbyCountdownMs;
         }
@@ -1255,7 +1307,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     }
   }
 
-  private startMatch() {
+  protected startMatch() {
     this.matchStarted = true;
     this.state.scoreA = 0;
     this.state.scoreB = 0;
@@ -1327,7 +1379,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     });
   }
 
-  private tickPlaying(dtMs: number) {
+  protected tickPlaying(dtMs: number) {
     this.state.matchTimeRemainingMs -= dtMs;
     this.matchElapsedMs += dtMs;
     this.state.motionElapsedMs = this.matchElapsedMs;
@@ -1412,13 +1464,13 @@ export class CompetitiveRoom extends Room<RoomState> {
     }
   }
 
-  private countAlive(team: 'team_a' | 'team_b') {
+  protected countAlive(team: string) {
     return Array.from(this.state.players.values()).filter(
       (p) => p.role === team && p.isAlive
     ).length;
   }
 
-  private checkRoundEnd() {
+  protected checkRoundEnd() {
     const aAlive = this.countAlive('team_a');
     const bAlive = this.countAlive('team_b');
     const aTotal = Array.from(this.state.players.values()).filter((p) => p.role === 'team_a')
@@ -1517,7 +1569,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     return result;
   }
 
-  private endRound(winner: 'team_a' | 'team_b') {
+  protected endRound(winner: string) {
     if (this.state.phase === 'results' || this.betweenRounds) return;
 
     if (winner === 'team_a') this.state.scoreA += 1;
@@ -1546,7 +1598,7 @@ export class CompetitiveRoom extends Room<RoomState> {
   /** Concludes the WHOLE match (not just a round) — shared by endRound's
    * normal score-threshold path and the @surrender vote, which must force
    * an immediate conclusion regardless of current round score. */
-  private finishMatch(matchWinner: 'team_a' | 'team_b') {
+  protected finishMatch(matchWinner: string) {
     this.state.phase = 'results';
     this.state.winnerRole = matchWinner;
     this.resultsElapsedMs = 0;
@@ -1554,7 +1606,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     void this.reportRewards(matchWinner);
   }
 
-  private systemMessage(text: string): void {
+  protected systemMessage(text: string): void {
     this.broadcast('chat', {
       sessionId: 'system',
       username: 'System',
@@ -1651,10 +1703,10 @@ export class CompetitiveRoom extends Room<RoomState> {
     return sum / enemies.length;
   }
 
-  protected async reportRewards(matchWinner: 'team_a' | 'team_b') {
+  protected async reportRewards(matchWinner: string) {
     const matchId = this.state.matchId || `${this.roomId}-${Date.now()}`;
     this.state.matchId = matchId;
-    const ranked = this.state.modeTag === 'competitive_ranked';
+    const ranked = this.isRankedRoom();
     const queue = ranked ? 'ranked' : 'casual';
     const mode = ranked ? 'competitive_ranked' : 'competitive';
 
@@ -1954,7 +2006,23 @@ export class CompetitiveRoom extends Room<RoomState> {
     this.clients.getById(attackerSessionId)?.send('hitFx', { x, y, z, amount: Math.round(amount), kind });
   }
 
-  private damagePlayer(player: PlayerState, amount: number, shooter?: PlayerState) {
+  /** Buy window. Competitive: countdown only. Battle Royale: anytime while alive. */
+  protected canBuyNow(_sessionId: string): boolean {
+    return this.freeShop || this.state.phase === 'countdown';
+  }
+
+  /** Battle Royale lets players buy whenever they are alive, not just in the countdown. */
+  protected buyAnytime(): boolean {
+    return false;
+  }
+
+  /** Which modeSettings key this room reads (Battle Royale uses its own). */
+  protected modeSettingsKey = 'competitive';
+
+  /** Hook for subclasses to read extra fields from their mode settings. */
+  protected applyExtraModeSettings(_settings: Record<string, unknown>): void {}
+
+  protected damagePlayer(player: PlayerState, amount: number, shooter?: PlayerState) {
     if (isBerserkActive(player, Date.now())) {
       return;
     }

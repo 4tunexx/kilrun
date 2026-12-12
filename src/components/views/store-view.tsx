@@ -307,13 +307,15 @@ export default function StoreView({
   const renderItem = (item: CatalogItem) => {
   const onFire = isFireSaleActive(item);
   const effective = getEffectiveVpPrice(item);
-  const earned = Boolean(item.unlockType && item.unlockType !== 'purchase');
+  const vipOnly = item.unlockType === 'vip_shop';
+  const earned = Boolean(item.unlockType && item.unlockType !== 'purchase' && !vipOnly);
   const earnedLabel = earned
     ? {
         event: 'Event reward',
         mission: 'Mission reward',
         achievement: 'Achievement reward',
         badge: 'Badge reward',
+        vip_perk: 'Free with VIP',
       }[item.unlockType as string] ?? 'Reward'
     : null;
   const eventLive =
@@ -367,6 +369,11 @@ export default function StoreView({
             <div className="absolute top-2 right-2 z-10 flex items-center gap-1 rounded-md bg-gradient-to-r from-amber-600 to-yellow-600 px-2 py-1 text-[11px] font-black uppercase tracking-wide text-white shadow-lg">
               <Trophy className="h-3.5 w-3.5" />
               {earnedLabel}
+            </div>
+          )}
+          {vipOnly && (
+            <div className="absolute top-2 right-2 z-10 rounded-md bg-gradient-to-r from-orange-600 to-amber-500 px-2 py-1 text-[11px] font-black uppercase tracking-wide text-white shadow-lg">
+              VIP only
             </div>
           )}
           {!onFire && eventLive && item.eventEndsAt && (

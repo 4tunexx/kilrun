@@ -133,6 +133,20 @@ export const DEFAULT_UNLOCK_CHANNELS: UnlockChannel[] = [
     enabled: true,
     builtIn: true,
   },
+  {
+    id: 'vip_shop',
+    label: 'VIP only (buy in shop)',
+    hint: 'Only active VIPs can buy it with VP',
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'vip_perk',
+    label: 'VIP perk (auto-granted)',
+    hint: 'Every VIP gets it automatically while VIP is active',
+    enabled: true,
+    builtIn: true,
+  },
 ];
 
 function slugify(raw: string): string {

@@ -3049,7 +3049,7 @@ export function MapEditor({
                   Finish
                 </button>
               )}
-              {gameMode === 'competitive' && (
+              {(gameMode === 'competitive' || gameMode === 'battleroyale') && (
                 <>
                   <button
                     type="button"
@@ -3067,6 +3067,16 @@ export function MapEditor({
                     <Flag className="w-4 h-4" />
                     Team B
                   </button>
+                  {gameMode === 'battleroyale' && (
+                    <button
+                      type="button"
+                      onClick={() => armPlaceSpawn('spawn_team_c')}
+                      className="flex items-center gap-1.5 rounded-xl border border-emerald-400/60 bg-emerald-500/35 px-3 py-2.5 text-xs font-bold uppercase tracking-wide text-white shadow-lg active:scale-95 min-h-11"
+                    >
+                      <Flag className="w-4 h-4" />
+                      Team C
+                    </button>
+                  )}
                 </>
               )}
               {gameMode === 'horde' && (

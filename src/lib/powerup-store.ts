@@ -4,6 +4,7 @@
  */
 import { prisma } from '@/lib/prisma';
 import { isVipActive } from '@/lib/vip';
+import { syncVipPerkPowerups } from '@/lib/vip-perks';
 import {
   DEFAULT_POWERUPS,
   computeGrantExpiry,
@@ -157,6 +158,12 @@ async function purgeExpired(userId: string, nowMs: number): Promise<void> {
 export async function getPowerupInventory(userId: string, nowMs = Date.now()): Promise<PowerupInventory> {
   const now = new Date(nowMs);
   await purgeExpired(userId, nowMs);
+  try {
+    const vu = await prisma.user.findUnique({ where: { id: userId }, select: { isVip: true, role: true, vipExpiresAt: true } });
+    if (vu) await syncVipPerkPowerups(userId, vu, await loadAllPowerupDefs());
+  } catch {
+    /* perk sync is best-effort; never block the inventory */
+  }
   const [owned, active] = await Promise.all([
     prisma.userPowerup.findMany({ where: { userId }, orderBy: { acquiredAt: 'asc' } }),
     prisma.activePowerup.findMany({ where: { userId, expiresAt: { gt: now } } }),

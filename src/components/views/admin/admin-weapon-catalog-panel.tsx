@@ -443,7 +443,7 @@ export function AdminWeaponCatalogPanel() {
                       checked={w.modes.includes('competitive')}
                       onCheckedChange={() => toggleMode(w.id, 'competitive')}
                     />
-                    Competitive
+                    Competitive + Battle Royale
                   </label>
                   <label className="flex items-center gap-2 text-xs text-slate-300">
                     <Switch

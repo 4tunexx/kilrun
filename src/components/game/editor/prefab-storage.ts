@@ -1784,6 +1784,9 @@ export function mapDocTeamSpawns(doc: MapDocument) {
     teamB: doc.entities
       .filter((e) => e.visible !== false && e.kind === 'spawn_team_b')
       .map(toSim),
+    teamC: doc.entities
+      .filter((e) => e.visible !== false && e.kind === 'spawn_team_c')
+      .map(toSim),
   };
 }
 

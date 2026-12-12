@@ -174,7 +174,7 @@ import type { MapDocument } from './editor/map-document';
 import { ensureDeathrunSettings, ensureEnvironment, shopItemsForMode, shopPowerUpsForMode, shopSkinsForMode, ensureShopSettings, ensureCombatSettings, resolveWeaponHoldPose, weaponIsGunOriented } from './editor/map-document';
 import { applyAuthoredEnvironment } from './editor/map-scene-visuals';
 import type { KilrunMode } from '@/lib/game-modes';
-import { isCoreKilrunMode, registerModesFromPluginRuntime, resolveModeBase } from '@/lib/game-modes';
+import { isCoreKilrunMode, queueRoomName, registerModesFromPluginRuntime, resolveModeBase } from '@/lib/game-modes';
 import { loadMapEmbeddedPlugins } from '@/lib/engine/plugin-loader';
 import { getActiveCloudMapDocument } from '@/lib/game-map-actions';
 import { getMyMetricCounts } from '@/lib/actions';
@@ -183,6 +183,8 @@ import { HordeResultsScreen } from './modes/horde/results-screen';
 import { CompetitiveLobbyOverlay } from './modes/competitive/lobby-overlay';
 import { CompetitiveResultsScreen } from './modes/competitive/results-screen';
 import { ModeStatusHud } from './ui/mode-status-hud';
+import { BattleRoyaleLayer } from './entities/battle-royale-layer';
+import { BattleRoyaleHud } from './modes/battleroyale/battle-royale-hud';
 import type { GameRoomName } from './net/connection';
 
 const MapEditor = dynamic(() => import('./editor/map-editor'), { ssr: false });
@@ -281,9 +283,7 @@ export default function KilrunEngine({
   const roomName: GameRoomName =
     roomNameOverride ??
     (simMode === 'competitive' && isCoreKilrunMode(mode)
-      ? competitiveQueue === 'ranked'
-        ? 'competitive_ranked'
-        : 'competitive'
+      ? queueRoomName(mode, competitiveQueue === 'ranked')
       : mode);
   const {
     connectionRef,
@@ -625,6 +625,7 @@ export default function KilrunEngine({
         waveAnchors,
         teamASpawns: teams.teamA,
         teamBSpawns: teams.teamB,
+        teamCSpawns: teams.teamC,
         healthFloors,
         redZones,
         revivePads,
@@ -723,11 +724,12 @@ export default function KilrunEngine({
   });
   useConfirmLeave(true);
 
-  // Test play armory — I opens it and frees the cursor.
+  // Test play armory — I opens it and frees the cursor. Battle Royale: B opens the buy menu any time.
+  const isBrLive = mode === 'battleroyale' && !isTestPlay;
   useEffect(() => {
-    if (!isTestPlay) return;
+    if (!isTestPlay && !isBrLive) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'KeyI' || e.repeat) return;
+      if (e.code !== (isBrLive ? 'KeyB' : 'KeyI') || e.repeat) return;
       if (editorOpen || paused || gameMenuOpen) return;
       const tag = (document.activeElement as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -736,7 +738,7 @@ export default function KilrunEngine({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isTestPlay, editorOpen, paused, gameMenuOpen]);
+  }, [isTestPlay, isBrLive, editorOpen, paused, gameMenuOpen]);
 
   useEffect(() => {
     if (!testShopOpen) return;
@@ -855,6 +857,7 @@ export default function KilrunEngine({
     // Shop power-ups: admin-tuned numbers for prediction + HUD, and cosmetic trails.
     void ensurePowerupDefsLoaded();
     const powerupTrails = new PowerupTrails(world.scene);
+    const brLayer = mode === 'battleroyale' ? new BattleRoyaleLayer(world.scene) : null;
     const trailAnchor = new THREE.Vector3();
     let shotFx: ShotFx | null = null;
     let shotFxAt = performance.now();
@@ -1840,6 +1843,7 @@ export default function KilrunEngine({
       map.update(dt);
       monsterLayer.sync(obstaclesRef.current.values());
       monsterLayer.update(dt, world.camera.position);
+      brLayer?.sync(connectionRef.current?.getBattleRoyaleSnapshot() ?? null, dt);
 
       if (roomPhaseRef.current === 'playing') {
         const motionClock = motionClockRef.current;
@@ -2257,6 +2261,7 @@ export default function KilrunEngine({
       if (document.pointerLockElement) document.exitPointerLock?.();
       characters.forEach((c) => c.destroy());
       powerupTrails.dispose();
+      brLayer?.dispose();
       sprintParticles.dispose();
       damageNumbers.dispose();
       overlay.destroy();
@@ -2424,6 +2429,13 @@ export default function KilrunEngine({
               slideCooldownMs={slideCooldownMs}
             />
             <ModeStatusHud mode={mode} room={room} />
+            {mode === 'battleroyale' && (
+              <BattleRoyaleHud
+                connectionRef={connectionRef}
+                playersRef={playersRef}
+                localSessionIdRef={localSessionRef}
+              />
+            )}
             <KillStreakBanner killStreak={localPlayer.killStreak ?? 0} />
             <MultiKillCounter killStreak={localPlayer.killStreak ?? 0} />
           </>
@@ -2480,14 +2492,32 @@ export default function KilrunEngine({
             <span className="mt-0.5 block text-[10px] font-medium text-amber-100/70">{WEAPON_SLOT_HINT}</span>
           </button>
         )}
+        {isBrLive && !testShopOpen && !paused && !editorOpen && room.phase === 'playing' && localPlayer?.isAlive && (
+          <button
+            type="button"
+            onClick={() => setTestShopOpen(true)}
+            className="absolute bottom-24 right-4 z-[135] pointer-events-auto rounded-xl border border-amber-400/60 bg-slate-950/80 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/20"
+          >
+            Armory (B)
+            <span className="mt-0.5 block text-[10px] font-medium text-amber-100/70">{Math.floor(localPlayer?.credits ?? 0)} credits</span>
+          </button>
+        )}
         {(simMode === 'competitive' || simMode === 'horde' || simMode === 'deathrun') &&
-          (isTestPlay ? testShopOpen : (room.buyPhaseMs ?? 0) > 0) &&
+          (isTestPlay
+            ? testShopOpen
+            : isBrLive
+              ? (testShopOpen && !!localPlayer?.isAlive && room.phase !== 'results') || (room.buyPhaseMs ?? 0) > 0
+              : (room.buyPhaseMs ?? 0) > 0) &&
           !paused &&
           !editorOpen && (
             <WeaponShop
               free={isTestPlay}
               onClose={() => setTestShopOpen(false)}
-              buySecondsLeft={Math.max(0, Math.ceil((room.buyPhaseMs ?? 0) / 1000))}
+              buySecondsLeft={
+                isBrLive && (room.buyPhaseMs ?? 0) <= 0
+                  ? 999_999
+                  : Math.max(0, Math.ceil((room.buyPhaseMs ?? 0) / 1000))
+              }
               currentWeaponId={localPlayer?.weaponId}
               currentWeaponKind={localPlayer?.weaponKind}
               currentSkinId={localPlayer?.weaponSkinId}

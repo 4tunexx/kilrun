@@ -8,7 +8,9 @@ export type MatchReportMode =
   | 'deathrun'
   | 'horde'
   | 'competitive'
-  | 'competitive_ranked';
+  | 'competitive_ranked'
+  | 'battleroyale'
+  | 'battleroyale_ranked';
 
 export type MatchReportPlayer = {
   userId: string;
@@ -23,6 +25,8 @@ export type MatchReportPlayer = {
   opponentAvgKp?: number;
   roundsWon?: number;
   roundsLost?: number;
+  /** Battle Royale finishing place (1 = winner). */
+  placement?: number;
 };
 
 export type MatchReportPayload = {

@@ -3,7 +3,7 @@
  * (server/src/schema/RoomState.ts).
  */
 
-export type PlayerRole = 'trapper' | 'runner' | 'survivor' | 'team_a' | 'team_b';
+export type PlayerRole = 'trapper' | 'runner' | 'survivor' | 'team_a' | 'team_b' | 'team_c';
 export type MatchPhase = 'lobby' | 'countdown' | 'playing' | 'results';
 
 /** Mirrors server AbilityLoadoutState — power buff/cooldown timestamps
@@ -227,6 +227,9 @@ export interface NetRoomState {
   roundIndex?: number;
   scoreA?: number;
   scoreB?: number;
+  /** Battle Royale: Team C win flag and teams still standing. */
+  scoreC?: number;
+  teamsAlive?: number;
   /** Remaining buy-phase ms (0 = closed). */
   buyPhaseMs?: number;
   /** Server-authored match id for reward idempotency. */

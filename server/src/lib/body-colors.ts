@@ -5,6 +5,8 @@
 
 export const BODY_COLOR_RED = 0;
 export const BODY_COLOR_BLUE = 1;
+/** Palette index used for Battle Royale's third team (matches the runner palette's green). */
+export const BODY_COLOR_GREEN = 2;
 export const BODY_COLOR_NONE = -1;
 /** Solo / default player — Blue everywhere when alone. */
 export const BODY_COLOR_SOLO_DEFAULT = BODY_COLOR_BLUE;
@@ -47,6 +49,7 @@ export function assignHordeColors(sessionIds: string[]): Map<string, number> {
 
 export function assignCompetitiveColor(role: string): number {
   if (role === 'team_b') return BODY_COLOR_BLUE;
+  if (role === 'team_c') return BODY_COLOR_GREEN;
   return BODY_COLOR_RED;
 }
 

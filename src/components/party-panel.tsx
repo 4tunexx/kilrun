@@ -42,6 +42,9 @@ function modeFromPartyMode(
   mode: string | null
 ): { mode: KilrunMode; competitiveQueue?: CompetitiveQueue } | null {
   if (!mode) return null;
+  if (mode === 'battleroyale_ranked') {
+    return { mode: 'battleroyale', competitiveQueue: 'ranked' };
+  }
   if (mode === 'competitive_ranked') {
     return { mode: 'competitive', competitiveQueue: 'ranked' };
   }

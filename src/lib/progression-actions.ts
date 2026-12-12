@@ -874,7 +874,7 @@ export async function processMatchProgression(input: {
   userId: string;
   mode?: 'deathrun' | 'horde' | 'competitive';
   outcome: string;
-  role?: 'trapper' | 'runner' | 'survivor' | 'team_a' | 'team_b';
+  role?: 'trapper' | 'runner' | 'survivor' | 'team_a' | 'team_b' | 'team_c';
   score?: number;
   distance?: number;
   wavesCleared?: number;

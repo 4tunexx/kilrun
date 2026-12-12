@@ -324,6 +324,7 @@ export interface EditorViewportApi {
       | 'spawn_monster'
       | 'spawn_team_a'
       | 'spawn_team_b'
+      | 'spawn_team_c'
       | 'action'
       | 'jump_pad'
       | 'door'
@@ -2030,6 +2031,7 @@ export function createEditorViewport(
         ent.kind === 'spawn_monster' ||
         ent.kind === 'spawn_team_a' ||
         ent.kind === 'spawn_team_b' ||
+        ent.kind === 'spawn_team_c' ||
         ent.kind === 'red_zone' ||
         ent.kind === 'revive_pad' ||
         ent.kind === 'health_floor' ||
@@ -2051,6 +2053,8 @@ export function createEditorViewport(
                 ? '#38bdf8'
                 : ent.kind === 'spawn_team_b'
                   ? '#ef4444'
+                  : ent.kind === 'spawn_team_c'
+                  ? '#22c55e'
                   : ent.kind === 'health_floor'
                     ? '#34d399'
                     : ent.kind === 'revive_pad'
@@ -2563,6 +2567,8 @@ export function createEditorViewport(
                       ? '#38bdf8'
                       : kind === 'spawn_team_b'
                         ? '#ef4444'
+                        : kind === 'spawn_team_c'
+                        ? '#22c55e'
                         : kind === 'health_floor'
                           ? '#34d399'
                           : kind === 'revive_pad'

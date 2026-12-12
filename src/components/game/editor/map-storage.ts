@@ -148,7 +148,8 @@ export function computeMapStats(doc: MapDocument, json?: string): MapStats {
         e.kind === 'spawn_trapper' ||
         e.kind === 'spawn_monster' ||
         e.kind === 'spawn_team_a' ||
-        e.kind === 'spawn_team_b'
+        e.kind === 'spawn_team_b' ||
+        e.kind === 'spawn_team_c'
     ).length,
     sizeBytes: new Blob([serialized]).size,
     createdAt: doc.meta?.createdAt,

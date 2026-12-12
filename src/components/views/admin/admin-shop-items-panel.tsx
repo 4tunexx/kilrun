@@ -56,6 +56,8 @@ const UNLOCK_LABEL: Record<string, string> = {
   achievement: 'Achievement reward',
   badge: 'Badge reward',
   purchase: 'Purchase',
+  vip_shop: 'VIP only',
+  vip_perk: 'VIP perk (auto)',
 };
 
 const QUICK_CATEGORIES = [

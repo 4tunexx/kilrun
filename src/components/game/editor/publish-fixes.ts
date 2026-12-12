@@ -11,7 +11,8 @@ export type PublishFix =
   | 'health_floor'
   | 'revive_pad'
   | 'team_a'
-  | 'team_b';
+  | 'team_b'
+  | 'team_c';
 
 export const PUBLISH_FIX_LABELS: Record<PublishFix, string> = {
   start: 'Add Start',
@@ -23,6 +24,7 @@ export const PUBLISH_FIX_LABELS: Record<PublishFix, string> = {
   revive_pad: 'Add Revive Pad',
   team_a: 'Fill Team A to 4',
   team_b: 'Fill Team B to 4',
+  team_c: 'Fill Team C to 2',
 };
 
 /** Tops a spawn kind up to four, lined up beside any that already exist. */
@@ -72,5 +74,7 @@ export function buildPublishFix(doc: MapDocument, fix: PublishFix, ctx: BuildCon
       return fillSpawns(doc, ctx, ['spawn_team_a'], 'spawn_team_a', 'Player A Spawn', '#38bdf8', [x, y, z - 6]);
     case 'team_b':
       return fillSpawns(doc, ctx, ['spawn_team_b'], 'spawn_team_b', 'Player B Spawn', '#ef4444', [x, y, z + 6]);
+    case 'team_c':
+      return fillSpawns(doc, ctx, ['spawn_team_c'], 'spawn_team_c', 'Player C Spawn', '#22c55e', [x + 6, y, z]);
   }
 }

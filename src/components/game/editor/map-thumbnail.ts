@@ -62,6 +62,7 @@ export async function renderMapThumbnail(
       ent.kind === 'spawn_monster' ||
       ent.kind === 'spawn_team_a' ||
       ent.kind === 'spawn_team_b' ||
+      ent.kind === 'spawn_team_c' ||
       ent.kind === 'revive_pad' ||
       ent.kind === 'health_floor' ||
       ent.kind === 'red_zone' ||
@@ -85,6 +86,8 @@ export async function renderMapThumbnail(
                 ? '#38bdf8'
                 : ent.kind === 'spawn_team_b'
                   ? '#ef4444'
+                  : ent.kind === 'spawn_team_c'
+                  ? '#22c55e'
                   : '#22c55e';
       const spawnEmissive =
         ent.kind === 'finish'
@@ -97,6 +100,8 @@ export async function renderMapThumbnail(
                 ? '#0c4a6e'
                 : ent.kind === 'spawn_team_b'
                   ? '#7f1d1d'
+                  : ent.kind === 'spawn_team_c'
+                  ? '#14532d'
                   : '#14532d';
       mesh = new THREE.Mesh(
         ent.kind === 'finish' ? box : sphere,

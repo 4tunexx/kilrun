@@ -105,3 +105,24 @@ export function computeCompetitiveKpDelta(input: {
 
   return Math.round(delta);
 }
+
+/**
+ * KP delta for a 3-team Battle Royale finish. Elo-style, but a winner is only
+ * expected to win 1 in 3, so the baseline is placement-based:
+ *   1st = full gain, 2nd = small change, 3rd = loss. `opponentAvgKp` is the average KP of
+ * everyone outside the player's team; beating a stronger lobby pays more.
+ */
+export function computeBattleRoyaleKpDelta(input: {
+  playerKp: number;
+  opponentAvgKp: number;
+  /** 1 = last team standing. */
+  placement: number;
+  kFactor?: number;
+}): number {
+  const k = input.kFactor ?? 32;
+  const expected = expectedScore(input.playerKp, input.opponentAvgKp);
+  // Actual score by place: 1st=1, 2nd=0.5, 3rd=0. Expected is scaled so an even lobby averages 0.
+  const actual = input.placement <= 1 ? 1 : input.placement === 2 ? 0.5 : 0;
+  const delta = k * (actual - expected * (2 / 3) - 0.1667 * (1 - expected));
+  return Math.round(delta);
+}

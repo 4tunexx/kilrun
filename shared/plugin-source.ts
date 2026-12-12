@@ -52,7 +52,7 @@ export function comparePluginVersions(a: string, b: string): number {
   return 0;
 }
 
-const CORE_SIM_IDS = new Set(['deathrun', 'horde', 'competitive']);
+const CORE_SIM_IDS = new Set(['deathrun', 'horde', 'competitive', 'battleroyale']);
 
 /** HUD / results label: plugin room `gauntlet_practice` → `gauntlet`. */
 export function pluginRoomModeTag(
@@ -61,6 +61,7 @@ export function pluginRoomModeTag(
 ): string {
   const raw = String(roomName || fallback).trim() || fallback;
   if (raw === 'competitive_ranked') return 'competitive_ranked';
+  if (raw === 'battleroyale_ranked') return 'battleroyale_ranked';
   const key = publishedMapModeKey(raw);
   if (key && key !== fallback && !CORE_SIM_IDS.has(key)) return key;
   if (raw.endsWith('_practice')) return `${fallback}_practice`;

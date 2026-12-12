@@ -55,12 +55,14 @@ const EFFECT_LABELS: Record<PowerupEffect, string> = {
 const ACCESS_LABELS: Record<PowerupAvailability, { label: string; hint: string }> = {
   shop: { label: 'Shop', hint: 'Anyone can buy it' },
   vip: { label: 'VIP only', hint: 'Only active VIPs can buy it' },
+  vip_perk: { label: 'VIP perk (auto)', hint: 'Every active VIP gets it automatically; it ends with their VIP' },
   award: { label: 'Award', hint: 'Never sold — given by staff or as a reward' },
 };
 
 const ACCESS_BADGE: Record<PowerupAvailability, string> = {
   shop: 'bg-slate-600',
   vip: 'bg-orange-600',
+  vip_perk: 'bg-amber-500',
   award: 'bg-fuchsia-700',
 };
 

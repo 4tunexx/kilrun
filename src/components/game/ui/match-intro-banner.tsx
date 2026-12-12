@@ -15,6 +15,7 @@ function warmupSubtitle(
   competitiveQueue: 'casual' | 'ranked'
 ): string {
   if (mode === 'horde') return 'Survivors, gear up!';
+  if (mode === 'battleroyale') return 'Drop in, loot up — the zone will close. Last team standing wins.';
   if (mode === 'competitive') {
     return competitiveQueue === 'ranked'
       ? 'Ranked match — be respectful, play your best.'
@@ -25,6 +26,7 @@ function warmupSubtitle(
 
 function goHeadline(mode: KilrunMode, localRole?: PlayerRole): string {
   if (mode === 'horde') return 'SURVIVE THE HORDE!';
+  if (mode === 'battleroyale') return 'LAST TEAM STANDING!';
   if (mode === 'competitive') return 'FIGHT!';
   // deathrun
   return localRole === 'trapper' ? 'HUNT THEM DOWN!' : 'RUN FOR YOUR LIFE!';

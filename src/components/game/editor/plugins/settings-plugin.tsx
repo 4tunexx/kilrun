@@ -3,6 +3,7 @@
 import { Settings2 } from 'lucide-react';
 import { getKilrunModeInfo, resolveModeBase } from '@/lib/game-modes';
 import {
+  ensureBattleRoyaleSettings,
   ensureCompetitiveSettings,
   ensureDeathrunSettings,
   ensureHordeSettings,
@@ -209,7 +210,98 @@ function SettingsPanel({ brains }: { brains: MapEditorBrains }) {
         </div>
       )}
 
-      {simMode === 'competitive' && (
+      {gameMode === 'battleroyale' && (
+        <div className="space-y-3">
+          {(() => {
+            const s = ensureBattleRoyaleSettings(doc);
+            const patch = (partial: Partial<typeof s>) => {
+              mutateLiveDoc((d) => ({
+                ...d,
+                modeSettings: {
+                  ...d.modeSettings,
+                  battleroyale: { ...ensureBattleRoyaleSettings(d), ...partial },
+                },
+              }));
+            };
+            const patchPhase = (i: number, partial: Partial<(typeof s.zonePhases)[number]>) =>
+              patch({ zonePhases: s.zonePhases.map((ph, idx) => (idx === i ? { ...ph, ...partial } : ph)) });
+            return (
+              <>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-300/80">Match</p>
+                <label className="block text-xs text-white/60">
+                  Warmup ({s.warmupSec}s)
+                  <input type="range" min={0} max={60} className="w-full accent-emerald-400" value={s.warmupSec}
+                    onChange={(e) => patch({ warmupSec: Number(e.target.value) })} />
+                </label>
+                <label className="block text-xs text-white/60">
+                  Players per team ({s.maxPlayersPerTeam}) — 3 teams
+                  <input type="range" min={1} max={4} className="w-full accent-emerald-400" value={s.maxPlayersPerTeam}
+                    onChange={(e) => patch({ maxPlayersPerTeam: Number(e.target.value) })} />
+                </label>
+                <label className="flex items-center gap-2 text-xs text-white/70">
+                  <input type="checkbox" checked={s.friendlyFire} onChange={(e) => patch({ friendlyFire: e.target.checked })} />
+                  Friendly fire
+                </label>
+                <label className="block text-xs text-white/60">
+                  Queue fill wait ({s.queueFillSec}s) — starts 1v1v1 / 1v1 if the room doesn&apos;t fill; zone shrinks for fewer players
+                  <input type="range" min={3} max={90} className="w-full accent-emerald-400" value={s.queueFillSec}
+                    onChange={(e) => patch({ queueFillSec: Number(e.target.value) })} />
+                </label>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-300/80 mt-1">Loot &amp; missions</p>
+                <label className="block text-xs text-white/60">
+                  Loot crates on map ({s.lootCount})
+                  <input type="range" min={0} max={40} className="w-full accent-emerald-400" value={s.lootCount}
+                    onChange={(e) => patch({ lootCount: Number(e.target.value) })} />
+                </label>
+                <label className="block text-xs text-white/60">
+                  Crate refill ({s.lootRespawnSec}s)
+                  <input type="range" min={3} max={120} className="w-full accent-emerald-400" value={s.lootRespawnSec}
+                    onChange={(e) => patch({ lootRespawnSec: Number(e.target.value) })} />
+                </label>
+                <label className="flex items-center gap-2 text-xs text-white/70">
+                  <input type="checkbox" checked={s.contracts} onChange={(e) => patch({ contracts: e.target.checked })} />
+                  Contracts (missions that pay credits)
+                </label>
+                <p className="text-[9px] text-white/40">
+                  Crates give credits, armor or health. Spend credits any time in the Buy Menu to upgrade weapons.
+                </p>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-red-300/80 mt-1">Death zone</p>
+                {s.zonePhases.map((ph, i) => (
+                  <div key={i} className="rounded-lg border border-white/10 bg-black/30 p-2 space-y-1">
+                    <p className="text-[10px] font-bold text-red-300">Zone {i + 1}</p>
+                    <label className="block text-[11px] text-white/60">
+                      Hold {ph.holdSec}s before closing
+                      <input type="range" min={0} max={180} step={5} className="w-full accent-red-400" value={ph.holdSec}
+                        onChange={(e) => patchPhase(i, { holdSec: Number(e.target.value) })} />
+                    </label>
+                    <label className="block text-[11px] text-white/60">
+                      Shrink over {ph.shrinkSec}s
+                      <input type="range" min={5} max={120} step={5} className="w-full accent-red-400" value={ph.shrinkSec}
+                        onChange={(e) => patchPhase(i, { shrinkSec: Number(e.target.value) })} />
+                    </label>
+                    <label className="block text-[11px] text-white/60">
+                      Closes to {Math.round(ph.endScale * 100)}% of the arena
+                      <input type="range" min={0} max={100} step={5} className="w-full accent-red-400" value={Math.round(ph.endScale * 100)}
+                        onChange={(e) => patchPhase(i, { endScale: Number(e.target.value) / 100 })} />
+                    </label>
+                    <label className="block text-[11px] text-white/60">
+                      Damage outside ({ph.dps}/s)
+                      <input type="range" min={1} max={60} className="w-full accent-red-400" value={ph.dps}
+                        onChange={(e) => patchPhase(i, { dps: Number(e.target.value) })} />
+                    </label>
+                  </div>
+                ))}
+                <p className="text-[10px] text-white/45 leading-snug rounded-lg border border-white/10 bg-black/30 p-2 mt-1">
+                  Entities: Team A / B / C Spawn ×{s.maxPlayersPerTeam}, Light, Door, Jump Pad, Death Zone.
+                  The circle is centred on the map bounds and starts covering the whole arena.
+                </p>
+              </>
+            );
+          })()}
+        </div>
+      )}
+
+      {simMode === 'competitive' && gameMode !== 'battleroyale' && (
         <div className="space-y-3">
           {(() => {
             const s = ensureCompetitiveSettings(doc);
