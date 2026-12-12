@@ -69,13 +69,18 @@ export function EmoteBadge({
   return (
     <span
       title={title}
-      className={cn('relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-xl', className)}
-      style={{
-        width: size,
-        height: size,
-        background: `linear-gradient(135deg, ${config.bg}, ${config.bg2})`,
-        boxShadow: config.ring ? `0 0 0 2px ${config.bg2}, 0 0 ${Math.round(size / 4)}px ${config.bg2}66` : undefined,
-      }}
+      className={cn('relative inline-flex shrink-0 items-center justify-center', !config.lottieUrl && 'overflow-hidden rounded-xl', className)}
+      style={
+        config.lottieUrl
+          ? // Animated emoji sit bare, like Facebook reactions: no tile, no ring.
+            { width: size, height: size, filter: 'drop-shadow(0 2px 4px rgba(0,0,0,.45))' }
+          : {
+              width: size,
+              height: size,
+              background: `linear-gradient(135deg, ${config.bg}, ${config.bg2})`,
+              boxShadow: config.ring ? `0 0 0 2px ${config.bg2}, 0 0 ${Math.round(size / 4)}px ${config.bg2}66` : undefined,
+            }
+      }
     >
       <BoosterStyles />
       <span
@@ -86,7 +91,7 @@ export function EmoteBadge({
         {config.lottieUrl ? (
           <LottieEmoji
             url={config.lottieUrl}
-            size={Math.round(size * 0.86)}
+            size={size}
             still={still}
             fallback={
               <span className="font-black leading-none text-white drop-shadow" style={{ fontSize: size * 0.5 }}>
