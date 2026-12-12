@@ -443,6 +443,7 @@ export class BattleRoyaleRoom extends CompetitiveRoom {
   }
 
   protected checkRoundEnd() {
+    if (this.testBots.size > 0) return;
     const populated = this.populatedTeams();
     // Record fresh eliminations in order (a team with members and nobody alive).
     for (const t of populated) {

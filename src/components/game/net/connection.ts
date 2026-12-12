@@ -648,6 +648,11 @@ export class GameConnection {
     this.safeSend('buyWeaponSkin', { skinId });
   }
 
+  /** Test-play bot menu commands (botSpawn / botUpdate / botRemove / botClear) — practice rooms only. */
+  public sendBotCommand(type: string, payload?: Record<string, unknown>): void {
+    this.safeSend(type, payload ?? {});
+  }
+
   public sendReload(): void {
     this.safeSend('reload', {});
   }

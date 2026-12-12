@@ -7,6 +7,12 @@ export class BattleRoyalePracticeRoom extends BattleRoyaleRoom {
   protected usePublishedActiveMap = false;
   protected minPlayersToStart = 1;
   protected freeShop = true;
+  protected allowTestBots = true;
+
+  /** Solo editor test: no queue-fill wait. */
+  protected lobbyReady(minToStart: number): boolean {
+    return this.state.players.size >= minToStart;
+  }
 
   onCreate() {
     super.onCreate({});

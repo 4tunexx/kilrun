@@ -149,6 +149,16 @@ interface JoinOptions {
   partyId?: string;
 }
 
+export interface TestBotCfg {
+  id: string;
+  weaponId: string;
+  behavior: 'stand' | 'strafe' | 'chase' | 'shoot';
+  hostile: boolean;
+  owner: string;
+  home: { x: number; y: number; z: number };
+  diedAt: number;
+}
+
 interface SpawnPoint {
   x: number;
   y: number;
@@ -400,6 +410,8 @@ export class CompetitiveRoom extends Room<RoomState> {
         ...sanitizeInput(input),
       });
     });
+
+    this.registerTestBotMessages();
 
     this.onMessage('forceStart', (client) => {
       if (this.state.phase !== 'lobby') return;
@@ -1391,6 +1403,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     this.padIndex.rebuild(this.state.platforms);
     this.tickSolidFx();
     this.tickButtonArming(dtMs);
+    this.tickTestBots(dtMs);
     this.tickPlayers(dtMs, platformDeltas);
     this.tickPushPayloads(dtMs / 1000);
 
@@ -1471,6 +1484,8 @@ export class CompetitiveRoom extends Room<RoomState> {
   }
 
   protected checkRoundEnd() {
+    // Test bots must never end a practice round when you knock them out.
+    if (this.testBots.size > 0) return;
     const aAlive = this.countAlive('team_a');
     const bAlive = this.countAlive('team_b');
     const aTotal = Array.from(this.state.players.values()).filter((p) => p.role === 'team_a')
@@ -2014,6 +2029,186 @@ export class CompetitiveRoom extends Room<RoomState> {
   /** Battle Royale lets players buy whenever they are alive, not just in the countdown. */
   protected buyAnytime(): boolean {
     return false;
+  }
+
+  // ── Map-editor test bots (practice rooms only) ─────────────────────────
+  /** Practice rooms flip this on to let the editor spawn controllable dummy opponents. */
+  protected allowTestBots = false;
+  protected testBots = new Map<string, TestBotCfg>();
+  private testBotSeq = 0;
+  private ownerDeadAt = 0;
+
+  /** Called from onCreate: bot menu messages. Bots are real PlayerState entries, so they share the sim, hit effects and model. */
+  protected registerTestBotMessages() {
+    const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+    this.onMessage('botSpawn', (client, d: Record<string, unknown> | undefined) => {
+      if (!this.allowTestBots) return;
+      const owner = this.state.players.get(client.sessionId);
+      if (!owner || this.testBots.size >= 8) return;
+      const hostile = d?.team === 'friendly' ? false : true;
+      const id = `bot-${(this.testBotSeq += 1)}`;
+      const bot = new PlayerState();
+      bot.sessionId = id;
+      bot.userId = id;
+      bot.username = `Bot ${this.testBotSeq}`;
+      bot.avatarUrl = owner.avatarUrl;
+      // Same character, same cosmetics as the player so animations/materials match.
+      bot.equippedSkinsJson = owner.equippedSkinsJson;
+      const roles = this.teamRoles();
+      bot.role = (hostile ? roles.find((r) => r !== owner.role) ?? owner.role : owner.role) as PlayerRole;
+      bot.bodyColorIndex = assignCompetitiveColor(bot.role);
+      bot.x = num(d?.x, owner.x + 6);
+      bot.y = num(d?.y, owner.y);
+      bot.z = num(d?.z, owner.z);
+      bot.kp = 1000;
+      applyAbilityStatsToPlayer(bot, undefined);
+      applyAbilityLevelsToPlayer(bot, null);
+      bot.health = getMaxHealth(bot);
+      bot.energy = getMaxEnergyFor(bot);
+      bot.isReady = true;
+      const cfg: TestBotCfg = {
+        id,
+        weaponId: typeof d?.weaponId === 'string' ? d.weaponId : 'hands',
+        behavior: this.cleanBehavior(d?.behavior),
+        hostile,
+        owner: client.sessionId,
+        home: { x: bot.x, y: bot.y, z: bot.z },
+        diedAt: 0,
+      };
+      this.state.players.set(id, bot);
+      this.latestInputs.set(id, defaultInput());
+      this.simScratch.set(id, createSimScratch());
+      this.testBots.set(id, cfg);
+      this.applyTestBotWeapon(bot, cfg.weaponId);
+    });
+    this.onMessage('botUpdate', (_c, d: Record<string, unknown> | undefined) => {
+      const cfg = this.testBots.get(String(d?.id ?? ''));
+      const bot = cfg && this.state.players.get(cfg.id);
+      if (!cfg || !bot) return;
+      if (typeof d?.weaponId === 'string') {
+        cfg.weaponId = d.weaponId;
+        this.applyTestBotWeapon(bot, d.weaponId);
+      }
+      if (d?.behavior !== undefined) cfg.behavior = this.cleanBehavior(d.behavior);
+      if (typeof d?.x === 'number' && typeof d?.y === 'number') {
+        bot.x = d.x;
+        bot.y = d.y;
+        bot.z = num(d.z, bot.z);
+        bot.vz = 0;
+        cfg.home = { x: bot.x, y: bot.y, z: bot.z };
+      }
+    });
+    this.onMessage('botRemove', (_c, d: { id?: string } | undefined) => this.removeTestBot(String(d?.id ?? '')));
+    this.onMessage('botClear', () => {
+      for (const id of Array.from(this.testBots.keys())) this.removeTestBot(id);
+    });
+  }
+
+  private cleanBehavior(v: unknown): TestBotCfg['behavior'] {
+    return v === 'strafe' || v === 'chase' || v === 'shoot' ? v : 'stand';
+  }
+
+  private removeTestBot(id: string) {
+    if (!this.testBots.delete(id)) return;
+    this.state.players.delete(id);
+    this.latestInputs.delete(id);
+    this.simScratch.delete(id);
+    this.lastShotAt.delete(id);
+    this.wasShootHeld.delete(id);
+  }
+
+  private applyTestBotWeapon(bot: PlayerState, weaponId: string) {
+    const hit = testShopPool([]).find((it) => it.id === weaponId) ?? testShopPool([]).find((it) => it.id === 'hands');
+    if (!hit) return;
+    const sanitized = sanitizeWeaponCombat({
+      kind: hit.kind, damage: hit.damage, range: hit.range, cooldownMs: hit.cooldownMs,
+      coneRadians: hit.coneRadians, fireMode: hit.fireMode, pellets: hit.pellets,
+      adsZoomFov: hit.adsZoomFov, adsConeScale: hit.adsConeScale, hipfireConeScale: hit.hipfireConeScale,
+      magSize: hit.magSize, reserveAmmo: hit.reserveAmmo, reloadMs: hit.reloadMs,
+    });
+    applySanitizedWeaponToPlayer(bot, sanitized, {
+      weaponId: hit.id,
+      modelUrl: typeof hit.modelUrl === 'string' ? hit.modelUrl : '',
+    });
+  }
+
+  /** Drive every bot through the SAME input path as a human, one tick at a time. */
+  protected tickTestBots(_dtMs: number) {
+    if (!this.testBots.size) return;
+    const now = Date.now();
+    // Practice: bring the tester back 2s after dying so a hostile bot never ends the session.
+    for (const owner of new Set(Array.from(this.testBots.values()).map((c) => c.owner))) {
+      const me = this.state.players.get(owner);
+      if (!me) continue;
+      if (me.isAlive) {
+        this.ownerDeadAt = 0;
+        continue;
+      }
+      if (!this.ownerDeadAt) this.ownerDeadAt = now;
+      if (now - this.ownerDeadAt > 2000) {
+        me.isAlive = true;
+        me.health = getMaxHealth(me);
+        me.vz = 0;
+        this.applyTeamSpawn(me);
+        this.ownerDeadAt = 0;
+      }
+    }
+    for (const cfg of this.testBots.values()) {
+      const bot = this.state.players.get(cfg.id);
+      if (!bot) continue;
+      if (!bot.isAlive) {
+        if (!cfg.diedAt) cfg.diedAt = now;
+        if (now - cfg.diedAt > 3000) {
+          bot.isAlive = true;
+          bot.health = getMaxHealth(bot);
+          bot.x = cfg.home.x;
+          bot.y = cfg.home.y;
+          bot.z = cfg.home.z;
+          bot.vz = 0;
+          this.applyTestBotWeapon(bot, cfg.weaponId);
+          cfg.diedAt = 0;
+        }
+        continue;
+      }
+      const input = defaultInput();
+      const target = this.state.players.get(cfg.owner);
+      if (target && target.isAlive) {
+        const dx = target.x - bot.x;
+        const dy = target.y - bot.y;
+        const dist = Math.hypot(dx, dy);
+        // Humanlike aim error so a bot does not delete the tester instantly.
+        const jitter = (Math.random() - 0.5) * (cfg.hostile ? 0.22 : 0.03);
+        const angle = Math.atan2(dy, dx) + jitter;
+        input.aimAngle = angle;
+        input.cameraYaw = angle;
+        input.facingYaw = angle;
+        input.aimPitch = Math.max(-0.6, Math.min(0.6, Math.atan2(target.z - bot.z - 0.3, Math.max(0.5, dist))));
+        const range = bot.weaponRange > 0 ? bot.weaponRange : 3;
+        const t = now / 1000;
+        if (cfg.behavior === 'strafe') {
+          // moveX/moveY are WORLD-space wish vectors (the client rotates them), so strafe = perpendicular.
+          const side = Math.sin(t * 1.4) > 0 ? 1 : -1;
+          input.moveX = -Math.sin(angle) * side;
+          input.moveY = Math.cos(angle) * side;
+          input.jumpPressed = Math.sin(t * 0.9) > 0.98;
+        } else if (cfg.behavior === 'chase') {
+          const stop = bot.weaponKind === 'melee' ? 1.4 : Math.min(8, range * 0.5);
+          if (dist > stop) {
+            input.moveX = Math.cos(angle);
+            input.moveY = Math.sin(angle);
+            input.sprint = dist > 10;
+          }
+        }
+        if (cfg.hostile && (cfg.behavior === 'chase' || cfg.behavior === 'shoot') && dist <= range * 0.95) {
+          // Alternate the trigger so semi-auto weapons see a fresh press every other tick.
+          // Bursts: ~0.7s of fire then ~0.9s pause.
+          const burst = (now % 1600) < 700;
+          input.shootPressed = burst && (bot.weaponFireMode === 'auto' ? true : Math.floor(now / 60) % 2 === 0);
+          if (bot.weaponMagSize > 0 && bot.ammoInMag <= 0) bot.ammoInMag = bot.weaponMagSize;
+        }
+      }
+      this.latestInputs.set(cfg.id, input);
+    }
   }
 
   /** Which modeSettings key this room reads (Battle Royale uses its own). */

@@ -6,6 +6,7 @@ export class CompetitivePracticeRoom extends CompetitiveRoom {
   maxClients = 1;
   protected usePublishedActiveMap = false;
   protected minPlayersToStart = 1;
+  protected allowTestBots = true;
   protected freeShop = true;
 
   onCreate() {

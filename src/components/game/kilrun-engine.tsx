@@ -184,6 +184,7 @@ import { CompetitiveLobbyOverlay } from './modes/competitive/lobby-overlay';
 import { CompetitiveResultsScreen } from './modes/competitive/results-screen';
 import { ModeStatusHud } from './ui/mode-status-hud';
 import { BattleRoyaleLayer } from './entities/battle-royale-layer';
+import { LiveBotPanel } from './editor/live-bot-panel';
 import { BattleRoyaleHud } from './modes/battleroyale/battle-royale-hud';
 import type { GameRoomName } from './net/connection';
 
@@ -269,6 +270,7 @@ export default function KilrunEngine({
   /** Test play rooms let you try any weapon at any time. */
   const isTestPlay = !!roomNameOverride?.endsWith('_practice');
   const [testShopOpen, setTestShopOpen] = useState(false);
+  const [botMenuOpen, setBotMenuOpen] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
   const sprintFxRef = useRef<HTMLDivElement>(null);
   /** Sniper zoom step: 0 = not scoped. */
@@ -740,8 +742,23 @@ export default function KilrunEngine({
     return () => window.removeEventListener('keydown', onKey);
   }, [isTestPlay, isBrLive, editorOpen, paused, gameMenuOpen]);
 
+  // Test play: N toggles the bot menu (PvP sims — competitive / battle royale).
+  const botsAvailable = isTestPlay && simMode === 'competitive';
   useEffect(() => {
-    if (!testShopOpen) return;
+    if (!botsAvailable) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyN' || e.repeat) return;
+      const tag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      e.preventDefault();
+      setBotMenuOpen((o) => !o);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [botsAvailable]);
+
+  useEffect(() => {
+    if (!testShopOpen && !botMenuOpen) return;
     const input = inputManagerRef.current;
     const host = hostRef.current;
     input?.mouse.setLockSuspended(true);
@@ -750,7 +767,7 @@ export default function KilrunEngine({
       input?.mouse.setLockSuspended(false);
       if (!pausedRef.current) host?.requestPointerLock?.()?.catch?.(() => {});
     };
-  }, [testShopOpen]);
+  }, [testShopOpen, botMenuOpen]);
 
   // In-game leveling / power upgrade menu (separate from Esc pause menu).
   useEffect(() => {
@@ -2491,6 +2508,23 @@ export default function KilrunEngine({
             All weapons (I)
             <span className="mt-0.5 block text-[10px] font-medium text-amber-100/70">{WEAPON_SLOT_HINT}</span>
           </button>
+        )}
+        {botsAvailable && !botMenuOpen && !paused && !editorOpen && (
+          <button
+            type="button"
+            onClick={() => setBotMenuOpen(true)}
+            className="absolute bottom-40 right-4 z-[135] pointer-events-auto rounded-xl border border-rose-400/60 bg-slate-950/80 px-3 py-2 text-xs font-bold text-rose-200 hover:bg-rose-500/20"
+          >
+            Test bots (N)
+          </button>
+        )}
+        {botsAvailable && botMenuOpen && !paused && (
+          <LiveBotPanel
+            connectionRef={connectionRef}
+            playersRef={playersRef}
+            localSessionIdRef={localSessionRef}
+            onClose={() => setBotMenuOpen(false)}
+          />
         )}
         {isBrLive && !testShopOpen && !paused && !editorOpen && room.phase === 'playing' && localPlayer?.isAlive && (
           <button
