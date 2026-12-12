@@ -32,6 +32,7 @@ import {
   DEFAULT_HIGHLIGHT_STYLE,
   EMOTE_ANIMATIONS,
   HIGHLIGHT_EFFECTS,
+  LOTTIE_EMOTES,
   describeBooster,
   sanitizeBoosterConfig,
   sanitizeEmoteConfig,
@@ -421,7 +422,37 @@ export function AdminBoostersPanel() {
                     <Switch checked={draft.emote.ring} onCheckedChange={(v) => setEmote({ ring: v })} /> Ring and glow
                   </label>
                   <div>
-                    <Label>Lottie animation (.json, e.g. /emoji/joy.json) — plays instead of the emoji</Label>
+                    <Label>Animated emoji (plays instead of the emoji above)</Label>
+                    <Select
+                      value={LOTTIE_EMOTES.some((s) => s.config && (s.config as EmoteConfig).lottieUrl === draft.emote.lottieUrl) ? draft.emote.lottieUrl : draft.emote.lottieUrl ? '__custom' : '__none'}
+                      onValueChange={(v) => {
+                        if (v === '__none') setEmote({ lottieUrl: '' });
+                        else if (v === '__custom') setEmote({ lottieUrl: draft.emote.lottieUrl || '/emoji/' });
+                        else {
+                          const hit = LOTTIE_EMOTES.find((s) => (s.config as EmoteConfig).lottieUrl === v);
+                          setEmote({ lottieUrl: v, glyph: (hit?.config as EmoteConfig | undefined)?.glyph ?? draft.emote.glyph, animation: 'none' });
+                        }
+                      }}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none">None (use the emoji or artwork)</SelectItem>
+                        {LOTTIE_EMOTES.map((s) => {
+                          const c = s.config as EmoteConfig;
+                          return (
+                            <SelectItem key={s.sku} value={c.lottieUrl}>
+                              {c.glyph} {s.name}
+                            </SelectItem>
+                          );
+                        })}
+                        <SelectItem value="__custom">Custom file or link…</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Custom Lottie file (.json, /emoji/… or /uploads/… or https link)</Label>
                     <Input
                       value={draft.emote.lottieUrl}
                       maxLength={300}
