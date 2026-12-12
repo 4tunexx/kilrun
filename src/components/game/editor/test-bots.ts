@@ -4,7 +4,36 @@
  * lives only in the preview scene: nothing here is networked or saved.
  */
 import * as THREE from 'three';
-import { BARE_HANDS_ITEM, HANDS_ID, WEAPON_PACK, findWeaponPackDef } from '@shared/weapon-pack';
+import {
+  BARE_HANDS_ITEM,
+  HANDS_ID,
+  WEAPON_PACK,
+  findWeaponPackDef,
+  weaponPackModelUrl,
+} from '@shared/weapon-pack';
+import { ThreeCharacter } from '../entities/three-character';
+import type { NetPlayerState } from '../net/types';
+import { resolveWeaponHoldPose, weaponIsGunOriented } from './map-document';
+
+/** The part of a character the bots drive: the real player body, or nothing in tests. */
+export interface BotView {
+  root: THREE.Object3D;
+  aimPitch: number;
+  update(player: NetPlayerState, dt: number, cameraYaw?: number, moveWish?: { fwd: number; strafe: number }, aimHeld?: boolean): void;
+  fireShot(): void;
+  triggerAttack(style: 'attack' | 'punch' | 'heavy'): void;
+  equipWeaponMesh(modelUrl: string, combat?: Record<string, unknown>): Promise<void>;
+  unequipWeapon(): Promise<void>;
+  setBodyColor(index: number): void;
+  setBodyYaw?(yaw: number): void;
+  destroy(): void;
+}
+
+function defaultView(): BotView | null {
+  // The character loads models in the browser; tests and the server have none.
+  if (typeof window === 'undefined') return null;
+  return new ThreeCharacter('Bot', false, {}) as unknown as BotView;
+}
 
 export interface BotWeapon {
   id: string;
@@ -76,9 +105,10 @@ export interface TestBotInfo {
 interface Bot extends TestBotInfo {
   weapon: BotWeapon;
   group: THREE.Group;
-  armR: THREE.Group;
-  gun: THREE.Mesh | null;
-  body: THREE.Mesh[];
+  view: BotView | null;
+  state: NetPlayerState;
+  attackSeq: number;
+  sprinting: boolean;
   hpFill: THREE.Mesh;
   hpBar: THREE.Group;
   yaw: number;
@@ -124,9 +154,47 @@ export class TestBots {
   private bots: Bot[] = [];
   private nextId = 1;
   private tracers: { line: THREE.Line; until: number }[] = [];
+  private makeView: () => BotView | null;
 
-  constructor() {
+  constructor(makeView: () => BotView | null = defaultView) {
     this.group.name = 'test_bots';
+    this.makeView = makeView;
+  }
+
+  /** Put a weapon (or bare hands) into a bot's hands. */
+  private equip(view: BotView | null, weapon: BotWeapon) {
+    if (!view) return;
+    if (weapon.id === HANDS_ID) {
+      void view.unequipWeapon();
+      return;
+    }
+    const def = findWeaponPackDef(weapon.id);
+    if (!def) return;
+    const url = weaponPackModelUrl(def);
+    void view.equipWeaponMesh(url, {
+      kind: def.kind,
+      damage: def.damage,
+      range: def.range,
+      cooldownMs: def.cooldownMs,
+      coneRadians: def.coneRadians,
+      ...(resolveWeaponHoldPose(undefined, weaponIsGunOriented(def.kind, url)) ?? {}),
+    });
+  }
+
+  /** Where the bot is, in the form the character body reads (sim x = three z, y = three x). */
+  private syncState(b: Bot, now: number) {
+    const pos = b.group.position;
+    const st = b.state;
+    st.x = pos.z;
+    st.y = pos.x;
+    st.z = pos.y;
+    st.health = b.hp;
+    st.isAlive = !b.dead;
+    st.cameraYaw = b.yaw;
+    st.isSprinting = b.sprinting;
+    st.attackSeq = b.attackSeq;
+    st.weaponReloadMs = b.weapon.reloadMs;
+    st.reloadEndsAt = b.reloadEnd > now ? Date.now() + (b.reloadEnd - now) : 0;
   }
 
   snapshot(): TestBotInfo[] {
@@ -147,37 +215,36 @@ export class TestBots {
   spawn(at: THREE.Vector3, yaw: number, weaponId: string, aggressive: boolean): number {
     const weapon = botWeapon(weaponId);
     const group = new THREE.Group();
-    const mat = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 });
-    const body: THREE.Mesh[] = [];
-    const part = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number) => {
-      const m = new THREE.Mesh(geo, mat(color));
-      m.position.set(x, y, z);
-      m.castShadow = true;
-      group.add(m);
-      body.push(m);
-      return m;
-    };
-    part(new THREE.BoxGeometry(0.2, 0.8, 0.22), 0x30343c, -0.13, 0.4, 0);
-    part(new THREE.BoxGeometry(0.2, 0.8, 0.22), 0x30343c, 0.13, 0.4, 0);
-    part(new THREE.BoxGeometry(0.5, 0.65, 0.28), 0xb3392f, 0, 1.12, 0);
-    part(new THREE.SphereGeometry(0.17, 16, 12), 0xd9b08c, 0, 1.62, 0);
-    part(new THREE.BoxGeometry(0.12, 0.6, 0.12), 0xb3392f, -0.34, 1.1, 0);
-    // The right arm pivots at the shoulder so it can swing or point.
-    const armR = new THREE.Group();
-    armR.position.set(0.34, 1.4, 0);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, 0.12), mat(0xb3392f));
-    arm.position.y = -0.3;
-    armR.add(arm);
-    body.push(arm);
-    let gun: THREE.Mesh | null = null;
-    if (weapon.id !== HANDS_ID) {
-      const len = weapon.category === 'sniper' ? 1.0 : weapon.kind === 'melee' ? 0.5 : weapon.category === 'pistol' ? 0.28 : 0.7;
-      gun = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.1, len), mat(0x15171a));
-      gun.position.set(0, -0.6, len / 2 - 0.05);
-      armR.add(gun);
-      body.push(gun);
+    const view = this.makeView();
+    if (view) {
+      view.setBodyYaw?.(yaw);
+      // The body places itself from the bot's state each frame.
+      this.group.add(view.root);
+      this.equip(view, weapon);
     }
-    group.add(armR);
+    const state = {
+      sessionId: 'bot',
+      userId: 'bot',
+      username: 'Bot',
+      avatarUrl: '',
+      x: at.z,
+      y: at.x,
+      z: at.y,
+      vz: 0,
+      aimAngle: 0,
+      cameraYaw: yaw,
+      health: 100,
+      energy: 100,
+      role: 'runner',
+      isAlive: true,
+      hasFinished: false,
+      isCrouching: false,
+      isGrounded: true,
+      isSprinting: false,
+      isSliding: false,
+      isFlipping: false,
+      isReady: true,
+    } as unknown as NetPlayerState;
 
     const hpBar = new THREE.Group();
     const bg = new THREE.Mesh(
@@ -208,9 +275,10 @@ export class TestBots {
       aggressive,
       dead: false,
       group,
-      armR,
-      gun,
-      body,
+      view,
+      state,
+      attackSeq: 0,
+      sprinting: false,
       hpFill,
       hpBar,
       yaw,
@@ -247,6 +315,10 @@ export class TestBots {
   }
 
   private dispose(b: Bot) {
+    if (b.view) {
+      this.group.remove(b.view.root);
+      b.view.destroy();
+    }
     this.group.remove(b.group);
     b.group.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -285,8 +357,7 @@ export class TestBots {
     if (!b) return;
     b.hp = b.maxHp;
     b.dead = false;
-    b.group.rotation.x = 0;
-    b.group.position.y += 0.01;
+    b.state.health = b.maxHp;
     this.paint(b);
     this.emit();
   }
@@ -303,8 +374,6 @@ export class TestBots {
     b.dead = true;
     b.hp = 0;
     b.deadAt = now;
-    b.group.rotation.x = -Math.PI / 2;
-    b.group.position.y += 0.22;
     this.paint(b);
   }
 
@@ -340,6 +409,12 @@ export class TestBots {
       });
     }
     return best;
+  }
+
+  /** Where a bot stands (feet), for floating hit numbers. */
+  positionOf(id: number): THREE.Vector3 | null {
+    const b = this.find(id);
+    return b ? b.group.position.clone() : null;
   }
 
   /** Live bots within `reach` of `from` and in front of `forward`. */
@@ -393,12 +468,11 @@ export class TestBots {
     for (const b of this.bots) {
       b.hpBar.quaternion.copy(world.camera.quaternion);
       b.hpBar.quaternion.premultiply(b.group.quaternion.clone().invert());
-      const hurt = now < b.flashUntil;
-      b.body.forEach((m) => {
-        const mm = m.material as THREE.MeshStandardMaterial;
-        mm.emissive.setHex(hurt ? 0xff3030 : 0x000000);
-      });
-      if (b.dead) continue;
+      b.hpBar.position.y = 2.05;
+      if (b.dead) {
+        this.drive(b, dt, now, false);
+        continue;
+      }
 
       const pos = b.group.position;
       // Stay on the floor under the feet.
@@ -453,13 +527,17 @@ export class TestBots {
         }
         this.attack(b, dist, world);
       }
-      b.group.rotation.y = b.yaw;
-      // Walk bob and the swing / point pose of the right arm.
-      const swing = Math.max(0, 1 - (now - b.swingAt) / 280);
-      const holding = b.weapon.kind === 'hitscan' && b.weapon.id !== HANDS_ID;
-      const rest = holding ? -1.35 : 0;
-      b.armR.rotation.x = rest + (b.weapon.kind === 'melee' ? -swing * 2.1 : -swing * 0.2);
+      b.group.rotation.y = 0;
+      this.drive(b, dt, now, b.aggressive && world.targetAlive && dist < b.weapon.range + 6);
     }
+  }
+
+  /** Let the character body animate: walking, aiming, hit reactions and dying. */
+  private drive(b: Bot, dt: number, now: number, aiming: boolean) {
+    if (!b.view) return;
+    b.sprinting = b.aggressive && !aiming && !b.dead;
+    this.syncState(b, now);
+    b.view.update(b.state, dt, b.yaw, undefined, aiming);
   }
 
   private attack(b: Bot, dist: number, world: BotWorld) {
@@ -483,6 +561,8 @@ export class TestBots {
       if (dist > w.range + 0.4) return;
       b.cooldownAt = now + w.cooldownMs * 1.15;
       b.swingAt = now;
+      b.attackSeq += 1;
+      b.view?.triggerAttack(w.id === HANDS_ID ? 'punch' : 'attack');
       world.onAttack?.(w, b.group.position);
       world.damagePlayer(w.damage, b.group.position, w);
       return;
@@ -496,6 +576,8 @@ export class TestBots {
 
     b.cooldownAt = now + w.cooldownMs * 1.25;
     b.swingAt = now;
+    b.attackSeq += 1;
+    b.view?.fireShot();
     if (w.mag > 0) {
       b.mag -= 1;
       if (b.mag <= 0) b.reloadEnd = now + Math.max(600, w.reloadMs);

@@ -17,6 +17,7 @@ import {
   type HighlightStyle,
 } from '@/lib/boosters';
 import { cn } from '@/lib/utils';
+import { LottieEmoji } from '@/components/lottie-emoji';
 
 const KEYFRAMES = `
 @keyframes kr-emote-bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-12%)}}
@@ -82,7 +83,18 @@ export function EmoteBadge({
         className="inline-flex h-full w-full items-center justify-center"
         style={{ animation: anim || undefined, transformStyle: 'preserve-3d' }}
       >
-        {config.imageUrl ? (
+        {config.lottieUrl ? (
+          <LottieEmoji
+            url={config.lottieUrl}
+            size={Math.round(size * 0.86)}
+            still={still}
+            fallback={
+              <span className="font-black leading-none text-white drop-shadow" style={{ fontSize: size * 0.5 }}>
+                {config.glyph}
+              </span>
+            }
+          />
+        ) : config.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={config.imageUrl} alt={title ?? ''} className="h-[82%] w-[82%] object-contain" draggable={false} />
         ) : (

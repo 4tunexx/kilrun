@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { weaponMuzzle } from '../entities/muzzle';
-import { TestBots } from './test-bots';
+import { TestBots, type BotView } from './test-bots';
 import { RecoilTracker } from '@shared/recoil-pattern';
 import { TestBotPanel } from './test-bot-panel';
 import { TestPowerPanel } from './test-power-panel';
@@ -159,6 +159,7 @@ import { updateFollowCamera } from '../renderer/three-world';
 import { createBloomComposer } from '../renderer/bloom-composer';
 import { applySkinAttachments, tickSkinAttachments, weaponSwayAngles } from './skin-attachments';
 import { PlayerAnimController } from '../entities/player-anim-controller';
+import { ThreeCharacter } from '../entities/three-character';
 import { GroundMotion } from '../entities/player-anim-select';
 import {
   DRAWN_LINGER_MS,
@@ -174,6 +175,7 @@ import {
   resolveWeaponCombat,
 } from '@/lib/weapons';
 import { Crosshair, kickCrosshair } from '../ui/crosshair';
+import { HitMarker } from '../ui/hit-marker';
 import { ShotFx } from '../entities/shot-fx';
 import {
   activateAbility,
@@ -541,6 +543,7 @@ export function MapPlayPreview({
   const tpsRef = useRef<TpsViewSettings>(resolvedTps);
   const onCloseRef = useRef(onClose);
   const [hp, setHp] = useState(100);
+  const [hitMarker, setHitMarker] = useState<{ token: number; kind: 'player' | 'monster' }>({ token: 0, kind: 'player' });
   const [powerupNet, setPowerupNet] = useState<ReturnType<LocalPowerups['asNet']> | null>(null);
   // Power-up picker (P): five slots and a trail, free to swap while testing.
   const [powerMenuOpen, setPowerMenuOpen] = useState(false);
@@ -835,7 +838,19 @@ export function MapPlayPreview({
     sun.shadow.bias = -0.0009;
     sun.shadow.normalBias = 0.045;
     scene.add(sun);
-    const bots = new TestBots();
+    // Bots wear the same body as the player: the map's player avatar and its skins.
+    const bots = new TestBots(
+      () =>
+        new ThreeCharacter('Bot', false, {
+          avatarEntity: avatarEntity ? { ...avatarEntity, playerSkins: undefined } : undefined,
+          equippedSkins:
+            previewSkins && avatarEntity?.playerSkins?.length
+              ? avatarEntity.playerSkins.filter((a) => a.slot !== 'weapon')
+              : [],
+          customMoves: playDoc.customMoves,
+          weaponGrips: playDoc.weaponGrips,
+        }) as unknown as BotView
+    );
     scene.add(bots.group);
     setTestBots(bots);
     spawnBotRef.current = (weaponId, aggressive) => {
@@ -2334,6 +2349,7 @@ export function MapPlayPreview({
             if (hpLocal <= 0) return;
             hpLocal = Math.max(0, hpLocal - amount);
             setHp(hpLocal);
+            playSound('hit_taken');
           },
           onAttack: (w) =>
             playWeaponFireSfx(w.id === HANDS_ID ? HANDS_ID : packWeaponUrl(w.id), w.kind, { volume: 0.45 }),
@@ -2501,14 +2517,25 @@ export function MapPlayPreview({
                   const shotgun = (combat.pellets ?? 1) > 1;
                   const fall = shotgun ? 1 - Math.min(0.7, (hit.dist / Math.max(1, combat.range + camDist)) * 0.7) : 1;
                   const dmg = combat.damage * (shotgun ? combat.pellets ?? 1 : 1) * fall * (hit.head ? 1.5 : 1);
-                  bots.damage(hit.id, dmg, nowT);
+                  const died = bots.damage(hit.id, dmg, nowT);
                   botHit = true;
+                  // Hit tag: floating number (gold on a headshot), marker, sounds.
+                  damageFx.spawn(hit.point.z, hit.point.x, hit.point.y, dmg, hit.head ? 'monster' : 'player');
+                  setHitMarker((h) => ({ token: h.token + 1, kind: hit.head ? 'monster' : 'player' }));
+                  if (hit.head) playSound('hit_metal');
+                  if (died) playSound('player_death', { volume: 0.7 });
                 }
               } else if (combat.kind === 'melee') {
                 const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
                 const ids = bots.meleeTargets(playerPos.clone().setY(playerPos.y + 1.1), fwd, combat.range);
-                ids.forEach((id) => bots.damage(id, combat.damage, nowT));
+                ids.forEach((id) => {
+                  const at = bots.positionOf(id);
+                  const died = bots.damage(id, combat.damage, nowT);
+                  if (at) damageFx.spawn(at.z, at.x, at.y + 1.5, combat.damage, 'player');
+                  if (died) playSound('player_death', { volume: 0.7 });
+                });
                 botHit = ids.length > 0;
+                if (botHit) setHitMarker((h) => ({ token: h.token + 1, kind: 'player' }));
               }
               if (botHit) playSound('hit_dealt');
               const cue = pendingImpactCue({
@@ -2808,6 +2835,7 @@ export function MapPlayPreview({
       <div className="flex-1 relative min-h-0">
         <div ref={hostRef} className="absolute inset-0 touch-none" />
         <Crosshair visible={aimingHud && !scopeHud} style={tpsHud.crosshair} />
+        <HitMarker token={hitMarker.token} kind={hitMarker.kind} />
         {scopeHud > 0 && <SniperScope level={scopeHud} />}
         {!loading && (
           <CustomHud

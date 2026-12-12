@@ -5,8 +5,8 @@
  * it follows every animation; spikes ride on the bones.
  */
 import * as THREE from 'three';
-import type { BodyPartId, ShellSide, SkinShell, SkinShellSpikes } from '@/lib/player-skins';
-import { BODY_PARTS } from '@/lib/player-skins';
+import type { BodyPartId, ShellSide, SkinShell, SkinShellMap, SkinShellShape, SkinShellSpikes } from '@/lib/player-skins';
+import { BODY_PARTS, defaultShellMap, shellShapeIsPlain } from '@/lib/player-skins';
 
 /** Names of the objects this file adds, so a rebuild can remove them. */
 export const SHELL_NAME_PREFIX = 'skin_shell_';
@@ -45,8 +45,24 @@ export function boneInPart(boneName: string, part: BodyPartId, side: ShellSide =
   return boneSide(boneName) === side;
 }
 
+/** 0 for a bone that is not part of a finger, else which joint it is (1 = base … 3 = tip). */
+export function fingerLevel(boneName: string): number {
+  const n = normName(boneName);
+  const rigify = /^def(?:f)?(?:thumb|index|middle|ring|pinky)0?(\d)[lr]?$/.exec(n);
+  if (rigify) return Number(rigify[1]);
+  const mixamo = /^mixamorig(?:left|right)hand(?:thumb|index|middle|ring|pinky)(\d)$/.exec(n);
+  if (mixamo) return Number(mixamo[1]);
+  return 0;
+}
+
 /** Triangles of a skinned mesh that belong to a part, with smoothed normals. */
 interface Selection {
+  /** Joint of the finger each vertex mostly follows (0 = not a finger). */
+  finger: Uint8Array;
+  /** Where each vertex sits along the part's length, 0 (near end) to 1 (far end). */
+  along: Float32Array;
+  /** Dominant bone of each vertex. */
+  bone: Uint16Array;
   /** Three vertex indices per kept triangle. */
   tris: Uint32Array;
   /** Normals averaged across seams so the offset surface stays closed. */
@@ -83,6 +99,178 @@ function smoothNormals(geo: THREE.BufferGeometry): Float32Array {
     out[i * 3] = s[0] / len;
     out[i * 3 + 1] = s[1] / len;
     out[i * 3 + 2] = s[2] / len;
+  }
+  return out;
+}
+
+/** Per vertex: the finger joint and the bone that move it most. */
+function vertexBones(geo: THREE.BufferGeometry, levels: number[]) {
+  const skinIndex = geo.getAttribute('skinIndex') as THREE.BufferAttribute;
+  const skinWeight = geo.getAttribute('skinWeight') as THREE.BufferAttribute;
+  const count = skinIndex.count;
+  const finger = new Uint8Array(count);
+  const bone = new Uint16Array(count);
+  for (let v = 0; v < count; v++) {
+    let best = -1;
+    let bw = 0;
+    for (let k = 0; k < 4; k++) {
+      const w = skinWeight.getComponent(v, k);
+      if (w > bw) {
+        bw = w;
+        best = skinIndex.getComponent(v, k);
+      }
+    }
+    if (best >= 0) {
+      bone[v] = best;
+      finger[v] = levels[best] ?? 0;
+    }
+  }
+  return { finger, bone };
+}
+
+/**
+ * How far along its own length each vertex of the part lies (0..1): the long
+ * axis of the part, pointing away from the middle of the body. Used to flare
+ * the shell and to cut the ends off it.
+ */
+function alongPart(geo: THREE.BufferGeometry, tris: Uint32Array): Float32Array {
+  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+  const along = new Float32Array(pos.count);
+  const used = Array.from(new Set(tris));
+  if (!used.length) return along;
+  const mean = new THREE.Vector3();
+  for (const v of used) mean.add(new THREE.Vector3(pos.getX(v), pos.getY(v), pos.getZ(v)));
+  mean.divideScalar(used.length);
+  // Covariance, then its strongest direction by power iteration.
+  let xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
+  const d = new THREE.Vector3();
+  for (const v of used) {
+    d.set(pos.getX(v), pos.getY(v), pos.getZ(v)).sub(mean);
+    xx += d.x * d.x; xy += d.x * d.y; xz += d.x * d.z;
+    yy += d.y * d.y; yz += d.y * d.z; zz += d.z * d.z;
+  }
+  const axis = new THREE.Vector3(0.3, 1, 0.2).normalize();
+  for (let i = 0; i < 16; i++) {
+    axis.set(
+      xx * axis.x + xy * axis.y + xz * axis.z,
+      xy * axis.x + yy * axis.y + yz * axis.z,
+      xz * axis.x + yz * axis.y + zz * axis.z
+    );
+    if (axis.lengthSq() < 1e-18) return along;
+    axis.normalize();
+  }
+  geo.computeBoundingBox();
+  const bodyMid = geo.boundingBox ? geo.boundingBox.getCenter(new THREE.Vector3()) : new THREE.Vector3();
+  if (axis.dot(mean.clone().sub(bodyMid)) < 0) axis.negate();
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of used) {
+    const t = pos.getX(v) * axis.x + pos.getY(v) * axis.y + pos.getZ(v) * axis.z;
+    along[v] = t;
+    lo = Math.min(lo, t);
+    hi = Math.max(hi, t);
+  }
+  const span = hi - lo || 1;
+  for (const v of used) along[v] = (along[v]! - lo) / span;
+  return along;
+}
+
+/** The selection after the shape's cuts: its ends trimmed and fingers removed. Null when nothing is left. */
+export function trimmedSelection(sel: Selection, shape: SkinShellShape | undefined): Selection | null {
+  if (shellShapeIsPlain(shape) || !shape) return sel;
+  const lo = shape.trimStart;
+  const hi = 1 - shape.trimEnd;
+  const kept: number[] = [];
+  for (let t = 0; t < sel.tris.length; t += 3) {
+    const a = sel.tris[t]!;
+    const b = sel.tris[t + 1]!;
+    const c = sel.tris[t + 2]!;
+    const mid = (sel.along[a]! + sel.along[b]! + sel.along[c]!) / 3;
+    if (mid < lo || mid > hi) continue;
+    if (shape.fingers !== 'all') {
+      const min = shape.fingers === 'none' ? 1 : 3;
+      const onFinger = (sel.finger[a]! >= min ? 1 : 0) + (sel.finger[b]! >= min ? 1 : 0) + (sel.finger[c]! >= min ? 1 : 0);
+      if (onFinger >= 2) continue;
+    }
+    kept.push(a, b, c);
+  }
+  return kept.length ? { ...sel, tris: Uint32Array.from(kept) } : null;
+}
+
+/** How much thicker the shell is at a vertex: flare grows it towards the far end, bulge in the middle. */
+function thicknessAt(sel: Selection, v: number, shape: SkinShellShape | undefined): number {
+  if (!shape) return 1;
+  const t = sel.along[v] ?? 0;
+  return Math.max(0.05, 1 + shape.flare * t * t + shape.bulge * Math.sin(Math.PI * t));
+}
+
+/** Unique vertices of the kept triangles (in first-seen order) and the triangles renumbered to them. */
+function keptVertices(sel: Selection) {
+  const remap = new Map<number, number>();
+  const order: number[] = [];
+  const index = new Uint32Array(sel.tris.length);
+  for (let i = 0; i < sel.tris.length; i++) {
+    const v = sel.tris[i]!;
+    let n = remap.get(v);
+    if (n === undefined) {
+      n = order.length;
+      remap.set(v, n);
+      order.push(v);
+    }
+    index[i] = n;
+  }
+  return { order, index };
+}
+
+/**
+ * Texture coordinates for a shell. 'fit' stretches the part's own patch of the
+ * body layout over the whole picture (so a painted image fits just this part);
+ * 'body' keeps the body's layout. The user's scale / offset / turn / mirror
+ * then move the picture on top. `plain` skips that step (used for the template).
+ */
+export function layoutUv(raw: Float32Array, map: SkinShellMap | undefined, plain = false): Float32Array {
+  // Shells made before layouts existed keep the body's own coordinates untouched.
+  if (!map && !plain) return Float32Array.from(raw);
+  const count = raw.length / 2;
+  const out = new Float32Array(raw.length);
+  let minU = Infinity, minV = Infinity, maxU = -Infinity, maxV = -Infinity;
+  for (let i = 0; i < count; i++) {
+    minU = Math.min(minU, raw[i * 2]!);
+    maxU = Math.max(maxU, raw[i * 2]!);
+    minV = Math.min(minV, raw[i * 2 + 1]!);
+    maxV = Math.max(maxV, raw[i * 2 + 1]!);
+  }
+  if (!count) return out;
+  const du = maxU - minU;
+  const dv = maxV - minV;
+  const side = Math.max(du, dv) || 1;
+  const fit = (map?.mode ?? 'fit') === 'fit';
+  const cx = fit ? 0.5 : (minU + maxU) / 2;
+  const cy = fit ? 0.5 : (minV + maxV) / 2;
+  const rad = THREE.MathUtils.degToRad(map?.rotation ?? 0);
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const scale = Math.max(0.01, map?.scale ?? 1);
+  for (let i = 0; i < count; i++) {
+    let u = raw[i * 2]!;
+    let v = raw[i * 2 + 1]!;
+    if (fit) {
+      // Centred in the picture with a small margin so the edge never clips.
+      u = 0.03 + 0.94 * ((u - minU) / side + (1 - du / side) / 2);
+      v = 0.03 + 0.94 * ((v - minV) / side + (1 - dv / side) / 2);
+    }
+    if (!plain && map) {
+      let px = u - cx;
+      let py = v - cy;
+      if (map.flipX) px = -px;
+      if (map.flipY) py = -py;
+      const rx = px * cos - py * sin;
+      const ry = px * sin + py * cos;
+      u = cx + rx / scale + map.offsetX;
+      v = cy + ry / scale + map.offsetY;
+    }
+    out[i * 2] = u;
+    out[i * 2 + 1] = v;
   }
   return out;
 }
@@ -127,7 +315,16 @@ function selectPart(
         if ((member[a]! + member[b]! + member[c]!) / 3 >= 0.5) kept.push(a, b, c);
       }
       if (kept.length) {
-        result = { tris: Uint32Array.from(kept), normals: smoothNormals(geo), boneOk };
+        const tris = Uint32Array.from(kept);
+        const { finger, bone } = vertexBones(geo, mesh.skeleton.bones.map((b) => fingerLevel(b.name)));
+        result = {
+          tris,
+          normals: smoothNormals(geo),
+          boneOk,
+          finger,
+          bone,
+          along: alongPart(geo, tris),
+        };
       }
     }
   }
@@ -152,21 +349,15 @@ export function bodyMeshes(avatarRoot: THREE.Object3D): THREE.SkinnedMesh[] {
 }
 
 /** The part's mesh: the same triangles, pushed `local` units along the normals. */
-function shellGeometry(mesh: THREE.SkinnedMesh, sel: Selection, local: number): THREE.BufferGeometry {
+function shellGeometry(
+  mesh: THREE.SkinnedMesh,
+  sel: Selection,
+  local: number,
+  shape?: SkinShellShape,
+  map?: SkinShellMap
+): THREE.BufferGeometry {
   const src = mesh.geometry;
-  const remap = new Map<number, number>();
-  const order: number[] = [];
-  const index = new Uint32Array(sel.tris.length);
-  for (let i = 0; i < sel.tris.length; i++) {
-    const v = sel.tris[i]!;
-    let n = remap.get(v);
-    if (n === undefined) {
-      n = order.length;
-      remap.set(v, n);
-      order.push(v);
-    }
-    index[i] = n;
-  }
+  const { order, index } = keptVertices(sel);
   const geo = new THREE.BufferGeometry();
   const count = order.length;
   const pos = src.getAttribute('position') as THREE.BufferAttribute;
@@ -177,9 +368,10 @@ function shellGeometry(mesh: THREE.SkinnedMesh, sel: Selection, local: number): 
     const nx = sel.normals[v * 3]!;
     const ny = sel.normals[v * 3 + 1]!;
     const nz = sel.normals[v * 3 + 2]!;
-    position[i * 3] = pos.getX(v) + nx * local;
-    position[i * 3 + 1] = pos.getY(v) + ny * local;
-    position[i * 3 + 2] = pos.getZ(v) + nz * local;
+    const off = local * thicknessAt(sel, v, shape);
+    position[i * 3] = pos.getX(v) + nx * off;
+    position[i * 3 + 1] = pos.getY(v) + ny * off;
+    position[i * 3 + 2] = pos.getZ(v) + nz * off;
     normal[i * 3] = nx;
     normal[i * 3 + 1] = ny;
     normal[i * 3 + 2] = nz;
@@ -188,12 +380,12 @@ function shellGeometry(mesh: THREE.SkinnedMesh, sel: Selection, local: number): 
   geo.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
   const uv = src.getAttribute('uv') as THREE.BufferAttribute | undefined;
   if (uv) {
-    const uvs = new Float32Array(count * 2);
+    const raw = new Float32Array(count * 2);
     for (let i = 0; i < count; i++) {
-      uvs[i * 2] = uv.getX(order[i]!);
-      uvs[i * 2 + 1] = uv.getY(order[i]!);
+      raw[i * 2] = uv.getX(order[i]!);
+      raw[i * 2 + 1] = uv.getY(order[i]!);
     }
-    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geo.setAttribute('uv', new THREE.BufferAttribute(layoutUv(raw, map), 2));
   }
   for (const name of ['skinIndex', 'skinWeight'] as const) {
     const a = src.getAttribute(name) as THREE.BufferAttribute;
@@ -265,7 +457,8 @@ function buildSpikes(
   local: number,
   worldScale: number,
   seedKey: number,
-  material: THREE.Material
+  material: THREE.Material,
+  shape?: SkinShellShape
 ): THREE.Object3D[] {
   if (spikes.count <= 0) return [];
   const geo = mesh.geometry;
@@ -276,7 +469,10 @@ function buildSpikes(
   const point = (v: number, out: THREE.Vector3) =>
     out
       .set(pos.getX(v), pos.getY(v), pos.getZ(v))
-      .addScaledVector(_n.set(sel.normals[v * 3]!, sel.normals[v * 3 + 1]!, sel.normals[v * 3 + 2]!), local);
+      .addScaledVector(
+        _n.set(sel.normals[v * 3]!, sel.normals[v * 3 + 1]!, sel.normals[v * 3 + 2]!),
+        local * thicknessAt(sel, v, shape)
+      );
 
   // Area-weighted triangle choice.
   const cumulative = new Float32Array(triCount);
@@ -410,12 +606,13 @@ export function attachBodyShell(
   const worldScale = avatarRoot.matrixWorld.getMaxScaleOnAxis() || 1;
   let made = 0;
   for (const mesh of bodyMeshes(avatarRoot)) {
-    const sel = selectPart(mesh, shell.part, shell.side);
+    const whole = selectPart(mesh, shell.part, shell.side);
+    const sel = whole ? trimmedSelection(whole, shell.shape) : null;
     if (!sel) continue;
     // Metres → this mesh's own units.
     const bindScale = mesh.bindMatrix.getMaxScaleOnAxis() || 1;
     const local = (shell.thickness * worldScale) / bindScale;
-    const geometry = shellGeometry(mesh, sel, local);
+    const geometry = shellGeometry(mesh, sel, local, shell.shape, shell.map);
     const skinned = new THREE.SkinnedMesh(geometry, shellMaterial);
     skinned.name = `${SHELL_NAME_PREFIX}${id}_${made}`;
     skinned.userData.skinShell = true;
@@ -440,9 +637,65 @@ export function attachBodyShell(
         local,
         worldScale,
         stringSeed(id) + made,
-        spikeMaterial
+        spikeMaterial,
+        shell.shape
       );
     }
   }
   return made;
+}
+
+/** Distinct, steady colour for a bone, so the parts of a layout can be told apart. */
+function boneHue(bone: number): number {
+  return (bone * 67) % 360;
+}
+
+/**
+ * A PNG-ready layout of the shell's texture coordinates: every triangle drawn
+ * where it sits on the picture, tinted per bone. Paint over it and upload the
+ * result as the shell's texture and it lines up exactly. Uses the layout the
+ * shell is set to ('fit' for just this part, or 'body'), before the user's
+ * scale / offset / turn.
+ */
+export function shellUvTemplate(avatarRoot: THREE.Object3D, shell: SkinShell, size = 2048): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  let drew = 0;
+  ctx.lineJoin = 'round';
+  for (const mesh of bodyMeshes(avatarRoot)) {
+    const whole = selectPart(mesh, shell.part, shell.side);
+    const sel = whole ? trimmedSelection(whole, shell.shape) : null;
+    const uv = mesh.geometry.getAttribute('uv') as THREE.BufferAttribute | undefined;
+    if (!sel || !uv) continue;
+    const { order, index } = keptVertices(sel);
+    const raw = new Float32Array(order.length * 2);
+    order.forEach((v, i) => {
+      raw[i * 2] = uv.getX(v);
+      raw[i * 2 + 1] = uv.getY(v);
+    });
+    const laid = layoutUv(raw, shell.map ?? defaultShellMap(), true);
+    ctx.lineWidth = Math.max(1, size / 1024);
+    for (let t = 0; t < index.length; t += 3) {
+      const ids = [index[t]!, index[t + 1]!, index[t + 2]!];
+      const hue = boneHue(sel.bone[order[ids[0]!]!] ?? 0);
+      ctx.beginPath();
+      ids.forEach((id, k) => {
+        const x = laid[id * 2]! * size;
+        const y = (1 - laid[id * 2 + 1]!) * size;
+        if (k === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = `hsla(${hue}, 70%, 55%, 0.3)`;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.stroke();
+    }
+    drew += 1;
+  }
+  return drew ? canvas : null;
 }

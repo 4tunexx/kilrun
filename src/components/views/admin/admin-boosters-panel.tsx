@@ -420,6 +420,15 @@ export function AdminBoostersPanel() {
                   <label className="flex items-center gap-2 text-sm">
                     <Switch checked={draft.emote.ring} onCheckedChange={(v) => setEmote({ ring: v })} /> Ring and glow
                   </label>
+                  <div>
+                    <Label>Lottie animation (.json, e.g. /emoji/joy.json) — plays instead of the emoji</Label>
+                    <Input
+                      value={draft.emote.lottieUrl}
+                      maxLength={300}
+                      placeholder="/emoji/joy.json"
+                      onChange={(e) => setEmote({ lottieUrl: e.target.value })}
+                    />
+                  </div>
                   <ImageUploadField
                     label="Artwork instead of an emoji (PNG, JPG or GIF)"
                     value={draft.emote.imageUrl}

@@ -480,6 +480,62 @@ export interface SkinShell {
   /** How far it stands off the body, in metres. */
   thickness: number;
   spikes?: SkinShellSpikes;
+  /** Where it flares, bulges or is cut. */
+  shape?: SkinShellShape;
+  /** How a texture lies on it. */
+  map?: SkinShellMap;
+}
+
+/** Fingers on a hand shell: all of them, cut off at the tips (fingerless), or none. */
+export type ShellFingers = 'all' | 'noTips' | 'none';
+
+/** Reshapes the shell along the part's length (0 = the near end, 1 = the far end). */
+export interface SkinShellShape {
+  /** Thicker (positive) or thinner (negative) towards the far end: cuffs, flared boots. */
+  flare: number;
+  /** Extra thickness in the middle of the part: padding that sticks out. */
+  bulge: number;
+  /** Cut away this much (0..0.9) from the near end. */
+  trimStart: number;
+  /** Cut away this much (0..0.9) from the far end. */
+  trimEnd: number;
+  /** Hands only. */
+  fingers: ShellFingers;
+}
+
+/** Texture layout: stretched over just this part, or on the body's own layout. */
+export interface SkinShellMap {
+  mode: 'fit' | 'body';
+  /** Bigger = the picture is larger (fewer repeats). */
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+  /** Degrees. */
+  rotation: number;
+  flipX: boolean;
+  flipY: boolean;
+}
+
+export const SHELL_FLARE_MIN = -0.8;
+export const SHELL_FLARE_MAX = 3;
+export const SHELL_BULGE_MAX = 2;
+export const SHELL_MAP_SCALE_MIN = 0.2;
+export const SHELL_MAP_SCALE_MAX = 6;
+
+export function defaultShellShape(): SkinShellShape {
+  return { flare: 0, bulge: 0, trimStart: 0, trimEnd: 0, fingers: 'all' };
+}
+
+export function defaultShellMap(): SkinShellMap {
+  return { mode: 'fit', scale: 1, offsetX: 0, offsetY: 0, rotation: 0, flipX: false, flipY: false };
+}
+
+/** True when the shape changes nothing (so the original geometry path is used). */
+export function shellShapeIsPlain(shape: SkinShellShape | undefined): boolean {
+  if (!shape) return true;
+  return (
+    shape.flare === 0 && shape.bulge === 0 && shape.trimStart === 0 && shape.trimEnd === 0 && shape.fingers === 'all'
+  );
 }
 
 export const SHELL_THICKNESS_MIN = 0.004;
@@ -514,6 +570,33 @@ export function sanitizeShell(raw: unknown): SkinShell | null {
       seed: Math.round(finite(sp.seed, 1)) % 100000,
     };
   }
+  const sh = o.shape as Record<string, unknown> | undefined;
+  if (sh && typeof sh === 'object') {
+    const fingers: ShellFingers = sh.fingers === 'noTips' || sh.fingers === 'none' ? sh.fingers : 'all';
+    shell.shape = {
+      flare: clampNum(finite(sh.flare, 0), SHELL_FLARE_MIN, SHELL_FLARE_MAX),
+      bulge: clampNum(finite(sh.bulge, 0), 0, SHELL_BULGE_MAX),
+      trimStart: clampNum(finite(sh.trimStart, 0), 0, 0.9),
+      trimEnd: clampNum(finite(sh.trimEnd, 0), 0, 0.9),
+      fingers,
+    };
+    // Cutting both ends must leave something.
+    if (shell.shape.trimStart + shell.shape.trimEnd > 0.95) {
+      shell.shape.trimEnd = Math.max(0, 0.95 - shell.shape.trimStart);
+    }
+  }
+  const mp = o.map as Record<string, unknown> | undefined;
+  if (mp && typeof mp === 'object') {
+    shell.map = {
+      mode: mp.mode === 'body' ? 'body' : 'fit',
+      scale: clampNum(finite(mp.scale, 1), SHELL_MAP_SCALE_MIN, SHELL_MAP_SCALE_MAX),
+      offsetX: clampNum(finite(mp.offsetX, 0), -2, 2),
+      offsetY: clampNum(finite(mp.offsetY, 0), -2, 2),
+      rotation: clampNum(finite(mp.rotation, 0), -360, 360),
+      flipX: mp.flipX === true,
+      flipY: mp.flipY === true,
+    };
+  }
   return shell;
 }
 
@@ -533,7 +616,7 @@ export function shellAttachment(part: BodyPartId, side: ShellSide = 'both'): Ski
     material: { ...DEFAULT_SKIN_MATERIAL, color: '#c8cdd6', metalness: 0.5, roughness: 0.4 },
     attachMode: 'body',
     pairMirror: false,
-    shell: { part, side, thickness: 0.03 },
+    shell: { part, side, thickness: 0.03, map: defaultShellMap() },
   };
 }
 

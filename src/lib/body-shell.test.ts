@@ -111,3 +111,81 @@ describe('body shell', () => {
     expect(att.primitive).toBeUndefined();
   });
 });
+
+import { fingerLevel, layoutUv } from '@/components/game/editor/body-shell';
+import { defaultShellMap, defaultShellShape } from '@/lib/player-skins';
+
+describe('body shell shape and layout', () => {
+  const shellBox = (shape: Partial<ReturnType<typeof defaultShellShape>>) => {
+    const { root } = arm();
+    attachBodyShell(
+      root,
+      's',
+      { part: 'hand', side: 'both', thickness: 0.05, shape: { ...defaultShellShape(), ...shape } },
+      new THREE.MeshBasicMaterial(),
+      new THREE.MeshBasicMaterial()
+    );
+    const shell = root.getObjectByName('skin_shell_s_0') as THREE.SkinnedMesh | undefined;
+    return shell ? new THREE.Box3().setFromBufferAttribute(shell.geometry.getAttribute('position') as THREE.BufferAttribute) : null;
+  };
+
+  it('flares thicker towards the far end', () => {
+    const plain = shellBox({})!;
+    const flared = shellBox({ flare: 2 })!;
+    expect(flared.max.x).toBeGreaterThan(plain.max.x + 0.05);
+  });
+
+  it('cuts the far end off', () => {
+    const plain = shellBox({})!;
+    const cut = shellBox({ trimEnd: 0.5 })!;
+    expect(cut.max.y).toBeLessThan(plain.max.y - 0.2);
+  });
+
+  it('cuts the near end off', () => {
+    const plain = shellBox({})!;
+    const cut = shellBox({ trimStart: 0.5 })!;
+    expect(cut.min.y).toBeGreaterThan(plain.min.y + 0.1);
+  });
+
+  it('names finger joints on both rigs', () => {
+    expect(fingerLevel('DEF-f_index.01.L')).toBe(1);
+    expect(fingerLevel('DEF-f_pinky.03.R')).toBe(3);
+    expect(fingerLevel('DEF-thumb.02.L')).toBe(2);
+    expect(fingerLevel('mixamorig:LeftHandMiddle3')).toBe(3);
+    expect(fingerLevel('DEF-handL')).toBe(0);
+    expect(fingerLevel('DEF-palm.01.L')).toBe(0);
+  });
+
+  it('stretches a part over the whole picture, then moves it', () => {
+    const raw = new Float32Array([0.4, 0.4, 0.5, 0.4, 0.5, 0.6]);
+    const fit = layoutUv(raw, defaultShellMap());
+    for (const v of fit) {
+      expect(v).toBeGreaterThanOrEqual(0.029);
+      expect(v).toBeLessThanOrEqual(0.971);
+    }
+    const bigger = layoutUv(raw, { ...defaultShellMap(), scale: 2 });
+    expect(Math.abs(bigger[0]! - 0.5)).toBeLessThan(Math.abs(fit[0]! - 0.5));
+    const moved = layoutUv(raw, { ...defaultShellMap(), offsetX: 0.25 });
+    expect(moved[0]).toBeCloseTo(fit[0]! + 0.25, 5);
+    const flipped = layoutUv(raw, { ...defaultShellMap(), flipX: true });
+    expect(flipped[0]).toBeCloseTo(1 - fit[0]!, 5);
+    // Without a layout the body's own coordinates pass through.
+    expect(Array.from(layoutUv(raw, undefined))).toEqual(Array.from(raw));
+  });
+
+  it('keeps stored shape and layout inside safe limits', () => {
+    const s = sanitizeShell({
+      part: 'hand',
+      shape: { flare: 99, bulge: -4, trimStart: 0.9, trimEnd: 0.9, fingers: 'x' },
+      map: { mode: 'weird', scale: 0, rotation: 9999, flipX: 'yes' },
+    })!;
+    expect(s.shape!.flare).toBe(3);
+    expect(s.shape!.bulge).toBe(0);
+    expect(s.shape!.trimStart + s.shape!.trimEnd).toBeLessThanOrEqual(0.95);
+    expect(s.shape!.fingers).toBe('all');
+    expect(s.map!.mode).toBe('fit');
+    expect(s.map!.scale).toBeGreaterThan(0);
+    expect(s.map!.rotation).toBe(360);
+    expect(s.map!.flipX).toBe(false);
+  });
+});

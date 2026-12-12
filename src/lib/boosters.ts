@@ -239,6 +239,8 @@ export interface EmoteConfig {
   glyph: string;
   /** Uploaded or linked artwork; wins over the glyph. */
   imageUrl: string;
+  /** A Lottie animation (.json); wins over the artwork and plays on its own. */
+  lottieUrl: string;
   animation: EmoteAnimation;
   bg: string;
   bg2: string;
@@ -251,6 +253,7 @@ export interface EmoteConfig {
 export const DEFAULT_EMOTE_CONFIG: EmoteConfig = {
   glyph: '😀',
   imageUrl: '',
+  lottieUrl: '',
   animation: 'bounce',
   bg: '#1e293b',
   bg2: '#334155',
@@ -268,18 +271,29 @@ function safeImage(raw: unknown): string {
   return '';
 }
 
+/** Animation files: ours under /emoji or /uploads, or an https .json link. */
+function safeLottie(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const v = raw.trim();
+  if (/^\/(emoji|uploads)\/[A-Za-z0-9._/-]{1,200}\.json$/.test(v) && !v.includes('..')) return v;
+  if (/^https:\/\/[^\s"'<>]{3,400}\.json(\?[^\s"'<>]{0,100})?$/i.test(v)) return v;
+  return '';
+}
+
 export function sanitizeEmoteConfig(raw: unknown): EmoteConfig | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   const glyph = text(r.glyph, 8);
   const imageUrl = safeImage(r.imageUrl);
-  if (!glyph && !imageUrl) return null;
+  const lottieUrl = safeLottie(r.lottieUrl);
+  if (!glyph && !imageUrl && !lottieUrl) return null;
   const animation = EMOTE_ANIMATIONS.some((a) => a.value === r.animation)
     ? (r.animation as EmoteAnimation)
     : DEFAULT_EMOTE_CONFIG.animation;
   return {
     glyph: glyph || DEFAULT_EMOTE_CONFIG.glyph,
     imageUrl,
+    lottieUrl,
     animation,
     bg: color(r.bg, DEFAULT_EMOTE_CONFIG.bg),
     bg2: color(r.bg2, DEFAULT_EMOTE_CONFIG.bg2),
@@ -329,6 +343,8 @@ export interface StarterItem {
   config: BoosterConfig | EmoteConfig;
   /** Set for emotes: the inventory slot they equip into. */
   cosmeticSlot?: 'emote';
+  /** Put it on sale straight away (default: hidden until the admin lists it). */
+  available?: boolean;
 }
 
 function booster(
@@ -365,6 +381,49 @@ function emote(sku: string, name: string, vpPrice: number, cfg: Partial<EmoteCon
   };
 }
 
+/**
+ * Animated emoji (Lottie). Artwork: Google Noto Emoji animations, CC BY 4.0
+ * (see public/emoji/CREDITS.md). They animate themselves, so no CSS animation;
+ * the glyph is the fallback while one loads. On sale from the start.
+ */
+function lottieEmote(slug: string, name: string, vpPrice: number, glyph: string, bg: string, bg2: string, caption: string): StarterItem {
+  return {
+    ...emote(`emote_lottie_${slug}`, name, vpPrice, {
+      glyph,
+      lottieUrl: `/emoji/${slug}.json`,
+      animation: 'none',
+      bg,
+      bg2,
+      caption,
+    }),
+    available: true,
+  };
+}
+
+/** The 20 animated smileys, in shop order. */
+export const LOTTIE_EMOTES: readonly StarterItem[] = [
+  lottieEmote('grinning', 'Grinning', 40, '😀', '#a16207', '#facc15', 'Grinning'),
+  lottieEmote('joy', 'Tears of Joy', 50, '😂', '#0369a1', '#38bdf8', 'Crying laughing'),
+  lottieEmote('heart_eyes', 'Heart Eyes', 60, '😍', '#be185d', '#f472b6', 'In love'),
+  lottieEmote('sunglasses', 'Too Cool', 60, '😎', '#1d4ed8', '#60a5fa', 'Too cool'),
+  lottieEmote('wink', 'Wink', 40, '😉', '#7c3aed', '#c084fc', 'Wink wink'),
+  lottieEmote('blush', 'Blush', 40, '😊', '#be123c', '#fda4af', 'Aww'),
+  lottieEmote('star_struck', 'Star Struck', 70, '🤩', '#a16207', '#fde047', 'Wow!'),
+  lottieEmote('partying', 'Party Time', 80, '🥳', '#7c3aed', '#f472b6', 'Party time'),
+  lottieEmote('sob', 'Sobbing', 50, '😭', '#075985', '#7dd3fc', 'So sad'),
+  lottieEmote('angry', 'Angry', 50, '😠', '#991b1b', '#f87171', 'Angry'),
+  lottieEmote('rage', 'Furious', 60, '😡', '#7f1d1d', '#ef4444', 'Furious'),
+  lottieEmote('scream', 'Scream', 60, '😱', '#4c1d95', '#a78bfa', 'Aaaah!'),
+  lottieEmote('thinking', 'Thinking', 40, '🤔', '#334155', '#94a3b8', 'Hmm...'),
+  lottieEmote('nerd', 'Nerd', 50, '🤓', '#0f766e', '#2dd4bf', 'Actually...'),
+  lottieEmote('sleeping', 'Sleepy', 40, '😴', '#1e3a8a', '#818cf8', 'Zzz'),
+  lottieEmote('hug', 'Hug', 60, '🤗', '#b45309', '#fbbf24', 'Hugs!'),
+  lottieEmote('zany', 'Zany', 70, '🤪', '#be185d', '#fb923c', 'Crazy'),
+  lottieEmote('melting', 'Melting', 70, '🫠', '#c2410c', '#fdba74', 'Melting'),
+  lottieEmote('cold', 'Freezing', 60, '🥶', '#0e7490', '#67e8f9', 'Brrr'),
+  lottieEmote('exploding', 'Mind Blown', 90, '🤯', '#b91c1c', '#fb923c', 'Mind blown'),
+];
+
 export const STARTER_ITEMS: readonly StarterItem[] = [
   booster('booster_xp_1h', 'XP Boost · 1 hour', 150, 'xp', 60, 1.5),
   booster('booster_vp_1h', 'VP Boost · 1 hour', 200, 'vp', 60, 1.5),
@@ -389,4 +448,5 @@ export const STARTER_ITEMS: readonly StarterItem[] = [
   emote('emote_love', 'Love', 60, { glyph: '💖', animation: 'pop', bg: '#be185d', bg2: '#f472b6', caption: 'Love it' }),
   emote('emote_gold', 'Champion', 150, { glyph: '🏆', animation: 'spin', bg: '#a16207', bg2: '#facc15', caption: 'Champion' }),
   emote('emote_ghost', 'Ghost', 100, { glyph: '👻', animation: 'float', bg: '#334155', bg2: '#94a3b8', caption: 'Boo!' }),
+  ...LOTTIE_EMOTES,
 ];

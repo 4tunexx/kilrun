@@ -319,7 +319,7 @@ export default function PublicProfileView({
               {profile.isVip && (
                 <Badge className="bg-yellow-500 text-black h-5 px-1.5 text-[10px]">VIP</Badge>
               )}
-              <UserFlair userId={userId} size={30} showCaption={false} />
+              <UserFlair userId={userId} size={52} showCaption={false} />
             </h2>
           }
           subtitle={

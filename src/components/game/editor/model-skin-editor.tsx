@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import {
   Shirt,
   Upload,
+  Download,
   X,
   Save,
   Plus,
@@ -33,6 +34,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { captureSkinShot } from './skin-stage';
+import { shellUvTemplate } from './body-shell';
 import { skinViewForAttachments } from '@/lib/skin-view';
 import type { EditorEntity } from './map-document';
 import { PROTOTYPE_MODELS } from './prototype-catalog';
@@ -58,6 +60,14 @@ import {
   baseModelKeyFromEntity,
   BODY_PARTS,
   createBondedPart,
+  defaultShellMap,
+  defaultShellShape,
+  SHELL_BULGE_MAX,
+  SHELL_FLARE_MAX,
+  SHELL_FLARE_MIN,
+  SHELL_MAP_SCALE_MAX,
+  SHELL_MAP_SCALE_MIN,
+  type ShellFingers,
   defaultShellSpikes,
   SHELL_SPIKES_MAX,
   SHELL_THICKNESS_MAX,
@@ -981,6 +991,10 @@ export function ModelSkinEditor({
             shell={activeAtt.shell}
             onChange={(shell) => patchActive({ shell })}
             onRemove={removeActive}
+            textureUrl={activeAtt.textureUrl}
+            onPickTexture={() => texFileRef.current?.click()}
+            onClearTexture={() => patchActive({ textureUrl: undefined })}
+            makeTemplate={(shell, size) => previewRef.current?.shellTemplate(shell, size) ?? null}
           />
         )}
 
@@ -2861,6 +2875,16 @@ class SkinPreview {
     if (this.clayView) this.applyClayMaterials();
   }
 
+  /** PNG layout of a body shell's texture coordinates, for painting a texture that lines up. */
+  shellTemplate(shell: SkinShell, size = 2048): string | null {
+    if (!this.avatar) return null;
+    try {
+      return shellUvTemplate(this.avatar, shell, size)?.toDataURL('image/png') ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   capture(): string | null {
     try {
       this.renderer.render(this.scene, this.camera);
@@ -2956,12 +2980,39 @@ function ShellPanel({
   shell,
   onChange,
   onRemove,
+  textureUrl,
+  onPickTexture,
+  onClearTexture,
+  makeTemplate,
 }: {
   shell: SkinShell;
   onChange: (shell: SkinShell) => void;
   onRemove: () => void;
+  textureUrl?: string;
+  onPickTexture: () => void;
+  onClearTexture: () => void;
+  /** A PNG data URL of the part's layout, or null when the body is not loaded. */
+  makeTemplate: (shell: SkinShell, size: number) => string | null;
 }) {
   const meta = BODY_PARTS.find((p) => p.id === shell.part);
+  const shape = shell.shape ?? defaultShellShape();
+  const map = shell.map ?? defaultShellMap();
+  const patchShape = (partial: Partial<typeof shape>) => onChange({ ...shell, shape: { ...shape, ...partial } });
+  const patchMap = (partial: Partial<typeof map>) => onChange({ ...shell, map: { ...map, ...partial } });
+  const [templateSize, setTemplateSize] = useState(2048);
+  const downloadTemplate = () => {
+    // The template shows the layout the shell uses, so make that choice real first.
+    const next: SkinShell = shell.map ? shell : { ...shell, map: defaultShellMap() };
+    const url = makeTemplate(next, templateSize);
+    if (!url) return;
+    if (!shell.map) onChange(next);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${shell.part}-${shell.side}-${next.map!.mode}-template-${templateSize}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
   const spikes = shell.spikes;
   const patch = (partial: Partial<SkinShell>) => onChange({ ...shell, ...partial });
   const patchSpikes = (partial: Partial<NonNullable<SkinShell['spikes']>>) =>
@@ -3024,6 +3075,174 @@ function ShellPanel({
         scale={100}
         onChange={(thickness) => patch({ thickness })}
       />
+
+      <div className="space-y-2 border-t border-white/10 pt-2">
+        <p className="text-[10px] uppercase tracking-wider text-white/55 font-bold">Shape</p>
+        <ShellSlider
+          label="Flare"
+          value={shape.flare}
+          min={SHELL_FLARE_MIN}
+          max={SHELL_FLARE_MAX}
+          step={0.05}
+          unit="×"
+          onChange={(flare) => patchShape({ flare })}
+        />
+        <ShellSlider
+          label="Bulge"
+          value={shape.bulge}
+          min={0}
+          max={SHELL_BULGE_MAX}
+          step={0.05}
+          unit="×"
+          onChange={(bulge) => patchShape({ bulge })}
+        />
+        <ShellSlider
+          label="Cut start"
+          value={shape.trimStart}
+          min={0}
+          max={0.9}
+          step={0.01}
+          unit="%"
+          scale={100}
+          onChange={(trimStart) => patchShape({ trimStart })}
+        />
+        <ShellSlider
+          label="Cut end"
+          value={shape.trimEnd}
+          min={0}
+          max={0.9}
+          step={0.01}
+          unit="%"
+          scale={100}
+          onChange={(trimEnd) => patchShape({ trimEnd })}
+        />
+        {shell.part === 'hand' && (
+          <div className="flex items-center gap-1" role="group" aria-label="Fingers">
+            <span className="w-16 shrink-0 text-[10px] font-bold text-white/70">Fingers</span>
+            {(
+              [
+                ['all', 'All'],
+                ['noTips', 'Cut tips'],
+                ['none', 'None'],
+              ] as [ShellFingers, string][]
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => patchShape({ fingers: id })}
+                className={`flex-1 rounded-md border px-2 py-1 text-[10px] font-bold ${
+                  shape.fingers === id
+                    ? 'bg-sky-500/30 border-sky-400/60 text-sky-100'
+                    : 'border-white/10 text-white/50'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="text-[10px] text-white/35 leading-snug">
+          Flare and bulge make parts of the shell stick out more; cut start / end remove the ends (cuffs, fingertips).
+        </p>
+      </div>
+
+      <div className="space-y-2 border-t border-white/10 pt-2">
+        <p className="text-[10px] uppercase tracking-wider text-white/55 font-bold">Print · texture</p>
+        <div className="flex gap-1" role="group" aria-label="Texture layout">
+          {(
+            [
+              ['fit', 'Fit this part'],
+              ['body', 'Body layout'],
+            ] as ['fit' | 'body', string][]
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              title={
+                id === 'fit'
+                  ? 'The whole picture covers just this part'
+                  : "Uses the body model's own texture layout"
+              }
+              onClick={() => patchMap({ mode: id })}
+              className={`flex-1 rounded-md border px-2 py-1 text-[10px] font-bold ${
+                (shell.map ? map.mode : 'body') === id
+                  ? 'bg-sky-500/30 border-sky-400/60 text-sky-100'
+                  : 'border-white/10 text-white/50'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <ShellSlider
+          label="Size"
+          value={map.scale}
+          min={SHELL_MAP_SCALE_MIN}
+          max={SHELL_MAP_SCALE_MAX}
+          step={0.05}
+          unit="×"
+          onChange={(scale) => patchMap({ scale })}
+        />
+        <ShellSlider label="Move X" value={map.offsetX} min={-1} max={1} step={0.01} unit="" scale={100} onChange={(offsetX) => patchMap({ offsetX })} />
+        <ShellSlider label="Move Y" value={map.offsetY} min={-1} max={1} step={0.01} unit="" scale={100} onChange={(offsetY) => patchMap({ offsetY })} />
+        <ShellSlider label="Turn" value={map.rotation} min={-180} max={180} step={1} unit="°" onChange={(rotation) => patchMap({ rotation })} />
+        <div className="flex gap-1">
+          <button
+            type="button"
+            onClick={() => patchMap({ flipX: !map.flipX })}
+            className={`flex-1 rounded-md border px-2 py-1 text-[10px] font-bold ${map.flipX ? 'bg-sky-500/30 border-sky-400/60 text-sky-100' : 'border-white/10 text-white/50'}`}
+          >
+            Mirror ↔
+          </button>
+          <button
+            type="button"
+            onClick={() => patchMap({ flipY: !map.flipY })}
+            className={`flex-1 rounded-md border px-2 py-1 text-[10px] font-bold ${map.flipY ? 'bg-sky-500/30 border-sky-400/60 text-sky-100' : 'border-white/10 text-white/50'}`}
+          >
+            Mirror ↕
+          </button>
+          <button
+            type="button"
+            onClick={() => patchMap({ scale: 1, offsetX: 0, offsetY: 0, rotation: 0, flipX: false, flipY: false })}
+            className="rounded-md border border-white/10 px-2 py-1 text-[10px] text-white/60 hover:bg-white/10"
+          >
+            Reset
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button type="button" size="sm" variant="secondary" className="h-7 text-[11px]" onClick={onPickTexture}>
+            <Upload className="w-3.5 h-3.5 mr-1" /> Upload image
+          </Button>
+          {textureUrl && (
+            <Button type="button" size="sm" variant="destructive" className="h-7 text-[11px]" onClick={onClearTexture}>
+              Clear
+            </Button>
+          )}
+          <select
+            value={templateSize}
+            onChange={(e) => setTemplateSize(Number(e.target.value))}
+            aria-label="Template size"
+            className="h-7 rounded-md border border-white/15 bg-black/40 px-1 text-[11px] text-white/80"
+          >
+            {[1024, 2048, 4096].map((n) => (
+              <option key={n} value={n}>
+                {n}px
+              </option>
+            ))}
+          </select>
+          <Button type="button" size="sm" variant="outline" className="h-7 text-[11px]" onClick={downloadTemplate}>
+            <Download className="w-3.5 h-3.5 mr-1" /> Template PNG
+          </Button>
+        </div>
+        {textureUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={textureUrl} alt="Shell texture" className="h-14 w-14 rounded object-cover border border-white/15" />
+        )}
+        <p className="text-[10px] text-white/35 leading-snug">
+          Download the template, paint over it in any editor (keep the same size), then upload it. The coloured
+          patches are the shell&apos;s surface, one colour per bone, so your art lands exactly on the part.
+        </p>
+      </div>
 
       <div className="space-y-2 border-t border-white/10 pt-2">
         <div className="flex items-center justify-between">

@@ -958,6 +958,13 @@ export class ThreeCharacter {
     }
   }
 
+  /** Turn the body to face `yaw` at once (spawn pose for practice bots). */
+  public setBodyYaw(yaw: number) {
+    this.bodyYaw = yaw;
+    this.facing = yaw;
+    this.root.rotation.y = yaw;
+  }
+
   /** Camera pitch of this player's crosshair (radians, + = up). */
   public aimPitch = 0;
 

@@ -365,7 +365,7 @@ export async function adminAddStarterBoostersEmotes() {
         vpPrice: s.vpPrice,
         cosmeticSlot: s.cosmeticSlot ?? null,
         cosmeticConfig: s.config as unknown as Prisma.InputJsonValue,
-        isAvailable: false,
+        isAvailable: s.available ?? false,
       },
     });
     added += 1;

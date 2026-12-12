@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  LOTTIE_EMOTES,
   STARTER_ITEMS,
   highlightFor,
   multiplierFor,
@@ -49,6 +51,32 @@ describe('active boosters', () => {
     const hl = { kind: 'chat_highlight', expiresAt: later, config: { kind: 'chat_highlight', style: { color: '#112233' } } };
     expect(highlightFor([hl], 'chat_highlight', NOW)?.color).toBe('#112233');
     expect(highlightFor([{ ...hl, expiresAt: earlier }], 'chat_highlight', NOW)).toBeNull();
+  });
+});
+
+describe('animated (Lottie) emotes', () => {
+  it('ships 20 valid animated emotes whose files exist', () => {
+    expect(LOTTIE_EMOTES).toHaveLength(20);
+    for (const s of LOTTIE_EMOTES) {
+      const cfg = sanitizeEmoteConfig(s.config)!;
+      expect(cfg.lottieUrl, s.sku).toMatch(/^\/emoji\/[a-z_]+\.json$/);
+      const json = JSON.parse(readFileSync(`public${cfg.lottieUrl}`, 'utf8')) as { layers?: unknown[]; op?: number };
+      expect(json.layers?.length, s.sku).toBeGreaterThan(0);
+      expect(s.available).toBe(true);
+      expect(s.cosmeticSlot).toBe('emote');
+      expect(s.sku.startsWith('emote_lottie_')).toBe(true);
+    }
+  });
+  it('accepts our files and https .json links only', () => {
+    const ok = (u: string) => sanitizeEmoteConfig({ glyph: 'x', lottieUrl: u })!.lottieUrl;
+    expect(ok('/emoji/joy.json')).toBe('/emoji/joy.json');
+    expect(ok('https://cdn.example.com/a/b.json')).toBe('https://cdn.example.com/a/b.json');
+    for (const bad of ['javascript:alert(1)', 'http://x.com/a.json', '/emoji/../etc/a.json', '/other/a.json', '/emoji/a.js', '//evil.com/a.json']) {
+      expect(ok(bad), bad).toBe('');
+    }
+  });
+  it('can be nothing but a Lottie file', () => {
+    expect(sanitizeEmoteConfig({ glyph: '', lottieUrl: '/emoji/joy.json' })).not.toBeNull();
   });
 });
 
