@@ -24,6 +24,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { createDeathrunHuntMap } from '@/components/game/editor/templates/deathrun-hunt-map';
+import { createLowpolyIsleMap } from '@/components/game/editor/templates/lowpoly-isle-map';
 import { Input } from '@/components/ui/input';
 import {
   createNewMap,
@@ -333,6 +335,21 @@ export function AdminMapEditorPanel() {
               <Button size="sm" variant="secondary" onClick={() => fileRef.current?.click()}>
                 <Upload className="h-4 w-4 mr-1" /> Import JSON
               </Button>
+              {(selectedMode === 'deathrun' || selectedMode === 'competitive') && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    const doc = selectedMode === 'deathrun' ? createDeathrunHuntMap() : createLowpolyIsleMap();
+                    const { id } = createNewMap(doc.name, selectedMode);
+                    saveMap(id, { ...doc, gameMode: selectedMode });
+                    refresh();
+                    toast({ title: `Added template “${doc.name}”` });
+                  }}
+                >
+                  <Plus className="h-4 w-4 mr-1" /> {selectedMode === 'deathrun' ? 'Hunt template' : 'Isle template'}
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="ghost"
