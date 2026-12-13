@@ -75,3 +75,7 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# Licensed source art (Synty) and local previews — never commit
+SourceFiles/
+.tmp_prev/

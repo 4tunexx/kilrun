@@ -1,0 +1,212 @@
+{
+ "SM_Generic_Tree_01": {
+  "w": 1.81,
+  "d": 1.7,
+  "h": 3.3,
+  "minz": -0.13
+ },
+ "SM_Generic_Tree_02": {
+  "w": 1.39,
+  "d": 1.47,
+  "h": 3.51,
+  "minz": -0.13
+ },
+ "SM_Generic_Tree_03": {
+  "w": 1.73,
+  "d": 1.54,
+  "h": 3.49,
+  "minz": -0.16
+ },
+ "SM_Generic_Tree_04": {
+  "w": 1.82,
+  "d": 1.54,
+  "h": 3.22,
+  "minz": -0.13
+ },
+ "SM_Generic_TreeDead_01": {
+  "w": 2.03,
+  "d": 3.0,
+  "h": 5.24,
+  "minz": -0.09
+ },
+ "SM_Generic_TreeStump_01": {
+  "w": 0.78,
+  "d": 0.82,
+  "h": 0.5,
+  "minz": -0.0
+ },
+ "SM_Generic_Small_Rocks_01": {
+  "w": 1.31,
+  "d": 1.63,
+  "h": 0.09,
+  "minz": -0.03
+ },
+ "SM_Generic_Small_Rocks_02": {
+  "w": 2.04,
+  "d": 1.97,
+  "h": 0.09,
+  "minz": -0.03
+ },
+ "SM_Generic_Small_Rocks_03": {
+  "w": 0.48,
+  "d": 0.32,
+  "h": 0.1,
+  "minz": -0.0
+ },
+ "SM_Generic_Small_Rocks_04": {
+  "w": 0.36,
+  "d": 0.74,
+  "h": 0.1,
+  "minz": -0.0
+ },
+ "SM_Generic_Small_Rocks_05": {
+  "w": 0.26,
+  "d": 0.25,
+  "h": 0.08,
+  "minz": -0.0
+ },
+ "SM_Generic_Ground_01": {
+  "w": 5.53,
+  "d": 5.68,
+  "h": 0.26,
+  "minz": -0.0
+ },
+ "SM_Generic_Ground_02": {
+  "w": 10.42,
+  "d": 11.23,
+  "h": 0.52,
+  "minz": -0.0
+ },
+ "SM_Generic_Ground_03": {
+  "w": 18.85,
+  "d": 18.74,
+  "h": 0.86,
+  "minz": -0.0
+ },
+ "SM_Generic_Ground_04": {
+  "w": 18.38,
+  "d": 19.12,
+  "h": 2.47,
+  "minz": -0.0
+ },
+ "SM_Generic_Ground_Flat_01": {
+  "w": 15.85,
+  "d": 14.7,
+  "h": 0.46,
+  "minz": -0.0
+ },
+ "SM_Generic_Mountains_Grass_02": {
+  "w": 14.49,
+  "d": 14.48,
+  "h": 5.54,
+  "minz": -0.0
+ },
+ "SM_Generic_Mountains_Soft_01": {
+  "w": 36.92,
+  "d": 21.06,
+  "h": 2.39,
+  "minz": -0.0
+ },
+ "SM_PolygonApocalypse_Bld_House_01": {
+  "w": 14.17,
+  "d": 11.96,
+  "h": 6.36,
+  "minz": -0.54
+ },
+ "SM_PolygonCity_Veh_Car_Small_01": {
+  "w": 2.07,
+  "d": 4.08,
+  "h": 1.73,
+  "minz": -0.0
+ },
+ "SM_PolygonPrototype_Buildings_Block_1x1_01P": {
+  "w": 1.0,
+  "d": 1.0,
+  "h": 1.0,
+  "minz": 0.0
+ },
+ "SM_PolygonPrototype_Buildings_Column_2x3_01P": {
+  "w": 0.4,
+  "d": 0.4,
+  "h": 3.0,
+  "minz": 0.0
+ },
+ "SM_PolygonPrototype_Buildings_DoorFrame_01P": {
+  "w": 1.31,
+  "d": 0.17,
+  "h": 2.25,
+  "minz": 0.0
+ },
+ "SM_PolygonPrototype_Buildings_Floor_5x5_01P": {
+  "w": 5.0,
+  "d": 5.0,
+  "h": 0.1,
+  "minz": -0.1
+ },
+ "SM_PolygonPrototype_Buildings_Ramp_25_1x1_01P": {
+  "w": 1.0,
+  "d": 1.0,
+  "h": 0.47,
+  "minz": 0.0
+ },
+ "SM_PolygonPrototype_Buildings_Ramp_45_1x1_01P": {
+  "w": 1.0,
+  "d": 1.0,
+  "h": 1.0,
+  "minz": 0.0
+ },
+ "SM_PolygonPrototype_Buildings_Stairs_1x1_01P": {
+  "w": 1.0,
+  "d": 1.0,
+  "h": 0.5,
+  "minz": -0.0
+ },
+ "SM_PolygonPrototype_Buildings_Stairs_1x3_01P": {
+  "w": 1.0,
+  "d": 6.0,
+  "h": 3.0,
+  "minz": -0.0
+ },
+ "SM_PolygonPrototype_Buildings_WallDoor_2x3_01P": {
+  "w": 2.0,
+  "d": 0.17,
+  "h": 3.0,
+  "minz": -0.0
+ },
+ "SM_PolygonPrototype_Buildings_WallWindow_2x3_01P": {
+  "w": 2.0,
+  "d": 0.17,
+  "h": 3.0,
+  "minz": -0.0
+ },
+ "SM_PolygonPrototype_Prop_Crate_03": {
+  "w": 1.0,
+  "d": 1.0,
+  "h": 1.0,
+  "minz": -0.5
+ },
+ "SM_PolygonPrototype_Prop_Cone_01": {
+  "w": 0.45,
+  "d": 0.45,
+  "h": 0.82,
+  "minz": -0.0
+ },
+ "SM_Bld_Door_01": {
+  "w": 1.03,
+  "d": 0.28,
+  "h": 2.22,
+  "minz": -0.0
+ },
+ "SM_Generic_CloudRing_01": {
+  "w": 265.04,
+  "d": 247.81,
+  "h": 24.89,
+  "minz": 18.87
+ },
+ "SM_Wep_Shield_04": {
+  "w": 0.53,
+  "d": 0.14,
+  "h": 0.68,
+  "minz": -0.38
+ }
+}

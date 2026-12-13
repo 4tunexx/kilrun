@@ -1,6 +1,6 @@
 'use client';
 import { createDeathrunHuntMap } from './templates/deathrun-hunt-map';
-import { createLowpolyIsleMap } from './templates/lowpoly-isle-map';
+import { createDustfallOutpostMap } from './templates/dustfall-outpost-map';
 
 import { copyToClipboard, nudgeOffset, prepareForPaste, readClipboard, selectableIds } from './editor-clipboard';
 import type { MonsterSpawnType } from '@shared/horde-waves';
@@ -1892,7 +1892,7 @@ export function MapEditor({
       engine('export', 'Export map file', 'export', ''),
       engine('import', 'Import map file', 'import', ''),
       engine('tpl-hunt', 'Load template: Deathrun Hunt', 'tpl-hunt', ''),
-      engine('tpl-isle', 'Load template: Lowpoly Isle (Blender props)', 'tpl-isle', ''),
+      engine('tpl-isle', 'Load template: Dustfall Outpost (Synty, 4v4)', 'tpl-isle', ''),
       engine('shortcuts', 'Keyboard shortcuts', 'shortcuts', ''),
       ...live.entities
         .filter((e) => e.kind !== 'player')
@@ -2808,7 +2808,7 @@ export function MapEditor({
     else if (type === 'import') fileRef.current?.click();
     else if (type === 'tpl-hunt' || type === 'tpl-isle') {
       if (isDirty() && !confirm('Loading a template replaces the current map in the editor.\n\nOK = continue (save first if you need this map)')) return;
-      const tpl = type === 'tpl-hunt' ? createDeathrunHuntMap() : createLowpolyIsleMap();
+      const tpl = type === 'tpl-hunt' ? createDeathrunHuntMap() : createDustfallOutpostMap();
       const withEnv = { ...tpl, environment: ensureEnvironment(tpl) };
       const id = generateId('map');
       saveMap(id, withEnv);

@@ -1,0 +1,4959 @@
+{
+  "version": 1,
+  "name": "Dustfall Outpost",
+  "gameMode": "competitive",
+  "gridSize": 1,
+  "environment": {
+    "sky": "dusk",
+    "skyColor": "#3c4654",
+    "fogColor": "#4a5360",
+    "fogDensity": 0.011,
+    "floor": "solid",
+    "floorColor": "#2c3228",
+    "ambientIntensity": 0.7,
+    "sunIntensity": 0.95,
+    "sunColor": "#ffe2b8",
+    "floorTextureScale": 40,
+    "gridVisible": false,
+    "voidColor": "#050810",
+    "voidFloorColor": "#0a2412",
+    "voidFloorOpacity": 0.9,
+    "voidFogColor": "#26c05d",
+    "voidFogDensity": 0.05,
+    "voidShadowIntensity": 1.1,
+    "voidShadowColor": "#65ffa9"
+  },
+  "layers": [
+    {
+      "id": "layer_oc4yok1",
+      "name": "Floor",
+      "visible": true,
+      "locked": false,
+      "order": 0
+    },
+    {
+      "id": "layer_i5fndb2",
+      "name": "Props",
+      "visible": true,
+      "locked": false,
+      "order": 1
+    },
+    {
+      "id": "layer_88m9lc3",
+      "name": "Spawns",
+      "visible": true,
+      "locked": false,
+      "order": 2
+    }
+  ],
+  "entities": [
+    {
+      "id": "ent_a1qmfn6",
+      "name": "Player A Spawn 1",
+      "kind": "spawn_team_a",
+      "layerId": "layer_88m9lc3",
+      "position": [
+        -6,
+        0,
+        -26
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#38bdf8",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_6445b37",
+      "name": "Player A Spawn 2",
+      "kind": "spawn_team_a",
+      "layerId": "layer_88m9lc3",
+      "position": [
+        -2,
+        0,
+        -26
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#38bdf8",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_n8dpbg8",
+      "name": "Player A Spawn 3",
+      "kind": "spawn_team_a",
+      "layerId": "layer_88m9lc3",
+      "position": [
+        2,
+        0,
+        -26
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#38bdf8",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_mmzqxn9",
+      "name": "Player A Spawn 4",
+      "kind": "spawn_team_a",
+      "layerId": "layer_88m9lc3",
+      "position": [
+        6,
+        0,
+        -26
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#38bdf8",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_yj41vpa",
+      "name": "Player B Spawn 1",
+      "kind": "spawn_team_b",
+      "layerId": "layer_88m9lc3",
+      "position": [
+        -6,
+        0,
+        26
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#ef4444",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_dkf5kvb",
+      "name": "Player B Spawn 2",
+      "kind": "spawn_team_b",
+      "layerId": "layer_88m9lc3",
+      "position": [
+        -2,
+        0,
+        26
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#ef4444",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_2v52v5c",
+      "name": "Player B Spawn 3",
+      "kind": "spawn_team_b",
+      "layerId": "layer_88m9lc3",
+      "position": [
+        2,
+        0,
+        26
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#ef4444",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_kjnmygd",
+      "name": "Player B Spawn 4",
+      "kind": "spawn_team_b",
+      "layerId": "layer_88m9lc3",
+      "position": [
+        6,
+        0,
+        26
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#ef4444",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_7s1w3ke",
+      "name": "Generic_Ground_Flat",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
+      "position": [
+        -23.700000000000003,
+        -0.46,
+        -21.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        15.85,
+        0.46,
+        14.7
+      ]
+    },
+    {
+      "id": "ent_v4tx1lf",
+      "name": "Generic_Ground_Flat",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
+      "position": [
+        -23.700000000000003,
+        -0.46,
+        -7.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        15.85,
+        0.46,
+        14.7
+      ]
+    },
+    {
+      "id": "ent_fdz19ig",
+      "name": "Generic_Ground_Flat",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
+      "position": [
+        -23.700000000000003,
+        -0.46,
+        7.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        15.85,
+        0.46,
+        14.7
+      ]
+    },
+    {
+      "id": "ent_u3a0qkh",
+      "name": "Generic_Ground_Flat",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
+      "position": [
+        -23.700000000000003,
+        -0.46,
+        21.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        15.85,
+        0.46,
+        14.7
+      ]
+    },
+    {
+      "id": "ent_i5xt4ji",
+      "name": "Generic_Ground_Flat",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
+      "position": [
+        -7.9,
+        -0.46,
+        -21.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        15.85,
+        0.46,
+        14.7
+      ]
+    },
+    {
+      "id": "ent_gmwk29j",
+      "name": "Generic_Ground_Flat",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
+      "position": [
+        -7.9,
+        -0.46,
+        -7.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        15.85,
+        0.46,
+        14.7
+      ]
+    },
+    {
+      "id": "ent_jqw4mlk",
+      "name": "Generic_Ground_Flat",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
+      "position": [
+        -7.9,
+        -0.46,
+        7.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        15.85,
+        0.46,
+        14.7
+      ]
+    },
+    {
+      "id": "ent_nwa2rel",
+      "name": "Generic_Ground_Flat",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
+      "position": [
+        -7.9,
+        -0.46,
+        21.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        15.85,
+        0.46,
+        14.7
+      ]
+    },
+    {
+      "id": "ent_rocaygm",
+      "name": "Generic_Ground_Flat",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
+      "position": [
+        7.9,
+        -0.46,
+        -21.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        15.85,
+        0.46,
+        14.7
+      ]
+    },
+    {
+      "id": "ent_qvy6udn",
+      "name": "Generic_Ground_Flat",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
+      "position": [
+        7.9,
+        -0.46,
+        -7.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        15.85,
+        0.46,
+        14.7
+      ]
+    },
+    {
+      "id": "ent_5kbgolo",
+      "name": "Generic_Ground_Flat",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
+      "position": [
+        7.9,
+        -0.46,
+        7.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        15.85,
+        0.46,
+        14.7
+      ]
+    },
+    {
+      "id": "ent_wslg76p",
+      "name": "Generic_Ground_Flat",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
+      "position": [
+        7.9,
+        -0.46,
+        21.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        15.85,
+        0.46,
+        14.7
+      ]
+    },
+    {
+      "id": "ent_dvjpxrq",
+      "name": "Generic_Ground_Flat",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
+      "position": [
+        23.700000000000003,
+        -0.46,
+        -21.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        15.85,
+        0.46,
+        14.7
+      ]
+    },
+    {
+      "id": "ent_x8q665r",
+      "name": "Generic_Ground_Flat",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
+      "position": [
+        23.700000000000003,
+        -0.46,
+        -7.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        15.85,
+        0.46,
+        14.7
+      ]
+    },
+    {
+      "id": "ent_gqm190s",
+      "name": "Generic_Ground_Flat",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
+      "position": [
+        23.700000000000003,
+        -0.46,
+        7.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        15.85,
+        0.46,
+        14.7
+      ]
+    },
+    {
+      "id": "ent_myd4rjt",
+      "name": "Generic_Ground_Flat",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
+      "position": [
+        23.700000000000003,
+        -0.46,
+        21.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        15.85,
+        0.46,
+        14.7
+      ]
+    },
+    {
+      "id": "ent_62bp4pu",
+      "name": "PolygonApocalypse_Bld_House",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonApocalypse_Bld_House_01.glb",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        14.17,
+        6.36,
+        11.96
+      ]
+    },
+    {
+      "id": "ent_kid8pov",
+      "name": "PolygonPrototype_Buildings_WallWindow_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
+      "position": [
+        -12,
+        0,
+        -9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.5,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2,
+        3,
+        0.17
+      ]
+    },
+    {
+      "id": "ent_t8zb9hw",
+      "name": "PolygonPrototype_Buildings_WallDoor_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallDoor_2x3_01P.glb",
+      "position": [
+        -9,
+        0,
+        -9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.5,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2,
+        3,
+        0.17
+      ]
+    },
+    {
+      "id": "ent_wtayotx",
+      "name": "PolygonPrototype_Buildings_WallWindow_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
+      "position": [
+        9,
+        0,
+        -9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.5,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2,
+        3,
+        0.17
+      ]
+    },
+    {
+      "id": "ent_yp0shry",
+      "name": "PolygonPrototype_Buildings_WallDoor_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallDoor_2x3_01P.glb",
+      "position": [
+        12,
+        0,
+        -9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.5,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2,
+        3,
+        0.17
+      ]
+    },
+    {
+      "id": "ent_n0labmz",
+      "name": "PolygonPrototype_Buildings_WallWindow_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
+      "position": [
+        -12,
+        0,
+        9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.5,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2,
+        3,
+        0.17
+      ]
+    },
+    {
+      "id": "ent_a715bn10",
+      "name": "PolygonPrototype_Buildings_WallDoor_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallDoor_2x3_01P.glb",
+      "position": [
+        -9,
+        0,
+        9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.5,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2,
+        3,
+        0.17
+      ]
+    },
+    {
+      "id": "ent_vt2lsi11",
+      "name": "PolygonPrototype_Buildings_WallWindow_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
+      "position": [
+        9,
+        0,
+        9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.5,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2,
+        3,
+        0.17
+      ]
+    },
+    {
+      "id": "ent_1ucb3r12",
+      "name": "PolygonPrototype_Buildings_WallDoor_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallDoor_2x3_01P.glb",
+      "position": [
+        12,
+        0,
+        9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.5,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2,
+        3,
+        0.17
+      ]
+    },
+    {
+      "id": "ent_5i0f7113",
+      "name": "PolygonPrototype_Buildings_WallWindow_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
+      "position": [
+        -13.5,
+        0,
+        -6
+      ],
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        1.5,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2,
+        3,
+        0.17
+      ]
+    },
+    {
+      "id": "ent_c00yls14",
+      "name": "PolygonPrototype_Buildings_WallWindow_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
+      "position": [
+        -13.5,
+        0,
+        6
+      ],
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        1.5,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2,
+        3,
+        0.17
+      ]
+    },
+    {
+      "id": "ent_918nga15",
+      "name": "PolygonPrototype_Buildings_WallWindow_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
+      "position": [
+        13.5,
+        0,
+        -6
+      ],
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        1.5,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2,
+        3,
+        0.17
+      ]
+    },
+    {
+      "id": "ent_sxgnpd16",
+      "name": "PolygonPrototype_Buildings_WallWindow_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
+      "position": [
+        13.5,
+        0,
+        6
+      ],
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        1.5,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2,
+        3,
+        0.17
+      ]
+    },
+    {
+      "id": "ent_8jh3s717",
+      "name": "PolygonPrototype_Buildings_Column_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Column_2x3_01P.glb",
+      "position": [
+        -26.4,
+        0,
+        -2.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        0.4,
+        3,
+        0.4
+      ]
+    },
+    {
+      "id": "ent_3fbq9118",
+      "name": "PolygonPrototype_Buildings_Column_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Column_2x3_01P.glb",
+      "position": [
+        -21.6,
+        0,
+        -2.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        0.4,
+        3,
+        0.4
+      ]
+    },
+    {
+      "id": "ent_9nis2219",
+      "name": "PolygonPrototype_Buildings_Column_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Column_2x3_01P.glb",
+      "position": [
+        -26.4,
+        0,
+        2.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        0.4,
+        3,
+        0.4
+      ]
+    },
+    {
+      "id": "ent_ug5w731a",
+      "name": "PolygonPrototype_Buildings_Column_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Column_2x3_01P.glb",
+      "position": [
+        -21.6,
+        0,
+        2.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        0.4,
+        3,
+        0.4
+      ]
+    },
+    {
+      "id": "ent_khb4yf1b",
+      "name": "PolygonPrototype_Buildings_Floor_5x5",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Floor_5x5_01P.glb",
+      "position": [
+        -24,
+        3,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.25,
+        1,
+        1.25
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        5,
+        0.1,
+        5
+      ]
+    },
+    {
+      "id": "ent_igwpvh1c",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        -18.8,
+        0,
+        0.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_yoo6sp1d",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        -19.9,
+        0,
+        0.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        2,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_yopwe31e",
+      "name": "PolygonPrototype_Buildings_Block_1x1",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Block_1x1_01P.glb",
+      "position": [
+        -20.7,
+        0,
+        0.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        2.9,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_9uw4m01f",
+      "name": "PolygonPrototype_Buildings_WallWindow_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
+      "position": [
+        -27.1,
+        3.1,
+        0
+      ],
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        3,
+        0.45,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2,
+        3,
+        0.17
+      ]
+    },
+    {
+      "id": "ent_dfkg151g",
+      "name": "PolygonPrototype_Buildings_Column_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Column_2x3_01P.glb",
+      "position": [
+        21.6,
+        0,
+        -2.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        0.4,
+        3,
+        0.4
+      ]
+    },
+    {
+      "id": "ent_cj939z1h",
+      "name": "PolygonPrototype_Buildings_Column_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Column_2x3_01P.glb",
+      "position": [
+        26.4,
+        0,
+        -2.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        0.4,
+        3,
+        0.4
+      ]
+    },
+    {
+      "id": "ent_i0tqrb1i",
+      "name": "PolygonPrototype_Buildings_Column_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Column_2x3_01P.glb",
+      "position": [
+        21.6,
+        0,
+        2.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        0.4,
+        3,
+        0.4
+      ]
+    },
+    {
+      "id": "ent_ba34p21j",
+      "name": "PolygonPrototype_Buildings_Column_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Column_2x3_01P.glb",
+      "position": [
+        26.4,
+        0,
+        2.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        0.4,
+        3,
+        0.4
+      ]
+    },
+    {
+      "id": "ent_o14qom1k",
+      "name": "PolygonPrototype_Buildings_Floor_5x5",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Floor_5x5_01P.glb",
+      "position": [
+        24,
+        3,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.25,
+        1,
+        1.25
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        5,
+        0.1,
+        5
+      ]
+    },
+    {
+      "id": "ent_extx9y1l",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        18.8,
+        0,
+        0.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_8n0d7k1m",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        19.9,
+        0,
+        0.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        2,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_lqv3am1n",
+      "name": "PolygonPrototype_Buildings_Block_1x1",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Block_1x1_01P.glb",
+      "position": [
+        20.7,
+        0,
+        0.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        2.9,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_humr4f1o",
+      "name": "PolygonPrototype_Buildings_WallWindow_2x3",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
+      "position": [
+        27.1,
+        3.1,
+        0
+      ],
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        3,
+        0.45,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2,
+        3,
+        0.17
+      ]
+    },
+    {
+      "id": "ent_qn3l0g1p",
+      "name": "PolygonCity_Veh_Car_Small",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonCity_Veh_Car_Small_01.glb",
+      "position": [
+        -10,
+        0,
+        -18
+      ],
+      "rotation": [
+        0,
+        20,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2.07,
+        1.73,
+        4.08
+      ]
+    },
+    {
+      "id": "ent_ce82za1q",
+      "name": "PolygonCity_Veh_Car_Small",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonCity_Veh_Car_Small_01.glb",
+      "position": [
+        10,
+        0,
+        -18
+      ],
+      "rotation": [
+        0,
+        -20,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2.07,
+        1.73,
+        4.08
+      ]
+    },
+    {
+      "id": "ent_wliajv1r",
+      "name": "PolygonCity_Veh_Car_Small",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonCity_Veh_Car_Small_01.glb",
+      "position": [
+        -10,
+        0,
+        18
+      ],
+      "rotation": [
+        0,
+        -15,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2.07,
+        1.73,
+        4.08
+      ]
+    },
+    {
+      "id": "ent_tfernm1s",
+      "name": "PolygonCity_Veh_Car_Small",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonCity_Veh_Car_Small_01.glb",
+      "position": [
+        10,
+        0,
+        18
+      ],
+      "rotation": [
+        0,
+        15,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2.07,
+        1.73,
+        4.08
+      ]
+    },
+    {
+      "id": "ent_3k48pl1t",
+      "name": "PolygonCity_Veh_Car_Small",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonCity_Veh_Car_Small_01.glb",
+      "position": [
+        0,
+        0,
+        -13
+      ],
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2.07,
+        1.73,
+        4.08
+      ]
+    },
+    {
+      "id": "ent_819xfi1u",
+      "name": "PolygonCity_Veh_Car_Small",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonCity_Veh_Car_Small_01.glb",
+      "position": [
+        0,
+        0,
+        13
+      ],
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        2.07,
+        1.73,
+        4.08
+      ]
+    },
+    {
+      "id": "ent_fj06691v",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        -17,
+        0,
+        -14
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_dxn93z1w",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        -16.85,
+        1,
+        -14
+      ],
+      "rotation": [
+        0,
+        11,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_d647hr1x",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        17,
+        0,
+        -14
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_kv63je1y",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        17.15,
+        1,
+        -14
+      ],
+      "rotation": [
+        0,
+        11,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_y7fenq1z",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        -17,
+        0,
+        14
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_7wugn420",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        -16.85,
+        1,
+        14
+      ],
+      "rotation": [
+        0,
+        11,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_xpkljh21",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        17,
+        0,
+        14
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_n6c8v922",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        17.15,
+        1,
+        14
+      ],
+      "rotation": [
+        0,
+        11,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_mmfuoa23",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        -4,
+        0,
+        -6.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_ajmbrh24",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        4,
+        0,
+        6.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_7g2r8925",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        -6,
+        0,
+        15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_fms7um26",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        -5.85,
+        1,
+        15
+      ],
+      "rotation": [
+        0,
+        11,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_80c8co27",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        6,
+        0,
+        -15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_wxlwl328",
+      "name": "PolygonPrototype_Prop_Crate_03",
+      "kind": "prop",
+      "layerId": "layer_oc4yok1",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
+      "position": [
+        6.15,
+        1,
+        -15
+      ],
+      "rotation": [
+        0,
+        11,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collisionSize": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ent_s703a129",
+      "name": "PolygonPrototype_Prop_Cone",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Cone_01.glb",
+      "position": [
+        -3,
+        0,
+        -20
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.4,
+        1.4
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_zve81i2a",
+      "name": "PolygonPrototype_Prop_Cone",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Cone_01.glb",
+      "position": [
+        3,
+        0,
+        -20
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.4,
+        1.4
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_1tyqo22b",
+      "name": "PolygonPrototype_Prop_Cone",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Cone_01.glb",
+      "position": [
+        -3,
+        0,
+        20
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.4,
+        1.4
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_kuoqkw2c",
+      "name": "PolygonPrototype_Prop_Cone",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Cone_01.glb",
+      "position": [
+        3,
+        0,
+        20
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.4,
+        1.4
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_6kcb0e2d",
+      "name": "Generic_TreeDead",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_TreeDead_01.glb",
+      "position": [
+        36,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_xnzeuv2e",
+      "name": "Generic_Tree_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
+      "position": [
+        37.84420313858784,
+        0,
+        4.711366058730133
+      ],
+      "rotation": [
+        0,
+        53,
+        0
+      ],
+      "scale": [
+        1.72,
+        1.72,
+        1.72
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_71itz02f",
+      "name": "Generic_Tree_03",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
+      "position": [
+        38.90185840885109,
+        0,
+        9.76664311588428
+      ],
+      "rotation": [
+        0,
+        106,
+        0
+      ],
+      "scale": [
+        1.94,
+        1.94,
+        1.94
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_aw03432g",
+      "name": "Generic_Tree_04",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
+      "position": [
+        33.01960685419631,
+        0,
+        15.059561196187925
+      ],
+      "rotation": [
+        0,
+        159,
+        0
+      ],
+      "scale": [
+        2.16,
+        2.16,
+        2.16
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_85tujw2h",
+      "name": "Generic_Tree",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
+      "position": [
+        32.638821253675864,
+        0,
+        17.146270351169306
+      ],
+      "rotation": [
+        0,
+        212,
+        0
+      ],
+      "scale": [
+        2.38,
+        2.38,
+        2.38
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_28gii32i",
+      "name": "Generic_Tree_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
+      "position": [
+        31.33873614445856,
+        0,
+        21.835642873681426
+      ],
+      "rotation": [
+        0,
+        265,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_2nqg622j",
+      "name": "Generic_Tree_03",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
+      "position": [
+        24.57191315587155,
+        0,
+        26.456261906868093
+      ],
+      "rotation": [
+        0,
+        318,
+        0
+      ],
+      "scale": [
+        1.72,
+        1.72,
+        1.72
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_3ll2tl2k",
+      "name": "Generic_Tree_04",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
+      "position": [
+        22.029188304787922,
+        0,
+        30.881461955794705
+      ],
+      "rotation": [
+        0,
+        371,
+        0
+      ],
+      "scale": [
+        1.94,
+        1.94,
+        1.94
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_cmyzwr2l",
+      "name": "Generic_Tree",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
+      "position": [
+        18.58662752433855,
+        0,
+        29.30021220727838
+      ],
+      "rotation": [
+        0,
+        424,
+        0
+      ],
+      "scale": [
+        2.16,
+        2.16,
+        2.16
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_blrhgy2m",
+      "name": "Generic_Tree_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
+      "position": [
+        12.055666038155497,
+        0,
+        32.60222790531119
+      ],
+      "rotation": [
+        0,
+        477,
+        0
+      ],
+      "scale": [
+        2.38,
+        2.38,
+        2.38
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_kqxmqf2n",
+      "name": "Generic_Tree_03",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
+      "position": [
+        7.7720196986106185,
+        0,
+        35.442843974100086
+      ],
+      "rotation": [
+        0,
+        530,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_yj404r2o",
+      "name": "Generic_TreeDead",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_TreeDead_01.glb",
+      "position": [
+        2.7569934999327086,
+        0,
+        37.71187947540238
+      ],
+      "rotation": [
+        0,
+        583,
+        0
+      ],
+      "scale": [
+        1.72,
+        1.72,
+        1.72
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_2yxs7d2p",
+      "name": "Generic_Tree",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
+      "position": [
+        -2.4567268811281515,
+        0,
+        32.92306938328779
+      ],
+      "rotation": [
+        0,
+        636,
+        0
+      ],
+      "scale": [
+        1.94,
+        1.94,
+        1.94
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_62x3rd2q",
+      "name": "Generic_Tree_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
+      "position": [
+        -7.772019698610605,
+        0,
+        33.87630943380837
+      ],
+      "rotation": [
+        0,
+        689,
+        0
+      ],
+      "scale": [
+        2.16,
+        2.16,
+        2.16
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_bpzqxa2r",
+      "name": "Generic_Tree_03",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
+      "position": [
+        -13.529136331707841,
+        0,
+        34.10984538070131
+      ],
+      "rotation": [
+        0,
+        742,
+        0
+      ],
+      "scale": [
+        2.38,
+        2.38,
+        2.38
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_k0b8hq2s",
+      "name": "Generic_Tree_04",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
+      "position": [
+        -16.562341358321476,
+        0,
+        33.562061255609784
+      ],
+      "rotation": [
+        0,
+        795,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_5v6evj2t",
+      "name": "Generic_Tree",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
+      "position": [
+        -22.029188304787922,
+        0,
+        26.960006469344588
+      ],
+      "rotation": [
+        0,
+        848,
+        0
+      ],
+      "scale": [
+        1.72,
+        1.72,
+        1.72
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_ggd7n72u",
+      "name": "Generic_Tree_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
+      "position": [
+        -27.575146986033616,
+        0,
+        25.2869243640231
+      ],
+      "rotation": [
+        0,
+        901,
+        0
+      ],
+      "scale": [
+        1.94,
+        1.94,
+        1.94
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_6l4fhy2v",
+      "name": "Generic_Tree_03",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
+      "position": [
+        -27.925606465359117,
+        0,
+        22.84538358460311
+      ],
+      "rotation": [
+        0,
+        954,
+        0
+      ],
+      "scale": [
+        2.16,
+        2.16,
+        2.16
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_agw1bo2w",
+      "name": "Generic_Tree_04",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
+      "position": [
+        -32.638821253675864,
+        0,
+        19.64027331133938
+      ],
+      "rotation": [
+        0,
+        1007,
+        0
+      ],
+      "scale": [
+        2.38,
+        2.38,
+        2.38
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_gs310t2x",
+      "name": "Generic_Tree",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
+      "position": [
+        -37.055336580820295,
+        0,
+        13.14723596492598
+      ],
+      "rotation": [
+        0,
+        1060,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_3mn9lj2y",
+      "name": "Generic_Tree_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
+      "position": [
+        -34.66502234452077,
+        0,
+        9.334968282033056
+      ],
+      "rotation": [
+        0,
+        1113,
+        0
+      ],
+      "scale": [
+        1.72,
+        1.72,
+        1.72
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_8ruecb2z",
+      "name": "Generic_TreeDead",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_TreeDead_01.glb",
+      "position": [
+        -37.84420313858784,
+        0,
+        4.929232697284129
+      ],
+      "rotation": [
+        0,
+        1166,
+        0
+      ],
+      "scale": [
+        1.94,
+        1.94,
+        1.94
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_bgwg8p30",
+      "name": "Generic_Tree_04",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
+      "position": [
+        -40.4,
+        0,
+        4.6291649007769944e-15
+      ],
+      "rotation": [
+        0,
+        1219,
+        0
+      ],
+      "scale": [
+        2.16,
+        2.16,
+        2.16
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_icavyv31",
+      "name": "Generic_Tree",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
+      "position": [
+        -35.664694057307905,
+        0,
+        -4.493499420176131
+      ],
+      "rotation": [
+        0,
+        1272,
+        0
+      ],
+      "scale": [
+        2.38,
+        2.38,
+        2.38
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_6eirra32",
+      "name": "Generic_Tree_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
+      "position": [
+        -36.78344037668594,
+        0,
+        -9.334968282033033
+      ],
+      "rotation": [
+        0,
+        1325,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_pjw89933",
+      "name": "Generic_Tree_03",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
+      "position": [
+        -37.05533658082031,
+        0,
+        -14.422119452433932
+      ],
+      "rotation": [
+        0,
+        1378,
+        0
+      ],
+      "scale": [
+        1.72,
+        1.72,
+        1.72
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_n4jhe934",
+      "name": "Generic_Tree_04",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
+      "position": [
+        -30.75909856367359,
+        0,
+        -19.640273311339392
+      ],
+      "rotation": [
+        0,
+        1431,
+        0
+      ],
+      "scale": [
+        1.94,
+        1.94,
+        1.94
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_ewpceu35",
+      "name": "Generic_Tree",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
+      "position": [
+        -29.632171304908837,
+        0,
+        -20.82590216275974
+      ],
+      "rotation": [
+        0,
+        1484,
+        0
+      ],
+      "scale": [
+        2.16,
+        2.16,
+        2.16
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_pvqeu136",
+      "name": "Generic_Tree_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
+      "position": [
+        -27.575146986033626,
+        0,
+        -25.286924364023093
+      ],
+      "rotation": [
+        0,
+        1537,
+        0
+      ],
+      "scale": [
+        2.38,
+        2.38,
+        2.38
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_yts5pv37",
+      "name": "Generic_Tree_03",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
+      "position": [
+        -20.760491596135218,
+        0,
+        -29.574310126978002
+      ],
+      "rotation": [
+        0,
+        1590,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_piwqsh38",
+      "name": "Generic_Tree_04",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
+      "position": [
+        -17.574484441330036,
+        0,
+        -33.56206125560977
+      ],
+      "rotation": [
+        0,
+        1643,
+        0
+      ],
+      "scale": [
+        1.72,
+        1.72,
+        1.72
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_n1cgpw39",
+      "name": "Generic_Tree",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
+      "position": [
+        -13.52913633170785,
+        0,
+        -31.094610429921072
+      ],
+      "rotation": [
+        0,
+        1696,
+        0
+      ],
+      "scale": [
+        1.94,
+        1.94,
+        1.94
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_e4ic103a",
+      "name": "Generic_TreeDead",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_TreeDead_01.glb",
+      "position": [
+        -7.324416469894843,
+        0,
+        -33.876309433808366
+      ],
+      "rotation": [
+        0,
+        1749,
+        0
+      ],
+      "scale": [
+        2.16,
+        2.16,
+        2.16
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_7bhz5k3b",
+      "name": "Generic_Tree_03",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
+      "position": [
+        -2.606860190530446,
+        0,
+        -36.11560944469752
+      ],
+      "rotation": [
+        0,
+        1802,
+        0
+      ],
+      "scale": [
+        2.38,
+        2.38,
+        2.38
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_1spk9e3c",
+      "name": "Generic_Tree_04",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
+      "position": [
+        2.7569934999327077,
+        0,
+        -37.71187947540238
+      ],
+      "rotation": [
+        0,
+        1855,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_tmas813d",
+      "name": "Generic_Tree",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
+      "position": [
+        7.32441646989483,
+        0,
+        -32.30977489351665
+      ],
+      "rotation": [
+        0,
+        1908,
+        0
+      ],
+      "scale": [
+        1.72,
+        1.72,
+        1.72
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_d3z7em3e",
+      "name": "Generic_Tree_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
+      "position": [
+        12.792401184931668,
+        0,
+        -32.60222790531119
+      ],
+      "rotation": [
+        0,
+        1961,
+        0
+      ],
+      "scale": [
+        1.94,
+        1.94,
+        1.94
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_8mt4np3f",
+      "name": "Generic_Tree_03",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
+      "position": [
+        18.586627524338557,
+        0,
+        -32.14144490616598
+      ],
+      "rotation": [
+        0,
+        2014,
+        0
+      ],
+      "scale": [
+        2.16,
+        2.16,
+        2.16
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_u3slye3g",
+      "name": "Generic_Tree_04",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
+      "position": [
+        20.76049159613521,
+        0,
+        -30.881461955794713
+      ],
+      "rotation": [
+        0,
+        2067,
+        0
+      ],
+      "scale": [
+        2.38,
+        2.38,
+        2.38
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_li34sm3h",
+      "name": "Generic_Tree",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
+      "position": [
+        26.073530070952568,
+        0,
+        -24.11758682117811
+      ],
+      "rotation": [
+        0,
+        2120,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_tlcrkx3i",
+      "name": "Generic_Tree_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
+      "position": [
+        31.33873614445855,
+        0,
+        -21.835642873681437
+      ],
+      "rotation": [
+        0,
+        2173,
+        0
+      ],
+      "scale": [
+        1.72,
+        1.72,
+        1.72
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_k1wms83j",
+      "name": "Generic_Tree_03",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
+      "position": [
+        30.75909856367357,
+        0,
+        -18.808938991282723
+      ],
+      "rotation": [
+        0,
+        2226,
+        0
+      ],
+      "scale": [
+        1.94,
+        1.94,
+        1.94
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_8wi5kg3k",
+      "name": "Generic_Tree_04",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
+      "position": [
+        35.03747171750831,
+        0,
+        -15.059561196187913
+      ],
+      "rotation": [
+        0,
+        2279,
+        0
+      ],
+      "scale": [
+        2.16,
+        2.16,
+        2.16
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_8tkpx53l",
+      "name": "Generic_TreeDead",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_TreeDead_01.glb",
+      "position": [
+        38.90185840885109,
+        0,
+        -8.903293448181804
+      ],
+      "rotation": [
+        0,
+        2332,
+        0
+      ],
+      "scale": [
+        2.38,
+        2.38,
+        2.38
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_aibvvh3m",
+      "name": "Generic_Tree_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
+      "position": [
+        35.664694057307905,
+        0,
+        -4.711366058730124
+      ],
+      "rotation": [
+        0,
+        2385,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_okyixv3n",
+      "name": "Generic_TreeStump",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_TreeStump_01.glb",
+      "position": [
+        -28,
+        0,
+        -10
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.4,
+        1.4
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_mjf1ix3o",
+      "name": "Generic_TreeStump",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_TreeStump_01.glb",
+      "position": [
+        27,
+        0,
+        12
+      ],
+      "rotation": [
+        0,
+        70,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.4,
+        1.4
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_wx0eqr3p",
+      "name": "Generic_TreeStump",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_TreeStump_01.glb",
+      "position": [
+        -26,
+        0,
+        14
+      ],
+      "rotation": [
+        0,
+        140,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.4,
+        1.4
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_tv0m3t3q",
+      "name": "Generic_TreeStump",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_TreeStump_01.glb",
+      "position": [
+        28,
+        0,
+        -13
+      ],
+      "rotation": [
+        0,
+        210,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.4,
+        1.4
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_oh5dww3r",
+      "name": "Generic_TreeStump",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_TreeStump_01.glb",
+      "position": [
+        -8,
+        0,
+        27
+      ],
+      "rotation": [
+        0,
+        280,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.4,
+        1.4
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_pxab5v3s",
+      "name": "Generic_TreeStump",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_TreeStump_01.glb",
+      "position": [
+        9,
+        0,
+        -28
+      ],
+      "rotation": [
+        0,
+        350,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.4,
+        1.4
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_lv857z3t",
+      "name": "Generic_Small_Rocks_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Small_Rocks_02.glb",
+      "position": [
+        -14,
+        0.02,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.6,
+        1.6,
+        1.6
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_07tp2b3u",
+      "name": "Generic_Small_Rocks",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Small_Rocks_01.glb",
+      "position": [
+        15,
+        0.02,
+        -4
+      ],
+      "rotation": [
+        0,
+        40,
+        0
+      ],
+      "scale": [
+        1.6,
+        1.6,
+        1.6
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_71g1ee3v",
+      "name": "Generic_Small_Rocks_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Small_Rocks_02.glb",
+      "position": [
+        -5,
+        0.02,
+        -25
+      ],
+      "rotation": [
+        0,
+        80,
+        0
+      ],
+      "scale": [
+        1.6,
+        1.6,
+        1.6
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_q8ftmd3w",
+      "name": "Generic_Small_Rocks",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Small_Rocks_01.glb",
+      "position": [
+        6,
+        0.02,
+        24
+      ],
+      "rotation": [
+        0,
+        120,
+        0
+      ],
+      "scale": [
+        1.6,
+        1.6,
+        1.6
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_qb2tt83x",
+      "name": "Generic_Small_Rocks_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Small_Rocks_02.glb",
+      "position": [
+        -22,
+        0.02,
+        20
+      ],
+      "rotation": [
+        0,
+        160,
+        0
+      ],
+      "scale": [
+        1.6,
+        1.6,
+        1.6
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_skak8s3y",
+      "name": "Generic_Small_Rocks",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Small_Rocks_01.glb",
+      "position": [
+        22,
+        0.02,
+        -21
+      ],
+      "rotation": [
+        0,
+        200,
+        0
+      ],
+      "scale": [
+        1.6,
+        1.6,
+        1.6
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_9y3mw03z",
+      "name": "Generic_Mountains_Soft",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Mountains_Soft_01.glb",
+      "position": [
+        0,
+        0,
+        -56
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        2.2,
+        2.2,
+        2.2
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_g78iqd40",
+      "name": "Generic_Mountains_Soft",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Mountains_Soft_01.glb",
+      "position": [
+        0,
+        0,
+        56
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        2.2,
+        2.2,
+        2.2
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_ztzkdc41",
+      "name": "Generic_Mountains_Soft",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Mountains_Soft_01.glb",
+      "position": [
+        -64,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        2.2,
+        2.2,
+        2.2
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_9mzvdd42",
+      "name": "Generic_Mountains_Soft",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Mountains_Soft_01.glb",
+      "position": [
+        64,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        -90,
+        0
+      ],
+      "scale": [
+        2.2,
+        2.2,
+        2.2
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_7t04gm43",
+      "name": "Generic_Mountains_Grass_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Mountains_Grass_02.glb",
+      "position": [
+        -48,
+        0,
+        -48
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        2.4,
+        2.4,
+        2.4
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_ac119044",
+      "name": "Generic_Mountains_Grass_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Mountains_Grass_02.glb",
+      "position": [
+        48,
+        0,
+        -48
+      ],
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        2.4,
+        2.4,
+        2.4
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_rzuurb45",
+      "name": "Generic_Mountains_Grass_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Mountains_Grass_02.glb",
+      "position": [
+        -48,
+        0,
+        48
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        2.4,
+        2.4,
+        2.4
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "ent_q464pt46",
+      "name": "Generic_Mountains_Grass_02",
+      "kind": "prop",
+      "layerId": "layer_i5fndb2",
+      "customModelUrl": "/game/synty/SM_Generic_Mountains_Grass_02.glb",
+      "position": [
+        48,
+        0,
+        48
+      ],
+      "rotation": [
+        0,
+        270,
+        0
+      ],
+      "scale": [
+        2.4,
+        2.4,
+        2.4
+      ],
+      "solid": false,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "collideMaterial": "walkthrough"
+    }
+  ],
+  "modeSettings": {
+    "competitive": {
+      "warmupSec": 15,
+      "buyTimeSec": 20,
+      "roundTimeSec": 120,
+      "roundCount": 6,
+      "overtimeSec": 60,
+      "maxPlayersPerTeam": 3,
+      "friendlyFire": false,
+      "respawnInRound": false
+    }
+  },
+  "meta": {
+    "createdAt": "2026-12-13T20:38:00.974Z",
+    "updatedAt": "2026-12-13T20:38:00.974Z"
+  }
+}
