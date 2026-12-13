@@ -142,6 +142,7 @@ import {
   getMapThumbnail,
   hydrateCloudMapsIntoLocal,
   importJson,
+  withDeathrunDefaults,
   listMaps,
   loadMapDetailed,
   saveMap,
@@ -2808,7 +2809,7 @@ export function MapEditor({
     else if (type === 'import') fileRef.current?.click();
     else if (type === 'tpl-hunt' || type === 'tpl-isle') {
       if (isDirty() && !confirm('Loading a template replaces the current map in the editor.\n\nOK = continue (save first if you need this map)')) return;
-      const tpl = type === 'tpl-hunt' ? createDeathrunHuntMap() : createDustfallOutpostMap();
+      const tpl = withDeathrunDefaults(type === 'tpl-hunt' ? createDeathrunHuntMap() : createDustfallOutpostMap(), { keepEnvironment: true });
       const withEnv = { ...tpl, environment: ensureEnvironment(tpl) };
       const id = generateId('map');
       saveMap(id, withEnv);

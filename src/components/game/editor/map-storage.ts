@@ -1,6 +1,6 @@
 import { packWeaponDef } from './map-document';
 import type { EditorEntity, MapDocument, MapEnvironment } from './map-document';
-import { createEmptyMap, defaultAnimation, ensureEnvironment, generateId, getMapGameMode } from './map-document';
+import { createEmptyMap, defaultAnimation, ensureEnvironment, generateId, getMapGameMode, inheritDeathrunDefaults } from './map-document';
 import type { KilrunMode } from '@/lib/game-modes';
 import { KILRUN_MODES, normalizeKilrunMode, resolveModeBase } from '@/lib/game-modes';
 import { getActivePlayMapIdForMode } from './prefab-storage';
@@ -461,9 +461,27 @@ export function createNewMap(
   gameMode: KilrunMode = 'deathrun'
 ): { id: string; doc: MapDocument } {
   const id = generateId('map');
-  const doc = createEmptyMap(name, gameMode);
+  const doc = withDeathrunDefaults(createEmptyMap(name, gameMode));
   saveMap(id, doc);
   return { id, doc };
+}
+
+/** The local copy of the Active Deathrun map — the studio's look-and-feel reference. */
+export function loadDeathrunReferenceMap(): MapDocument | null {
+  try {
+    const id = getActivePlayMapIdForMode('deathrun');
+    return id ? loadMap(id) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * New maps (any mode) start with the Deathrun map's camera, HUD, combat feel and environment.
+ * Pass keepEnvironment for templates that ship their own atmosphere.
+ */
+export function withDeathrunDefaults(doc: MapDocument, opts: { keepEnvironment?: boolean } = {}): MapDocument {
+  return inheritDeathrunDefaults(doc, loadDeathrunReferenceMap(), { force: true, skipEnvironment: opts.keepEnvironment });
 }
 
 /** Ensure older maps without floors get starter pads so Deathrun + thumbs work. */

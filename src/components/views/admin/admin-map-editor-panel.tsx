@@ -40,6 +40,7 @@ import {
   loadMap,
   loadMapPlayable,
   saveMap,
+  withDeathrunDefaults,
   type MapListItem,
 } from '@/components/game/editor/map-storage';
 import {
@@ -340,7 +341,7 @@ export function AdminMapEditorPanel() {
                   size="sm"
                   variant="secondary"
                   onClick={() => {
-                    const doc = selectedMode === 'deathrun' ? createDeathrunHuntMap() : createDustfallOutpostMap();
+                    const doc = withDeathrunDefaults(selectedMode === 'deathrun' ? createDeathrunHuntMap() : createDustfallOutpostMap(), { keepEnvironment: true });
                     const { id } = createNewMap(doc.name, selectedMode);
                     saveMap(id, { ...doc, gameMode: selectedMode });
                     refresh();

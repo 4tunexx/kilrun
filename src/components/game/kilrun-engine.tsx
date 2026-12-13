@@ -169,9 +169,9 @@ import {
   reconcilePredictedBody,
   type CombatPredictTarget,
 } from '@/lib/client-prediction';
-import { loadMapPlayable } from './editor/map-storage';
+import { loadMapPlayable, loadDeathrunReferenceMap } from './editor/map-storage';
 import type { MapDocument } from './editor/map-document';
-import { ensureDeathrunSettings, ensureEnvironment, shopItemsForMode, shopPowerUpsForMode, shopSkinsForMode, ensureShopSettings, ensureCombatSettings, resolveWeaponHoldPose, weaponIsGunOriented } from './editor/map-document';
+import { inheritDeathrunDefaults, ensureDeathrunSettings, ensureEnvironment, shopItemsForMode, shopPowerUpsForMode, shopSkinsForMode, ensureShopSettings, ensureCombatSettings, resolveWeaponHoldPose, weaponIsGunOriented } from './editor/map-document';
 import { applyAuthoredEnvironment } from './editor/map-scene-visuals';
 import type { KilrunMode } from '@/lib/game-modes';
 import { isCoreKilrunMode, queueRoomName, registerModesFromPluginRuntime, resolveModeBase } from '@/lib/game-modes';
@@ -416,6 +416,7 @@ export default function KilrunEngine({
   const [liveMapLocalId, setLiveMapLocalId] = useState<string | null>(null);
   /** Deathrun MAIN map 3rd View — overrides camera for every game mode. */
   const deathrunTpsRef = useRef<unknown | null>(null);
+  const deathrunDocRef = useRef<MapDocument | null>(null);
   const [cloudReady, setCloudReady] = useState(false);
   const [shopMetricCounts, setShopMetricCounts] = useState<Record<string, number>>({});
   const equippedSkinsRef = useRef<SkinAttachment[] | null>(equippedSkins ?? null);
@@ -479,6 +480,7 @@ export default function KilrunEngine({
         if (cancelled) return;
         const localDeathrunId = getActivePlayMapIdForMode('deathrun');
         const localDeathrun = localDeathrunId ? loadMapPlayable(localDeathrunId) : null;
+        deathrunDocRef.current = deathrunCloud?.document ?? null;
         deathrunTpsRef.current =
           deathrunCloud?.document?.tpsView ??
           (simMode === 'deathrun' ? cloud?.document?.tpsView : null) ??
@@ -853,7 +855,12 @@ export default function KilrunEngine({
     worldApiRef.current = world;
     const activeId = getActivePlayMapIdForMode(mode);
     const localDoc = activeId ? loadMapPlayable(activeId) : null;
-    const rawDoc = cloudDocRef.current ?? localDoc;
+    const rawDocBase = cloudDocRef.current ?? localDoc;
+    // Every mode inherits the Deathrun map's camera / HUD / combat feel / environment unless it authored its own.
+    const rawDoc =
+      rawDocBase && simMode !== 'deathrun'
+        ? inheritDeathrunDefaults(rawDocBase, deathrunDocRef.current ?? loadDeathrunReferenceMap())
+        : rawDocBase;
     // Same spawn / play prep as Deathrun editor Play Test so live movement matches.
     const playDoc = rawDoc ? prepareDocForPlayTest(rawDoc).doc : null;
     const hasCustomMap = Boolean(playDoc);

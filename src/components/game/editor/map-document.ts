@@ -2389,6 +2389,29 @@ export function getMapGameMode(doc: MapDocument | null | undefined): KilrunMode 
   return normalizeKilrunMode(doc?.gameMode);
 }
 
+/**
+ * The Deathrun map is the studio's reference for look & feel: camera (tpsView), HUD, combat feel and
+ * environment. Every other mode inherits those from it unless its own map authored its own.
+ * `force` = overwrite what the doc has (used for brand-new maps); default only fills what is missing.
+ */
+export function inheritDeathrunDefaults(
+  doc: MapDocument,
+  base: MapDocument | null | undefined,
+  opts: { force?: boolean; skipEnvironment?: boolean } = {}
+): MapDocument {
+  if (!base) return doc;
+  const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+  const out: MapDocument = { ...doc };
+  const fields = ['tpsView', 'hudSettings', 'combatSettings'] as const;
+  for (const k of fields) {
+    if (base[k] !== undefined && (opts.force || out[k] === undefined)) (out as unknown as Record<string, unknown>)[k] = clone(base[k]);
+  }
+  if (!opts.skipEnvironment && base.environment && (opts.force || out.environment === undefined)) {
+    out.environment = clone(base.environment);
+  }
+  return out;
+}
+
 export const DEFAULT_ENVIRONMENT: MapEnvironment = {
   sky: 'cavern',
   skyColor: '#0a1220',
