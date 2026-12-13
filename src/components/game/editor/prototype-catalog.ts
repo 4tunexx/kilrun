@@ -2,7 +2,7 @@
 
 import { LEGACY_MODEL_FOOTPRINTS, PROTOTYPE_GLB_FOOTPRINTS } from './prototype-footprints.generated';
 
-export const PROTOTYPE_MODELS = [
+const BASE_PROTOTYPE_MODELS = [
   'floor-square',
   'floor-small-square',
   'floor-diagonal',
@@ -111,6 +111,68 @@ export const PROTOTYPE_MODELS = [
   'weapon-sword',
   'weapon-shield',
 ] as const;
+
+/** Synty POLYGON Starter pieces converted by scripts/blender/synty_to_catalog.py (GLB + preview in public/game/prototype). */
+export const SYNTY_MODELS = [
+  "synty-bean-cop",
+  "synty-bean-cowboy",
+  "synty-bean-female",
+  "synty-bean-town-female",
+  "synty-bld-door",
+  "synty-generic-cloudring",
+  "synty-generic-ground",
+  "synty-generic-ground-02",
+  "synty-generic-ground-03",
+  "synty-generic-ground-04",
+  "synty-generic-ground-flat",
+  "synty-generic-mountains-grass-02",
+  "synty-generic-mountains-soft",
+  "synty-generic-small-rocks",
+  "synty-generic-small-rocks-02",
+  "synty-generic-small-rocks-03",
+  "synty-generic-small-rocks-04",
+  "synty-generic-small-rocks-05",
+  "synty-generic-treedead",
+  "synty-generic-treestump",
+  "synty-generic-tree",
+  "synty-generic-tree-02",
+  "synty-generic-tree-03",
+  "synty-generic-tree-04",
+  "synty-polygonapocalypse-bld-house",
+  "synty-polygoncity-veh-car-small",
+  "synty-polygonprototype-buildings-block-1x1",
+  "synty-polygonprototype-buildings-column-2x3",
+  "synty-polygonprototype-buildings-doorframe",
+  "synty-polygonprototype-buildings-floor-1x1",
+  "synty-polygonprototype-buildings-floor-5x5",
+  "synty-polygonprototype-buildings-ramp-25-1x1",
+  "synty-polygonprototype-buildings-ramp-45-1x1",
+  "synty-polygonprototype-buildings-stairs-1x1",
+  "synty-polygonprototype-buildings-stairs-1x3",
+  "synty-polygonprototype-buildings-walldoor-2x3",
+  "synty-polygonprototype-buildings-wallwindow-2x3",
+  "synty-polygonprototype-icon-arrow-small",
+  "synty-polygonprototype-icon-coin",
+  "synty-polygonprototype-icon-letter-question",
+  "synty-polygonprototype-primitive-cone",
+  "synty-polygonprototype-primitive-cylander",
+  "synty-polygonprototype-primitive-sphere",
+  "synty-polygonprototype-primitive-tube",
+  "synty-polygonprototype-prop-cone",
+  "synty-polygonprototype-prop-crate-03",
+  "synty-polygonprototype-prop-ladder-1x2",
+  "synty-polygonprototype-prop-sword",
+  "synty-polygonprototype-prop-target-03",
+  "synty-prop-plane-ring",
+  "synty-simplesky-dome",
+  "synty-veh-plane-stunt",
+  "synty-wep-shield-04",
+  "synty-wep-waterpistol",
+  "synty-wep-watergun",
+  "synty-wep-watergun-02"
+] as const;
+
+export const PROTOTYPE_MODELS = [...BASE_PROTOTYPE_MODELS, ...SYNTY_MODELS] as const;
 
 export type PrototypeModelId = (typeof PROTOTYPE_MODELS)[number];
 
