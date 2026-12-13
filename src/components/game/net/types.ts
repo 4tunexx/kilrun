@@ -212,7 +212,39 @@ export interface NetObstacleState {
   attackSeq?: number;
 }
 
+export interface NetHuntStat {
+  sessionId: string;
+  username: string;
+  onPlatform: boolean;
+  pressed: boolean;
+  lazy: boolean;
+  needsPress: boolean;
+  finishTimeMs: number;
+  trapperKills: number;
+  trapHits: number;
+  progress: number;
+}
+
+/** Deathrun Hunt round state (phase 'off' = classic deathrun). */
+export interface NetHuntState {
+  phase: 'off' | 'run' | 'gather' | 'hunt' | 'maze' | 'return' | 'ended';
+  roundMs: number;
+  roundLimitMs: number;
+  courseLeftMs: number;
+  pressLeftMs: number;
+  huntLeftMs: number;
+  returnLeftMs: number;
+  buttonLocked: boolean;
+  startedBy: string;
+  rocketUsed: boolean;
+  thunderUsed: boolean;
+  quakeUsed: boolean;
+  winnerReason: string;
+  stats: NetHuntStat[];
+}
+
 export interface NetRoomState {
+  hunt?: NetHuntState;
   phase: MatchPhase;
   countdownMs: number;
   matchTimeRemainingMs: number;

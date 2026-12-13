@@ -524,7 +524,39 @@ export class GameConnection {
     const emitRoomChange = () => {
       if (!this.room) return;
       const s = this.room.state as unknown as NetRoomState;
+      const h = (s as { hunt?: Record<string, unknown> }).hunt as
+        | (Record<string, unknown> & { stats?: Iterable<Record<string, unknown>> })
+        | undefined;
       callbacks.onRoomChange?.({
+        hunt: h
+          ? ({
+              phase: h.phase,
+              roundMs: h.roundMs,
+              roundLimitMs: h.roundLimitMs,
+              courseLeftMs: h.courseLeftMs,
+              pressLeftMs: h.pressLeftMs,
+              huntLeftMs: h.huntLeftMs,
+              returnLeftMs: h.returnLeftMs,
+              buttonLocked: h.buttonLocked,
+              startedBy: h.startedBy,
+              rocketUsed: h.rocketUsed,
+              thunderUsed: h.thunderUsed,
+              quakeUsed: h.quakeUsed,
+              winnerReason: h.winnerReason,
+              stats: Array.from(h.stats ?? []).map((r) => ({
+                sessionId: r.sessionId,
+                username: r.username,
+                onPlatform: r.onPlatform,
+                pressed: r.pressed,
+                lazy: r.lazy,
+                needsPress: r.needsPress,
+                finishTimeMs: r.finishTimeMs,
+                trapperKills: r.trapperKills,
+                trapHits: r.trapHits,
+                progress: r.progress,
+              })),
+            } as unknown as NetRoomState['hunt'])
+          : undefined,
         phase: s.phase,
         countdownMs: s.countdownMs,
         matchTimeRemainingMs: s.matchTimeRemainingMs,
@@ -578,6 +610,24 @@ export class GameConnection {
     ].forEach((field) => {
       proxy.listen(field, emitRoomChange);
     });
+    // Nested hunt state (and its per-runner rows) don't bubble to the root listeners.
+    const huntProxy = (proxy as unknown as { hunt?: { listen?: unknown; stats?: unknown } }).hunt as
+      | {
+          onChange?: (cb: () => void) => void;
+          stats?: {
+            onAdd?: (cb: (row: unknown) => void) => void;
+            onRemove?: (cb: () => void) => void;
+          };
+        }
+      | undefined;
+    if (huntProxy) {
+      huntProxy.onChange?.(emitRoomChange);
+      huntProxy.stats?.onAdd?.((row) => {
+        emitRoomChange();
+        ($(row as never) as unknown as { onChange: (cb: () => void) => void }).onChange(emitRoomChange);
+      });
+      huntProxy.stats?.onRemove?.(emitRoomChange);
+    }
     emitRoomChange();
 
     // See onRoomBound doc comment: tell the caller exactly who's in the room
@@ -642,6 +692,11 @@ export class GameConnection {
 
   public sendBuyPowerUp(powerUpId: string): void {
     this.safeSend('buyPowerUp', { powerUpId });
+  }
+
+  /** Deathrun Hunt: swap between bare hands and the knife (server ignores it outside the hunt). */
+  public sendHuntWeapon(itemId: 'hands' | 'pack_bayonet'): void {
+    this.safeSend('buyWeapon', { itemId });
   }
 
   public sendBuyWeaponSkin(skinId: string): void {

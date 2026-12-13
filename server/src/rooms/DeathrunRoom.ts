@@ -1,5 +1,6 @@
 import { Client, Room } from 'colyseus';
 import { PlayerState, PlatformState, RoomState } from '../schema/RoomState.js';
+import { DeathrunHuntController, TRAPPER_POWERS, type TrapperPower } from './deathrun-hunt-controller.js';
 import type { CustomMoveDef } from '../../../shared/custom-moves.js';
 import { PadSpatialIndex } from '../../../shared/platform-spatial.js';
 import { WEAPON_PACK, findWeaponPackDef, weaponPackModelUrl, type WeaponPackDef, packShopItem, testShopPool } from '../../../shared/weapon-pack.js';
@@ -355,6 +356,8 @@ export class DeathrunRoom extends Room<RoomState> {
   private maxRunners = 8;
   private livesPerRunner = 3;
   private trapCooldownSec = 5;
+  /** Deathrun Hunt rules (inactive unless the map authors modeSettings.deathrun.hunt). Built in onCreate. */
+  private hunt!: DeathrunHuntController;
   private checkpointRespawn = true;
   /** Map setting: flying skips the course, so it is off unless the mapper allows it. */
   private allowFly = false;
@@ -378,6 +381,20 @@ export class DeathrunRoom extends Room<RoomState> {
 
   onCreate() {
     this.setState(new RoomState());
+    this.hunt = new DeathrunHuntController({
+      state: this.state,
+      systemMessage: (t) => this.systemMessage(t),
+      teleport: (p, pt, i) => {
+        p.x = pt.x + ((i % 4) - 1.5) * 0.7;
+        p.y = pt.y + (Math.floor(i / 4) % 3) * 0.7;
+        p.z = pt.z;
+        p.vz = 0;
+      },
+      giveWeapon: (p, id) => this.giveHuntWeapon(p, id),
+      restoreRoleWeapon: (p) => this.applyRoleWeapon(p, p.sessionId),
+      damage: (t, a, who) => this.damagePlayer(t, a, who),
+      endRound: (w) => this.endRound(w),
+    });
     // Stream state at the sim rate (30 Hz) instead of Colyseus' 20 Hz default
     // so clients get a steady position feed and movement doesn't stutter.
     this.setPatchRate(TICK_DT_MS);
@@ -432,6 +449,17 @@ export class DeathrunRoom extends Room<RoomState> {
     });
 
     this.onMessage('buyWeapon', (client, preset: { itemId?: string } | undefined) => {
+      // Hunt: runners switch freely between bare hands and the knife while hunting / in the maze.
+      if (this.hunt.active) {
+        const ph = this.hunt.machine?.phase;
+        const who = this.state.players.get(client.sessionId);
+        const want = preset?.itemId === 'pack_bayonet' ? 'pack_bayonet' : preset?.itemId === 'hands' ? 'hands' : null;
+        if (who && who.isAlive && want && (ph === 'hunt' || ph === 'maze' || ph === 'return')) {
+          if (who.role === 'runner' && !this.hunt.machine?.runners.get(who.sessionId)?.lazy) this.giveHuntWeapon(who, want);
+          else if (who.role === 'trapper' && want === 'hands') this.giveHuntWeapon(who, 'hands');
+        }
+        return;
+      }
       if (!this.freeShop && (this.state.phase !== 'countdown' || this.state.buyPhaseMs <= 0)) return;
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
@@ -611,6 +639,15 @@ export class DeathrunRoom extends Room<RoomState> {
       const player = this.state.players.get(client.sessionId);
       if (!player) return;
       const now = Date.now();
+      if (
+        this.hunt.active &&
+        player.role === 'trapper' &&
+        (TRAPPER_POWERS as readonly string[]).includes(String(payload?.ability))
+      ) {
+        // Rocket / thunder / earthquake: once each per round, server-authoritative.
+        this.hunt.useTrapperPower(player, payload!.ability as TrapperPower);
+        return;
+      }
       const course = { allowFly: this.allowFly };
       if (payload?.ability && powerBlockReason(payload.ability, { course })) return;
       if (!activateAbility(player, payload?.ability, now, this.state.platforms)) return;
@@ -780,6 +817,7 @@ export class DeathrunRoom extends Room<RoomState> {
         this.trapCooldownSec = Math.max(1, settings.trapCooldownSec);
       }
       this.allowFly = (settings as { allowFly?: unknown }).allowFly === true;
+      this.hunt.load((settings as { hunt?: unknown }).hunt);
       if (typeof settings.checkpointRespawn === 'boolean') {
         this.checkpointRespawn = settings.checkpointRespawn;
       }
@@ -1025,7 +1063,22 @@ export class DeathrunRoom extends Room<RoomState> {
    * picked each round in startRound) is armed, using their real equipped
    * weapon stashed at join time.
    */
+  /** Hunt: equip bare hands or the knife (bayonet) — free, no shop involved. */
+  private giveHuntWeapon(player: PlayerState, id: 'hands' | 'pack_bayonet') {
+    const item = testShopPool([]).find((it) => it.id === id);
+    if (!item) return;
+    applySanitizedWeaponToPlayer(player, sanitizeWeaponCombat(item), {
+      weaponId: item.id,
+      modelUrl: typeof item.modelUrl === 'string' ? item.modelUrl : '',
+    });
+  }
+
   protected applyRoleWeapon(player: PlayerState, sessionId: string) {
+    if (this.hunt?.active && this.state.phase !== 'lobby') {
+      // Hunt: everyone starts bare-handed (the trapper's base weapon too).
+      this.giveHuntWeapon(player, 'hands');
+      return;
+    }
     // A weapon bought in the buy menu overrides the role default for the
     // rest of the match (roles are only rolled after the buy window closes).
     const bought = this.purchasedWeaponBySession.get(sessionId);
@@ -1238,8 +1291,18 @@ export class DeathrunRoom extends Room<RoomState> {
       o.active = !!o.alwaysActive;
     });
 
+    this.hunt.beginRound(
+      Array.from(this.state.players.values()).filter((p) => p.role === 'runner').map((p) => p.sessionId),
+      !!this.state.trapperSessionId
+    );
+    if (this.hunt.active) {
+      // Hunt rounds are timed by the HuntMachine (4:00); trapper starts with bare hands.
+      for (const pl of this.state.players.values()) this.applyRoleWeapon(pl, pl.sessionId);
+    }
     this.state.phase = 'playing';
-    this.state.matchTimeRemainingMs = this.matchDurationMs;
+    this.state.matchTimeRemainingMs = this.hunt.active
+      ? (this.hunt.settings?.timing.roundLimitMs ?? this.matchDurationMs)
+      : this.matchDurationMs;
     this.state.winnerRole = '';
     for (const p of this.state.players.values()) {
       void startRoundPowerups(p, this.state.matchId, this.powerupWorld());
@@ -1272,6 +1335,23 @@ export class DeathrunRoom extends Room<RoomState> {
     this.tickSolidFx();
     this.tickObstacles(dtMs);
     this.tickPlayers(dtMs, platformDeltas);
+
+    if (this.hunt.active) {
+      this.hunt.tick(dtMs);
+      if (this.state.phase !== 'playing') return;
+      this.state.matchTimeRemainingMs = Math.max(
+        0,
+        (this.hunt.settings?.timing.roundLimitMs ?? 0) - (this.hunt.machine?.roundMs ?? 0)
+      );
+      // Reaching the maze exit (the map's Finish) wins for the runners.
+      for (const r of this.state.players.values()) {
+        if (r.role === 'runner' && r.hasFinished && r.isAlive) {
+          this.hunt.onRunnerFinishedMaze(r.sessionId);
+          if (this.state.phase !== 'playing') return;
+        }
+      }
+      return;
+    }
 
     if (this.state.matchTimeRemainingMs <= 0) {
       this.endRound('runner');
@@ -1412,6 +1492,7 @@ export class DeathrunRoom extends Room<RoomState> {
               ? obstacle.damage
               : OBSTACLE_DAMAGE;
           this.damagePlayer(player, amount);
+          if (this.hunt.active && player.role === 'runner') this.hunt.onTrapHit(sessionId);
         }
 
         this.mapPlugins.tickPlayer(
@@ -1462,6 +1543,7 @@ export class DeathrunRoom extends Room<RoomState> {
           }
           player.health = 0;
           player.isAlive = false;
+          if (this.hunt.active && player.role === 'runner') this.hunt.onRunnerDeath(player);
         }
       }
 
@@ -1469,6 +1551,17 @@ export class DeathrunRoom extends Room<RoomState> {
       const wasShootHeld = this.wasShootHeld.get(sessionId) ?? false;
       this.wasShootHeld.set(sessionId, shootHeldNow);
       const canFire = shootHeldNow && (player.weaponFireMode === 'auto' || !wasShootHeld);
+      if (this.hunt.active && player.role === 'runner' && player.isAlive && canFire) {
+        const ph = this.hunt.machine?.phase;
+        if ((ph === 'hunt' || ph === 'maze') && player.weaponKind !== 'cosmetic') {
+          const lastShot = this.lastShotAt.get(sessionId) ?? 0;
+          const cooldown = player.weaponCooldownMs > 0 ? player.weaponCooldownMs : 450;
+          if (now - lastShot >= cooldown && tryConsumeShotAmmo(player, now)) {
+            this.lastShotAt.set(sessionId, now);
+            this.resolveRunnerMelee(player);
+          }
+        }
+      }
       if (player.role === 'trapper' && player.isAlive && canFire) {
         if (player.weaponKind !== 'cosmetic') {
           const lastShot = this.lastShotAt.get(sessionId) ?? 0;
@@ -1516,8 +1609,30 @@ export class DeathrunRoom extends Room<RoomState> {
     }
     if (closest) {
       const dmg = isBerserkActive(trapper, Date.now()) ? berserkDamage : damage;
-      this.damagePlayer(closest, dmg);
+      this.damagePlayer(closest, dmg, trapper);
       this.sendHitFx(trapper.sessionId, dmg, closest.x, closest.y, (closest.z ?? 0) + 1.4, 'player');
+    }
+  }
+
+  /** Hunt: a runner's hands / knife against the (released) trapper. */
+  private resolveRunnerMelee(runner: PlayerState) {
+    const range = runner.weaponRange > 0 ? runner.weaponRange : 1.8;
+    const cone = runner.weaponConeRadians > 0 ? runner.weaponConeRadians : 0.6;
+    const dmg = runner.weaponDamage > 0 ? runner.weaponDamage : 10;
+    for (const target of this.state.players.values()) {
+      if (target.role !== 'trapper' || !target.isAlive) continue;
+      if (
+        !isHitByShot(runner.x, runner.y, runner.aimAngle, target.x, target.y, range, cone, {
+          shooterZ: runner.z,
+          aimPitch: runner.aimPitch,
+          targetZ: target.z,
+        })
+      ) {
+        continue;
+      }
+      this.damagePlayer(target, dmg, runner);
+      this.sendHitFx(runner.sessionId, dmg, target.x, target.y, (target.z ?? 0) + 1.4, 'player');
+      break;
     }
   }
 
@@ -1550,6 +1665,13 @@ export class DeathrunRoom extends Room<RoomState> {
   private tryPressButtons(player: PlayerState, sessionId: string, now: number) {
     for (const btn of this.customButtons) {
       if (!this.isPlayerInActivationRadius(player, btn)) continue;
+      if (this.hunt.active && btn.id === this.hunt.buttonId) {
+        // The finish button belongs to the hunt flow, never to the trap logic.
+        this.hunt.pressButton(player);
+        continue;
+      }
+      // Hunt maps: traps are the trapper's tool, with a 3–10s cooldown per trap type.
+      if (this.hunt.active && player.role !== 'trapper') continue;
       this.activateObstacleZone(btn, `button:${sessionId}:${btn.id}`, now);
     }
   }
@@ -1576,7 +1698,8 @@ export class DeathrunRoom extends Room<RoomState> {
 
   private activateObstacleZone(zone: ButtonZone, cooldownKey: string, now: number) {
     const last = this.lastButtonPressAt.get(cooldownKey) ?? 0;
-    if (now - last < zone.cooldownMs) return;
+    const cooldown = this.hunt.active ? Math.max(3000, Math.min(10000, zone.cooldownMs)) : zone.cooldownMs;
+    if (now - last < cooldown) return;
     this.lastButtonPressAt.set(cooldownKey, now);
     for (const oid of zone.activatesObstacleIds) {
       const obs = this.state.obstacles.find((o) => o.id === oid);
@@ -1617,7 +1740,7 @@ export class DeathrunRoom extends Room<RoomState> {
     }
   }
 
-  private damagePlayer(player: PlayerState, amount: number) {
+  private damagePlayer(player: PlayerState, amount: number, attacker?: PlayerState) {
     if (isBerserkActive(player, Date.now())) {
       return;
     }
@@ -1631,6 +1754,24 @@ export class DeathrunRoom extends Room<RoomState> {
     const wasAlive = player.isAlive && player.health > 0;
     player.health = Math.max(0, player.health - dmg);
     if (player.health <= 0) {
+      if (wasAlive && this.hunt.active) {
+        player.deaths = (player.deaths || 0) + 1;
+        player.killStreak = 0;
+        if (attacker) {
+          attacker.kills = (attacker.kills || 0) + 1;
+          broadcastKillFeed(this, {
+            killer: attacker.username,
+            killerId: attacker.sessionId,
+            victim: player.username,
+            victimId: player.sessionId,
+            kind: attacker.role === 'trapper' ? 'trap' : 'player',
+          });
+        }
+        player.isAlive = false;
+        if (player.role === 'trapper') this.hunt.onTrapperDeath(attacker);
+        else if (player.role === 'runner') this.hunt.onRunnerDeath(player);
+        return;
+      }
       if (wasAlive) {
         player.deaths = (player.deaths || 0) + 1;
         player.killStreak = 0;
@@ -1857,6 +1998,7 @@ export class DeathrunRoom extends Room<RoomState> {
       distance: p.distance,
       kills: p.kills,
       deaths: p.deaths,
+      ...this.huntStatsFor(p.sessionId),
     }));
 
     const awards = await reportMatchResults({
@@ -1885,6 +2027,20 @@ export class DeathrunRoom extends Room<RoomState> {
       }
       this.state.rewardsReady = false;
     }
+  }
+
+  /** Per-runner Hunt stats for the match report (finish time, lazy, trapper kills, trap hits, progress). */
+  private huntStatsFor(sessionId: string): Record<string, number | boolean> {
+    if (!this.hunt.machine) return {};
+    const row = this.state.hunt.stats.find((r) => r.sessionId === sessionId);
+    if (!row) return {};
+    return {
+      finishTimeMs: row.finishTimeMs,
+      lazy: row.lazy,
+      trapperKills: row.trapperKills,
+      trapHits: row.trapHits,
+      courseProgress: row.progress,
+    };
   }
 
   private tickResults(dtMs: number) {

@@ -183,6 +183,7 @@ import { HordeResultsScreen } from './modes/horde/results-screen';
 import { CompetitiveLobbyOverlay } from './modes/competitive/lobby-overlay';
 import { CompetitiveResultsScreen } from './modes/competitive/results-screen';
 import { ModeStatusHud } from './ui/mode-status-hud';
+import { HuntHud, HuntResults } from './ui/hunt-hud';
 import { BattleRoyaleLayer } from './entities/battle-royale-layer';
 import { LiveBotPanel } from './editor/live-bot-panel';
 import { BattleRoyaleHud } from './modes/battleroyale/battle-royale-hud';
@@ -2446,6 +2447,15 @@ export default function KilrunEngine({
               slideCooldownMs={slideCooldownMs}
             />
             <ModeStatusHud mode={mode} room={room} />
+            <HuntHud
+              room={room}
+              localSessionId={connectionRef.current?.sessionId ?? ''}
+              localRole={localPlayer.role}
+              localAlive={localPlayer.isAlive}
+              localName={localPlayer.username}
+              localAvatarUrl={localPlayer.avatarUrl || undefined}
+              connectionRef={connectionRef}
+            />
             {mode === 'battleroyale' && (
               <BattleRoyaleHud
                 connectionRef={connectionRef}
@@ -2602,6 +2612,15 @@ export default function KilrunEngine({
               }}
             />
           )}
+        {room.phase === 'results' && room.hunt && room.hunt.phase !== 'off' && (
+          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-[520] w-[min(640px,92vw)] rounded-xl border border-rose-500/40 bg-black/80 p-4 backdrop-blur pointer-events-none">
+            <p className="text-[10px] uppercase tracking-widest text-rose-300 font-bold">
+              Hunt results{room.hunt.winnerReason ? ` · ${room.hunt.winnerReason.replace(/_/g, ' ')}` : ''}
+            </p>
+            <HuntResults hunt={room.hunt} />
+          </div>
+        )}
+
         {room.phase === 'results' && localPlayer && (
           simMode === 'horde' ? (
             <HordeResultsScreen room={room} player={localPlayer} onContinue={onExit} />

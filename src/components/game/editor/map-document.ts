@@ -1321,6 +1321,8 @@ export interface DeathrunModeSettings {
   checkpointRespawn: boolean;
   /** Let players use the Fly power (it can skip the whole course). */
   allowFly: boolean;
+  /** Deathrun Hunt round flow + anchors (see shared/deathrun-hunt.ts parseHuntSettings). Absent = classic deathrun. */
+  hunt?: Record<string, unknown>;
 }
 
 /** Horde match timing / wave flow (Settings tab). */

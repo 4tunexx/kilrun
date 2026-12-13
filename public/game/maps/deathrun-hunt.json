@@ -1,0 +1,5164 @@
+{
+  "version": 1,
+  "name": "Deathrun Hunt",
+  "gameMode": "deathrun",
+  "gridSize": 1,
+  "environment": {
+    "sky": "cavern",
+    "skyColor": "#0a1220",
+    "fogColor": "#0c1830",
+    "fogDensity": 0.022,
+    "floor": "grid",
+    "floorColor": "#1a2740",
+    "ambientIntensity": 0.55,
+    "sunIntensity": 1.15,
+    "sunColor": "#fff4e0",
+    "floorTextureScale": 40,
+    "gridVisible": true,
+    "voidColor": "#050810",
+    "voidFloorColor": "#0a2412",
+    "voidFloorOpacity": 0.9,
+    "voidFogColor": "#26c05d",
+    "voidFogDensity": 0.05,
+    "voidShadowIntensity": 1.1,
+    "voidShadowColor": "#65ffa9"
+  },
+  "layers": [
+    {
+      "id": "hunt_floor",
+      "name": "Course",
+      "visible": true,
+      "locked": false,
+      "order": 0
+    },
+    {
+      "id": "hunt_pod",
+      "name": "Trapper Pod",
+      "visible": true,
+      "locked": false,
+      "order": 1
+    },
+    {
+      "id": "hunt_maze",
+      "name": "Maze & Glass",
+      "visible": true,
+      "locked": false,
+      "order": 2
+    },
+    {
+      "id": "hunt_spawns",
+      "name": "Spawns & Logic",
+      "visible": true,
+      "locked": false,
+      "order": 3
+    }
+  ],
+  "entities": [
+    {
+      "id": "hunt_box_1",
+      "name": "Start Floor",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        -1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        18,
+        1,
+        10
+      ],
+      "color": "#3d5a80",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_start_2",
+      "name": "Runner Spawn 1",
+      "kind": "start",
+      "layerId": "hunt_spawns",
+      "position": [
+        -7,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#22c55e",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_start_3",
+      "name": "Runner Spawn 2",
+      "kind": "start",
+      "layerId": "hunt_spawns",
+      "position": [
+        -5,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#22c55e",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_start_4",
+      "name": "Runner Spawn 3",
+      "kind": "start",
+      "layerId": "hunt_spawns",
+      "position": [
+        -3,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#22c55e",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_start_5",
+      "name": "Runner Spawn 4",
+      "kind": "start",
+      "layerId": "hunt_spawns",
+      "position": [
+        -1,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#22c55e",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_start_6",
+      "name": "Runner Spawn 5",
+      "kind": "start",
+      "layerId": "hunt_spawns",
+      "position": [
+        1,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#22c55e",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_start_7",
+      "name": "Runner Spawn 6",
+      "kind": "start",
+      "layerId": "hunt_spawns",
+      "position": [
+        3,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#22c55e",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_start_8",
+      "name": "Runner Spawn 7",
+      "kind": "start",
+      "layerId": "hunt_spawns",
+      "position": [
+        5,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#22c55e",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_start_9",
+      "name": "Runner Spawn 8",
+      "kind": "start",
+      "layerId": "hunt_spawns",
+      "position": [
+        7,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#22c55e",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_10",
+      "name": "Course A",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        -1,
+        12
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        12,
+        1,
+        16
+      ],
+      "color": "#4a6fa5",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_spinner_11",
+      "name": "Spinner 11",
+      "kind": "spinner",
+      "layerId": "hunt_spawns",
+      "position": [
+        0,
+        0.6,
+        11
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#f97316",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "spinHazard": {
+        "enabled": true,
+        "speed": 1.1,
+        "axis": "y",
+        "shape": "blade",
+        "size": [
+          8,
+          0.5,
+          0.6
+        ],
+        "damageOnTouch": true,
+        "damage": 25,
+        "intervalMs": 450,
+        "instantKill": false
+      }
+    },
+    {
+      "id": "hunt_spinner_12",
+      "name": "Spinner 17",
+      "kind": "spinner",
+      "layerId": "hunt_spawns",
+      "position": [
+        0,
+        0.6,
+        17
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#f97316",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "spinHazard": {
+        "enabled": true,
+        "speed": -1.4,
+        "axis": "y",
+        "shape": "blade",
+        "size": [
+          8,
+          0.5,
+          0.6
+        ],
+        "damageOnTouch": true,
+        "damage": 25,
+        "intervalMs": 450,
+        "instantKill": false
+      }
+    },
+    {
+      "id": "hunt_box_13",
+      "name": "Stone 1",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -3,
+        -1,
+        23
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        4,
+        1,
+        3
+      ],
+      "color": "#5b8fd1",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_14",
+      "name": "Stone 2",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        3,
+        -1,
+        27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        4,
+        1,
+        3
+      ],
+      "color": "#5b8fd1",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_15",
+      "name": "Stone 3",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -2,
+        -1,
+        31
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        4,
+        1,
+        3
+      ],
+      "color": "#5b8fd1",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_16",
+      "name": "Course B",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        -1,
+        38
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        12,
+        1,
+        6
+      ],
+      "color": "#4a6fa5",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_jump_pad_17",
+      "name": "Jump Pad",
+      "kind": "jump_pad",
+      "layerId": "hunt_spawns",
+      "position": [
+        0,
+        0,
+        40
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        3,
+        0.3,
+        3
+      ],
+      "color": "#a3e635",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "jumpPad": {
+        "enabled": true,
+        "boost": 15
+      }
+    },
+    {
+      "id": "hunt_box_18",
+      "name": "Moving Platform",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        -1,
+        47
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5,
+        1,
+        4
+      ],
+      "color": "#fbbf24",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "motion": {
+        "enabled": true,
+        "offset": [
+          4.5,
+          0,
+          0
+        ],
+        "periodMs": 4200,
+        "phaseMs": 0
+      }
+    },
+    {
+      "id": "hunt_box_19",
+      "name": "Course C",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        -1,
+        62
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        12,
+        1,
+        20
+      ],
+      "color": "#4a6fa5",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_20",
+      "name": "Beam",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        -1,
+        76
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        3,
+        1,
+        8
+      ],
+      "color": "#5b8fd1",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_spinner_21",
+      "name": "Spinner Beam",
+      "kind": "spinner",
+      "layerId": "hunt_spawns",
+      "position": [
+        0,
+        0.6,
+        76
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#f97316",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "spinHazard": {
+        "enabled": true,
+        "speed": 1.6,
+        "axis": "y",
+        "shape": "blade",
+        "size": [
+          6,
+          0.5,
+          0.6
+        ],
+        "damageOnTouch": true,
+        "damage": 30,
+        "intervalMs": 400,
+        "instantKill": false
+      }
+    },
+    {
+      "id": "hunt_box_22",
+      "name": "Course D",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        -1,
+        87
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        12,
+        1,
+        14
+      ],
+      "color": "#4a6fa5",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_23",
+      "name": "Last Stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        -1,
+        97
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        4,
+        1,
+        3
+      ],
+      "color": "#5b8fd1",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_trap_24",
+      "name": "Spike Strip",
+      "kind": "trap",
+      "layerId": "hunt_spawns",
+      "position": [
+        0,
+        0,
+        56
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        10,
+        1.2,
+        1.6
+      ],
+      "color": "#ef4444",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "hazard": {
+        "enabled": true,
+        "damage": 35,
+        "intervalMs": 400,
+        "instantKill": false,
+        "mode": "button",
+        "activeMs": 1400,
+        "obstacleKind": "spike"
+      }
+    },
+    {
+      "id": "hunt_trap_25",
+      "name": "Crusher",
+      "kind": "trap",
+      "layerId": "hunt_spawns",
+      "position": [
+        0,
+        0,
+        63
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        10,
+        2.8,
+        1.8
+      ],
+      "color": "#ef4444",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "hazard": {
+        "enabled": true,
+        "damage": 35,
+        "intervalMs": 400,
+        "instantKill": false,
+        "mode": "button",
+        "activeMs": 1600,
+        "obstacleKind": "crusher"
+      }
+    },
+    {
+      "id": "hunt_trap_26",
+      "name": "Laser Wall",
+      "kind": "trap",
+      "layerId": "hunt_spawns",
+      "position": [
+        0,
+        0,
+        70
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        10,
+        2.4,
+        0.8
+      ],
+      "color": "#ef4444",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "hazard": {
+        "enabled": true,
+        "damage": 35,
+        "intervalMs": 400,
+        "instantKill": false,
+        "mode": "button",
+        "activeMs": 1800,
+        "obstacleKind": "laser"
+      }
+    },
+    {
+      "id": "hunt_trap_27",
+      "name": "Rear Spikes",
+      "kind": "trap",
+      "layerId": "hunt_spawns",
+      "position": [
+        0,
+        0,
+        90
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        10,
+        1.2,
+        1.6
+      ],
+      "color": "#ef4444",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "hazard": {
+        "enabled": true,
+        "damage": 35,
+        "intervalMs": 400,
+        "instantKill": false,
+        "mode": "button",
+        "activeMs": 1500,
+        "obstacleKind": "spike"
+      }
+    },
+    {
+      "id": "hunt_trap_28",
+      "name": "Stone Saw",
+      "kind": "trap",
+      "layerId": "hunt_spawns",
+      "position": [
+        0,
+        0,
+        97
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        3.6,
+        2,
+        2.4
+      ],
+      "color": "#ef4444",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "hazard": {
+        "enabled": true,
+        "damage": 35,
+        "intervalMs": 400,
+        "instantKill": false,
+        "mode": "button",
+        "activeMs": 1200,
+        "obstacleKind": "saw"
+      }
+    },
+    {
+      "id": "hunt_box_29",
+      "name": "Finish Platform",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        -1,
+        107
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        16,
+        1,
+        14
+      ],
+      "color": "#fbbf24",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_door_30",
+      "name": "Pod Gate",
+      "kind": "door",
+      "layerId": "hunt_spawns",
+      "position": [
+        -8.2,
+        0,
+        100
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.4,
+        3,
+        4
+      ],
+      "color": "#38bdf8",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "opacity": 0.28,
+      "solid": true
+    },
+    {
+      "id": "hunt_button_31",
+      "name": "HUNT BUTTON",
+      "kind": "button",
+      "layerId": "hunt_spawns",
+      "position": [
+        0,
+        0,
+        108
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#ef4444",
+      "animation": {
+        "availableClips": [],
+        "trigger": "interact",
+        "radius": 3.2,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": [
+          "hunt_door_30"
+        ],
+        "cooldownMs": 800
+      }
+    },
+    {
+      "id": "hunt_box_32",
+      "name": "Pod Floor",
+      "kind": "prop",
+      "layerId": "hunt_pod",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -11,
+        -1,
+        50
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        4.6,
+        1,
+        104
+      ],
+      "color": "#334155",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_33",
+      "name": "Pod Back Wall",
+      "kind": "prop",
+      "layerId": "hunt_pod",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -13.5,
+        0,
+        50
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.5,
+        5,
+        104
+      ],
+      "color": "#1e293b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_34",
+      "name": "Pod Roof",
+      "kind": "prop",
+      "layerId": "hunt_pod",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -11,
+        5,
+        50
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        4.6,
+        0.4,
+        104
+      ],
+      "color": "#1e293b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "opacity": 0.35
+    },
+    {
+      "id": "hunt_box_35",
+      "name": "Pod Glass",
+      "kind": "prop",
+      "layerId": "hunt_pod",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -7.1,
+        0,
+        50
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.3,
+        4.4,
+        104
+      ],
+      "color": "#7dd3fc",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "opacity": 0.22
+    },
+    {
+      "id": "hunt_spawn_trapper_36",
+      "name": "Trapper Spawn",
+      "kind": "spawn_trapper",
+      "layerId": "hunt_spawns",
+      "position": [
+        -11,
+        0,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#ef4444",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_37",
+      "name": "Escalator FORWARD (speed up)",
+      "kind": "prop",
+      "layerId": "hunt_pod",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -12.2,
+        -0.95,
+        50
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.9,
+        1,
+        92
+      ],
+      "color": "#22c55e",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "surface": {
+        "conveyor": true,
+        "conveyorSpeed": 6
+      }
+    },
+    {
+      "id": "hunt_box_38",
+      "name": "Escalator BACKWARD (slows)",
+      "kind": "prop",
+      "layerId": "hunt_pod",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -9.9,
+        -0.95,
+        50
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1.9,
+        1,
+        92
+      ],
+      "color": "#ef4444",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "surface": {
+        "conveyor": true,
+        "conveyorSpeed": 3.5
+      }
+    },
+    {
+      "id": "hunt_button_39",
+      "name": "Trap: Spike Strip (4s)",
+      "kind": "button",
+      "layerId": "hunt_pod",
+      "position": [
+        -10.9,
+        0,
+        50
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#f59e0b",
+      "animation": {
+        "availableClips": [],
+        "trigger": "interact",
+        "radius": 2.2,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": [
+          "hunt_trap_24"
+        ],
+        "cooldownMs": 4000
+      }
+    },
+    {
+      "id": "hunt_button_40",
+      "name": "Trap: Crusher (7s)",
+      "kind": "button",
+      "layerId": "hunt_pod",
+      "position": [
+        -10.9,
+        0,
+        58
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#f59e0b",
+      "animation": {
+        "availableClips": [],
+        "trigger": "interact",
+        "radius": 2.2,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": [
+          "hunt_trap_25"
+        ],
+        "cooldownMs": 7000
+      }
+    },
+    {
+      "id": "hunt_button_41",
+      "name": "Trap: Laser Wall (10s)",
+      "kind": "button",
+      "layerId": "hunt_pod",
+      "position": [
+        -10.9,
+        0,
+        66
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#f59e0b",
+      "animation": {
+        "availableClips": [],
+        "trigger": "interact",
+        "radius": 2.2,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": [
+          "hunt_trap_26"
+        ],
+        "cooldownMs": 10000
+      }
+    },
+    {
+      "id": "hunt_button_42",
+      "name": "Trap: Rear Spikes (3s)",
+      "kind": "button",
+      "layerId": "hunt_pod",
+      "position": [
+        -10.9,
+        0,
+        84
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#f59e0b",
+      "animation": {
+        "availableClips": [],
+        "trigger": "interact",
+        "radius": 2.2,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": [
+          "hunt_trap_27"
+        ],
+        "cooldownMs": 3000
+      }
+    },
+    {
+      "id": "hunt_button_43",
+      "name": "Trap: Stone Saw (6s)",
+      "kind": "button",
+      "layerId": "hunt_pod",
+      "position": [
+        -10.9,
+        0,
+        92
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#f59e0b",
+      "animation": {
+        "availableClips": [],
+        "trigger": "interact",
+        "radius": 2.2,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": [
+          "hunt_trap_28"
+        ],
+        "cooldownMs": 6000
+      }
+    },
+    {
+      "id": "hunt_box_44",
+      "name": "Maze Floor",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        -1,
+        138.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        37,
+        1,
+        47
+      ],
+      "color": "#3b3f5c",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_45",
+      "name": "Maze Wall S 0",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -15,
+        0,
+        116
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_46",
+      "name": "Maze Wall N 0",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -15,
+        0,
+        161
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_47",
+      "name": "Maze Wall S 1",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -10,
+        0,
+        116
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_48",
+      "name": "Maze Wall N 1",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -10,
+        0,
+        161
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_49",
+      "name": "Maze Wall S 2",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -5,
+        0,
+        116
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_50",
+      "name": "Maze Wall N 2",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -5,
+        0,
+        161
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_51",
+      "name": "Maze Wall S 4",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        5,
+        0,
+        116
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_52",
+      "name": "Maze Wall N 4",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        5,
+        0,
+        161
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_53",
+      "name": "Maze Wall S 5",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        10,
+        0,
+        116
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_54",
+      "name": "Maze Wall N 5",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        10,
+        0,
+        161
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_55",
+      "name": "Maze Wall S 6",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        15,
+        0,
+        116
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_56",
+      "name": "Maze Wall N 6",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        15,
+        0,
+        161
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_57",
+      "name": "Maze Wall W 0",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -17.5,
+        0,
+        118.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_58",
+      "name": "Maze Wall E 0",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        17.5,
+        0,
+        118.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_59",
+      "name": "Maze Wall W 1",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -17.5,
+        0,
+        123.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_60",
+      "name": "Maze Wall E 1",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        17.5,
+        0,
+        123.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_61",
+      "name": "Maze Wall W 2",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -17.5,
+        0,
+        128.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_62",
+      "name": "Maze Wall E 2",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        17.5,
+        0,
+        128.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_63",
+      "name": "Maze Wall W 3",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -17.5,
+        0,
+        133.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_64",
+      "name": "Maze Wall E 3",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        17.5,
+        0,
+        133.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_65",
+      "name": "Maze Wall W 4",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -17.5,
+        0,
+        138.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_66",
+      "name": "Maze Wall E 4",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        17.5,
+        0,
+        138.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_67",
+      "name": "Maze Wall W 5",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -17.5,
+        0,
+        143.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_68",
+      "name": "Maze Wall E 5",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        17.5,
+        0,
+        143.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_69",
+      "name": "Maze Wall W 6",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -17.5,
+        0,
+        148.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_70",
+      "name": "Maze Wall E 6",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        17.5,
+        0,
+        148.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_71",
+      "name": "Maze Wall W 7",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -17.5,
+        0,
+        153.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_72",
+      "name": "Maze Wall E 7",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        17.5,
+        0,
+        153.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_73",
+      "name": "Maze Wall W 8",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -17.5,
+        0,
+        158.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_74",
+      "name": "Maze Wall E 8",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        17.5,
+        0,
+        158.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_75",
+      "name": "Maze Wall H 0-1",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -10,
+        0,
+        121
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_76",
+      "name": "Maze Wall V 0-2",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -2.5,
+        0,
+        118.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_77",
+      "name": "Maze Wall H 0-3",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        0,
+        121
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_78",
+      "name": "Maze Wall H 0-4",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        5,
+        0,
+        121
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_79",
+      "name": "Maze Wall H 0-5",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        10,
+        0,
+        121
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_80",
+      "name": "Maze Wall V 1-0",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -12.5,
+        0,
+        123.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_81",
+      "name": "Maze Wall V 1-1",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -7.5,
+        0,
+        123.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_82",
+      "name": "Maze Wall H 1-3",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        0,
+        126
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_83",
+      "name": "Maze Wall H 1-4",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        5,
+        0,
+        126
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_84",
+      "name": "Maze Wall V 1-5",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        12.5,
+        0,
+        123.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_85",
+      "name": "Maze Wall V 2-0",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -12.5,
+        0,
+        128.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_86",
+      "name": "Maze Wall V 2-1",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -7.5,
+        0,
+        128.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_87",
+      "name": "Maze Wall V 2-2",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -2.5,
+        0,
+        128.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_88",
+      "name": "Maze Wall V 2-4",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        7.5,
+        0,
+        128.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_89",
+      "name": "Maze Wall V 2-5",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        12.5,
+        0,
+        128.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_90",
+      "name": "Maze Wall H 2-5",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        10,
+        0,
+        131
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_91",
+      "name": "Maze Wall V 3-0",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -12.5,
+        0,
+        133.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_92",
+      "name": "Maze Wall V 3-1",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -7.5,
+        0,
+        133.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_93",
+      "name": "Maze Wall H 3-2",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -5,
+        0,
+        136
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_94",
+      "name": "Maze Wall V 3-3",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        2.5,
+        0,
+        133.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_95",
+      "name": "Maze Wall H 3-3",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        0,
+        136
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_96",
+      "name": "Maze Wall H 3-4",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        5,
+        0,
+        136
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_97",
+      "name": "Maze Wall V 3-5",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        12.5,
+        0,
+        133.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_98",
+      "name": "Maze Wall V 4-0",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -12.5,
+        0,
+        138.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_99",
+      "name": "Maze Wall H 4-2",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -5,
+        0,
+        141
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_100",
+      "name": "Maze Wall V 4-4",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        7.5,
+        0,
+        138.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_101",
+      "name": "Maze Wall H 4-5",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        10,
+        0,
+        141
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_102",
+      "name": "Maze Wall H 4-6",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        15,
+        0,
+        141
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_103",
+      "name": "Maze Wall V 5-0",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -12.5,
+        0,
+        143.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_104",
+      "name": "Maze Wall V 5-1",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -7.5,
+        0,
+        143.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_105",
+      "name": "Maze Wall H 5-1",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -10,
+        0,
+        146
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_106",
+      "name": "Maze Wall V 5-3",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        2.5,
+        0,
+        143.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_107",
+      "name": "Maze Wall H 5-3",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        0,
+        146
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_108",
+      "name": "Maze Wall H 5-4",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        5,
+        0,
+        146
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_109",
+      "name": "Maze Wall H 5-5",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        10,
+        0,
+        146
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_110",
+      "name": "Maze Wall V 6-0",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -12.5,
+        0,
+        148.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_111",
+      "name": "Maze Wall V 6-2",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -2.5,
+        0,
+        148.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_112",
+      "name": "Maze Wall H 6-2",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -5,
+        0,
+        151
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_113",
+      "name": "Maze Wall V 6-3",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        2.5,
+        0,
+        148.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_114",
+      "name": "Maze Wall H 6-5",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        10,
+        0,
+        151
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_115",
+      "name": "Maze Wall H 6-6",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        15,
+        0,
+        151
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_116",
+      "name": "Maze Wall V 7-0",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -12.5,
+        0,
+        153.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_117",
+      "name": "Maze Wall H 7-1",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -10,
+        0,
+        156
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_118",
+      "name": "Maze Wall V 7-2",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -2.5,
+        0,
+        153.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_119",
+      "name": "Maze Wall V 7-3",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        2.5,
+        0,
+        153.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_120",
+      "name": "Maze Wall V 7-4",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        7.5,
+        0,
+        153.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_121",
+      "name": "Maze Wall H 7-5",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        10,
+        0,
+        156
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.6,
+        3.4,
+        0.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_box_122",
+      "name": "Maze Wall V 8-2",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -2.5,
+        0,
+        158.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        3.4,
+        5.6
+      ],
+      "color": "#64748b",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_finish_123",
+      "name": "MAZE EXIT (Finish)",
+      "kind": "finish",
+      "layerId": "hunt_spawns",
+      "position": [
+        0,
+        0,
+        158.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        4,
+        0.6,
+        4
+      ],
+      "color": "#22c55e",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "solid": true
+    },
+    {
+      "id": "hunt_box_124",
+      "name": "Maze Track FORWARD",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -0.9,
+        -0.95,
+        138.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.6,
+        1,
+        39
+      ],
+      "color": "#22c55e",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "surface": {
+        "conveyor": true,
+        "conveyorSpeed": 6
+      }
+    },
+    {
+      "id": "hunt_box_125",
+      "name": "Maze Track BACKWARD",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0.9,
+        -0.95,
+        138.5
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1.6,
+        1,
+        39
+      ],
+      "color": "#ef4444",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "surface": {
+        "conveyor": true,
+        "conveyorSpeed": 3.5
+      }
+    },
+    {
+      "id": "hunt_box_126",
+      "name": "Glass Ceiling",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        8.7,
+        138.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        39,
+        0.3,
+        49
+      ],
+      "color": "#7dd3fc",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "opacity": 0.22
+    },
+    {
+      "id": "hunt_box_127",
+      "name": "Glass Rail",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -19,
+        9,
+        138.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.3,
+        2,
+        49
+      ],
+      "color": "#7dd3fc",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "opacity": 0.18
+    },
+    {
+      "id": "hunt_box_128",
+      "name": "Glass Rail",
+      "kind": "prop",
+      "layerId": "hunt_maze",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        19,
+        9,
+        138.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.3,
+        2,
+        49
+      ],
+      "color": "#7dd3fc",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "opacity": 0.18
+    },
+    {
+      "id": "hunt_light_129",
+      "name": "Light 10",
+      "kind": "light",
+      "layerId": "hunt_spawns",
+      "position": [
+        0,
+        6,
+        10
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#fff7e0",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_light_130",
+      "name": "Light 50",
+      "kind": "light",
+      "layerId": "hunt_spawns",
+      "position": [
+        0,
+        6,
+        50
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#fff7e0",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_light_131",
+      "name": "Light 90",
+      "kind": "light",
+      "layerId": "hunt_spawns",
+      "position": [
+        0,
+        6,
+        90
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#fff7e0",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_light_132",
+      "name": "Light 108",
+      "kind": "light",
+      "layerId": "hunt_spawns",
+      "position": [
+        0,
+        6,
+        108
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#fff7e0",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_light_133",
+      "name": "Light 138",
+      "kind": "light",
+      "layerId": "hunt_spawns",
+      "position": [
+        0,
+        6,
+        138
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#fff7e0",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    }
+  ],
+  "modeSettings": {
+    "deathrun": {
+      "warmupSec": 10,
+      "roundTimeSec": 240,
+      "maxRunners": 8,
+      "trapperEnabled": true,
+      "livesPerRunner": 0,
+      "trapCooldownSec": 5,
+      "checkpointRespawn": false,
+      "allowFly": false,
+      "hunt": {
+        "enabled": true,
+        "buttonId": "hunt_button_31",
+        "platform": {
+          "x": 107,
+          "y": 0,
+          "z": 0,
+          "width": 14,
+          "depth": 16,
+          "height": 3
+        },
+        "platformSpawns": [
+          {
+            "x": 102,
+            "y": -6,
+            "z": 0.1
+          },
+          {
+            "x": 104,
+            "y": -4,
+            "z": 0.1
+          },
+          {
+            "x": 102,
+            "y": -2,
+            "z": 0.1
+          },
+          {
+            "x": 104,
+            "y": 0,
+            "z": 0.1
+          },
+          {
+            "x": 102,
+            "y": 2,
+            "z": 0.1
+          },
+          {
+            "x": 104,
+            "y": 4,
+            "z": 0.1
+          },
+          {
+            "x": 102,
+            "y": 6,
+            "z": 0.1
+          },
+          {
+            "x": 104,
+            "y": 0,
+            "z": 0.1
+          }
+        ],
+        "mazeSpawns": [
+          {
+            "x": 118.2,
+            "y": -6,
+            "z": 0.1
+          },
+          {
+            "x": 119.4,
+            "y": -3,
+            "z": 0.1
+          },
+          {
+            "x": 118.2,
+            "y": 0,
+            "z": 0.1
+          },
+          {
+            "x": 119.4,
+            "y": 3,
+            "z": 0.1
+          },
+          {
+            "x": 118.2,
+            "y": 6,
+            "z": 0.1
+          },
+          {
+            "x": 119.4,
+            "y": -1.5,
+            "z": 0.1
+          },
+          {
+            "x": 118.2,
+            "y": 1.5,
+            "z": 0.1
+          },
+          {
+            "x": 119.4,
+            "y": 4.5,
+            "z": 0.1
+          }
+        ],
+        "glassSpawns": [
+          {
+            "x": 124,
+            "y": -12,
+            "z": 9.1
+          },
+          {
+            "x": 124,
+            "y": -7.2,
+            "z": 9.1
+          },
+          {
+            "x": 124,
+            "y": -2.4000000000000004,
+            "z": 9.1
+          },
+          {
+            "x": 124,
+            "y": 2.3999999999999986,
+            "z": 9.1
+          },
+          {
+            "x": 124,
+            "y": 7.199999999999999,
+            "z": 9.1
+          },
+          {
+            "x": 124,
+            "y": 12,
+            "z": 9.1
+          },
+          {
+            "x": 138,
+            "y": -12,
+            "z": 9.1
+          },
+          {
+            "x": 138,
+            "y": -7.2,
+            "z": 9.1
+          },
+          {
+            "x": 138,
+            "y": -2.4000000000000004,
+            "z": 9.1
+          },
+          {
+            "x": 138,
+            "y": 2.3999999999999986,
+            "z": 9.1
+          },
+          {
+            "x": 138,
+            "y": 7.199999999999999,
+            "z": 9.1
+          },
+          {
+            "x": 138,
+            "y": 12,
+            "z": 9.1
+          }
+        ],
+        "trapperHuntSpawn": {
+          "x": 110,
+          "y": 6,
+          "z": 0.1
+        },
+        "trapperMazeSpawn": {
+          "x": 138.5,
+          "y": 0,
+          "z": 0.1
+        },
+        "courseWindowSec": 60,
+        "pressWindowSec": 30,
+        "huntSec": 60,
+        "returnWindowSec": 60,
+        "roundLimitSec": 240,
+        "reminderEverySec": 5
+      }
+    }
+  },
+  "meta": {
+    "createdAt": "2026-12-13T19:19:25.582Z",
+    "updatedAt": "2026-12-13T19:19:25.582Z"
+  }
+}

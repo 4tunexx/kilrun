@@ -310,7 +310,44 @@ export class ObstacleState extends Schema {
   @type('uint16') attackSeq = 0;
 }
 
+/** Deathrun Hunt: one row of per-runner round stats (also drives the on-screen reminders). */
+export class HuntPlayerStat extends Schema {
+  @type('string') sessionId = '';
+  @type('string') username = '';
+  @type('boolean') onPlatform = false;
+  @type('boolean') pressed = false;
+  @type('boolean') lazy = false;
+  /** True while this runner must still press the button (client shows the "Press the button!" reminder). */
+  @type('boolean') needsPress = false;
+  /** Course finish time in ms (-1 until they reach the platform). */
+  @type('number') finishTimeMs = -1;
+  @type('number') trapperKills = 0;
+  @type('number') trapHits = 0;
+  /** Course progress 0..100 (same % as the centre HUD bar). */
+  @type('number') progress = 0;
+}
+
+/** Deathrun Hunt round flow, mirrored from the server's HuntMachine. phase 'off' = classic deathrun. */
+export class HuntState extends Schema {
+  @type('string') phase = 'off';
+  @type('number') roundMs = 0;
+  @type('number') roundLimitMs = 0;
+  @type('number') courseLeftMs = 0;
+  @type('number') pressLeftMs = 0;
+  @type('number') huntLeftMs = 0;
+  @type('number') returnLeftMs = 0;
+  @type('boolean') buttonLocked = false;
+  @type('string') startedBy = '';
+  @type('boolean') rocketUsed = false;
+  @type('boolean') thunderUsed = false;
+  @type('boolean') quakeUsed = false;
+  @type('string') winnerReason = '';
+  @type([HuntPlayerStat]) stats = new ArraySchema<HuntPlayerStat>();
+}
+
 export class RoomState extends Schema {
+  /** Deathrun Hunt flow + per-runner stats. */
+  @type(HuntState) hunt = new HuntState();
   @type({ map: PlayerState }) players = new MapSchema<PlayerState>();
   @type([ObstacleState]) obstacles = new ArraySchema<ObstacleState>();
   @type([PlatformState]) platforms = new ArraySchema<PlatformState>();

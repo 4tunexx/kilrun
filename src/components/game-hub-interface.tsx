@@ -70,6 +70,7 @@ import { InventoryDrawer } from '@/components/inventory-drawer';
 import { getRoleTextColorClass } from '@/lib/role-colors';
 import { PageBanner, PAGE_META } from '@/components/page-banner';
 import { HubHeaderToolbar } from '@/components/hub-header-toolbar';
+import { StoryButton } from '@/components/story-dialog';
 import { HubFooter } from '@/components/hub-footer';
 import { HubAnnouncementCarousel } from '@/components/hub-announcement-carousel';
 import { resolveHubBackground, resolveMarkLogo } from '@/lib/branding';
@@ -995,6 +996,8 @@ export default function GameHubInterface({
           )
         }
         toolbar={
+          <div className="flex items-center gap-1">
+            <StoryButton />
           <HubHeaderToolbar
             unreadCount={unreadCount}
             unreadMessages={unreadMessages}
@@ -1005,6 +1008,7 @@ export default function GameHubInterface({
             onLogout={handleLogout}
             onOpenProfile={handleViewProfile}
           />
+          </div>
         }
       />
     ) : null;

@@ -1,0 +1,2796 @@
+{
+  "version": 1,
+  "name": "Lowpoly Isle",
+  "gameMode": "competitive",
+  "gridSize": 1,
+  "environment": {
+    "sky": "dusk",
+    "skyColor": "#0c1220",
+    "fogColor": "#101828",
+    "fogDensity": 0.022,
+    "floor": "grid",
+    "floorColor": "#1e293b",
+    "ambientIntensity": 0.55,
+    "sunIntensity": 1.15,
+    "sunColor": "#fff4e0",
+    "floorTextureScale": 40,
+    "gridVisible": true,
+    "voidColor": "#050810",
+    "voidFloorColor": "#0a2412",
+    "voidFloorOpacity": 0.9,
+    "voidFogColor": "#26c05d",
+    "voidFogDensity": 0.05,
+    "voidShadowIntensity": 1.1,
+    "voidShadowColor": "#65ffa9"
+  },
+  "layers": [
+    {
+      "id": "layer_1el0pm1",
+      "name": "Floor",
+      "visible": true,
+      "locked": false,
+      "order": 0
+    },
+    {
+      "id": "layer_3746n52",
+      "name": "Props",
+      "visible": true,
+      "locked": false,
+      "order": 1
+    },
+    {
+      "id": "layer_egvk9w3",
+      "name": "Spawns",
+      "visible": true,
+      "locked": false,
+      "order": 2
+    }
+  ],
+  "entities": [
+    {
+      "id": "ent_mtiult6",
+      "name": "Player A Spawn 1",
+      "kind": "spawn_team_a",
+      "layerId": "layer_egvk9w3",
+      "position": [
+        -4,
+        0,
+        -6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#38bdf8",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_7kclwq7",
+      "name": "Player A Spawn 2",
+      "kind": "spawn_team_a",
+      "layerId": "layer_egvk9w3",
+      "position": [
+        -2,
+        0,
+        -6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#38bdf8",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_83195f8",
+      "name": "Player A Spawn 3",
+      "kind": "spawn_team_a",
+      "layerId": "layer_egvk9w3",
+      "position": [
+        2,
+        0,
+        -6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#38bdf8",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_l9abd19",
+      "name": "Player A Spawn 4",
+      "kind": "spawn_team_a",
+      "layerId": "layer_egvk9w3",
+      "position": [
+        4,
+        0,
+        -6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#38bdf8",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_xb6x58a",
+      "name": "Player B Spawn 1",
+      "kind": "spawn_team_b",
+      "layerId": "layer_egvk9w3",
+      "position": [
+        -4,
+        0,
+        6
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#ef4444",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_17c98pb",
+      "name": "Player B Spawn 2",
+      "kind": "spawn_team_b",
+      "layerId": "layer_egvk9w3",
+      "position": [
+        -2,
+        0,
+        6
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#ef4444",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_lut6swc",
+      "name": "Player B Spawn 3",
+      "kind": "spawn_team_b",
+      "layerId": "layer_egvk9w3",
+      "position": [
+        2,
+        0,
+        6
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#ef4444",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_1km32md",
+      "name": "Player B Spawn 4",
+      "kind": "spawn_team_b",
+      "layerId": "layer_egvk9w3",
+      "position": [
+        4,
+        0,
+        6
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#ef4444",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_j8jpqhe",
+      "name": "Dirt Base",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        -3,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        44,
+        3,
+        44
+      ],
+      "color": "#4a3a2c",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_xg1agjf",
+      "name": "Grass",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        -0.5,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        42,
+        0.5,
+        42
+      ],
+      "color": "#3d4a34",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_zkj8ihg",
+      "name": "Sand Ring N",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        -0.45,
+        -21.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        42,
+        0.45,
+        1
+      ],
+      "color": "#6b6350",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_ni34hoh",
+      "name": "Sand Ring S",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        -0.45,
+        21.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        42,
+        0.45,
+        1
+      ],
+      "color": "#6b6350",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_p50igti",
+      "name": "Plateau",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        10,
+        1.2,
+        10
+      ],
+      "color": "#4b5560",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_qjd17mj",
+      "name": "Step A -1",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -6.4,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        2.8,
+        0.5,
+        6
+      ],
+      "color": "#5d6772",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_uv9w5dk",
+      "name": "Step B -1",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        0,
+        -6.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        6,
+        0.5,
+        2.8
+      ],
+      "color": "#5d6772",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_mk5lwnl",
+      "name": "Step A 1",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        6.4,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        2.8,
+        0.5,
+        6
+      ],
+      "color": "#5d6772",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_lrsanpm",
+      "name": "Step B 1",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        0,
+        6.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        6,
+        0.5,
+        2.8
+      ],
+      "color": "#5d6772",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_yhyukyn",
+      "name": "Cover 1",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -9,
+        0,
+        -8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        4,
+        2.2,
+        1.2
+      ],
+      "color": "#7a4a3a",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_k5c9mko",
+      "name": "Cover 2",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        9,
+        0,
+        8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        4,
+        2.2,
+        1.2
+      ],
+      "color": "#7a4a3a",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_4f51hyp",
+      "name": "Cover 3",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        9,
+        0,
+        -8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        2.2,
+        4
+      ],
+      "color": "#7a6a3a",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_ysklsuq",
+      "name": "Cover 4",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -9,
+        0,
+        8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        2.2,
+        4
+      ],
+      "color": "#7a6a3a",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_yum2j0r",
+      "name": "Cover 5",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -15,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.8,
+        5
+      ],
+      "color": "#55496a",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_tw232is",
+      "name": "Cover 6",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        15,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.8,
+        5
+      ],
+      "color": "#55496a",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_tf6dtht",
+      "name": "Cover 7",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        0,
+        -15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5,
+        1.8,
+        1.4
+      ],
+      "color": "#3f6360",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_ipj27uu",
+      "name": "Cover 8",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        0,
+        15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5,
+        1.8,
+        1.4
+      ],
+      "color": "#3f6360",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_80y2g2v",
+      "name": "column",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "model": "column",
+      "position": [
+        -6,
+        0,
+        -6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.6,
+        1.6,
+        1.6
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_8k8jgkw",
+      "name": "column",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "model": "column",
+      "position": [
+        6,
+        0,
+        -6
+      ],
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        1.6,
+        1.6,
+        1.6
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_wa8i1rx",
+      "name": "column",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "model": "column",
+      "position": [
+        -6,
+        0,
+        6
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1.6,
+        1.6,
+        1.6
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_i2xqypy",
+      "name": "column",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "model": "column",
+      "position": [
+        6,
+        0,
+        6
+      ],
+      "rotation": [
+        0,
+        270,
+        0
+      ],
+      "scale": [
+        1.6,
+        1.6,
+        1.6
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_85ymd6z",
+      "name": "crate",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "model": "crate",
+      "position": [
+        -11,
+        0,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_jz744210",
+      "name": "crate",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "model": "crate",
+      "position": [
+        -9.4,
+        0,
+        -2
+      ],
+      "rotation": [
+        0,
+        10,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_f2lqba11",
+      "name": "crate",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "model": "crate",
+      "position": [
+        -10.2,
+        1.5,
+        -2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_34fdbs12",
+      "name": "crate",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "model": "crate",
+      "position": [
+        11,
+        0,
+        2
+      ],
+      "rotation": [
+        0,
+        20,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_z20g0t13",
+      "name": "crate",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "model": "crate",
+      "position": [
+        12.6,
+        0,
+        2
+      ],
+      "rotation": [
+        0,
+        30,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_511vep14",
+      "name": "crate",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "model": "crate",
+      "position": [
+        11.8,
+        1.5,
+        2
+      ],
+      "rotation": [
+        0,
+        35,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_lqdg2f15",
+      "name": "crate",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "model": "crate",
+      "position": [
+        -2,
+        0,
+        11
+      ],
+      "rotation": [
+        0,
+        40,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_1yyt2s16",
+      "name": "crate",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "model": "crate",
+      "position": [
+        -0.3999999999999999,
+        0,
+        11
+      ],
+      "rotation": [
+        0,
+        50,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_i97i9z17",
+      "name": "crate",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "model": "crate",
+      "position": [
+        -1.2,
+        1.5,
+        11
+      ],
+      "rotation": [
+        0,
+        70,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_6h91vk18",
+      "name": "crate",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "model": "crate",
+      "position": [
+        2,
+        0,
+        -11
+      ],
+      "rotation": [
+        0,
+        60,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_59owdw19",
+      "name": "crate",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "model": "crate",
+      "position": [
+        3.6,
+        0,
+        -11
+      ],
+      "rotation": [
+        0,
+        70,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_dsppjk1a",
+      "name": "crate",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "model": "crate",
+      "position": [
+        2.8,
+        1.5,
+        -11
+      ],
+      "rotation": [
+        0,
+        105,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_7156ip1b",
+      "name": "Wall N",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        0,
+        -21.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        42,
+        1.8,
+        0.6
+      ],
+      "color": "#2c3a2a",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_lmfoti1c",
+      "name": "Wall S",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        0,
+        0,
+        21.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        42,
+        1.8,
+        0.6
+      ],
+      "color": "#2c3a2a",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_fg6jjh1d",
+      "name": "Wall E",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        21.4,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        1.8,
+        42
+      ],
+      "color": "#2c3a2a",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_t4uvzp1e",
+      "name": "Wall W",
+      "kind": "prop",
+      "layerId": "layer_1el0pm1",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "position": [
+        -21.4,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        1.8,
+        42
+      ],
+      "color": "#2c3a2a",
+      "solid": true,
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_jfbyv61f",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        24,
+        -0.5,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.3,
+        1.3,
+        1.3
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_bbgt801g",
+      "name": "tree",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/tree.glb",
+      "position": [
+        24.958154551854687,
+        -0.5,
+        5.696535909281649
+      ],
+      "rotation": [
+        0,
+        47,
+        0
+      ],
+      "scale": [
+        1.55,
+        1.55,
+        1.55
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_484nrh1h",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        24.5063532069458,
+        -0.5,
+        11.80163770399758
+      ],
+      "rotation": [
+        0,
+        94,
+        0
+      ],
+      "scale": [
+        1.8,
+        1.8,
+        1.8
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_rz2jqb1i",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        18.763955579232714,
+        -0.5,
+        14.963755244609604
+      ],
+      "rotation": [
+        0,
+        141,
+        0
+      ],
+      "scale": [
+        2.05,
+        2.05,
+        2.05
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_mnz5tx1j",
+      "name": "tree",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/tree.glb",
+      "position": [
+        15.961338927583581,
+        -0.5,
+        20.014885951181565
+      ],
+      "rotation": [
+        0,
+        188,
+        0
+      ],
+      "scale": [
+        1.3,
+        1.3,
+        1.3
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_05ra3h1k",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        11.801637703997581,
+        -0.5,
+        24.5063532069458
+      ],
+      "rotation": [
+        0,
+        235,
+        0
+      ],
+      "scale": [
+        1.55,
+        1.55,
+        1.55
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_frptes1l",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        5.340502414951547,
+        -0.5,
+        23.398269892363768
+      ],
+      "rotation": [
+        0,
+        282,
+        0
+      ],
+      "scale": [
+        1.8,
+        1.8,
+        1.8
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_l31d331m",
+      "name": "tree",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/tree.glb",
+      "position": [
+        1.5675479029086122e-15,
+        -0.5,
+        25.6
+      ],
+      "rotation": [
+        0,
+        329,
+        0
+      ],
+      "scale": [
+        2.05,
+        2.05,
+        2.05
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_fo3roc1n",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        -6.052569403611749,
+        -0.5,
+        26.518039211345602
+      ],
+      "rotation": [
+        0,
+        376,
+        0
+      ],
+      "scale": [
+        1.3,
+        1.3,
+        1.3
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_bl1wr01o",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        -10.413209738821394,
+        -0.5,
+        21.62325282965806
+      ],
+      "rotation": [
+        0,
+        423,
+        0
+      ],
+      "scale": [
+        1.55,
+        1.55,
+        1.55
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_ux6srd1p",
+      "name": "tree",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/tree.glb",
+      "position": [
+        -15.961338927583578,
+        -0.5,
+        20.01488595118157
+      ],
+      "rotation": [
+        0,
+        470,
+        0
+      ],
+      "scale": [
+        1.8,
+        1.8,
+        1.8
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_tcu4a01q",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        -21.26581632313041,
+        -0.5,
+        16.958922610557554
+      ],
+      "rotation": [
+        0,
+        517,
+        0
+      ],
+      "scale": [
+        2.05,
+        2.05,
+        2.05
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_uicouw1r",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        -21.623252829658057,
+        -0.5,
+        10.413209738821397
+      ],
+      "rotation": [
+        0,
+        564,
+        0
+      ],
+      "scale": [
+        1.3,
+        1.3,
+        1.3
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_a606g71s",
+      "name": "tree",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/tree.glb",
+      "position": [
+        -24.958154551854687,
+        -0.5,
+        5.696535909281652
+      ],
+      "rotation": [
+        0,
+        611,
+        0
+      ],
+      "scale": [
+        1.55,
+        1.55,
+        1.55
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_tx6mej1t",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        -27.2,
+        -0.5,
+        3.3310392936808004e-15
+      ],
+      "rotation": [
+        0,
+        658,
+        0
+      ],
+      "scale": [
+        1.8,
+        1.8,
+        1.8
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_enho1f1u",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        -23.398269892363768,
+        -0.5,
+        -5.340502414951542
+      ],
+      "rotation": [
+        0,
+        705,
+        0
+      ],
+      "scale": [
+        2.05,
+        2.05,
+        2.05
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_mjfuiz1v",
+      "name": "tree",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/tree.glb",
+      "position": [
+        -23.06480301830193,
+        -0.5,
+        -11.107423721409486
+      ],
+      "rotation": [
+        0,
+        752,
+        0
+      ],
+      "scale": [
+        1.3,
+        1.3,
+        1.3
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_kvoaez1w",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        -21.26581632313042,
+        -0.5,
+        -16.95892261055754
+      ],
+      "rotation": [
+        0,
+        799,
+        0
+      ],
+      "scale": [
+        1.55,
+        1.55,
+        1.55
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_5wsh9l1x",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        -14.963755244609608,
+        -0.5,
+        -18.763955579232714
+      ],
+      "rotation": [
+        0,
+        846,
+        0
+      ],
+      "scale": [
+        1.8,
+        1.8,
+        1.8
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_1snm8y1y",
+      "name": "tree",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/tree.glb",
+      "position": [
+        -11.107423721409493,
+        -0.5,
+        -23.06480301830193
+      ],
+      "rotation": [
+        0,
+        893,
+        0
+      ],
+      "scale": [
+        2.05,
+        2.05,
+        2.05
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_v4q0zm1z",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        -6.0525694036117565,
+        -0.5,
+        -26.518039211345602
+      ],
+      "rotation": [
+        0,
+        940,
+        0
+      ],
+      "scale": [
+        1.3,
+        1.3,
+        1.3
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_4zblpk20",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        -4.408728476930472e-15,
+        -0.5,
+        -24
+      ],
+      "rotation": [
+        0,
+        987,
+        0
+      ],
+      "scale": [
+        1.55,
+        1.55,
+        1.55
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_khhy3y21",
+      "name": "tree",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/tree.glb",
+      "position": [
+        5.6965359092816445,
+        -0.5,
+        -24.958154551854687
+      ],
+      "rotation": [
+        0,
+        1034,
+        0
+      ],
+      "scale": [
+        1.8,
+        1.8,
+        1.8
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_3kgux422",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        11.801637703997576,
+        -0.5,
+        -24.506353206945803
+      ],
+      "rotation": [
+        0,
+        1081,
+        0
+      ],
+      "scale": [
+        2.05,
+        2.05,
+        2.05
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_wyqp6523",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        14.963755244609601,
+        -0.5,
+        -18.763955579232718
+      ],
+      "rotation": [
+        0,
+        1128,
+        0
+      ],
+      "scale": [
+        1.3,
+        1.3,
+        1.3
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_snmp0a24",
+      "name": "tree",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/tree.glb",
+      "position": [
+        20.01488595118156,
+        -0.5,
+        -15.961338927583583
+      ],
+      "rotation": [
+        0,
+        1175,
+        0
+      ],
+      "scale": [
+        1.55,
+        1.55,
+        1.55
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_kzdyb925",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        24.506353206945796,
+        -0.5,
+        -11.801637703997587
+      ],
+      "rotation": [
+        0,
+        1222,
+        0
+      ],
+      "scale": [
+        1.8,
+        1.8,
+        1.8
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_ph2eab26",
+      "name": "pine",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/pine.glb",
+      "position": [
+        23.398269892363764,
+        -0.5,
+        -5.340502414951551
+      ],
+      "rotation": [
+        0,
+        1269,
+        0
+      ],
+      "scale": [
+        2.05,
+        2.05,
+        2.05
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_cmoeb627",
+      "name": "rock",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/rock.glb",
+      "position": [
+        -12,
+        -0.2,
+        -13
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.1,
+        1.1,
+        1.1
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_30xu1928",
+      "name": "bush",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/bush.glb",
+      "position": [
+        12,
+        -0.2,
+        13
+      ],
+      "rotation": [
+        0,
+        60,
+        0
+      ],
+      "scale": [
+        1.4000000000000001,
+        1.4000000000000001,
+        1.4000000000000001
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_rhgofs29",
+      "name": "rock",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/rock.glb",
+      "position": [
+        -13,
+        -0.2,
+        12
+      ],
+      "rotation": [
+        0,
+        120,
+        0
+      ],
+      "scale": [
+        1.7000000000000002,
+        1.7000000000000002,
+        1.7000000000000002
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_wa1itw2a",
+      "name": "bush",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/bush.glb",
+      "position": [
+        13,
+        -0.2,
+        -12
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1.1,
+        1.1,
+        1.1
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_srh5d92b",
+      "name": "rock",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/rock.glb",
+      "position": [
+        -5,
+        -0.2,
+        -17
+      ],
+      "rotation": [
+        0,
+        240,
+        0
+      ],
+      "scale": [
+        1.4000000000000001,
+        1.4000000000000001,
+        1.4000000000000001
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_hd1hi62c",
+      "name": "bush",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/bush.glb",
+      "position": [
+        5,
+        -0.2,
+        17
+      ],
+      "rotation": [
+        0,
+        300,
+        0
+      ],
+      "scale": [
+        1.7000000000000002,
+        1.7000000000000002,
+        1.7000000000000002
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_i5cfuu2d",
+      "name": "crystal",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/crystal.glb",
+      "position": [
+        -3,
+        1.2,
+        -3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.7,
+        0.7,
+        0.7
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_088p1k2e",
+      "name": "crystal",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/crystal.glb",
+      "position": [
+        3,
+        1.2,
+        3
+      ],
+      "rotation": [
+        0,
+        30,
+        0
+      ],
+      "scale": [
+        0.8999999999999999,
+        0.8999999999999999,
+        0.8999999999999999
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_qggmor2f",
+      "name": "crystal",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/crystal.glb",
+      "position": [
+        -3,
+        1.2,
+        3
+      ],
+      "rotation": [
+        0,
+        60,
+        0
+      ],
+      "scale": [
+        0.7,
+        0.7,
+        0.7
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "ent_qkcbww2g",
+      "name": "crystal",
+      "kind": "prop",
+      "layerId": "layer_3746n52",
+      "customModelUrl": "/game/lowpoly/crystal.glb",
+      "position": [
+        3,
+        1.2,
+        -3
+      ],
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        0.8999999999999999,
+        0.8999999999999999,
+        0.8999999999999999
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      }
+    }
+  ],
+  "modeSettings": {
+    "competitive": {
+      "warmupSec": 15,
+      "buyTimeSec": 20,
+      "roundTimeSec": 120,
+      "roundCount": 6,
+      "overtimeSec": 60,
+      "maxPlayersPerTeam": 3,
+      "friendlyFire": false,
+      "respawnInRound": false
+    }
+  },
+  "meta": {
+    "createdAt": "2026-12-13T20:00:32.347Z",
+    "updatedAt": "2026-12-13T20:00:32.347Z"
+  }
+}
