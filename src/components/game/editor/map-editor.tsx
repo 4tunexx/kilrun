@@ -5956,6 +5956,16 @@ export function MapEditor({
                     </button>
                   ) : null}
                 </div>
+                <span className="mt-1 flex items-center gap-1.5 text-[11px] text-white/70">
+                  <input
+                    type="checkbox"
+                    checked={selected.flatColor === true}
+                    onChange={(e) => patchSelected({ flatColor: e.target.checked ? true : undefined })}
+                  />
+                  <EditorTip content="Removes the model's texture so Color paints it as one solid colour. Off = Color tints the texture.">
+                    <span className="cursor-help">Flat colour (no texture)</span>
+                  </EditorTip>
+                </span>
               </label>
               {/* ── Glow / Emissive Effects ───────────────────────────── */}
               {!isInvisibleMarkerKind(selected.kind) &&

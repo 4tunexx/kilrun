@@ -1276,7 +1276,7 @@ export function MapPlayPreview({
             }
           );
           applyEntityOpacity(planted, ent.opacity);
-          applyEntityColor(planted, ent.color);
+          applyEntityColor(planted, ent.color, ent.flatColor);
           applyEntityGlow(planted, ent.glow, ent.color);
           planted.position.set(...ent.position);
           planted.rotation.set(

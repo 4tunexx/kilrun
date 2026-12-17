@@ -188,7 +188,7 @@ export class CustomMapOverlay {
         );
         obj.scale.set(...ent.scale);
         applyEntityOpacity(obj, ent.opacity);
-        applyEntityColor(obj, ent.color);
+        applyEntityColor(obj, ent.color, ent.flatColor);
         applyEntityGlow(obj, ent.glow, ent.color);
         obj.userData.entityId = ent.id;
         obj.userData.editorEntity = ent;
@@ -227,7 +227,7 @@ export class CustomMapOverlay {
           );
           placeholder.scale.set(...ent.scale);
           applyEntityOpacity(placeholder, ent.opacity);
-          applyEntityColor(placeholder, ent.color);
+          applyEntityColor(placeholder, ent.color, ent.flatColor);
           applyEntityGlow(placeholder, ent.glow, ent.color);
           placeholder.userData.entityId = ent.id;
           placeholder.userData.editorEntity = ent;

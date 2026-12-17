@@ -127,6 +127,20 @@ describe('map-scene-visuals', () => {
     expect((mesh.material as THREE.MeshStandardMaterial).color.getHex()).toBe(0x336699);
   });
 
+  it('flat colour drops the texture and restores it when switched off', () => {
+    const tex = new THREE.Texture();
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex })
+    );
+    const mat = mesh.material as THREE.MeshStandardMaterial;
+    applyEntityColor(mesh, '#aa5522', true);
+    expect(mat.map).toBeNull();
+    expect(mat.color.getHex()).toBe(0xaa5522);
+    applyEntityColor(mesh, '#aa5522', false);
+    expect(mat.map).toBe(tex);
+  });
+
   it('restores opacity to the original when the authored value is cleared', () => {
     const mesh = new THREE.Mesh(
       new THREE.BoxGeometry(1, 1, 1),

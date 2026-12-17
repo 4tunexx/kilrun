@@ -1103,6 +1103,8 @@ export interface EditorEntity {
   rotation: [number, number, number];
   scale: [number, number, number];
   color?: string;
+  /** Drop the model's texture and paint it with `color` only (flat colour). */
+  flatColor?: boolean;
   opacity?: number;
   /** When false, hidden in the editor viewport (still listed in Outliner). */
   visible?: boolean;

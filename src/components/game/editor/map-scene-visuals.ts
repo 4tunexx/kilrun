@@ -99,8 +99,10 @@ export function applyEntityOpacity(root: THREE.Object3D, opacity: number | undef
  * once; clearing `color` restores it. Glow lerps from the authored tint (or
  * native albedo when color is cleared).
  */
-export function applyEntityColor(root: THREE.Object3D, color?: string) {
-  const tint = color ? new THREE.Color(color) : null;
+const ORIG_MAPS = new WeakMap<THREE.Material, THREE.Texture | null>();
+
+export function applyEntityColor(root: THREE.Object3D, color?: string, flat?: boolean) {
+  const tint = color ? new THREE.Color(color) : flat ? new THREE.Color('#c8c8c8') : null;
   root.traverse((child) => {
     if (!(child instanceof THREE.Mesh) || !child.material) return;
     if (child.name === GLOW_HALO_NAME) return;
@@ -109,6 +111,13 @@ export function applyEntityColor(root: THREE.Object3D, color?: string) {
       if (!m || !('color' in m) || !(m as THREE.MeshStandardMaterial).color) continue;
       const mat = m as THREE.MeshStandardMaterial;
       snapshotGlowBaseline(mat);
+      // WeakMap, not userData: Material.clone() JSON-serialises userData and would mangle a Texture.
+      if (!ORIG_MAPS.has(mat)) ORIG_MAPS.set(mat, mat.map ?? null);
+      const wantMap = flat ? null : (ORIG_MAPS.get(mat) ?? null);
+      if (mat.map !== wantMap) {
+        mat.map = wantMap;
+        mat.needsUpdate = true;
+      }
       if (tint) {
         mat.color.copy(tint);
         mat.userData.__origColorHex = tint.getHex();
@@ -127,10 +136,10 @@ export function applyEntityColor(root: THREE.Object3D, color?: string) {
 /** Re-apply opacity, albedo, and glow after an async material clone. */
 export function applyEntitySurfaceStyle(
   root: THREE.Object3D,
-  ent: { opacity?: number; color?: string; glow?: EntityGlow }
+  ent: { opacity?: number; color?: string; flatColor?: boolean; glow?: EntityGlow }
 ) {
   applyEntityOpacity(root, ent.opacity);
-  applyEntityColor(root, ent.color);
+  applyEntityColor(root, ent.color, ent.flatColor);
   applyEntityGlow(root, ent.glow, ent.color);
 }
 

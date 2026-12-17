@@ -2123,7 +2123,7 @@ export function createEditorViewport(
     root.visible = ent.visible !== false && layer?.visible !== false;
 
     applyEntityOpacity(root, ent.opacity);
-    applyEntityColor(root, ent.color);
+    applyEntityColor(root, ent.color, ent.flatColor);
     applyEntityTexture(root, ent);
     applyEntityGlow(root, ent.glow, ent.color);
     if (ent.kind === 'light') syncLightParams(root, ent);
