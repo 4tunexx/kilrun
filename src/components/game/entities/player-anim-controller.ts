@@ -287,12 +287,75 @@ export class PlayerAnimController {
     const target = gun ? this.aimPitchTarget : 0;
     this.aimPitch += (target - this.aimPitch) * Math.min(1, dt * 18);
     if (!gun || Math.abs(this.aimPitch) < 1e-3) return;
+    // A long gun is held with both hands: remember where the support hand sits
+    // on the gun before it tips, then carry it along afterwards.
+    const grip = this.activeStance === 'rifle' ? this.captureSupportHand() : null;
     // The torso takes part of it so the head looks along too; the arms the rest.
     const chest = this.chest;
     if (chest) this.pitchBone(chest, -this.aimPitch * 0.45);
     for (const side of [this.upperArmR, this.upperArmL]) {
       if (side) this.pitchBone(side, -this.aimPitch * 0.55);
     }
+    if (grip) this.reachSupportHand(grip);
+  }
+
+  /** Support hand's place in the trigger hand's own frame, before the aim tips. */
+  private captureSupportHand() {
+    const right = this.handR;
+    const left = this.handL;
+    if (!right || !left || !this.upperArmL || !this.lowerArmL) return null;
+    this.root.updateWorldMatrix(true, true);
+    const rq = right.getWorldQuaternion(new THREE.Quaternion());
+    const offset = left
+      .getWorldPosition(new THREE.Vector3())
+      .sub(right.getWorldPosition(new THREE.Vector3()))
+      .applyQuaternion(rq.invert());
+    return offset;
+  }
+
+  /** Two-bone reach so the left hand stays on the gun however the aim tips. */
+  private reachSupportHand(offset: THREE.Vector3) {
+    const right = this.handR;
+    const left = this.handL;
+    const upper = this.upperArmL;
+    const lower = this.lowerArmL;
+    if (!right || !left || !upper || !lower) return;
+    this.root.updateWorldMatrix(true, true);
+    const target = offset
+      .clone()
+      .applyQuaternion(right.getWorldQuaternion(new THREE.Quaternion()))
+      .add(right.getWorldPosition(new THREE.Vector3()));
+    const A = upper.getWorldPosition(new THREE.Vector3());
+    const B = lower.getWorldPosition(new THREE.Vector3());
+    const C = left.getWorldPosition(new THREE.Vector3());
+    const l1 = A.distanceTo(B);
+    const l2 = B.distanceTo(C);
+    const toTarget = target.clone().sub(A);
+    const dist = THREE.MathUtils.clamp(toTarget.length(), 1e-3, (l1 + l2) * 0.999);
+    const dir = toTarget.normalize();
+    const along = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
+    const height = Math.sqrt(Math.max(0, l1 * l1 - along * along));
+    // Keep the elbow bending the way it already does.
+    const bend = B.clone().sub(A);
+    bend.addScaledVector(dir, -bend.dot(dir));
+    if (bend.lengthSq() < 1e-8) bend.set(0, -1, 0).addScaledVector(dir, dir.y);
+    bend.normalize();
+    const elbow = A.clone().addScaledVector(dir, along).addScaledVector(bend, height);
+    this.swingBone(upper, B.clone().sub(A), elbow.clone().sub(A));
+    this.root.updateWorldMatrix(true, true);
+    const B2 = lower.getWorldPosition(new THREE.Vector3());
+    const C2 = left.getWorldPosition(new THREE.Vector3());
+    this.swingBone(lower, C2.sub(B2), A.clone().addScaledVector(dir, dist).sub(B2));
+    this.root.updateWorldMatrix(true, true);
+  }
+
+  /** Turn a bone by the shortest swing that takes world direction `from` onto `to`. */
+  private swingBone(bone: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3) {
+    if (from.lengthSq() < 1e-10 || to.lengthSq() < 1e-10) return;
+    const swing = new THREE.Quaternion().setFromUnitVectors(from.normalize(), to.normalize());
+    const parent = bone.parent ? bone.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
+    if (!this.upperRestore.has(bone)) this.upperRestore.set(bone, bone.quaternion.clone());
+    bone.quaternion.premultiply(parent.clone().invert().multiply(swing).multiply(parent));
   }
 
   /** Per-weapon arm adjustment, applied over whatever take is playing. */
@@ -604,6 +667,9 @@ export class PlayerAnimController {
   }
   private get upperArmL() {
     return this.findBone(/^DEF-upper_?arm\.?L$/i);
+  }
+  private get lowerArmL() {
+    return this.findBone(/^DEF-forearm\.?L$/i);
   }
   private get chest() {
     return this.findBone(/^DEF-spine\.?003$/i);

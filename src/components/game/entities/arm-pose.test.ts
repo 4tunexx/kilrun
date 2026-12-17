@@ -68,4 +68,37 @@ describe('per-weapon arm pose', () => {
     step();
     expect(at().y).toBeCloseTo(0);
   });
+
+  it('keeps the support hand on a long gun as the aim tips', () => {
+    const root = new THREE.Group();
+    const bone = (name: string, parent: THREE.Object3D, z: number, x = 0) => {
+      const b = new THREE.Bone();
+      b.name = name;
+      b.position.set(x, 0, z);
+      parent.add(b);
+      return b;
+    };
+    const ur = bone('DEF-upper_armR', root, 0, -0.2);
+    const hr = bone('DEF-handR', bone('DEF-forearmR', ur, 0.4), 0.4);
+    const ul = bone('DEF-upper_armL', root, 0, 0.2);
+    const ll = bone('DEF-forearmL', ul, 0.5);
+    const hl = bone('DEF-handL', ll, 0.5);
+    const clips = [new THREE.AnimationClip('r', 1, [])];
+    const anim = new PlayerAnimController(root, clips, { rifle_idle: 'r', idle: 'r' });
+    anim.setStance('rifle');
+    const frame = { alive: true, moving: false, speed: 0, grounded: true, crouch: false, sliding: false, flipping: false, aiming: false, sprint: false, walk: false } as never;
+    const gap = () => {
+      root.updateMatrixWorld(true);
+      const q = hr.getWorldQuaternion(new THREE.Quaternion()).invert();
+      return hl.getWorldPosition(new THREE.Vector3()).sub(hr.getWorldPosition(new THREE.Vector3())).applyQuaternion(q);
+    };
+    anim.update(0.016, frame);
+    const rest = gap();
+    anim.setAimPitch(0.8);
+    for (let i = 0; i < 40; i++) anim.update(0.016, frame);
+    const tipped = gap();
+    expect(tipped.distanceTo(rest)).toBeLessThan(0.02);
+    const wp = hl.getWorldPosition(new THREE.Vector3());
+    expect(wp.y).toBeGreaterThan(0.2);
+  });
 });
