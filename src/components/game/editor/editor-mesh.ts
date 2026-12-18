@@ -149,6 +149,32 @@ export function resolveEntityTextureRepeat(ent: {
 }
 
 /**
+ * Rewrite a box's UVs so each face spans (its world size / units-per-tile) tiles.
+ * Base 0..1 UVs are cached on the geometry so repeated calls don't compound.
+ */
+export function applyBoxWorldUVs(
+  geo: THREE.BoxGeometry,
+  world: [number, number, number],
+  unitsPerTile: number
+): boolean {
+  const uv = geo.getAttribute('uv') as THREE.BufferAttribute | undefined;
+  if (!uv || uv.count !== 24) return false;
+  const base = (geo.userData.baseUV ??= Float32Array.from(uv.array)) as Float32Array;
+  const u = Math.max(0.05, unitsPerTile);
+  const [w, h, d] = world;
+  // BoxGeometry face order: +x, -x, +y, -y, +z, -z (4 verts each).
+  const dims: [number, number][] = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) {
+    for (let v = 0; v < 4; v++) {
+      const i = f * 4 + v;
+      uv.setXY(i, base[i * 2] * (dims[f][0] / u), base[i * 2 + 1] * (dims[f][1] / u));
+    }
+  }
+  uv.needsUpdate = true;
+  return true;
+}
+
+/**
  * Re-tile an already-textured object after its size changed (gizmo drag), so a
  * world-scaled pattern keeps the same density instead of stretching with the mesh.
  * No-op for entities without a world texture scale (atlas / model colormaps).
@@ -159,8 +185,18 @@ export function retileEntityTexture(
 ): void {
   const repeat = resolveEntityTextureRepeat(ent);
   if (!repeat || !(typeof ent.textureWorldScale === 'number' && ent.textureWorldScale > 0)) return;
+  const world = entityWorldSize(ent.collisionSize, ent.scale);
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
+    if (o.geometry instanceof THREE.BoxGeometry && applyBoxWorldUVs(o.geometry, world, ent.textureWorldScale!)) {
+      // Per-face world UVs: every side tiles at the same density, so the texture never smears.
+      const mats0 = Array.isArray(o.material) ? o.material : [o.material];
+      for (const mat of mats0) {
+        const map = (mat as THREE.MeshStandardMaterial | undefined)?.map;
+        if (map) map.repeat.set(1, 1);
+      }
+      return;
+    }
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const mat of mats) {
       const map = (mat as THREE.MeshStandardMaterial | undefined)?.map;

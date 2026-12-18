@@ -84,6 +84,7 @@ import {
   markOwnsGpuResources,
   plantLocalFeet,
   resolveEntityTextureRepeat,
+  retileEntityTexture,
   shouldHideEntityInPlay,
 } from './editor-mesh';
 import {
@@ -1273,7 +1274,10 @@ export function MapPlayPreview({
               repeat: resolveEntityTextureRepeat(ent),
               offset: ent.textureOffset,
               rotation: ent.textureRotation,
-              onApplied: () => applyEntitySurfaceStyle(planted, ent),
+              onApplied: () => {
+                retileEntityTexture(planted, ent);
+                applyEntitySurfaceStyle(planted, ent);
+              },
             }
           );
           applyEntityOpacity(planted, ent.opacity);

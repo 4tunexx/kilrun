@@ -1835,6 +1835,7 @@ export function createEditorViewport(
       onApplied: () => {
         const live = doc.entities.find((e) => e.id === entityId);
         if (!live) return;
+        retileEntityTexture(root, live);
         applyEntitySurfaceStyle(root, live);
         requestRender();
       },

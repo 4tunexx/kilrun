@@ -14,7 +14,7 @@ import {
   disposeOwnedGeometry,
   markOwnsGpuResources,
   plantLocalFeet,
-  resolveEntityTextureRepeat,
+  resolveEntityTextureRepeat, retileEntityTexture,
 } from '../editor/editor-mesh';
 import {
   applyEntityOpacity,
@@ -37,7 +37,10 @@ function applyEntTexture(obj: THREE.Object3D, ent: EditorEntity, doc: MapDocumen
     repeat: resolveEntityTextureRepeat(ent),
     offset: ent.textureOffset,
     rotation: ent.textureRotation,
-    onApplied: () => applyEntitySurfaceStyle(obj, ent),
+    onApplied: () => {
+      retileEntityTexture(obj, ent);
+      applyEntitySurfaceStyle(obj, ent);
+    },
   });
 }
 

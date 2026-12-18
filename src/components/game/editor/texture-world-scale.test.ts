@@ -43,9 +43,14 @@ describe('retileEntityTexture', () => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ map: tex }));
     const ent = { scale: [4, 1, 2] as [number, number, number], collisionSize: [1, 1, 1] as [number, number, number], textureWorldScale: 1 };
     retileEntityTexture(mesh, ent);
-    expect([tex.repeat.x, tex.repeat.y]).toEqual([4, 2]);
+    const uv = mesh.geometry.getAttribute('uv');
+    // +Y (top) face: spans X × Z world units → 4 × 2 tiles; +Z face: X × Y → 4 × 1.
+    expect(Math.max(...Array.from({ length: 4 }, (_, i) => uv.getX(8 + i)))).toBeCloseTo(4);
+    expect(Math.max(...Array.from({ length: 4 }, (_, i) => uv.getY(8 + i)))).toBeCloseTo(2);
+    expect(Math.max(...Array.from({ length: 4 }, (_, i) => uv.getY(16 + i)))).toBeCloseTo(1);
     retileEntityTexture(mesh, { ...ent, scale: [8, 1, 2] });
-    expect([tex.repeat.x, tex.repeat.y]).toEqual([8, 2]);
+    expect(Math.max(...Array.from({ length: 4 }, (_, i) => uv.getX(8 + i)))).toBeCloseTo(8);
+    expect([tex.repeat.x, tex.repeat.y]).toEqual([1, 1]);
   });
   it('leaves atlas textures (no world scale) alone', () => {
     const tex = new THREE.Texture();
