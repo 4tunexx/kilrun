@@ -17,7 +17,8 @@ import {
 import type { KilrunMode } from '@/lib/game-modes';
 import { normalizeKilrunMode } from '@/lib/game-modes';
 import { resolveCatalogFootprint } from './prototype-catalog';
-import { COLLISION_SEAM_SKIN, LAND_STEP_CLIMB } from '@shared/sim-constants';
+import { COLLISION_SEAM_SKIN, LAND_STEP_CLIMB, PLAYER_BODY_RADIUS } from '@shared/sim-constants';
+import { fromPadLocal, padTopZAt } from '@shared/sim-core';
 import { defaultSizeForHammer, hammerShapeCollisionPads, isHammerPrimitive } from './hammer-shapes';
 
 const PREFAB_KEY = 'kilrun.prefabs.v1';
@@ -723,6 +724,34 @@ function volumePadFromFootprint(
 }
 
 /**
+ * Keep every fill slice at or below the walkable slope everywhere the player's
+ * body can touch it. A slice taller than the plane anywhere under its footprint
+ * made the step-up rule in resolveSolidPads lift the player onto it and the
+ * ground glue pull them back — the up/down hopping when running up a ramp.
+ */
+function capVolumeBelowSlope(
+  volume: SimPlatformBlueprint[],
+  slope: SimPlatformBlueprint
+): SimPlatformBlueprint[] {
+  const out: SimPlatformBlueprint[] = [];
+  for (const p of volume) {
+    const hw = p.width / 2 + PLAYER_BODY_RADIUS;
+    const hd = p.depth / 2 + PLAYER_BODY_RADIUS;
+    let low = Infinity;
+    for (const sx of [-hw, hw]) {
+      for (const sy of [-hd, hd]) {
+        const c = fromPadLocal(sx, sy, p.x, p.y, p.rotYaw || 0);
+        low = Math.min(low, padTopZAt(slope, c.x, c.y));
+      }
+    }
+    const top = Math.min(p.z, low);
+    const height = (p.height ?? 0) - (p.z - top);
+    if (height > 0.06) out.push({ ...p, z: top, height });
+  }
+  return out;
+}
+
+/**
  * Fill a local box with thin slices so a pitched/rolled solid still blocks
  * sideways after world-AABB conversion (one big AABB would be a phantom wall
  * under a ramp). Slice tops are clamped to the walkable local face so they
@@ -955,21 +984,19 @@ function wedgePrimitiveToSimPads(e: EditorEntity): SimPlatformBlueprint[] {
     [halfX, fullY, halfZ],
   ]);
 
-  return [
-    {
-      x: face.x,
-      y: face.y,
-      z: ey + dy0,
-      width: Math.max(0.1, face.width),
-      depth: Math.max(0.1, face.depth),
-      rotYaw: face.rotYaw,
-      kind,
-      topOnly: true,
-      height: 0.3,
-      ...slopeInPadFrame(gThreeZ, gThreeX, face.rotYaw),
-    },
-    ...volume,
-  ];
+  const wedgeSlope: SimPlatformBlueprint = {
+    x: face.x,
+    y: face.y,
+    z: ey + dy0,
+    width: Math.max(0.1, face.width),
+    depth: Math.max(0.1, face.depth),
+    rotYaw: face.rotYaw,
+    kind,
+    topOnly: true,
+    height: 0.3,
+    ...slopeInPadFrame(gThreeZ, gThreeX, face.rotYaw),
+  };
+  return [wedgeSlope, ...capVolumeBelowSlope(volume, wedgeSlope)];
 }
 
 /**
@@ -1061,24 +1088,22 @@ export function rampEntityToSimPads(e: EditorEntity, _steps = 24): SimPlatformBl
     kind
   );
 
-  return [
-    {
-      x: face.x,
-      y: face.y,
-      z: centerThreeY,
-      width: Math.max(0.1, face.width),
-      depth: Math.max(0.1, face.depth),
-      rotYaw: face.rotYaw,
-      kind,
-      // Walkable slope stays topOnly so resolveSolids doesn't treat the
-      // sloped AABB as a vertical wall. Volume slices below fill the mesh
-      // so a thick tilted solid isn't a walk-through.
-      topOnly: true,
-      height: 0.3,
-      ...slopeInPadFrame(gThreeZ, gThreeX, face.rotYaw),
-    },
-    ...volume,
-  ];
+  const slopePad: SimPlatformBlueprint = {
+    x: face.x,
+    y: face.y,
+    z: centerThreeY,
+    width: Math.max(0.1, face.width),
+    depth: Math.max(0.1, face.depth),
+    rotYaw: face.rotYaw,
+    kind,
+    // Walkable slope stays topOnly so resolveSolids doesn't treat the
+    // sloped AABB as a vertical wall. Volume slices below fill the mesh
+    // so a thick tilted solid isn't a walk-through.
+    topOnly: true,
+    height: 0.3,
+    ...slopeInPadFrame(gThreeZ, gThreeX, face.rotYaw),
+  };
+  return [slopePad, ...capVolumeBelowSlope(volume, slopePad)];
 }
 
 /**

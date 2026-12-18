@@ -216,7 +216,11 @@ export function findSupportPad<T extends CorePad>(
     if (footprintGap(lx, ly, pad).dist > radius) continue;
     const topZ = pad.z + (pad.slopeGradX || 0) * lx + (pad.slopeGradY || 0) * ly;
     if (z < topZ - maxSnapDown || z > topZ + 0.55) continue;
-    if (topZ <= z + 0.05) {
+    // A walkable slope rises under a moving player: after one tick of travel its
+    // surface is already above the feet. Count that rise as "at the feet", or a
+    // lower pad beneath the ramp wins every other tick and running uphill hops.
+    const slopeRise = Math.hypot(pad.slopeGradX || 0, pad.slopeGradY || 0) * 0.3;
+    if (topZ <= z + 0.05 + slopeRise) {
       if (!bestBelow || topZ > bestBelow.topZ) bestBelow = { pad, topZ };
     } else if (!bestClimb || topZ < bestClimb.topZ) {
       bestClimb = { pad, topZ };
