@@ -42,6 +42,8 @@ export interface AnimSelectInput {
   equipping: boolean;
   landing: 'soft' | 'heavy' | null;
   crouchTransition: 'enter' | 'exit' | 'sprint' | null;
+  /** Just let go of the move keys while walking, running or sprinting. */
+  stopping?: boolean;
 }
 
 export interface AnimLayer {
@@ -203,6 +205,7 @@ function selectBase(
   }
 
   if (!input.moving) {
+    if (input.stopping && has('to_stop')) return { slot: 'to_stop', loop: false };
     return { slot: stance === 'unarmed' ? 'idle' : `${stance}_idle`, loop: true };
   }
 

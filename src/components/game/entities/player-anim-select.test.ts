@@ -275,3 +275,21 @@ describe('power-up cast', () => {
     expect(select({}).base.slot).not.toBe('powerup');
   });
 });
+
+describe('stopping from a walk, run or sprint', () => {
+  it('has the To Stop take bound', () => {
+    expect(bindings.to_stop).toBe('To Stop');
+  });
+  it('plays it once when the move keys are released', () => {
+    expect(select({ stopping: true })).toMatchObject({ base: { slot: 'to_stop', loop: false } });
+  });
+  it('does not play it while still moving, airborne, crouched or sliding', () => {
+    expect(select({ stopping: true, moving: true, speed: 5 }).base.slot).not.toBe('to_stop');
+    expect(select({ stopping: true, grounded: false, airMs: 100 }).base.slot).not.toBe('to_stop');
+    expect(select({ stopping: true, crouch: true }).base.slot).not.toBe('to_stop');
+    expect(select({ stopping: true, sliding: true }).base.slot).not.toBe('to_stop');
+  });
+  it('idles normally when not stopping', () => {
+    expect(select({}).base.slot).toBe('idle');
+  });
+});

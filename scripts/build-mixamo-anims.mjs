@@ -126,6 +126,8 @@ const RECIPES = {
   'Strafe Right.fbx': [{ name: 'Strafe Right', loop: true, override: true }],
   'Slide.fbx': [{ name: 'Slide', loop: true }],
   'Landing.fbx': [{ name: 'Land' }],
+  // Braking from a walk, run or sprint to a standstill: a one-shot played over the idle.
+  'To Stop.fbx': [{ name: 'To Stop' }],
 };
 
 function compress(y, base, k) {

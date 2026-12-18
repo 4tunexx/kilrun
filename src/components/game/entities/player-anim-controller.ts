@@ -38,6 +38,10 @@ const HEAVY_LAND_AIR_MS = 850;
 const SOFT_LAND_MS = 280;
 const CROUCH_TRANSITION_MS = 330;
 const HIT_MS = 450;
+/** Slowest travel speed (m/s) that still plays the stop take when released. */
+const STOP_MIN_SPEED = 1.2;
+/** Cap on the stop take so a quick re-press never waits on its tail. */
+const STOP_MAX_MS = 700;
 /** Share of the damage take's torso motion that shows through. */
 const HIT_STRENGTH = 0.8;
 const FLINCH_BONE = /^DEF-spine\.?00[1-6]$/i;
@@ -152,6 +156,9 @@ export class PlayerAnimController {
   private landUntil = 0;
   private landKind: 'soft' | 'heavy' = 'soft';
   private wasCrouch = false;
+  private wasMoving = false;
+  private peakSpeed = 0;
+  private stopUntil = 0;
   private crouchEvent: 'enter' | 'exit' | 'sprint' | null = null;
   private crouchEventUntil = 0;
 
@@ -466,6 +473,18 @@ export class PlayerAnimController {
     }
     this.wasGrounded = frame.grounded;
 
+    // ── Coming to a stop from a walk, run or sprint ──
+    if (frame.moving && frame.grounded) {
+      this.peakSpeed = Math.max(this.peakSpeed * 0.9, frame.speed);
+    }
+    if (this.wasMoving && !frame.moving && frame.grounded && !frame.crouch && !frame.sliding && this.peakSpeed >= STOP_MIN_SPEED) {
+      const stop = this.clipFor('to_stop');
+      if (stop) this.stopUntil = now + Math.min(stop.duration * 1000, STOP_MAX_MS);
+    }
+    if (frame.moving || !frame.grounded || frame.crouch || frame.sliding || !frame.alive) this.stopUntil = 0;
+    if (!frame.moving) this.peakSpeed = 0;
+    this.wasMoving = frame.moving;
+
     // ── Crouch transitions ──
     if (frame.crouch !== this.wasCrouch) {
       this.wasCrouch = frame.crouch;
@@ -499,6 +518,7 @@ export class PlayerAnimController {
       equipping: now < this.equipUntil,
       landing: now < this.landUntil && frame.grounded ? this.landKind : null,
       crouchTransition: this.crouchEvent,
+      stopping: now < this.stopUntil,
     };
     const selection = selectPlayerAnim(input, this.has);
 
