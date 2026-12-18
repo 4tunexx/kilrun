@@ -576,6 +576,35 @@ export function stairEntityToSimPads(stairs: EditorEntity, steps = 18): SimPlatf
 }
 
 /**
+ * One analytic slope pad for a catalog ramp model (same footprint + rise/run
+ * convention as stairEntityToSimPads, but continuous so walking up is smooth).
+ */
+export function rampModelToSlopePad(ramp: EditorEntity): SimPlatformBlueprint {
+  const [sx, sy, sz] = ramp.position;
+  const yaw = ((ramp.rotation?.[1] ?? 0) * Math.PI) / 180;
+  const foot = resolveCatalogFootprint(ramp) ?? ([2, 2, 2] as [number, number, number]);
+  const run = Math.max(1.2, foot[2] * Math.abs(ramp.scale[2]));
+  const rise = Math.max(0.6, foot[1] * Math.abs(ramp.scale[1]));
+  const width = Math.max(0.8, foot[0] * Math.abs(ramp.scale[0]));
+  const mat = resolveCollideMaterial(ramp);
+  const kind: SimPlatformKind = mat === 'ice' ? 'ice' : mat === 'water' ? 'water' : mat === 'sand' ? 'sand' : 'solid';
+  return {
+    // sim x = three z, sim y = three x; the ramp's local +x (uphill) is the along direction.
+    x: sz,
+    y: sx,
+    z: sy,
+    width: run,
+    depth: width,
+    rotYaw: yaw,
+    kind,
+    topOnly: true,
+    height: 0.3,
+    slopeGradX: rise / run,
+    slopeGradY: 0,
+  };
+}
+
+/**
  * Rotate a local-space point by an entity's full [x,y,z] Euler rotation
  * (degrees), matching three.js's default 'XYZ' Euler order. The resulting
  * rotation matrix applies Z, then Y, then X to a local-space point.
@@ -1179,7 +1208,12 @@ function entityToCollisionPads(e: EditorEntity): SimPlatformBlueprint[] {
   // discarding the approximation here.
   if (e.meshCollisionPads?.length) return localPadsToSimPads(e, e.meshCollisionPads);
   const model = e.model ?? '';
-  if (model.includes('stair') || model.includes('ramp')) {
+  if (model.includes('ramp') && !model.includes('stair')) {
+    // A smooth ramp mesh needs a smooth surface: stepped treads made running up
+    // it bob like a staircase (each tread = a small up/down hop).
+    return [rampModelToSlopePad(e)];
+  }
+  if (model.includes('stair')) {
     return stairEntityToSimPads(e, 14);
   }
   if (isWedgeRampPrimitive(e)) {
