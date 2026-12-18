@@ -25,21 +25,21 @@
   },
   "layers": [
     {
-      "id": "layer_oc4yok1",
+      "id": "layer_yq765z1",
       "name": "Floor",
       "visible": true,
       "locked": false,
       "order": 0
     },
     {
-      "id": "layer_i5fndb2",
+      "id": "layer_mnwn0f2",
       "name": "Props",
       "visible": true,
       "locked": false,
       "order": 1
     },
     {
-      "id": "layer_88m9lc3",
+      "id": "layer_33tpwr3",
       "name": "Spawns",
       "visible": true,
       "locked": false,
@@ -48,10 +48,10 @@
   ],
   "entities": [
     {
-      "id": "ent_a1qmfn6",
+      "id": "ent_b3sjtd6",
       "name": "Player A Spawn 1",
       "kind": "spawn_team_a",
-      "layerId": "layer_88m9lc3",
+      "layerId": "layer_33tpwr3",
       "position": [
         -6,
         0,
@@ -78,10 +78,10 @@
       }
     },
     {
-      "id": "ent_6445b37",
+      "id": "ent_ynw8cp7",
       "name": "Player A Spawn 2",
       "kind": "spawn_team_a",
-      "layerId": "layer_88m9lc3",
+      "layerId": "layer_33tpwr3",
       "position": [
         -2,
         0,
@@ -108,10 +108,10 @@
       }
     },
     {
-      "id": "ent_n8dpbg8",
+      "id": "ent_anqgwn8",
       "name": "Player A Spawn 3",
       "kind": "spawn_team_a",
-      "layerId": "layer_88m9lc3",
+      "layerId": "layer_33tpwr3",
       "position": [
         2,
         0,
@@ -138,10 +138,10 @@
       }
     },
     {
-      "id": "ent_mmzqxn9",
+      "id": "ent_3lq4r29",
       "name": "Player A Spawn 4",
       "kind": "spawn_team_a",
-      "layerId": "layer_88m9lc3",
+      "layerId": "layer_33tpwr3",
       "position": [
         6,
         0,
@@ -168,10 +168,10 @@
       }
     },
     {
-      "id": "ent_yj41vpa",
+      "id": "ent_3f3llha",
       "name": "Player B Spawn 1",
       "kind": "spawn_team_b",
-      "layerId": "layer_88m9lc3",
+      "layerId": "layer_33tpwr3",
       "position": [
         -6,
         0,
@@ -198,10 +198,10 @@
       }
     },
     {
-      "id": "ent_dkf5kvb",
+      "id": "ent_b2l93cb",
       "name": "Player B Spawn 2",
       "kind": "spawn_team_b",
-      "layerId": "layer_88m9lc3",
+      "layerId": "layer_33tpwr3",
       "position": [
         -2,
         0,
@@ -228,10 +228,10 @@
       }
     },
     {
-      "id": "ent_2v52v5c",
+      "id": "ent_5ns0kfc",
       "name": "Player B Spawn 3",
       "kind": "spawn_team_b",
-      "layerId": "layer_88m9lc3",
+      "layerId": "layer_33tpwr3",
       "position": [
         2,
         0,
@@ -258,10 +258,10 @@
       }
     },
     {
-      "id": "ent_kjnmygd",
+      "id": "ent_ch7e2bd",
       "name": "Player B Spawn 4",
       "kind": "spawn_team_b",
-      "layerId": "layer_88m9lc3",
+      "layerId": "layer_33tpwr3",
       "position": [
         6,
         0,
@@ -288,10 +288,10 @@
       }
     },
     {
-      "id": "ent_7s1w3ke",
+      "id": "ent_v6sv5ze",
       "name": "Generic_Ground_Flat",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
       "position": [
         -23.700000000000003,
@@ -324,10 +324,10 @@
       ]
     },
     {
-      "id": "ent_v4tx1lf",
+      "id": "ent_kaxj1ff",
       "name": "Generic_Ground_Flat",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
       "position": [
         -23.700000000000003,
@@ -360,10 +360,10 @@
       ]
     },
     {
-      "id": "ent_fdz19ig",
+      "id": "ent_8red49g",
       "name": "Generic_Ground_Flat",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
       "position": [
         -23.700000000000003,
@@ -396,10 +396,10 @@
       ]
     },
     {
-      "id": "ent_u3a0qkh",
+      "id": "ent_q4zl36h",
       "name": "Generic_Ground_Flat",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
       "position": [
         -23.700000000000003,
@@ -432,10 +432,10 @@
       ]
     },
     {
-      "id": "ent_i5xt4ji",
+      "id": "ent_qxyyoei",
       "name": "Generic_Ground_Flat",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
       "position": [
         -7.9,
@@ -468,10 +468,10 @@
       ]
     },
     {
-      "id": "ent_gmwk29j",
+      "id": "ent_2sgkv2j",
       "name": "Generic_Ground_Flat",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
       "position": [
         -7.9,
@@ -504,10 +504,10 @@
       ]
     },
     {
-      "id": "ent_jqw4mlk",
+      "id": "ent_66283lk",
       "name": "Generic_Ground_Flat",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
       "position": [
         -7.9,
@@ -540,10 +540,10 @@
       ]
     },
     {
-      "id": "ent_nwa2rel",
+      "id": "ent_39he5yl",
       "name": "Generic_Ground_Flat",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
       "position": [
         -7.9,
@@ -576,10 +576,10 @@
       ]
     },
     {
-      "id": "ent_rocaygm",
+      "id": "ent_ncmh32m",
       "name": "Generic_Ground_Flat",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
       "position": [
         7.9,
@@ -612,10 +612,10 @@
       ]
     },
     {
-      "id": "ent_qvy6udn",
+      "id": "ent_lmu8a8n",
       "name": "Generic_Ground_Flat",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
       "position": [
         7.9,
@@ -648,10 +648,10 @@
       ]
     },
     {
-      "id": "ent_5kbgolo",
+      "id": "ent_02kyf9o",
       "name": "Generic_Ground_Flat",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
       "position": [
         7.9,
@@ -684,10 +684,10 @@
       ]
     },
     {
-      "id": "ent_wslg76p",
+      "id": "ent_2s2oznp",
       "name": "Generic_Ground_Flat",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
       "position": [
         7.9,
@@ -720,10 +720,10 @@
       ]
     },
     {
-      "id": "ent_dvjpxrq",
+      "id": "ent_eodrujq",
       "name": "Generic_Ground_Flat",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
       "position": [
         23.700000000000003,
@@ -756,10 +756,10 @@
       ]
     },
     {
-      "id": "ent_x8q665r",
+      "id": "ent_0e8sbdr",
       "name": "Generic_Ground_Flat",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
       "position": [
         23.700000000000003,
@@ -792,10 +792,10 @@
       ]
     },
     {
-      "id": "ent_gqm190s",
+      "id": "ent_f9ti3as",
       "name": "Generic_Ground_Flat",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
       "position": [
         23.700000000000003,
@@ -828,10 +828,10 @@
       ]
     },
     {
-      "id": "ent_myd4rjt",
+      "id": "ent_su9el0t",
       "name": "Generic_Ground_Flat",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_Generic_Ground_Flat_01.glb",
       "position": [
         23.700000000000003,
@@ -864,10 +864,10 @@
       ]
     },
     {
-      "id": "ent_62bp4pu",
+      "id": "ent_ev9ak3u",
       "name": "PolygonApocalypse_Bld_House",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonApocalypse_Bld_House_01.glb",
       "position": [
         0,
@@ -900,10 +900,10 @@
       ]
     },
     {
-      "id": "ent_kid8pov",
+      "id": "ent_y7rul4v",
       "name": "PolygonPrototype_Buildings_WallWindow_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
       "position": [
         -12,
@@ -936,10 +936,10 @@
       ]
     },
     {
-      "id": "ent_t8zb9hw",
+      "id": "ent_5lsl46w",
       "name": "PolygonPrototype_Buildings_WallDoor_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallDoor_2x3_01P.glb",
       "position": [
         -9,
@@ -972,10 +972,10 @@
       ]
     },
     {
-      "id": "ent_wtayotx",
+      "id": "ent_4hm7ecx",
       "name": "PolygonPrototype_Buildings_WallWindow_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
       "position": [
         9,
@@ -1008,10 +1008,10 @@
       ]
     },
     {
-      "id": "ent_yp0shry",
+      "id": "ent_dbmqrry",
       "name": "PolygonPrototype_Buildings_WallDoor_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallDoor_2x3_01P.glb",
       "position": [
         12,
@@ -1044,10 +1044,10 @@
       ]
     },
     {
-      "id": "ent_n0labmz",
+      "id": "ent_qhf58mz",
       "name": "PolygonPrototype_Buildings_WallWindow_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
       "position": [
         -12,
@@ -1080,10 +1080,10 @@
       ]
     },
     {
-      "id": "ent_a715bn10",
+      "id": "ent_w69thg10",
       "name": "PolygonPrototype_Buildings_WallDoor_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallDoor_2x3_01P.glb",
       "position": [
         -9,
@@ -1116,10 +1116,10 @@
       ]
     },
     {
-      "id": "ent_vt2lsi11",
+      "id": "ent_hb25kl11",
       "name": "PolygonPrototype_Buildings_WallWindow_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
       "position": [
         9,
@@ -1152,10 +1152,10 @@
       ]
     },
     {
-      "id": "ent_1ucb3r12",
+      "id": "ent_yy7bfk12",
       "name": "PolygonPrototype_Buildings_WallDoor_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallDoor_2x3_01P.glb",
       "position": [
         12,
@@ -1188,10 +1188,10 @@
       ]
     },
     {
-      "id": "ent_5i0f7113",
+      "id": "ent_3tnais13",
       "name": "PolygonPrototype_Buildings_WallWindow_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
       "position": [
         -13.5,
@@ -1224,10 +1224,10 @@
       ]
     },
     {
-      "id": "ent_c00yls14",
+      "id": "ent_mdx5c114",
       "name": "PolygonPrototype_Buildings_WallWindow_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
       "position": [
         -13.5,
@@ -1260,10 +1260,10 @@
       ]
     },
     {
-      "id": "ent_918nga15",
+      "id": "ent_bffuzb15",
       "name": "PolygonPrototype_Buildings_WallWindow_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
       "position": [
         13.5,
@@ -1296,10 +1296,10 @@
       ]
     },
     {
-      "id": "ent_sxgnpd16",
+      "id": "ent_yynp2416",
       "name": "PolygonPrototype_Buildings_WallWindow_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
       "position": [
         13.5,
@@ -1332,10 +1332,10 @@
       ]
     },
     {
-      "id": "ent_8jh3s717",
+      "id": "ent_rl5om217",
       "name": "PolygonPrototype_Buildings_Column_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Column_2x3_01P.glb",
       "position": [
         -26.4,
@@ -1368,10 +1368,10 @@
       ]
     },
     {
-      "id": "ent_3fbq9118",
+      "id": "ent_y954hb18",
       "name": "PolygonPrototype_Buildings_Column_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Column_2x3_01P.glb",
       "position": [
         -21.6,
@@ -1404,10 +1404,10 @@
       ]
     },
     {
-      "id": "ent_9nis2219",
+      "id": "ent_86hvhf19",
       "name": "PolygonPrototype_Buildings_Column_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Column_2x3_01P.glb",
       "position": [
         -26.4,
@@ -1440,10 +1440,10 @@
       ]
     },
     {
-      "id": "ent_ug5w731a",
+      "id": "ent_bdallh1a",
       "name": "PolygonPrototype_Buildings_Column_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Column_2x3_01P.glb",
       "position": [
         -21.6,
@@ -1476,10 +1476,10 @@
       ]
     },
     {
-      "id": "ent_khb4yf1b",
+      "id": "ent_d1crb71b",
       "name": "PolygonPrototype_Buildings_Floor_5x5",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Floor_5x5_01P.glb",
       "position": [
         -24,
@@ -1512,10 +1512,10 @@
       ]
     },
     {
-      "id": "ent_igwpvh1c",
+      "id": "ent_1afkvj1c",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         -18.8,
@@ -1548,10 +1548,10 @@
       ]
     },
     {
-      "id": "ent_yoo6sp1d",
+      "id": "ent_mrrfns1d",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         -19.9,
@@ -1584,10 +1584,10 @@
       ]
     },
     {
-      "id": "ent_yopwe31e",
+      "id": "ent_e5exzi1e",
       "name": "PolygonPrototype_Buildings_Block_1x1",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Block_1x1_01P.glb",
       "position": [
         -20.7,
@@ -1620,10 +1620,10 @@
       ]
     },
     {
-      "id": "ent_9uw4m01f",
+      "id": "ent_8txnxi1f",
       "name": "PolygonPrototype_Buildings_WallWindow_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
       "position": [
         -27.1,
@@ -1656,10 +1656,10 @@
       ]
     },
     {
-      "id": "ent_dfkg151g",
+      "id": "ent_bsj4k11g",
       "name": "PolygonPrototype_Buildings_Column_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Column_2x3_01P.glb",
       "position": [
         21.6,
@@ -1692,10 +1692,10 @@
       ]
     },
     {
-      "id": "ent_cj939z1h",
+      "id": "ent_zpyxyh1h",
       "name": "PolygonPrototype_Buildings_Column_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Column_2x3_01P.glb",
       "position": [
         26.4,
@@ -1728,10 +1728,10 @@
       ]
     },
     {
-      "id": "ent_i0tqrb1i",
+      "id": "ent_76srug1i",
       "name": "PolygonPrototype_Buildings_Column_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Column_2x3_01P.glb",
       "position": [
         21.6,
@@ -1764,10 +1764,10 @@
       ]
     },
     {
-      "id": "ent_ba34p21j",
+      "id": "ent_j5artl1j",
       "name": "PolygonPrototype_Buildings_Column_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Column_2x3_01P.glb",
       "position": [
         26.4,
@@ -1800,10 +1800,10 @@
       ]
     },
     {
-      "id": "ent_o14qom1k",
+      "id": "ent_gd8va31k",
       "name": "PolygonPrototype_Buildings_Floor_5x5",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Floor_5x5_01P.glb",
       "position": [
         24,
@@ -1836,10 +1836,10 @@
       ]
     },
     {
-      "id": "ent_extx9y1l",
+      "id": "ent_vxhwod1l",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         18.8,
@@ -1872,10 +1872,10 @@
       ]
     },
     {
-      "id": "ent_8n0d7k1m",
+      "id": "ent_y8pjrj1m",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         19.9,
@@ -1908,10 +1908,10 @@
       ]
     },
     {
-      "id": "ent_lqv3am1n",
+      "id": "ent_g6iajo1n",
       "name": "PolygonPrototype_Buildings_Block_1x1",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_Block_1x1_01P.glb",
       "position": [
         20.7,
@@ -1944,10 +1944,10 @@
       ]
     },
     {
-      "id": "ent_humr4f1o",
+      "id": "ent_696cvq1o",
       "name": "PolygonPrototype_Buildings_WallWindow_2x3",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Buildings_WallWindow_2x3_01P.glb",
       "position": [
         27.1,
@@ -1980,10 +1980,10 @@
       ]
     },
     {
-      "id": "ent_qn3l0g1p",
+      "id": "ent_nybgv71p",
       "name": "PolygonCity_Veh_Car_Small",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonCity_Veh_Car_Small_01.glb",
       "position": [
         -10,
@@ -2016,10 +2016,10 @@
       ]
     },
     {
-      "id": "ent_ce82za1q",
+      "id": "ent_sdl4y11q",
       "name": "PolygonCity_Veh_Car_Small",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonCity_Veh_Car_Small_01.glb",
       "position": [
         10,
@@ -2052,10 +2052,10 @@
       ]
     },
     {
-      "id": "ent_wliajv1r",
+      "id": "ent_3skdim1r",
       "name": "PolygonCity_Veh_Car_Small",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonCity_Veh_Car_Small_01.glb",
       "position": [
         -10,
@@ -2088,10 +2088,10 @@
       ]
     },
     {
-      "id": "ent_tfernm1s",
+      "id": "ent_e4b5yd1s",
       "name": "PolygonCity_Veh_Car_Small",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonCity_Veh_Car_Small_01.glb",
       "position": [
         10,
@@ -2124,10 +2124,10 @@
       ]
     },
     {
-      "id": "ent_3k48pl1t",
+      "id": "ent_1u1df41t",
       "name": "PolygonCity_Veh_Car_Small",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonCity_Veh_Car_Small_01.glb",
       "position": [
         0,
@@ -2160,10 +2160,10 @@
       ]
     },
     {
-      "id": "ent_819xfi1u",
+      "id": "ent_b1w01b1u",
       "name": "PolygonCity_Veh_Car_Small",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonCity_Veh_Car_Small_01.glb",
       "position": [
         0,
@@ -2196,10 +2196,10 @@
       ]
     },
     {
-      "id": "ent_fj06691v",
+      "id": "ent_k7gob91v",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         -17,
@@ -2232,10 +2232,10 @@
       ]
     },
     {
-      "id": "ent_dxn93z1w",
+      "id": "ent_14ygtq1w",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         -16.85,
@@ -2268,10 +2268,10 @@
       ]
     },
     {
-      "id": "ent_d647hr1x",
+      "id": "ent_5wu41m1x",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         17,
@@ -2304,10 +2304,10 @@
       ]
     },
     {
-      "id": "ent_kv63je1y",
+      "id": "ent_9n8en31y",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         17.15,
@@ -2340,10 +2340,10 @@
       ]
     },
     {
-      "id": "ent_y7fenq1z",
+      "id": "ent_1zlzju1z",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         -17,
@@ -2376,10 +2376,10 @@
       ]
     },
     {
-      "id": "ent_7wugn420",
+      "id": "ent_wqmaqx20",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         -16.85,
@@ -2412,10 +2412,10 @@
       ]
     },
     {
-      "id": "ent_xpkljh21",
+      "id": "ent_v7kwey21",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         17,
@@ -2448,10 +2448,10 @@
       ]
     },
     {
-      "id": "ent_n6c8v922",
+      "id": "ent_sj0z8g22",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         17.15,
@@ -2484,10 +2484,10 @@
       ]
     },
     {
-      "id": "ent_mmfuoa23",
+      "id": "ent_9deq9m23",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         -4,
@@ -2520,10 +2520,10 @@
       ]
     },
     {
-      "id": "ent_ajmbrh24",
+      "id": "ent_f7494724",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         4,
@@ -2556,10 +2556,10 @@
       ]
     },
     {
-      "id": "ent_7g2r8925",
+      "id": "ent_nse6pz25",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         -6,
@@ -2592,10 +2592,10 @@
       ]
     },
     {
-      "id": "ent_fms7um26",
+      "id": "ent_uhcl1t26",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         -5.85,
@@ -2628,10 +2628,10 @@
       ]
     },
     {
-      "id": "ent_80c8co27",
+      "id": "ent_apaqne27",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         6,
@@ -2664,10 +2664,10 @@
       ]
     },
     {
-      "id": "ent_wxlwl328",
+      "id": "ent_7w8ymo28",
       "name": "PolygonPrototype_Prop_Crate_03",
       "kind": "prop",
-      "layerId": "layer_oc4yok1",
+      "layerId": "layer_yq765z1",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Crate_03.glb",
       "position": [
         6.15,
@@ -2700,10 +2700,10 @@
       ]
     },
     {
-      "id": "ent_s703a129",
+      "id": "ent_1h607p29",
       "name": "PolygonPrototype_Prop_Cone",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Cone_01.glb",
       "position": [
         -3,
@@ -2732,10 +2732,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_zve81i2a",
+      "id": "ent_0gqy4c2a",
       "name": "PolygonPrototype_Prop_Cone",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Cone_01.glb",
       "position": [
         3,
@@ -2764,10 +2764,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_1tyqo22b",
+      "id": "ent_prfret2b",
       "name": "PolygonPrototype_Prop_Cone",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Cone_01.glb",
       "position": [
         -3,
@@ -2796,10 +2796,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_kuoqkw2c",
+      "id": "ent_2op8oj2c",
       "name": "PolygonPrototype_Prop_Cone",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_PolygonPrototype_Prop_Cone_01.glb",
       "position": [
         3,
@@ -2828,10 +2828,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_6kcb0e2d",
+      "id": "ent_t5izlw2d",
       "name": "Generic_TreeDead",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_TreeDead_01.glb",
       "position": [
         36,
@@ -2860,10 +2860,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_xnzeuv2e",
+      "id": "ent_t5ctw02e",
       "name": "Generic_Tree_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
       "position": [
         37.84420313858784,
@@ -2892,10 +2892,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_71itz02f",
+      "id": "ent_u25qe12f",
       "name": "Generic_Tree_03",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
       "position": [
         38.90185840885109,
@@ -2924,10 +2924,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_aw03432g",
+      "id": "ent_2vlbu32g",
       "name": "Generic_Tree_04",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
       "position": [
         33.01960685419631,
@@ -2956,10 +2956,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_85tujw2h",
+      "id": "ent_u1mqv82h",
       "name": "Generic_Tree",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
       "position": [
         32.638821253675864,
@@ -2988,10 +2988,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_28gii32i",
+      "id": "ent_syc2tj2i",
       "name": "Generic_Tree_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
       "position": [
         31.33873614445856,
@@ -3020,10 +3020,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_2nqg622j",
+      "id": "ent_01aubj2j",
       "name": "Generic_Tree_03",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
       "position": [
         24.57191315587155,
@@ -3052,10 +3052,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_3ll2tl2k",
+      "id": "ent_czjsce2k",
       "name": "Generic_Tree_04",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
       "position": [
         22.029188304787922,
@@ -3084,10 +3084,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_cmyzwr2l",
+      "id": "ent_42carg2l",
       "name": "Generic_Tree",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
       "position": [
         18.58662752433855,
@@ -3116,10 +3116,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_blrhgy2m",
+      "id": "ent_1kllzr2m",
       "name": "Generic_Tree_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
       "position": [
         12.055666038155497,
@@ -3148,10 +3148,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_kqxmqf2n",
+      "id": "ent_ysuyps2n",
       "name": "Generic_Tree_03",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
       "position": [
         7.7720196986106185,
@@ -3180,10 +3180,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_yj404r2o",
+      "id": "ent_tbp5za2o",
       "name": "Generic_TreeDead",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_TreeDead_01.glb",
       "position": [
         2.7569934999327086,
@@ -3212,10 +3212,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_2yxs7d2p",
+      "id": "ent_xcf6g52p",
       "name": "Generic_Tree",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
       "position": [
         -2.4567268811281515,
@@ -3244,10 +3244,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_62x3rd2q",
+      "id": "ent_lhprw32q",
       "name": "Generic_Tree_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
       "position": [
         -7.772019698610605,
@@ -3276,10 +3276,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_bpzqxa2r",
+      "id": "ent_595vyv2r",
       "name": "Generic_Tree_03",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
       "position": [
         -13.529136331707841,
@@ -3308,10 +3308,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_k0b8hq2s",
+      "id": "ent_6zu30w2s",
       "name": "Generic_Tree_04",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
       "position": [
         -16.562341358321476,
@@ -3340,10 +3340,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_5v6evj2t",
+      "id": "ent_yovwwq2t",
       "name": "Generic_Tree",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
       "position": [
         -22.029188304787922,
@@ -3372,10 +3372,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_ggd7n72u",
+      "id": "ent_nmzj752u",
       "name": "Generic_Tree_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
       "position": [
         -27.575146986033616,
@@ -3404,10 +3404,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_6l4fhy2v",
+      "id": "ent_8m6dh02v",
       "name": "Generic_Tree_03",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
       "position": [
         -27.925606465359117,
@@ -3436,10 +3436,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_agw1bo2w",
+      "id": "ent_9eti8b2w",
       "name": "Generic_Tree_04",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
       "position": [
         -32.638821253675864,
@@ -3468,10 +3468,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_gs310t2x",
+      "id": "ent_6b15xa2x",
       "name": "Generic_Tree",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
       "position": [
         -37.055336580820295,
@@ -3500,10 +3500,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_3mn9lj2y",
+      "id": "ent_6fi8up2y",
       "name": "Generic_Tree_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
       "position": [
         -34.66502234452077,
@@ -3532,10 +3532,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_8ruecb2z",
+      "id": "ent_h50y0o2z",
       "name": "Generic_TreeDead",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_TreeDead_01.glb",
       "position": [
         -37.84420313858784,
@@ -3564,10 +3564,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_bgwg8p30",
+      "id": "ent_8c3vd130",
       "name": "Generic_Tree_04",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
       "position": [
         -40.4,
@@ -3596,10 +3596,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_icavyv31",
+      "id": "ent_7lrzog31",
       "name": "Generic_Tree",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
       "position": [
         -35.664694057307905,
@@ -3628,10 +3628,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_6eirra32",
+      "id": "ent_15z0yg32",
       "name": "Generic_Tree_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
       "position": [
         -36.78344037668594,
@@ -3660,10 +3660,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_pjw89933",
+      "id": "ent_brhqx133",
       "name": "Generic_Tree_03",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
       "position": [
         -37.05533658082031,
@@ -3692,10 +3692,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_n4jhe934",
+      "id": "ent_3w1dci34",
       "name": "Generic_Tree_04",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
       "position": [
         -30.75909856367359,
@@ -3724,10 +3724,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_ewpceu35",
+      "id": "ent_jih0kr35",
       "name": "Generic_Tree",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
       "position": [
         -29.632171304908837,
@@ -3756,10 +3756,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_pvqeu136",
+      "id": "ent_820uv836",
       "name": "Generic_Tree_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
       "position": [
         -27.575146986033626,
@@ -3788,10 +3788,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_yts5pv37",
+      "id": "ent_53bs3c37",
       "name": "Generic_Tree_03",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
       "position": [
         -20.760491596135218,
@@ -3820,10 +3820,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_piwqsh38",
+      "id": "ent_oeg1sc38",
       "name": "Generic_Tree_04",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
       "position": [
         -17.574484441330036,
@@ -3852,10 +3852,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_n1cgpw39",
+      "id": "ent_kim5uz39",
       "name": "Generic_Tree",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
       "position": [
         -13.52913633170785,
@@ -3884,10 +3884,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_e4ic103a",
+      "id": "ent_6yvj9o3a",
       "name": "Generic_TreeDead",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_TreeDead_01.glb",
       "position": [
         -7.324416469894843,
@@ -3916,10 +3916,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_7bhz5k3b",
+      "id": "ent_0iojmv3b",
       "name": "Generic_Tree_03",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
       "position": [
         -2.606860190530446,
@@ -3948,10 +3948,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_1spk9e3c",
+      "id": "ent_0crnau3c",
       "name": "Generic_Tree_04",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
       "position": [
         2.7569934999327077,
@@ -3980,10 +3980,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_tmas813d",
+      "id": "ent_i6ah3g3d",
       "name": "Generic_Tree",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
       "position": [
         7.32441646989483,
@@ -4012,10 +4012,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_d3z7em3e",
+      "id": "ent_6d7vsj3e",
       "name": "Generic_Tree_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
       "position": [
         12.792401184931668,
@@ -4044,10 +4044,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_8mt4np3f",
+      "id": "ent_kdg6r13f",
       "name": "Generic_Tree_03",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
       "position": [
         18.586627524338557,
@@ -4076,10 +4076,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_u3slye3g",
+      "id": "ent_vlv3py3g",
       "name": "Generic_Tree_04",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
       "position": [
         20.76049159613521,
@@ -4108,10 +4108,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_li34sm3h",
+      "id": "ent_oneyc13h",
       "name": "Generic_Tree",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_01.glb",
       "position": [
         26.073530070952568,
@@ -4140,10 +4140,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_tlcrkx3i",
+      "id": "ent_z4es603i",
       "name": "Generic_Tree_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
       "position": [
         31.33873614445855,
@@ -4172,10 +4172,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_k1wms83j",
+      "id": "ent_lt90ds3j",
       "name": "Generic_Tree_03",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_03.glb",
       "position": [
         30.75909856367357,
@@ -4204,10 +4204,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_8wi5kg3k",
+      "id": "ent_zgh46n3k",
       "name": "Generic_Tree_04",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_04.glb",
       "position": [
         35.03747171750831,
@@ -4236,10 +4236,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_8tkpx53l",
+      "id": "ent_z83zk13l",
       "name": "Generic_TreeDead",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_TreeDead_01.glb",
       "position": [
         38.90185840885109,
@@ -4268,10 +4268,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_aibvvh3m",
+      "id": "ent_atkqig3m",
       "name": "Generic_Tree_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Tree_02.glb",
       "position": [
         35.664694057307905,
@@ -4300,10 +4300,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_okyixv3n",
+      "id": "ent_qyrqer3n",
       "name": "Generic_TreeStump",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_TreeStump_01.glb",
       "position": [
         -28,
@@ -4332,10 +4332,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_mjf1ix3o",
+      "id": "ent_mz3y2l3o",
       "name": "Generic_TreeStump",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_TreeStump_01.glb",
       "position": [
         27,
@@ -4364,10 +4364,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_wx0eqr3p",
+      "id": "ent_qmapp33p",
       "name": "Generic_TreeStump",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_TreeStump_01.glb",
       "position": [
         -26,
@@ -4396,10 +4396,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_tv0m3t3q",
+      "id": "ent_ssnb283q",
       "name": "Generic_TreeStump",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_TreeStump_01.glb",
       "position": [
         28,
@@ -4428,10 +4428,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_oh5dww3r",
+      "id": "ent_3z7x183r",
       "name": "Generic_TreeStump",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_TreeStump_01.glb",
       "position": [
         -8,
@@ -4460,10 +4460,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_pxab5v3s",
+      "id": "ent_0evcp93s",
       "name": "Generic_TreeStump",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_TreeStump_01.glb",
       "position": [
         9,
@@ -4492,10 +4492,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_lv857z3t",
+      "id": "ent_dfvr5k3t",
       "name": "Generic_Small_Rocks_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Small_Rocks_02.glb",
       "position": [
         -14,
@@ -4524,10 +4524,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_07tp2b3u",
+      "id": "ent_g14xus3u",
       "name": "Generic_Small_Rocks",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Small_Rocks_01.glb",
       "position": [
         15,
@@ -4556,10 +4556,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_71g1ee3v",
+      "id": "ent_7szac43v",
       "name": "Generic_Small_Rocks_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Small_Rocks_02.glb",
       "position": [
         -5,
@@ -4588,10 +4588,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_q8ftmd3w",
+      "id": "ent_9uy5fv3w",
       "name": "Generic_Small_Rocks",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Small_Rocks_01.glb",
       "position": [
         6,
@@ -4620,10 +4620,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_qb2tt83x",
+      "id": "ent_vlhxmk3x",
       "name": "Generic_Small_Rocks_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Small_Rocks_02.glb",
       "position": [
         -22,
@@ -4652,10 +4652,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_skak8s3y",
+      "id": "ent_2wcb9b3y",
       "name": "Generic_Small_Rocks",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Small_Rocks_01.glb",
       "position": [
         22,
@@ -4684,10 +4684,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_9y3mw03z",
+      "id": "ent_ptuju73z",
       "name": "Generic_Mountains_Soft",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Mountains_Soft_01.glb",
       "position": [
         0,
@@ -4716,10 +4716,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_g78iqd40",
+      "id": "ent_a7y7ts40",
       "name": "Generic_Mountains_Soft",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Mountains_Soft_01.glb",
       "position": [
         0,
@@ -4748,10 +4748,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_ztzkdc41",
+      "id": "ent_xo59fv41",
       "name": "Generic_Mountains_Soft",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Mountains_Soft_01.glb",
       "position": [
         -64,
@@ -4780,10 +4780,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_9mzvdd42",
+      "id": "ent_m0eb4642",
       "name": "Generic_Mountains_Soft",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Mountains_Soft_01.glb",
       "position": [
         64,
@@ -4812,10 +4812,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_7t04gm43",
+      "id": "ent_dvvs3t43",
       "name": "Generic_Mountains_Grass_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Mountains_Grass_02.glb",
       "position": [
         -48,
@@ -4844,10 +4844,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_ac119044",
+      "id": "ent_vv6x3t44",
       "name": "Generic_Mountains_Grass_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Mountains_Grass_02.glb",
       "position": [
         48,
@@ -4876,10 +4876,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_rzuurb45",
+      "id": "ent_diggn645",
       "name": "Generic_Mountains_Grass_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Mountains_Grass_02.glb",
       "position": [
         -48,
@@ -4908,10 +4908,10 @@
       "collideMaterial": "walkthrough"
     },
     {
-      "id": "ent_q464pt46",
+      "id": "ent_i7spll46",
       "name": "Generic_Mountains_Grass_02",
       "kind": "prop",
-      "layerId": "layer_i5fndb2",
+      "layerId": "layer_mnwn0f2",
       "customModelUrl": "/game/synty/SM_Generic_Mountains_Grass_02.glb",
       "position": [
         48,
@@ -4947,13 +4947,13 @@
       "roundTimeSec": 120,
       "roundCount": 6,
       "overtimeSec": 60,
-      "maxPlayersPerTeam": 3,
+      "maxPlayersPerTeam": 4,
       "friendlyFire": false,
       "respawnInRound": false
     }
   },
   "meta": {
-    "createdAt": "2026-12-13T20:38:00.974Z",
-    "updatedAt": "2026-12-13T20:38:00.974Z"
+    "createdAt": "2026-12-18T20:55:27.465Z",
+    "updatedAt": "2026-12-18T20:55:27.465Z"
   }
 }

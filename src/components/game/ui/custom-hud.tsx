@@ -301,6 +301,8 @@ function Widget({ el, data }: { el: HudElement; data: CustomHudData }) {
         </div>
       );
     case 'course': {
+      // Only the Deathrun course has a start and a finish; other modes don't feed it.
+      if (data.course === undefined) return null;
       const progress = Math.max(0, Math.min(100, data.course ?? 0));
       return (
         <div className="h-full w-full rounded-xl border border-cyan-500/20 bg-slate-900/80 px-3 py-2">

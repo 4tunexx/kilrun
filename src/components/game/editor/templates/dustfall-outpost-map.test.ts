@@ -18,6 +18,9 @@ describe('Dustfall Outpost map', () => {
     const t = mapDocTeamSpawns(doc);
     expect(t.teamA.length).toBe(4);
     expect(t.teamB.length).toBe(4);
+    expect(doc.entities.filter((e) => e.kind === 'spawn_team_a').length).toBe(4);
+    expect(doc.entities.filter((e) => e.kind === 'spawn_team_b').length).toBe(4);
+    expect(doc.modeSettings?.competitive?.maxPlayersPerTeam).toBe(4);
     for (const s of [...t.teamA, ...t.teamB]) {
       expect(pads.some((p) => Math.abs(s.x - p.x) <= p.width / 2 && Math.abs(s.y - p.y) <= p.depth / 2 && Math.abs(s.z - p.z) < 0.6), JSON.stringify(s)).toBe(true);
     }

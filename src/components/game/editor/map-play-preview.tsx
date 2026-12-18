@@ -34,7 +34,7 @@ import {
   type WeaponSkinPreset,
 } from '../ui/weapon-shop';
 import { weaponAttachment, weaponFor } from './model-studio/weapon-list';
-import { shopSkinsForMode } from './map-document';
+import { getMapGameMode, shopSkinsForMode } from './map-document';
 import { defaultCombatForKind } from '@/lib/weapons';
 import { BARE_HANDS, HANDS_ID, useWeaponSlots, WEAPON_SLOT_HINT } from '../ui/weapon-slots';
 import { useConfirmLeave } from '../ui/use-confirm-leave';
@@ -425,6 +425,7 @@ export function MapPlayPreview({
     return () => emitPlaytest('exit', { mapId });
   }, [mapId]);
   const joystickRef = useRef<DualJoystick | null>(null);
+  const playMode = getMapGameMode(doc);
   const shopMode =
     playTestRole === 'team_a' || playTestRole === 'team_b'
       ? 'competitive'
@@ -2846,9 +2847,29 @@ export function MapPlayPreview({
               level: 1,
               levelPercent: 0,
               username: 'You',
-              roleLabel: 'RUNNER',
+              roleLabel:
+                playTestRole === 'team_a' || playTestRole === 'team_b'
+                  ? playTestRole === 'team_a'
+                    ? 'TEAM A'
+                    : 'TEAM B'
+                  : playTestRole === 'trapper'
+                    ? 'TRAPPER'
+                    : playMode === 'horde'
+                      ? 'SURVIVOR'
+                      : playMode === 'competitive' || playMode === 'battleroyale'
+                        ? 'PLAYER'
+                        : 'RUNNER',
               timeLabel: `${Math.floor(playSeconds / 60)}:${String(playSeconds % 60).padStart(2, '0')}`,
-              aliveLabel: 'RUNNERS LEFT: 1',
+              aliveLabel:
+                playTestRole === 'team_a' || playTestRole === 'team_b'
+                  ? 'ALIVE: 1'
+                  : playTestRole === 'trapper'
+                    ? 'HUNT'
+                    : playMode === 'horde'
+                      ? 'SURVIVORS: 1'
+                      : playMode === 'competitive' || playMode === 'battleroyale'
+                        ? 'ALIVE: 1'
+                        : 'RUNNERS LEFT: 1',
               hints: `I All weapons · N Bots · P Powers · ${WEAPON_SLOT_HINT} · 4 Hands // ${defaultHudHints()}`,
               weapon: {
                 name: hudWeapon?.name ?? '',

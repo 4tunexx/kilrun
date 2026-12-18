@@ -257,7 +257,7 @@ export const HUD: React.FC<{
                 ? player.credits ?? 0
                 : undefined,
             hints: defaultHudHints(keyBindings),
-            course: courseProgress * 100,
+            course: player.role === 'runner' || player.role === 'trapper' ? courseProgress * 100 : undefined,
             weapon: {
               reloadKey: formatBindKey(keyBindings.reload),
               name: handsOnly ? 'Bare hands' : weaponName || weaponLabel(weaponKind),

@@ -119,6 +119,16 @@ export function createDustfallOutpostMap(name = DUSTFALL_NAME): MapDocument {
   [[-48, -48], [48, -48], [-48, 48], [48, 48]].forEach(([x, z], i) => put('Generic_Mountains_Grass_02', [x!, 0, z!], { yaw: i * 90, s: 2.4 }));
 
   // ── Spawns: Team A north, Team B south, on the ground ───────────────────
+  // 4v4: the blank competitive map ships 3 spawns a side, so top each team up to 4.
+  for (const kind of ['spawn_team_a', 'spawn_team_b'] as const) {
+    const own = doc.entities.filter((e) => e.kind === kind);
+    while (own.length < 4 && own.length > 0) {
+      const copy = { ...own[0]!, id: generateId(), name: `${own[0]!.name.replace(/\d+$/, '').trim()} ${own.length + 1}` };
+      doc.entities.push(copy);
+      own.push(copy);
+    }
+  }
+  doc.modeSettings = { ...doc.modeSettings, competitive: { ...doc.modeSettings?.competitive, maxPlayersPerTeam: 4 } };
   const spawns = doc.entities.filter((e) => e.kind === 'spawn_team_a' || e.kind === 'spawn_team_b');
   const xs = [-6, -2, 2, 6];
   let a = 0, b = 0;
