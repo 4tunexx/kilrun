@@ -50,14 +50,42 @@ function getOfflineContextCtor(): OfflineAudioContextCtor | null {
 }
 
 let sharedCtx: AudioContext | null = null;
+let masterMute: GainNode | null = null;
+let audioMuted = false;
+const muteListeners = new Set<() => void>();
+
 /** Lazily-created, page-lifetime-shared AudioContext for gameplay + preview playback. */
 export function getAudioContext(): AudioContext {
   if (!sharedCtx) {
     const Ctor = getContextCtor();
     if (!Ctor) throw new Error('Web Audio API unavailable');
-    sharedCtx = new Ctor();
+    const ctx = new Ctor();
+    // Everything connects to ctx.destination; route that through one gain so a single switch mutes it all.
+    const real = ctx.destination;
+    const gain = ctx.createGain();
+    gain.gain.value = audioMuted ? 0 : 1;
+    gain.connect(real);
+    Object.defineProperty(ctx, 'destination', { configurable: true, get: () => gain });
+    masterMute = gain;
+    sharedCtx = ctx;
   }
   return sharedCtx;
+}
+
+/** Silence (or restore) every sound the page plays through the shared audio context. */
+export function setAudioMuted(muted: boolean): void {
+  audioMuted = muted;
+  if (masterMute) masterMute.gain.value = muted ? 0 : 1;
+  muteListeners.forEach((l) => l());
+}
+
+export function isAudioMuted(): boolean {
+  return audioMuted;
+}
+
+export function subscribeAudioMuted(listener: () => void): () => void {
+  muteListeners.add(listener);
+  return () => muteListeners.delete(listener);
 }
 
 const rawBufferCache = new Map<string, Promise<AudioBuffer>>();

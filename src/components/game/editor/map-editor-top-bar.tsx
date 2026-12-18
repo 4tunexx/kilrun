@@ -11,6 +11,8 @@ import {
   Undo2,
   Upload,
   EyeOff,
+  Volume2,
+  VolumeX,
   MoreVertical,
   X,
 } from 'lucide-react';
@@ -26,6 +28,27 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { shortcutTitle } from './editor-shortcuts';
+import { useSyncExternalStore } from 'react';
+import { isAudioMuted, setAudioMuted, subscribeAudioMuted } from '@/lib/audio-fx';
+
+/** Mutes every editor / play-test sound (one shared switch). */
+function MuteButton({ compact }: { compact?: boolean }) {
+  const muted = useSyncExternalStore(subscribeAudioMuted, isAudioMuted, () => false);
+  const Icon = muted ? VolumeX : Volume2;
+  return (
+    <Button
+      size={compact ? 'icon' : 'sm'}
+      variant="secondary"
+      className={`shrink-0 ${compact ? 'h-9 w-9 ' : ''}${muted ? 'border border-rose-400/50 text-rose-200' : ''}`}
+      onClick={() => setAudioMuted(!muted)}
+      title={muted ? 'Sound is muted — click to unmute' : 'Mute all sounds'}
+      aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
+      aria-pressed={muted}
+    >
+      <Icon className="w-4 h-4" />
+    </Button>
+  );
+}
 import type { KilrunModeInfo } from '@/lib/game-modes';
 import type { MapListItem } from './map-storage';
 
@@ -156,6 +179,7 @@ export function MapEditorTopBar({
         >
           <EyeOff className="w-4 h-4" />
         </Button>
+        <MuteButton compact />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -379,6 +403,7 @@ export function MapEditorTopBar({
       >
         <EyeOff className="w-4 h-4 mr-1" /> Hide UI
       </Button>
+      <MuteButton />
 
       <div className="flex-1 min-w-2" />
       {isLiveHere && (
