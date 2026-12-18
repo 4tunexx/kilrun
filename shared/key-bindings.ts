@@ -35,6 +35,7 @@ export type KeyBindAction =
   | 'power_visibility'
   | 'power_fly'
   | 'power_backflip'
+  | 'power_slam'
   | 'powerup_1'
   | 'powerup_2'
   | 'powerup_3'
@@ -81,6 +82,7 @@ export const DEFAULT_KEY_BINDINGS: Record<KeyBindAction, string> = {
   power_visibility: 'z',
   power_fly: 'x',
   power_backflip: 'q',
+  power_slam: 'y',
   powerup_1: '1',
   powerup_2: '2',
   powerup_3: '3',
@@ -112,6 +114,7 @@ export const KEY_BIND_ACTIONS: KeyBindActionMeta[] = [
   { action: 'power_visibility', label: 'Power: Invisibility', group: 'Powers' },
   { action: 'power_fly', label: 'Power: Fly', group: 'Powers' },
   { action: 'power_backflip', label: 'Power: Backflip (dash)', group: 'Powers' },
+  { action: 'power_slam', label: 'Power: Shockwave Slam (jump attack)', group: 'Powers' },
   { action: 'powerup_1', label: 'Power-up slot 1', group: 'Powers' },
   { action: 'powerup_2', label: 'Power-up slot 2', group: 'Powers' },
   { action: 'powerup_3', label: 'Power-up slot 3', group: 'Powers' },

@@ -128,6 +128,8 @@ const RECIPES = {
   'Landing.fbx': [{ name: 'Land' }],
   // Braking from a walk, run or sprint to a standstill: a one-shot played over the idle.
   'To Stop.fbx': [{ name: 'To Stop' }],
+  // Slam power: leap, then the strike on the way down. Physics does the leap.
+  'Jump Attack.fbx': [{ name: 'Jump Attack', trim: [0.35, 2.1], hipY: (y) => compress(y, 0.52, 0.25) }],
 };
 
 function compress(y, base, k) {

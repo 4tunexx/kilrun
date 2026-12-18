@@ -85,6 +85,7 @@ import {
   tickActiveAbilityTimers,
 } from '../sim/active-abilities.js';
 import { getBurstEffectStatsByKey } from '../../../shared/ability-progression.js';
+import { takeSlamImpact, slamDamageTo } from '../sim/slam.js';
 import { applyPowerUp } from '../sim/power-ups.js';
 import {
   initPlayerPowerups,
@@ -1723,6 +1724,18 @@ export class HordeRoom extends Room<RoomState> {
       tickActiveAbilityTimers(player, now);
       applyMovement(player, input, dtSeconds, this.padIndex.nearby(player.x, player.y), scratch, this.worldBounds, this.combatPhysOpts);
       if (scratch.fallDamageThisTick > 0) this.damagePlayer(player, scratch.fallDamageThisTick);
+      const slam = takeSlamImpact(player, now);
+      if (slam) {
+        // Co-op: the shockwave hits the monsters, harder the closer they stand.
+        for (const mon of [...this.monsters]) {
+          const dmg = slamDamageTo(slam, mon.x, mon.y, mon.z, player.z);
+          if (dmg <= 0) continue;
+          mon.hp -= dmg;
+          mon.net.hp = Math.max(0, mon.hp);
+          this.sendHitFx(sessionId, dmg, mon.x, mon.y, mon.z + mon.height * 0.85, 'monster');
+          if (mon.hp <= 0) this.killMonster(mon.id, sessionId);
+        }
+      }
       finishReloadIfDue(player, now);
 
       if (input.interactPressed) this.tryPressButtons(player, sessionId, now);

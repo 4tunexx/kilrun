@@ -197,7 +197,7 @@ export class InputManager {
   }
 
   public consumeAbilityPulse(
-    ability: 'hook' | 'berserk' | 'bullet' | 'thunder' | 'visibility' | 'fly' | 'backflip'
+    ability: 'hook' | 'berserk' | 'bullet' | 'thunder' | 'visibility' | 'fly' | 'backflip' | 'slam'
   ): string | null {
     const key = this.bindings[`power_${ability}` as KeyBindAction];
     const down = this.keyboard.isPressed(key);

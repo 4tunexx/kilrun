@@ -12,6 +12,7 @@ import { SniperScope } from '../ui/sniper-scope';
 import { CustomHud, defaultHudHints } from '../ui/custom-hud';
 import { HUD_PRESETS, sanitizeHudSettings } from '../ui/hud-settings';
 import { SprintParticles } from '../effects/sprint-particles';
+import { PowerFx } from '../effects/power-fx';
 import {
   SPEED_FOV_KICK,
   SPEED_OVERLAY_STYLE,
@@ -181,6 +182,7 @@ import { ShotFx } from '../entities/shot-fx';
 import {
   activateAbility,
   tickActiveAbilityTimers,
+  consumeSlamImpact,
   isFlyActive,
   isBerserkActive,
   isUnlimitedAmmoActive,
@@ -221,6 +223,7 @@ const ABILITY_UI_FIELDS: Record<AbilitySlotKind, { endsAt: string; cooldownEndsA
   hook: { endsAt: 'hookEndsAt', cooldownEndsAt: 'hookCooldownEndsAt' },
   backflip: { endsAt: 'backflipEndsAt', cooldownEndsAt: 'backflipCooldownEndsAt' },
   thunder: { endsAt: 'thunderEndsAt', cooldownEndsAt: 'thunderCooldownEndsAt' },
+  slam: { endsAt: 'slamEndsAt', cooldownEndsAt: 'slamCooldownEndsAt' },
 };
 import {
   mouseSensRadians,
@@ -917,6 +920,7 @@ export function MapPlayPreview({
     let playerRoot: THREE.Object3D | null = null;
     let playerId: string | null = null;
     let playerBaseScale: [number, number, number] = [1, 1, 1];
+    let berserkGrowth = 1;
     let bodyYaw = 0;
     const mouseButtons = new Set<number>();
     let aimHeldUi = false;
@@ -946,7 +950,7 @@ export function MapPlayPreview({
       isInvisible: false,
       ability: defaultAbilityHostState(),
     };
-    const ABILITY_KEYS = ['hook', 'berserk', 'bullet', 'thunder', 'visibility', 'fly', 'backflip'] as const;
+    const ABILITY_KEYS = ['hook', 'berserk', 'bullet', 'thunder', 'visibility', 'fly', 'backflip', 'slam'] as const;
     const abilityWasHeld = new Map<string, boolean>();
     // Play Test = every power "unlocked" at max level (no skill-tree context
     // here). Recomputed each call (not cached) since the power-definitions
@@ -975,6 +979,7 @@ export function MapPlayPreview({
     let lastAmmoLabel = '';
     const impactRay = new THREE.Raycaster();
     const shotFx = new ShotFx(scene);
+    const powerFx = new PowerFx(scene);
     // Sprint streaks hang off the camera, so it has to be in the scene.
     scene.add(camera);
     const sprintParticles = new SprintParticles(camera);
@@ -1894,6 +1899,7 @@ export function MapPlayPreview({
             abilityHost.vz = body.vz;
             abilityHost.aimAngle = yaw;
             abilityHost.energy = body.energy;
+            abilityHost.isGrounded = body.isGrounded;
             abilityHost.isAlive = hpLocal > 0;
             abilityHost.hasFinished = finishedLocal;
             let abilityChanged = false;
@@ -1907,10 +1913,16 @@ export function MapPlayPreview({
                 if (activated) {
                   abilityChanged = true;
                   playSound(`power_${abilityKey}`);
+                  if (abilityKey === 'berserk' || abilityKey === 'thunder' || abilityKey === 'bullet' || abilityKey === 'visibility') {
+                    playAnim?.triggerPowerCast();
+                  }
                 }
               }
             }
             tickActiveAbilityTimers(abilityHost, nowMs);
+            // A slam leap lifts the body off the ground; its touchdown fires the shockwave.
+            if (abilityHost.isGrounded === false && body.isGrounded && abilityHost.vz > 0.5) body.isGrounded = false;
+            if (consumeSlamImpact(abilityHost, nowMs, abilityLevelsMaxed())) abilityChanged = true;
             body.x = abilityHost.x;
             body.y = abilityHost.y;
             body.vz = abilityHost.vz;
@@ -2231,6 +2243,9 @@ export function MapPlayPreview({
       recoilPitch = Math.max(0, recoilPitch - Math.min(recover * frameDt, recoilPitch * frameDt * 6 + 0.001));
       shakeAmp *= Math.max(0, 1 - frameDt * 8);
       shotFx.update(frameDt);
+      if (playerRoot) powerFx.trackActor('local', abilityHost.ability, playerRoot.position);
+      powerFx.update(frameDt);
+      shakeAmp = Math.max(shakeAmp, powerFx.consumeShake());
       weaponKick *= Math.max(0, 1 - frameDt * 12);
       const shakeX = (Math.random() - 0.5) * 2 * shakeAmp;
       const shakeY = (Math.random() - 0.5) * 2 * shakeAmp;
@@ -2297,7 +2312,9 @@ export function MapPlayPreview({
           );
           lastTrailAt = trailNow;
         }
-        const tpsScale = liveTps.player.scale || 1;
+        const raging = abilityHost.ability.berserkEndsAt > Date.now() && hpLocal > 0;
+        berserkGrowth += ((raging ? 1.55 : 1) - berserkGrowth) * Math.min(1, frameDt * 7);
+        const tpsScale = (liveTps.player.scale || 1) * berserkGrowth;
         playerRoot.scale.set(
           playerBaseScale[0] * tpsScale,
           playerBaseScale[1] * tpsScale,
@@ -2623,6 +2640,12 @@ export function MapPlayPreview({
             wallRun: scratch.wallRunSide,
             wallAction: scratch.wallAction,
             powerupFx: localPowerups.fxSeq,
+            slam:
+              abilityHost.ability.slamEndsAt > Date.now()
+                ? 'leap'
+                : abilityHost.ability.slamImpactAt > 0 && Date.now() - abilityHost.ability.slamImpactAt < 650
+                  ? 'impact'
+                  : null,
             customMoveId: scratch.customMoveActiveId,
           });
           const holder = playGrip ? findWeaponHolder(playerRoot) : null;
@@ -2686,6 +2709,7 @@ export function MapPlayPreview({
       window.removeEventListener('blur', onBlur);
       shotFx.dispose();
       sprintParticles.dispose();
+      powerFx.dispose();
       speedOverlay.remove();
       host.removeEventListener('contextmenu', onContextMenu);
       bots.clear();

@@ -62,6 +62,7 @@ import {
   tickActiveAbilityTimers,
 } from '../sim/active-abilities.js';
 import { getBurstEffectStatsByKey } from '../../../shared/ability-progression.js';
+import { takeSlamImpact, slamDamageTo } from '../sim/slam.js';
 import { powerBlockReason } from '../../../shared/power-rules.js';
 import { applyPowerUp } from '../sim/power-ups.js';
 import {
@@ -1466,6 +1467,15 @@ export class DeathrunRoom extends Room<RoomState> {
         this.combatPhysOpts
       );
       if (scratch.fallDamageThisTick > 0) this.damagePlayer(player, scratch.fallDamageThisTick);
+      const slam = takeSlamImpact(player, now);
+      if (slam) {
+        for (const target of this.state.players.values()) {
+          if (target.sessionId === player.sessionId || !target.isAlive || target.hasFinished) continue;
+          if (target.role === player.role) continue;
+          const dmg = slamDamageTo(slam, target.x, target.y, target.z, player.z);
+          if (dmg > 0) this.damagePlayer(target, dmg);
+        }
+      }
 
       finishReloadIfDue(player, now);
 

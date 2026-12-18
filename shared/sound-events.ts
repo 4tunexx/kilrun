@@ -92,6 +92,9 @@ export const SOUND_EVENTS: SoundEventDef[] = [
   { key: 'power_visibility', label: 'Power: Invisibility', category: 'Powers' },
   { key: 'power_bullet', label: 'Power: Unlimited Ammo', category: 'Powers' },
   { key: 'power_backflip', label: 'Power: Backflip', category: 'Powers' },
+  { key: 'power_slam', label: 'Power: Shockwave Slam (leap)', category: 'Powers' },
+  { key: 'power_slam_impact', label: 'Power: Shockwave Slam (impact)', category: 'Powers' },
+  { key: 'power_thunder_strike', label: 'Power: Thunder Bolt (strike)', category: 'Powers' },
   { key: 'power_ready', label: 'Power Ready (cooldown finished)', category: 'Powers' },
   { key: 'power_denied', label: 'Power Denied (on cooldown / no energy)', category: 'Powers' },
 

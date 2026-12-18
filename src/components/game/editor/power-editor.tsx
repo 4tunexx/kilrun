@@ -85,6 +85,7 @@ const BURST_KIND_OPTIONS: { value: BurstEffectKind; label: string }[] = [
   { value: 'radius_damage', label: 'Radius Damage Pulse (thunder-style)' },
   { value: 'range_pull', label: 'Range + Pull (hook-style)' },
   { value: 'range_dash', label: 'Range + Dash away (backflip-style)' },
+  { value: 'slam_attack', label: 'Leap + Shockwave Slam (jump attack)' },
 ];
 
 function emptyDraft(sortOrder: number): PowerDefinitionRecord {
@@ -1094,7 +1095,7 @@ function BurstEffectEditor({
           ))}
         </select>
       </Field>
-      {params.kind === 'radius_damage' ? (
+      {params.kind === 'radius_damage' || params.kind === 'slam_attack' ? (
         <div className="grid grid-cols-2 gap-2">
           <Field label="Base radius (m)">
             <input

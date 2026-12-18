@@ -85,6 +85,18 @@ export interface CharacterAvatarOptions {
   customMoves?: CustomMoveDef[] | null;
 }
 
+/** How much bigger Berserk makes a body. */
+const BERSERK_GROWTH = 1.55;
+
+/** Where the Shockwave Slam is, from the synced ability stamps. */
+function slamPhase(ability: { slamEndsAt?: number; slamImpactAt?: number } | undefined): 'leap' | 'impact' | null {
+  if (!ability) return null;
+  const now = Date.now();
+  if ((ability.slamEndsAt ?? 0) > now) return 'leap';
+  if ((ability.slamImpactAt ?? 0) > 0 && now - (ability.slamImpactAt ?? 0) < 650) return 'impact';
+  return null;
+}
+
 export class ThreeCharacter {
   public readonly root = new THREE.Group();
   private anim: PlayerAnimController | null = null;
@@ -109,6 +121,9 @@ export class ThreeCharacter {
   private blendSec = 0.18;
   private avatarOpts: CharacterAvatarOptions;
   private avatarScene: THREE.Object3D | null = null;
+  /** Berserk makes the body swell; eased 1 → BERSERK_GROWTH and back. */
+  growth = 1;
+  private castSeen: Record<string, number> | null = null;
   private skinTime = 0;
   private isLocal = false;
   private armsOnly = false;
@@ -906,6 +921,34 @@ export class ThreeCharacter {
       if (activeCustomMoveId && this.isLocal) playSound(customMoveSoundKey(activeCustomMoveId));
     }
 
+    {
+      const raging = (player.ability?.berserkEndsAt ?? 0) > Date.now() && player.isAlive;
+      const target = raging ? BERSERK_GROWTH : 1;
+      this.growth += (target - this.growth) * Math.min(1, dt * 7);
+      if (Math.abs(this.growth - target) < 0.002) this.growth = target;
+      // Your own scale is set by the engine (it folds `growth` in); everyone else's here.
+      if (!this.isLocal) this.root.scale.setScalar(this.growth);
+    }
+
+    if (player.ability) {
+      const now = Date.now();
+      const cur: Record<string, number> = {
+        berserk: player.ability.berserkEndsAt ?? 0,
+        thunder: player.ability.thunderEndsAt ?? 0,
+        bullet: player.ability.bulletEndsAt ?? 0,
+        visibility: player.ability.visibilityEndsAt ?? 0,
+      };
+      if (this.castSeen) {
+        for (const k of Object.keys(cur)) {
+          if (cur[k] > 0 && cur[k] !== this.castSeen[k] && cur[k] > now - 300 && player.isAlive) {
+            this.anim?.triggerPowerCast();
+            break;
+          }
+        }
+      }
+      this.castSeen = cur;
+    }
+
     if (this.seenHealth !== null && player.health < this.seenHealth && player.isAlive) {
       this.anim?.triggerHit();
     }
@@ -929,6 +972,7 @@ export class ThreeCharacter {
         wallRun: player.wallRunSide ?? 0,
         wallAction: player.customMoves?.wallAction ?? 0,
         powerupFx: player.customMoves?.powerupFx,
+        slam: slamPhase(player.ability),
         customMoveId: activeCustomMoveId,
       });
     }

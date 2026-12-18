@@ -65,6 +65,8 @@ export interface PlayerAnimFrame {
   wallRun?: number;
   /** Wall move: 1 climbing, 2 flip kick, 3 jump from the wall. */
   wallAction?: number;
+  /** Shockwave Slam phase, from the synced ability state. */
+  slam?: 'leap' | 'impact' | null;
   /** Power-up activation counter; a change plays the cast pose. */
   powerupFx?: number;
   /** Server-active custom move id ('' = none). */
@@ -448,6 +450,11 @@ export class PlayerAnimController {
     }
   }
 
+  /** A skill-tree power was fired: play the cast pose (if this avatar has one). */
+  triggerPowerCast() {
+    if (this.has('powerup')) this.powerupUntil = this.now() + POWERUP_ANIM_MS;
+  }
+
   triggerEquip(): number {
     this.reloadUntil = 0;
     this.attackUntil = 0;
@@ -519,6 +526,7 @@ export class PlayerAnimController {
       landing: now < this.landUntil && frame.grounded ? this.landKind : null,
       crouchTransition: this.crouchEvent,
       stopping: now < this.stopUntil,
+      slam: frame.alive ? frame.slam ?? null : null,
     };
     const selection = selectPlayerAnim(input, this.has);
 

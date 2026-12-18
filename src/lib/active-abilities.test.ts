@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { activateAbility, canActivateAbility, type AbilityHost } from '@shared/active-abilities';
+import {
+  activateAbility,
+  canActivateAbility,
+  consumeSlamImpact,
+  defaultAbilityHostState,
+  isSlamActive,
+  type AbilityHost,
+} from '@shared/active-abilities';
+import { shockwaveDamageAt } from '@shared/power-definitions';
 import type { CorePad } from '@shared/sim-core';
 
 function host(overrides: Partial<AbilityHost> = {}): AbilityHost {
@@ -13,22 +21,7 @@ function host(overrides: Partial<AbilityHost> = {}): AbilityHost {
     vz: 0,
     aimAngle: 0, // aiming down +X
     isInvisible: false,
-    ability: {
-      visibilityEndsAt: 0,
-      flyEndsAt: 0,
-      hookEndsAt: 0,
-      berserkEndsAt: 0,
-      bulletEndsAt: 0,
-      thunderEndsAt: 0,
-      backflipEndsAt: 0,
-      visibilityCooldownEndsAt: 0,
-      flyCooldownEndsAt: 0,
-      hookCooldownEndsAt: 0,
-      berserkCooldownEndsAt: 0,
-      bulletCooldownEndsAt: 0,
-      thunderCooldownEndsAt: 0,
-      backflipCooldownEndsAt: 0,
-    },
+    ability: defaultAbilityHostState(),
     ...overrides,
   };
 }
@@ -83,5 +76,73 @@ describe('Hook / backflip teleport wall-clip guard', () => {
     const activated = activateAbility(h, 'hook', 1000, { hook: 1 });
     expect(activated).toBe(true);
     expect(h.x).toBeGreaterThan(0);
+  });
+});
+
+describe('Shockwave Slam (jump attack)', () => {
+  const levels = { slam: 3 };
+
+  it('launches the player and arms the slam, with energy and cooldown spent', () => {
+    const h = host({ isGrounded: true });
+    expect(activateAbility(h, 'slam', 1000, levels)).toBe(true);
+    expect(h.vz).toBeGreaterThanOrEqual(11);
+    expect(h.isGrounded).toBe(false);
+    expect(h.ability.slamEndsAt).toBeGreaterThan(1000);
+    expect(h.ability.slamCooldownEndsAt).toBeGreaterThan(1000);
+    expect(h.energy).toBeLessThan(100);
+    // not on cooldown twice
+    expect(activateAbility(h, 'slam', 1100, levels)).toBe(false);
+  });
+
+  it('does nothing until the player touches down, then fires one shockwave', () => {
+    const h = host({ isGrounded: true });
+    activateAbility(h, 'slam', 1000, levels);
+    // still going up
+    expect(consumeSlamImpact(h, 1100, levels)).toBeNull();
+    // in the air, falling
+    h.vz = -6;
+    h.isGrounded = false;
+    expect(consumeSlamImpact(h, 1700, levels)).toBeNull();
+    // landing
+    h.vz = 0;
+    h.isGrounded = true;
+    h.x = 3;
+    h.y = -2;
+    const impact = consumeSlamImpact(h, 2100, levels);
+    expect(impact).not.toBeNull();
+    expect(impact!.x).toBe(3);
+    expect(impact!.y).toBe(-2);
+    expect(impact!.radius).toBeGreaterThan(4);
+    expect(impact!.damage).toBeGreaterThan(30);
+    expect(h.ability.slamImpactAt).toBe(2100);
+    expect(isSlamActive(h, 2200)).toBe(true);
+    expect(isSlamActive(h, 4000)).toBe(false);
+    // and only one
+    expect(consumeSlamImpact(h, 2150, levels)).toBeNull();
+  });
+
+  it('a touchdown on the same tick as the launch is not an impact', () => {
+    const h = host({ isGrounded: true });
+    activateAbility(h, 'slam', 1000, levels);
+    h.vz = 0;
+    h.isGrounded = true;
+    expect(consumeSlamImpact(h, 1033, levels)).toBeNull();
+  });
+
+  it('cannot be used without learning it', () => {
+    expect(canActivateAbility(host(), 'slam', 1000, { slam: 0 }).ok).toBe(false);
+  });
+});
+
+describe('shockwaveDamageAt', () => {
+  it('hurts the close more than the far, and nobody outside the radius', () => {
+    const near = shockwaveDamageAt(0.5, 6, 60, 0.3);
+    const mid = shockwaveDamageAt(3, 6, 60, 0.3);
+    const rim = shockwaveDamageAt(5.9, 6, 60, 0.3);
+    expect(near).toBeGreaterThan(mid);
+    expect(mid).toBeGreaterThan(rim);
+    expect(rim).toBeGreaterThanOrEqual(Math.round(60 * 0.3) - 1);
+    expect(shockwaveDamageAt(6.1, 6, 60, 0.3)).toBe(0);
+    expect(shockwaveDamageAt(0, 6, 60, 0.3)).toBe(60);
   });
 });

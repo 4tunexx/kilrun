@@ -14,7 +14,10 @@ import {
   getEnergyCostForAbility,
   getCooldownForAbility,
   getAbilitySlotKind,
+  getSlamParamsByKey,
+  getActivePowerDefinitions,
   type AbilitySlotKind,
+  type BurstEffectParams,
 } from './power-definitions.js';
 import { resolveSolidPads, type CorePad } from './sim-core.js';
 import { PLAYER_HEIGHT, PLAYER_BODY_RADIUS } from './sim-constants.js';
@@ -26,7 +29,15 @@ export type ActiveAbilityKey =
   | 'berserk'
   | 'bullet'
   | 'thunder'
-  | 'backflip';
+  | 'backflip'
+  | 'slam';
+
+/** Longest a slam leap can stay "armed" before it fizzles (ms). */
+export const SLAM_MAX_AIR_MS = 3000;
+/** Shortest time in the air before a touchdown counts as the impact (ms). */
+export const SLAM_MIN_AIR_MS = 250;
+/** How long the impact stays flagged for clients' shockwave visuals (ms). */
+export const SLAM_IMPACT_FX_MS = 900;
 
 export interface AbilityHostState {
   visibilityEndsAt: number;
@@ -36,6 +47,12 @@ export interface AbilityHostState {
   bulletEndsAt: number;
   thunderEndsAt: number;
   backflipEndsAt: number;
+  /** Leap in progress: ends at the impact (or fizzles after SLAM_MAX_AIR_MS). */
+  slamEndsAt: number;
+  slamImpactAt: number;
+  slamImpactX: number;
+  slamImpactY: number;
+  slamImpactRadius: number;
   visibilityCooldownEndsAt: number;
   flyCooldownEndsAt: number;
   hookCooldownEndsAt: number;
@@ -43,6 +60,7 @@ export interface AbilityHostState {
   bulletCooldownEndsAt: number;
   thunderCooldownEndsAt: number;
   backflipCooldownEndsAt: number;
+  slamCooldownEndsAt: number;
 }
 
 export interface AbilityHost {
@@ -55,6 +73,8 @@ export interface AbilityHost {
   vz: number;
   aimAngle: number;
   isInvisible: boolean;
+  /** On the ground this tick — lets a slam leap notice its touchdown. */
+  isGrounded?: boolean;
   ability: AbilityHostState;
 }
 
@@ -105,6 +125,11 @@ export function defaultAbilityHostState(): AbilityHostState {
     bulletEndsAt: 0,
     thunderEndsAt: 0,
     backflipEndsAt: 0,
+    slamEndsAt: 0,
+    slamImpactAt: 0,
+    slamImpactX: 0,
+    slamImpactY: 0,
+    slamImpactRadius: 0,
     visibilityCooldownEndsAt: 0,
     flyCooldownEndsAt: 0,
     hookCooldownEndsAt: 0,
@@ -112,6 +137,7 @@ export function defaultAbilityHostState(): AbilityHostState {
     bulletCooldownEndsAt: 0,
     thunderCooldownEndsAt: 0,
     backflipCooldownEndsAt: 0,
+    slamCooldownEndsAt: 0,
   };
 }
 
@@ -131,6 +157,8 @@ function getSlotCooldownEndsAt(host: AbilityHost, slot: AbilitySlotKind): number
       return host.ability.backflipCooldownEndsAt;
     case 'thunder':
       return host.ability.thunderCooldownEndsAt;
+    case 'slam':
+      return host.ability.slamCooldownEndsAt;
     default:
       return 0;
   }
@@ -158,6 +186,9 @@ function setSlotCooldownEndsAt(host: AbilityHost, slot: AbilitySlotKind, endsAt:
       break;
     case 'thunder':
       host.ability.thunderCooldownEndsAt = endsAt;
+      break;
+    case 'slam':
+      host.ability.slamCooldownEndsAt = endsAt;
       break;
   }
 }
@@ -287,6 +318,14 @@ function applyAbilityEffect(
     host.ability.thunderEndsAt = now + 250;
     return true;
   }
+  if (burst.kind === 'slam_attack') {
+    if (!burst.radiusMeters || !burst.damage) return false;
+    // Launch; the shockwave itself fires on touchdown (see consumeSlamImpact).
+    host.ability.slamEndsAt = now + SLAM_MAX_AIR_MS;
+    host.vz = Math.max(host.vz, getSlamParamsByKey(abilityKey).leapVelocity);
+    host.isGrounded = false;
+    return true;
+  }
 
   return false;
 }
@@ -303,6 +342,8 @@ export function tickActiveAbilityTimers(host: AbilityHost, now: number): void {
   if (a.bulletEndsAt > 0 && now >= a.bulletEndsAt) a.bulletEndsAt = 0;
   if (a.thunderEndsAt > 0 && now >= a.thunderEndsAt) a.thunderEndsAt = 0;
   if (a.backflipEndsAt > 0 && now >= a.backflipEndsAt) a.backflipEndsAt = 0;
+  if (a.slamEndsAt > 0 && now >= a.slamEndsAt) a.slamEndsAt = 0;
+  if (a.slamCooldownEndsAt > 0 && now >= a.slamCooldownEndsAt) a.slamCooldownEndsAt = 0;
   if (a.visibilityCooldownEndsAt > 0 && now >= a.visibilityCooldownEndsAt) a.visibilityCooldownEndsAt = 0;
   if (a.flyCooldownEndsAt > 0 && now >= a.flyCooldownEndsAt) a.flyCooldownEndsAt = 0;
   if (a.hookCooldownEndsAt > 0 && now >= a.hookCooldownEndsAt) a.hookCooldownEndsAt = 0;
@@ -326,4 +367,65 @@ export function isFlyActive(host: AbilityHost, now: number): boolean {
 
 export function isInvisibleActive(host: AbilityHost, now: number): boolean {
   return host.ability.visibilityEndsAt > 0 && now < host.ability.visibilityEndsAt;
+}
+
+export interface SlamImpact {
+  x: number;
+  y: number;
+  radius: number;
+  /** Damage at the centre of the shockwave. */
+  damage: number;
+  /** Share of that damage left at the rim. */
+  falloffMin: number;
+}
+
+/** Key of the power that slams (the stock 'slam', else any custom slam_attack power). */
+function slamPowerKey(levels: Record<string, number>): string | null {
+  const defs = getActivePowerDefinitions();
+  const own = defs.find(
+    (d) => d.effectType === 'burst_effect' && (d.effectParams as BurstEffectParams).kind === 'slam_attack' && (levels[d.key] ?? 0) > 0
+  );
+  return own?.key ?? null;
+}
+
+/**
+ * Call once per tick AFTER movement. While a slam leap is armed, the first
+ * touchdown ends it and returns the shockwave to apply (null otherwise).
+ * Stamps the impact (time, place, radius) on the host so every client can
+ * draw the same shockwave.
+ */
+export function consumeSlamImpact(
+  host: AbilityHost,
+  now: number,
+  levels: Record<string, number>
+): SlamImpact | null {
+  const a = host.ability;
+  if (a.slamEndsAt <= 0) return null;
+  const startedAt = a.slamEndsAt - SLAM_MAX_AIR_MS;
+  if (!host.isAlive) {
+    a.slamEndsAt = 0;
+    return null;
+  }
+  if (host.isGrounded !== true || host.vz > 0.5 || now - startedAt < SLAM_MIN_AIR_MS) return null;
+  const key = slamPowerKey(levels);
+  a.slamEndsAt = 0;
+  if (!key) return null;
+  const stats = getBurstEffectStatsByKey(key, levels[key] ?? 0);
+  if (!stats.radiusMeters || !stats.damage) return null;
+  a.slamImpactAt = now;
+  a.slamImpactX = host.x;
+  a.slamImpactY = host.y;
+  a.slamImpactRadius = stats.radiusMeters;
+  return {
+    x: host.x,
+    y: host.y,
+    radius: stats.radiusMeters,
+    damage: stats.damage,
+    falloffMin: getSlamParamsByKey(key).falloffMin,
+  };
+}
+
+/** The leap is in progress or its impact is still on screen. */
+export function isSlamActive(host: AbilityHost, now: number): boolean {
+  return host.ability.slamEndsAt > now || (host.ability.slamImpactAt > 0 && now - host.ability.slamImpactAt < SLAM_IMPACT_FX_MS);
 }

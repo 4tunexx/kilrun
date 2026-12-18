@@ -42,6 +42,8 @@ export interface AnimSelectInput {
   equipping: boolean;
   landing: 'soft' | 'heavy' | null;
   crouchTransition: 'enter' | 'exit' | 'sprint' | null;
+  /** Shockwave Slam: 'leap' from take-off to touchdown, 'impact' just after. */
+  slam?: 'leap' | 'impact' | null;
   /** Just let go of the move keys while walking, running or sprinting. */
   stopping?: boolean;
 }
@@ -169,6 +171,10 @@ function selectBase(
 ): AnimLayer {
   const backwards = input.moving && input.fwd < -0.5 && Math.abs(input.right) < 0.6;
 
+  // The slam owns the body from take-off; once it has landed it holds only while standing.
+  if (has('jump_attack') && (input.slam === 'leap' || (input.slam === 'impact' && !input.moving))) {
+    return { slot: 'jump_attack', loop: false };
+  }
   if (input.landing === 'heavy' && !input.moving && has('heavy_land')) {
     return { slot: 'heavy_land', loop: false };
   }

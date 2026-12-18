@@ -25,6 +25,11 @@ export interface NetAbilityLoadoutState {
   bulletEndsAt?: number;
   thunderEndsAt?: number;
   backflipEndsAt?: number;
+  slamEndsAt?: number;
+  slamImpactAt?: number;
+  slamImpactX?: number;
+  slamImpactY?: number;
+  slamImpactRadius?: number;
   visibilityCooldownEndsAt?: number;
   flyCooldownEndsAt?: number;
   hookCooldownEndsAt?: number;
@@ -32,6 +37,7 @@ export interface NetAbilityLoadoutState {
   bulletCooldownEndsAt?: number;
   thunderCooldownEndsAt?: number;
   backflipCooldownEndsAt?: number;
+  slamCooldownEndsAt?: number;
   /** Server-trusted skill-tree JSON — same object activateAbility reads. */
   levelsJson?: string;
 }

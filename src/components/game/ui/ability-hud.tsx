@@ -55,6 +55,7 @@ type AbilityTimestampField = keyof Pick<
   | 'hookEndsAt'
   | 'backflipEndsAt'
   | 'thunderEndsAt'
+  | 'slamEndsAt'
   | 'visibilityCooldownEndsAt'
   | 'flyCooldownEndsAt'
   | 'berserkCooldownEndsAt'
@@ -62,6 +63,7 @@ type AbilityTimestampField = keyof Pick<
   | 'hookCooldownEndsAt'
   | 'backflipCooldownEndsAt'
   | 'thunderCooldownEndsAt'
+  | 'slamCooldownEndsAt'
 >;
 
 export const SLOT_FIELDS: Record<
@@ -75,6 +77,7 @@ export const SLOT_FIELDS: Record<
   hook: { endsAt: 'hookEndsAt', cooldownEndsAt: 'hookCooldownEndsAt' },
   backflip: { endsAt: 'backflipEndsAt', cooldownEndsAt: 'backflipCooldownEndsAt' },
   thunder: { endsAt: 'thunderEndsAt', cooldownEndsAt: 'thunderCooldownEndsAt' },
+  slam: { endsAt: 'slamEndsAt', cooldownEndsAt: 'slamCooldownEndsAt' },
 };
 
 /** Re-renders on a rAF loop only while a cooldown is actively counting down

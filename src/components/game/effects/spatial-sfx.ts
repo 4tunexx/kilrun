@@ -14,6 +14,7 @@ export const REMOTE_POWER_KEYS = [
   'bullet',
   'thunder',
   'backflip',
+  'slam',
 ] as const;
 export type RemotePowerKey = (typeof REMOTE_POWER_KEYS)[number];
 

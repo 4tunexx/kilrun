@@ -81,6 +81,7 @@ import { JoystickOverlay } from './ui/joystick-overlay';
 import { MobileActionButtons } from './ui/mobile-action-buttons';
 import { Crosshair, kickCrosshair } from './ui/crosshair';
 import { ShotFx } from './entities/shot-fx';
+import { PowerFx } from './effects/power-fx';
 import { HitMarker } from './ui/hit-marker';
 import { KillFeed } from './ui/kill-feed';
 import { LiveChatOverlay } from './ui/live-chat-overlay';
@@ -1042,6 +1043,8 @@ export default function KilrunEngine({
     /** Sprint/slide screen FX intensity, eased toward 0/1 each frame. */
     let sprintFx = 0;
     const sprintParticles = new SprintParticles(world.camera);
+    const powerFx = new PowerFx(world.scene);
+    const powerFxListener = new THREE.Vector3();
     const dipTarget = new THREE.Vector3();
     const targetPos = new THREE.Vector3(WORLD_HEIGHT / 2, 1, SPAWN_X);
     const overlayPlayerPos = new THREE.Vector3();
@@ -1481,6 +1484,8 @@ export default function KilrunEngine({
         }
       }
 
+      powerFx.update(dt);
+      shakeAmp = Math.max(shakeAmp, powerFx.consumeShake());
       damageNumbers.update(dt, world.camera, hostElement.clientWidth, hostElement.clientHeight);
       if (pendingImpactRef.current && performance.now() >= pendingImpactRef.current.at) {
         const pending = pendingImpactRef.current;
@@ -1622,9 +1627,13 @@ export default function KilrunEngine({
           insideButtonIds = nextInside;
         }
       }
+      const localViewForFx = localSessionId ? characters.get(localSessionId) : undefined;
+      if (localViewForFx) powerFxListener.copy(localViewForFx.root.position);
+      powerFx.pruneActors(characters.keys());
       characters.forEach((view, sessionId) => {
         const player = playersRef.current.get(sessionId);
         if (!player) return;
+        powerFx.trackActor(sessionId, player.ability, view.root.position, localViewForFx ? powerFxListener : null);
         powerupTrails.update(
           sessionId,
           player.customMoves?.trail,
@@ -1803,7 +1812,7 @@ export default function KilrunEngine({
           const pl = tpsRef.current.player;
           const cam = tpsRef.current.camera;
           view.root.scale.setScalar(
-            Number.isFinite(pl.scale) && pl.scale > 0 ? pl.scale : 1
+            (Number.isFinite(pl.scale) && pl.scale > 0 ? pl.scale : 1) * view.growth
           );
           // Capture the smoothed ground position for the camera BEFORE the
           // visual Y offset so camera height matches the old behavior.
@@ -2013,7 +2022,8 @@ export default function KilrunEngine({
           inputManager.consumeAbilityPulse('thunder') ??
           inputManager.consumeAbilityPulse('visibility') ??
           inputManager.consumeAbilityPulse('fly') ??
-          inputManager.consumeAbilityPulse('backflip');
+          inputManager.consumeAbilityPulse('backflip') ??
+          inputManager.consumeAbilityPulse('slam');
         if (abilityPulse && !gameMenuOpenRef.current && localSessionId && localState) {
           // Always send: the server is authoritative and our cooldown/energy
           // view can be a tick stale, so a local check only picks the cue.
@@ -2051,6 +2061,7 @@ export default function KilrunEngine({
                 bulletCooldownEndsAt: localState.ability?.bulletCooldownEndsAt ?? 0,
                 thunderCooldownEndsAt: localState.ability?.thunderCooldownEndsAt ?? 0,
                 backflipCooldownEndsAt: localState.ability?.backflipCooldownEndsAt ?? 0,
+                slamCooldownEndsAt: localState.ability?.slamCooldownEndsAt ?? 0,
               },
             },
             abilityPulse,
@@ -2286,6 +2297,7 @@ export default function KilrunEngine({
       if (document.pointerLockElement) document.exitPointerLock?.();
       characters.forEach((c) => c.destroy());
       powerupTrails.dispose();
+      powerFx.dispose();
       brLayer?.dispose();
       sprintParticles.dispose();
       damageNumbers.dispose();

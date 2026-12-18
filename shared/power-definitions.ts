@@ -72,7 +72,7 @@ export interface TimedBuffParams {
   energyCost?: number;
 }
 
-export type BurstEffectKind = 'radius_damage' | 'range_pull' | 'range_dash';
+export type BurstEffectKind = 'radius_damage' | 'range_pull' | 'range_dash' | 'slam_attack';
 
 export interface BurstEffectParams {
   kind: BurstEffectKind;
@@ -81,6 +81,13 @@ export interface BurstEffectParams {
   radiusPerLevelMeters?: number;
   damageBase?: number;
   damagePerLevel?: number;
+  // slam_attack (jump attack): same radius + damage numbers, applied when the
+  // leap lands, with damage fading from full at the centre to `falloffMin` of
+  // it at the rim.
+  /** Upward launch speed of the leap (sim m/s; a normal jump is 10). */
+  leapVelocity?: number;
+  /** Share of the damage still dealt at the very edge of the radius (0..1). */
+  falloffMin?: number;
   // range_pull (hook-style) / range_dash (backflip-style — same numbers,
   // pushes away from aim instead of toward it)
   rangeBaseMeters?: number;
@@ -160,7 +167,7 @@ export function burstEffectStats(
   if (level <= 0) {
     return { radiusMeters: 0, damage: 0, rangeMeters: 0, pullDurationMs: 0 };
   }
-  if (params.kind === 'radius_damage') {
+  if (params.kind === 'radius_damage' || params.kind === 'slam_attack') {
     return {
       radiusMeters: (params.radiusBaseMeters ?? 0) + level * (params.radiusPerLevelMeters ?? 0),
       damage: Math.round((params.damageBase ?? 0) + level * (params.damagePerLevel ?? 0)),
@@ -207,6 +214,9 @@ export function effectLabelGeneric(def: PowerDefinitionRecord, level: number): s
   const cooldownSuffix = params.cooldownMs ? ` · ${(params.cooldownMs / 1000).toFixed(0)}s cooldown` : '';
   if (params.kind === 'radius_damage') {
     return `${stats.radiusMeters.toFixed(1)}m radius · ${stats.damage} dmg${energySuffix}${cooldownSuffix}`;
+  }
+  if (params.kind === 'slam_attack') {
+    return `${stats.radiusMeters.toFixed(1)}m shockwave · up to ${stats.damage} dmg (less at the edge)${energySuffix}${cooldownSuffix}`;
   }
   return `${stats.rangeMeters.toFixed(1)}m range · ${(stats.pullDurationMs / 1000).toFixed(2)}s pull${energySuffix}${cooldownSuffix}`;
 }
@@ -457,6 +467,31 @@ export const STATIC_FALLBACK_POWERS: PowerDefinitionRecord[] = [
     isCore: true,
     sortOrder: 11,
   },
+  {
+    key: 'slam',
+    name: 'Shockwave Slam',
+    description:
+      'Leap into the air and crash down in a shockwave. Everyone nearby is hit — the closer they are, the harder.',
+    icon: '💥',
+    maxLevel: 5,
+    unlockLevel: 38,
+    prerequisites: [{ key: 'backflip', level: 2 }],
+    cost: { type: 'ramp', base: 2, step: 1 },
+    effectType: 'burst_effect',
+    effectParams: {
+      kind: 'slam_attack',
+      radiusBaseMeters: 4,
+      radiusPerLevelMeters: 0.7,
+      damageBase: 30,
+      damagePerLevel: 10,
+      leapVelocity: 11.5,
+      falloffMin: 0.3,
+      energyCost: 30,
+      cooldownMs: 12000,
+    },
+    isCore: true,
+    sortOrder: 12,
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -604,6 +639,31 @@ export function getThunderStats(level: number): { radiusMeters: number; damage: 
   return { radiusMeters: stats.radiusMeters, damage: stats.damage };
 }
 
+/** Leap speed and edge falloff of a slam_attack power (defaults if unset). */
+export function getSlamParamsByKey(key: string): { leapVelocity: number; falloffMin: number } {
+  const def = getPowerDefinitionByKey(key);
+  const p = def && def.effectType === 'burst_effect' ? (def.effectParams as BurstEffectParams) : null;
+  const leap = Number(p?.leapVelocity);
+  const fall = Number(p?.falloffMin);
+  return {
+    leapVelocity: Number.isFinite(leap) && leap > 0 ? leap : 11.5,
+    falloffMin: Number.isFinite(fall) ? Math.min(1, Math.max(0, fall)) : 0.3,
+  };
+}
+
+/** Damage a shockwave deals at `distance` from its centre: full at the centre,
+ * fading linearly to `falloffMin` of it at the rim, nothing beyond. */
+export function shockwaveDamageAt(
+  distance: number,
+  radius: number,
+  maxDamage: number,
+  falloffMin = 0.3
+): number {
+  if (!(radius > 0) || !(maxDamage > 0) || distance > radius) return 0;
+  const t = Math.max(0, Math.min(1, distance / radius));
+  return Math.max(1, Math.round(maxDamage * (1 - (1 - falloffMin) * t)));
+}
+
 /** Generic version of the six functions above — takes the ability KEY as a
  * parameter instead of assuming it, so a brand-new custom power (any key)
  * gets real timed_buff / burst_effect behavior, not just the original 6. */
@@ -644,7 +704,15 @@ export function getCooldownForAbility(key: string): number {
  * dispatch-by-mechanism rule `activateAbility()` uses server-side. Kept here
  * so server (which slot to set) and client (which slot to read for the HUD
  * cooldown ring) share one mapping instead of two that can drift apart. */
-export type AbilitySlotKind = 'visibility' | 'fly' | 'berserk' | 'bullet' | 'hook' | 'backflip' | 'thunder';
+export type AbilitySlotKind =
+  | 'visibility'
+  | 'fly'
+  | 'berserk'
+  | 'bullet'
+  | 'hook'
+  | 'backflip'
+  | 'thunder'
+  | 'slam';
 
 export function getAbilitySlotKind(key: string): AbilitySlotKind | null {
   const def = getPowerDefinitionByKey(key);
@@ -671,6 +739,8 @@ export function getAbilitySlotKind(key: string): AbilitySlotKind | null {
         return 'backflip';
       case 'radius_damage':
         return 'thunder';
+      case 'slam_attack':
+        return 'slam';
       default:
         return null;
     }

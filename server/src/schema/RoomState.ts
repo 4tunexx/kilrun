@@ -35,6 +35,12 @@ export class AbilityLoadoutState extends Schema {
   @type('number') bulletEndsAt = 0;
   @type('number') thunderEndsAt = 0;
   @type('number') backflipEndsAt = 0;
+  /** Slam leap in progress (ends at the impact), then the last impact's stamp + place + radius. */
+  @type('number') slamEndsAt = 0;
+  @type('number') slamImpactAt = 0;
+  @type('number') slamImpactX = 0;
+  @type('number') slamImpactY = 0;
+  @type('number') slamImpactRadius = 0;
   /** Timestamp (Date.now() ms) each power can be activated again — drives
    * the HUD's radial recharge ring. 0 = not on cooldown. */
   @type('number') visibilityCooldownEndsAt = 0;
@@ -44,6 +50,7 @@ export class AbilityLoadoutState extends Schema {
   @type('number') bulletCooldownEndsAt = 0;
   @type('number') thunderCooldownEndsAt = 0;
   @type('number') backflipCooldownEndsAt = 0;
+  @type('number') slamCooldownEndsAt = 0;
 }
 
 /**

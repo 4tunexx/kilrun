@@ -67,6 +67,7 @@ import {
   tickActiveAbilityTimers,
 } from '../sim/active-abilities.js';
 import { getBurstEffectStatsByKey } from '../../../shared/ability-progression.js';
+import { takeSlamImpact, slamDamageTo } from '../sim/slam.js';
 import { powersEnabled } from '../../../shared/power-rules.js';
 import { applyPowerUp } from '../sim/power-ups.js';
 import {
@@ -1914,6 +1915,15 @@ export class CompetitiveRoom extends Room<RoomState> {
       tickActiveAbilityTimers(player, now);
       applyMovement(player, input, dtSeconds, this.padIndex.nearby(player.x, player.y), scratch, this.worldBounds, this.combatPhysOpts);
       if (scratch.fallDamageThisTick > 0) this.damagePlayer(player, scratch.fallDamageThisTick);
+      const slam = takeSlamImpact(player, now);
+      if (slam) {
+        for (const target of this.state.players.values()) {
+          if (target.sessionId === player.sessionId || !target.isAlive || target.hasFinished) continue;
+          if (target.role === player.role && !this.friendlyFire) continue;
+          const dmg = slamDamageTo(slam, target.x, target.y, target.z, player.z);
+          if (dmg > 0) this.damagePlayer(target, dmg, player);
+        }
+      }
       finishReloadIfDue(player, now);
 
       if (input.interactPressed) this.tryPressButtons(player, sessionId, now);
