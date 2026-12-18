@@ -583,6 +583,8 @@ export function MapEditor({
     if (skipHistory.current) return;
     if (!historyAnchor.current) {
       historyAnchor.current = structuredClone(docRef.current);
+      // The edit is about to happen: Undo must be live right away, not 400 ms later.
+      setCanUndo(true);
     }
     if (historyTimer.current) window.clearTimeout(historyTimer.current);
     const settle = () => {
@@ -1462,7 +1464,16 @@ export function MapEditor({
         return;
       }
 
-      if (inField) return;
+      // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y undo the MAP even when focus sits in a number box, slider, colour
+      // picker or checkbox (it does after any Properties edit). Only real text fields keep their own undo.
+      const isHistoryKey =
+        (e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y');
+      const el = e.target as HTMLInputElement | null;
+      const typesText =
+        tag === 'TEXTAREA' ||
+        !!el?.isContentEditable ||
+        (tag === 'INPUT' && ['text', 'search', 'email', 'url', 'tel', 'password', ''].includes((el?.type ?? '').toLowerCase()));
+      if (inField && !(isHistoryKey && !typesText)) return;
       // A studio covers the map: its Delete / undo / tool / Esc keys are its
       // own. Only a dialog opened over it still closes from here.
       if (anyStudioOpen && !(e.key === 'Escape' && (showShortcuts || tutorialOpen))) return;

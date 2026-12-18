@@ -148,6 +148,29 @@ export function resolveEntityTextureRepeat(ent: {
   return ent.textureRepeat;
 }
 
+/**
+ * Re-tile an already-textured object after its size changed (gizmo drag), so a
+ * world-scaled pattern keeps the same density instead of stretching with the mesh.
+ * No-op for entities without a world texture scale (atlas / model colormaps).
+ */
+export function retileEntityTexture(
+  root: THREE.Object3D,
+  ent: Parameters<typeof resolveEntityTextureRepeat>[0]
+): void {
+  const repeat = resolveEntityTextureRepeat(ent);
+  if (!repeat || !(typeof ent.textureWorldScale === 'number' && ent.textureWorldScale > 0)) return;
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const mat of mats) {
+      const map = (mat as THREE.MeshStandardMaterial | undefined)?.map;
+      if (map && (map.repeat.x !== repeat[0] || map.repeat.y !== repeat[1])) {
+        map.repeat.set(repeat[0], repeat[1]);
+      }
+    }
+  });
+}
+
 /** Apply texture URL to all standard materials under a root. */
 export function applyTextureToObject(
   root: THREE.Object3D,

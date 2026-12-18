@@ -66,6 +66,7 @@ import {
   makeSelectionOutline,
   plantLocalFeet,
   resolveEntityTextureRepeat,
+  retileEntityTexture,
   worldScaleToUvRepeat,
   disposeClonedMaterials,
   disposeOwnedGeometry,
@@ -1081,6 +1082,7 @@ export function createEditorViewport(
       e.position = [root.position.x, root.position.y, root.position.z];
       e.rotation = eulerToDeg(root.rotation);
       e.scale = [root.scale.x, root.scale.y, root.scale.z];
+      retileEntityTexture(root, e);
     };
 
     for (const m of proxyMembers) {
@@ -1586,6 +1588,7 @@ export function createEditorViewport(
       e.position = [root.position.x, root.position.y, root.position.z];
       e.rotation = eulerToDeg(root.rotation);
       e.scale = [root.scale.x, root.scale.y, root.scale.z];
+      if (transform.mode === 'scale') retileEntityTexture(root, e);
     };
 
     applyPose(selectedId, obj);

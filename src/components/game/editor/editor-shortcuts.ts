@@ -28,7 +28,7 @@ export const EDITOR_SHORTCUTS: EditorShortcut[] = [
   { id: 'save', keys: 'Ctrl+S', action: 'Save map', group: 'file' },
 
   { id: 'undo', keys: 'Ctrl+Z', action: 'Undo', group: 'edit' },
-  { id: 'redo', keys: 'Ctrl+Y', action: 'Redo', group: 'edit' },
+  { id: 'redo', keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo', group: 'edit' },
   { id: 'duplicate', keys: 'Ctrl+D', action: 'Duplicate (+X)', group: 'edit' },
   { id: 'duplicate-z', keys: 'Ctrl+Shift+D', action: 'Duplicate (+Z)', group: 'edit' },
   { id: 'delete', keys: 'Delete', action: 'Delete selection', group: 'edit' },

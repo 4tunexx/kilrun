@@ -381,7 +381,7 @@ export function MapEditorTopBar({
         className="shrink-0"
         disabled={!canRedo}
         onClick={onRedo}
-        title="Redo (Ctrl+Y)"
+        title="Redo (Ctrl+Shift+Z / Ctrl+Y)"
       >
         <Redo2 className="w-4 h-4" />
       </Button>

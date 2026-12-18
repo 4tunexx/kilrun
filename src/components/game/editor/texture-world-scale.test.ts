@@ -33,3 +33,25 @@ describe('resolveEntityTextureRepeat', () => {
     expect(repeat).toEqual([3, 1.5]);
   });
 });
+
+import * as THREE from 'three';
+import { retileEntityTexture } from './editor-mesh';
+
+describe('retileEntityTexture', () => {
+  it('keeps pattern density when the object is scaled', () => {
+    const tex = new THREE.Texture();
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ map: tex }));
+    const ent = { scale: [4, 1, 2] as [number, number, number], collisionSize: [1, 1, 1] as [number, number, number], textureWorldScale: 1 };
+    retileEntityTexture(mesh, ent);
+    expect([tex.repeat.x, tex.repeat.y]).toEqual([4, 2]);
+    retileEntityTexture(mesh, { ...ent, scale: [8, 1, 2] });
+    expect([tex.repeat.x, tex.repeat.y]).toEqual([8, 2]);
+  });
+  it('leaves atlas textures (no world scale) alone', () => {
+    const tex = new THREE.Texture();
+    tex.repeat.set(0.25, 0.25);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ map: tex }));
+    retileEntityTexture(mesh, { scale: [4, 1, 4], textureRepeat: [0.25, 0.25] });
+    expect(tex.repeat.x).toBe(0.25);
+  });
+});
