@@ -9,10 +9,20 @@ declare global {
   }
 }
 
+/**
+ * The Engine's own UI is served from the app (tauri.localhost) or its dev server;
+ * the live website opened inside the Kilrun game exe is a Tauri window too, but it
+ * is the website, not the Engine.
+ */
+function isEngineOrigin(): boolean {
+  const { hostname, port } = window.location;
+  return hostname === 'tauri.localhost' || port === '1420';
+}
+
 /** True when the UI is running inside Kilrun Engine.exe (Tauri WebView). */
 export function isKilrunEngineDesktop(): boolean {
   if (typeof window === 'undefined') return false;
-  return Boolean(window.__KILRUN_ENGINE__ || window.__TAURI_INTERNALS__);
+  return Boolean(window.__KILRUN_ENGINE__ || (window.__TAURI_INTERNALS__ && isEngineOrigin()));
 }
 
 export function isWindowsClient(): boolean {
@@ -37,7 +47,7 @@ export function resolvePlatformOrigin(): string {
   }
   const fromEnv = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '');
   if (fromEnv) return fromEnv;
-  if (typeof window !== 'undefined' && (window.__KILRUN_ENGINE__ || window.__TAURI_INTERNALS__)) {
+  if (typeof window !== 'undefined' && isKilrunEngineDesktop()) {
     return 'https://kilrun.vercel.app';
   }
   return 'http://localhost:3000';

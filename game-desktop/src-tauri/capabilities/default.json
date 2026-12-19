@@ -1,0 +1,13 @@
+{
+  "identifier": "default",
+  "description": "Kilrun game window capabilities",
+  "windows": ["main"],
+  "remote": {
+    "urls": [
+      "https://kilrun.vercel.app/*",
+      "http://localhost:3000/*",
+      "http://127.0.0.1:3000/*"
+    ]
+  },
+  "permissions": ["core:default"]
+}

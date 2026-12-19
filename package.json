@@ -26,7 +26,9 @@
     "engine:dev": "tauri dev --config desktop/src-tauri/tauri.conf.json",
     "engine:build": "node desktop/scripts/build-engine.mjs",
     "engine:publish-installer": "node desktop/scripts/publish-engine-installer.mjs",
-    "anims:build": "node scripts/build-mixamo-anims.mjs"
+    "anims:build": "node scripts/build-mixamo-anims.mjs",
+    "game:build": "node game-desktop/scripts/build-game.mjs",
+    "game:dev": "tauri dev --config game-desktop/src-tauri/tauri.conf.json"
   },
   "dependencies": {
     "@clerk/backend": "^3.11.7",

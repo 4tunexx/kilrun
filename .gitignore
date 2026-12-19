@@ -79,3 +79,6 @@ next-env.d.ts
 # Licensed source art (Synty) and local previews — never commit
 SourceFiles/
 .tmp_prev/
+/game-desktop/dist
+/game-desktop/src-tauri/target
+/game-desktop/src-tauri/gen
