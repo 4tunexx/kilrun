@@ -1,7 +1,10 @@
+import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { auth } from '@/auth';
 import { withPrismaRetry } from '@/lib/prisma';
 import GameHubInterface from '@/components/game-hub-interface';
+import { ClientRedirect } from '@/components/client-redirect';
+import { HubBootLoading } from '@/components/hub-boot-loading';
 import { isPremiumActive } from '@/lib/premium';
 import { isVipActive } from '@/lib/vip';
 import { getRankForKp, KP_DEFAULT } from '@/lib/kp';
@@ -11,10 +14,23 @@ export default async function Page() {
   const session = await auth();
   const steamId = (session?.user as { steamId?: string } | undefined)?.steamId;
 
+  // Decided before anything streams, so this is a real HTTP redirect.
   if (!steamId) {
     redirect('/landing');
   }
 
+  // A page-level loading.tsx used to wrap this, and redirect() after the
+  // shell had streamed crashed the app router on the client (React #310) for
+  // every signed-out visitor. The loading state now lives in a Suspense
+  // boundary and late redirects are made from the client.
+  return (
+    <Suspense fallback={<HubBootLoading />}>
+      <Hub steamId={steamId} />
+    </Suspense>
+  );
+}
+
+async function Hub({ steamId }: { steamId: string }) {
   let user;
   try {
     user = await withPrismaRetry((db) =>
@@ -22,15 +38,15 @@ export default async function Page() {
     );
   } catch (error) {
     console.error('[home] failed to load user', error);
-    redirect('/landing?error=db_unavailable');
+    return <ClientRedirect to="/landing?error=db_unavailable" />;
   }
 
   if (!user) {
-    redirect('/landing');
+    return <ClientRedirect to="/landing" />;
   }
 
   if (user.isBanned) {
-    redirect('/landing?error=banned');
+    return <ClientRedirect to="/landing?error=banned" />;
   }
 
   const kp =

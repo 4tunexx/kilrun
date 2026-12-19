@@ -23,6 +23,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   session: { strategy: 'jwt' },
   secret: process.env.AUTH_SECRET,
+  // Vercel is trusted automatically, but a self-hosted (KilrunP) install or
+  // `next start` behind a reverse proxy answers /api/auth/* with an
+  // UntrustedHost 500 otherwise, which breaks the whole site.
+  trustHost: true,
   pages: {
     signIn: '/landing',
   },

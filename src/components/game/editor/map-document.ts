@@ -435,6 +435,10 @@ export const PLAYER_ANIM_SLOTS: { id: PlayerAnimSlot; label: string; hint?: stri
  * generic clip — without a matching take the behaviour is simply skipped.
  */
 export const OPTIONAL_ANIM_SLOTS: PlayerAnimSlot[] = [
+  'crouch_left',
+  'crouch_right',
+  'wall_run_left',
+  'wall_run_right',
   'wall_climb',
   'wall_kick',
   'wall_jump',
@@ -525,7 +529,7 @@ export const PLAYER_ANIM_MATCH: Record<
     keys: ['sprint', 'run', 'running'],
     exclude: ['jump', 'boost', 'slide', 'start', 'end', 'middle', 'crouch', 'pistol', 'rifle', 'tumble', 'wall'],
   },
-  jump: { keys: ['jump', 'hop', 'leap'], exclude: ['end', 'middle', 'down', 'attack'] },
+  jump: { keys: ['jump', 'hop', 'leap'], exclude: ['end', 'middle', 'down', 'attack', 'wall'] },
   fall: { keys: ['fall', 'falling', 'air'], exclude: ['idle', 'attack'] },
   land: { keys: ['land', 'landing'], exclude: ['hard', 'fly', 'grapple'] },
   crouch: {
@@ -702,8 +706,11 @@ export function sanitizePlayerBindings(
 ): PlayerAnimBindings {
   const suggested = suggestPlayerBindings(clipNames);
   const next = upgradeLegacyBindings(bindings, suggested);
-  // Maps saved before the hand combo existed have nothing in these slots.
-  for (const slot of ['punch_left', 'punch_right', 'punch_heavy'] as const) {
+  // Maps saved before a movement / weapon take existed have nothing in its
+  // slot (hand combo, wall run, fly, grapple, ...): bind it when the model has
+  // a matching clip. Hit reactions stay opt-in.
+  for (const slot of OPTIONAL_ANIM_SLOTS) {
+    if (slot === 'hit') continue;
     if (!next[slot] && suggested[slot]) next[slot] = suggested[slot];
   }
   // Maps saved before walking and running were separate used the jog take

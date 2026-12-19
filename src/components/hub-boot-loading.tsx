@@ -1,6 +1,7 @@
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 
-export default function Loading() {
+/** Full-screen "preparing your hub" state shown while the home page loads. */
+export function HubBootLoading() {
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background p-4 text-foreground">
       <div

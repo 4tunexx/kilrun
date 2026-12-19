@@ -289,6 +289,30 @@ describe('suggestPlayerBindings', () => {
     expect(b.strafe_left).toBeUndefined();
   });
 
+  it('binds the wall run and crouch strafe takes and keeps Wall Jump off the jump slot', () => {
+    const b = suggestPlayerBindings([
+      ...PACK_CLIPS,
+      'Wall Jump',
+      'Wall Run Left',
+      'Wall Run Right',
+      'Crouch Strafe Left',
+      'Crouch Strafe Right',
+    ]);
+    expect(b.jump).toBe('Jump run start');
+    expect(b.wall_jump).toBe('Wall Jump');
+    expect(b.wall_run_left).toBe('Wall Run Left');
+    expect(b.wall_run_right).toBe('Wall Run Right');
+    expect(b.crouch_left).toBe('Crouch Strafe Left');
+    expect(b.crouch_right).toBe('Crouch Strafe Right');
+  });
+
+  it('fills movement takes missing from bindings saved before they existed', () => {
+    const clips = [...PACK_CLIPS, 'Wall Run Left', 'Fly', 'Pistol Idle'];
+    const b = sanitizePlayerBindings({ idle: 'Idle', walk: 'Walk', run: 'Run', pistol_idle: 'Pistol Idle' }, clips);
+    expect(b.wall_run_left).toBe('Wall Run Left');
+    expect(b.fly).toBe('Fly');
+  });
+
   it('does not bind back to a backflip clip', () => {
     const b = suggestPlayerBindings([...PACK_CLIPS, 'Backflip', 'Slide']);
     expect(b.flip).toBe('Backflip');

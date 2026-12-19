@@ -4,14 +4,34 @@
     {
       "name": "dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 3000
     },
     {
       "name": "game-server",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "server", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "server",
+        "run",
+        "dev"
+      ],
       "port": 2567
+    },
+    {
+      "name": "engine-ui",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "engine:ui:dev"
+      ],
+      "port": 1420,
+      "env": {
+        "NEXT_PUBLIC_GAME_SERVER_URL": "ws://localhost:2567"
+      }
     }
   ]
 }
