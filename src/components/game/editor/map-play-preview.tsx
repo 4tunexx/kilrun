@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { weaponMuzzle } from '../entities/muzzle';
 import { TestBots, type BotView } from './test-bots';
 import { RecoilTracker } from '@shared/recoil-pattern';
+import { scatterOffset, shotAccuracy } from '@shared/shot-accuracy';
 import { TestBotPanel } from './test-bot-panel';
 import { TestPowerPanel } from './test-power-panel';
 import { packWeaponUrl } from '@shared/weapon-pack';
@@ -1020,6 +1021,8 @@ export function MapPlayPreview({
     let playAuthoredGrip: MapWeaponGrip | undefined;
     const playMotion = new GroundMotion();
     let recoilPitch = 0;
+    let accWasGrounded = true;
+    let accLandedAt = 0;
     let shakeAmp = 0;
     let weaponKick = 0;
     // Map Weapon Editor def with the same hold-pose migration as the live
@@ -1684,6 +1687,10 @@ export function MapPlayPreview({
       const moveY = wishFwd * s - wishStrafe * c;
       const jumpPressed =
         keyBindToCodes(bindingsRef.current.jump).some((c) => keys.has(c)) || !!joy?.isJumpHeld();
+
+      // Shot accuracy remembers the last touchdown (landing throws the aim).
+      if (!accWasGrounded && body.isGrounded) accLandedAt = performance.now();
+      accWasGrounded = body.isGrounded;
 
       // Weapon inspect (F): close camera while the take plays; any input ends it.
       {
@@ -2488,9 +2495,22 @@ export function MapPlayPreview({
               if (combat.kind !== 'melee') {
                 playAnim?.triggerShot(shotKickStrength(weaponSfxFamily(playWeaponModel)));
               }
+              const acc = shotAccuracy({
+                grounded: body.isGrounded,
+                crouching: crouch,
+                sliding: scratch.slideMs > 0,
+                sprinting: sprint,
+                moveMag: Math.min(1, Math.hypot(wishFwd, wishStrafe)),
+                sinceLandMs: accLandedAt ? performance.now() - accLandedAt : Infinity,
+              });
+              // Aim error for this shot: the practice bots and the tracer both follow it.
+              const err = scatterOffset(combat.kind === 'hitscan' ? acc.scatter : 0);
+              const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
+              impactNdc.set(Math.tan(err.yaw) / (tanHalf * camera.aspect), Math.tan(err.pitch) / tanHalf);
               const kickDeg =
                 (wepDef?.recoilKickDeg || combatFeel.recoilKickDeg || 2) *
-                recoilScale(playWeaponModel, combat.kind);
+                recoilScale(playWeaponModel, combat.kind) *
+                acc.recoilScale;
               // Each gun sprays in its own fixed pattern: up, and a little to one side.
               const spray = recoilTracker.next(playWeaponModel, combat.kind, now, combat.cooldownMs);
               recoilPitch += (kickDeg * spray.pitch * Math.PI) / 180;
@@ -2501,7 +2521,7 @@ export function MapPlayPreview({
                 wepDef?.weaponKickZ ?? combatFeel.weaponKickZ ?? 0
               );
               if (combat.kind === 'hitscan') {
-                kickCrosshair(combatFeel.crosshairBloomPx);
+                kickCrosshair(combatFeel.crosshairBloomPx * acc.coneScale);
                 const holder = playerRoot ? findWeaponHolder(playerRoot) : null;
                 const muzzle = new THREE.Vector3();
                 const barrel = new THREE.Vector3();

@@ -195,6 +195,10 @@ export class PlayerState extends Schema {
    * the limit is per-class, so this sub-object gets its own budget.
    */
   @type(AbilityLoadoutState) ability = new AbilityLoadoutState();
+  /** Server-only (not synced): what shot accuracy needs to know. */
+  landedAt = 0;
+  wasGrounded = true;
+  moveMag = 0;
 }
 
 /** Battle Royale loot crate — walk into it to collect credits / armor. */

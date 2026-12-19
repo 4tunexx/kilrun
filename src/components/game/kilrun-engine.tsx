@@ -166,6 +166,7 @@ import { ensurePowerupDefsLoaded, netPowerupMods } from '@/lib/powerup-client';
 import { PowerupTrails } from './effects/powerup-trail';
 import { packDefFor, weaponKick } from '@shared/weapon-weight';
 import { RecoilTracker } from '@shared/recoil-pattern';
+import { scatterOffset, shotAccuracy } from '@shared/shot-accuracy';
 import { advanceMovingPads, applyPadCarry } from '@shared/moving-platform';
 import {
   predictCombatHit,
@@ -1019,6 +1020,8 @@ export default function KilrunEngine({
     let interactPulse = false;
     /** Visual-only recoil (does not corrupt aimPitch sent to server). */
     let recoilPitch = 0;
+    let accWasGrounded = true;
+    let accLandedAt = 0;
     const recoilTracker = new RecoilTracker();
     let shakeAmp = 0;
     let airFallSpeed = 0;
@@ -2126,6 +2129,9 @@ export default function KilrunEngine({
           connectionRef.current?.sendUsePowerup(powerupSlot);
         }
         const shootNow = inputManager.isShootPressed() || inputManager.isAttackPressed();
+        const accGrounded = predictedBody?.isGrounded ?? true;
+        if (!accWasGrounded && accGrounded) accLandedAt = performance.now();
+        accWasGrounded = accGrounded;
         const localWep = localSessionId ? playersRef.current.get(localSessionId) : undefined;
         const fireMode = (localWep?.weaponFireMode || 'semi') as string;
         const isAuto = fireMode === 'auto';
@@ -2202,7 +2208,7 @@ export default function KilrunEngine({
                 shooterY: origin.y,
                 shooterZ: origin.z,
                 aimAngle: cameraYaw,
-                aimPitch: cameraPitch,
+                aimPitch: cameraPitch + recoilPitch,
                 range,
                 cone: localWep?.weaponConeRadians || 0.18,
                 aimHeld,
@@ -2229,9 +2235,19 @@ export default function KilrunEngine({
           // global setting" for these two fields, but nothing ever actually
           // read the per-weapon override — every weapon always used the
           // map-wide combatFeel value regardless of what was set here.
+          const accStick = inputManager.getMoveVector();
+          const acc = shotAccuracy({
+            grounded: accGrounded,
+            crouching: inputManager.isCrouchPressed(),
+            sliding: localState?.isSliding,
+            sprinting: inputManager.getGait().sprint,
+            moveMag: Math.min(1, Math.hypot(accStick.x, accStick.y)),
+            sinceLandMs: accLandedAt ? performance.now() - accLandedAt : Infinity,
+          });
           const kickDeg =
             (mapWeaponDef?.recoilKickDeg || combatFeel.recoilKickDeg || 2) *
-            weaponKick(localWep?.weaponId, combat.kind);
+            weaponKick(localWep?.weaponId, combat.kind) *
+            acc.recoilScale;
           // Each gun sprays in its own fixed pattern: up, and a little to one side.
           const spray = recoilTracker.next(
             localWep?.weaponId,
@@ -2247,8 +2263,12 @@ export default function KilrunEngine({
           localView?.kickWeapon(mapWeaponDef?.weaponKickZ ?? combatFeel.weaponKickZ ?? 0);
           const muzzle = new THREE.Vector3();
           if (!isMelee && combat.kind === 'hitscan' && localView?.muzzleWorld(muzzle)) {
-            kickCrosshair(combatFeel.crosshairBloomPx);
+            kickCrosshair(combatFeel.crosshairBloomPx * acc.coneScale);
+            const accErr = scatterOffset(acc.scatter);
             shotAim.setFromCamera(new THREE.Vector2(0, 0), world.camera);
+            shotAim.ray.direction
+              .applyAxisAngle(world.camera.up, -accErr.yaw)
+              .applyAxisAngle(new THREE.Vector3().crossVectors(shotAim.ray.direction, world.camera.up).normalize(), accErr.pitch);
             shotFx ??= new ShotFx(world.scene);
             shotFx.muzzleBlast(muzzle, shotAim.ray.direction, combatFeel.muzzleFlash);
             shotFx.shoot(
@@ -2298,7 +2318,7 @@ export default function KilrunEngine({
             moveX,
             moveY,
             aimAngle: cameraYaw,
-            aimPitch: cameraPitch,
+            aimPitch: cameraPitch + recoilPitch,
             cameraYaw,
             facingYaw: characters.get(localSessionId ?? '')?.facingYaw,
             crouch: inputManager.isCrouchPressed(),

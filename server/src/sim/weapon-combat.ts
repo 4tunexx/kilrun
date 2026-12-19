@@ -5,6 +5,7 @@
 import type { PlayerState } from '../schema/RoomState.js';
 import { isHitByShot } from './collision.js';
 import { effectiveWeaponCone as effectiveWeaponConeShared } from '../../../shared/hitscan.js';
+import { scatterOffset, shotAccuracy, type ShotAccuracy } from '../../../shared/shot-accuracy.js';
 import { HANDS_HEAVY_MULT, HANDS_ID } from '../../../shared/weapon-pack.js';
 
 /** Least time between two charged punches (the charge itself is client side). */
@@ -26,7 +27,20 @@ export function takeHeavyPunch(player: PlayerState, asked: boolean, now: number)
   return true;
 }
 
+/** How steady this shooter is right now: stance, movement, air, just landed. */
+export function shooterAccuracy(player: PlayerState): ShotAccuracy {
+  return shotAccuracy({
+    grounded: player.isGrounded,
+    crouching: player.isCrouching,
+    sliding: player.isSliding,
+    sprinting: player.isSprinting,
+    moveMag: player.moveMag,
+    sinceLandMs: player.landedAt ? Date.now() - player.landedAt : Infinity,
+  });
+}
+
 export function effectiveWeaponCone(player: PlayerState, aimHeld: boolean): number {
+  // Stance affects where shots land (scatter), not how forgiving the hit test is.
   return effectiveWeaponConeShared({
     coneRadians: player.weaponConeRadians,
     aimHeld,
@@ -55,14 +69,17 @@ export function weaponPelletDamage(player: PlayerState, heavy = false): number {
  */
 export function pelletAimOffsets(
   pellets: number,
-  cone: number
+  cone: number,
+  scatter = 0
 ): Array<{ yaw: number; pitch: number }> {
-  if (pellets <= 1) return [{ yaw: 0, pitch: 0 }];
+  // The whole volley shares one aim error (moving / jumping / just landed).
+  const err = scatterOffset(scatter);
+  if (pellets <= 1) return [err];
   const out: Array<{ yaw: number; pitch: number }> = [];
   for (let i = 0; i < pellets; i++) {
     out.push({
-      yaw: (Math.random() - 0.5) * 2 * cone,
-      pitch: (Math.random() - 0.5) * cone,
+      yaw: err.yaw + (Math.random() - 0.5) * 2 * cone,
+      pitch: err.pitch + (Math.random() - 0.5) * cone,
     });
   }
   return out;

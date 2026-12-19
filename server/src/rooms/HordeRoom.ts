@@ -69,6 +69,7 @@ import {
 } from '../sim/loadout.js';
 import {
   effectiveWeaponCone,
+  shooterAccuracy,
   isTargetHitByPellet,
   pelletAimOffsets,
   takeHeavyPunch,
@@ -1850,7 +1851,7 @@ export class HordeRoom extends Room<RoomState> {
     const berserkDamage = Math.max(damage, 999);
     const cone = effectiveWeaponCone(shooter, aimHeld);
     const pellets = weaponPelletCount(shooter);
-    const offsets = pelletAimOffsets(pellets, cone);
+    const offsets = pelletAimOffsets(pellets, cone, shooterAccuracy(shooter).scatter);
 
     // Accumulate damage per monster across pellets.
     const dmgById = new Map<string, { mon: MonsterSim; dmg: number }>();

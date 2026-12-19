@@ -785,7 +785,7 @@ describe('wall climb, wall kick', () => {
     let released = false;
     for (let i = 0; i < 240; i++) {
       if (climbed && body.z > 0.6) released = true;
-      stepPlatformer(body, released ? { ...sprint, moveX: 0 } : sprint, 1 / 60, [ground, wallOf(2.5)], scratch, bounds2);
+      stepPlatformer(body, released ? { ...sprint, moveX: 0 } : sprint, 1 / 60, [ground, wallOf(1.8)], scratch, bounds2);
       if (scratch.climbMs > 0) climbed = true;
     }
     expect(climbed).toBe(true);

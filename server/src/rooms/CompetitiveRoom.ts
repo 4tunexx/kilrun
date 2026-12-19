@@ -51,6 +51,7 @@ import {
 } from '../sim/loadout.js';
 import {
   effectiveWeaponCone,
+  shooterAccuracy,
   isTargetHitByPellet,
   pelletAimOffsets,
   takeHeavyPunch,
@@ -1980,7 +1981,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     const berserkDamage = Math.max(damage, 999);
     const cone = effectiveWeaponCone(shooter, aimHeld);
     const pellets = weaponPelletCount(shooter);
-    const offsets = pelletAimOffsets(pellets, cone);
+    const offsets = pelletAimOffsets(pellets, cone, shooterAccuracy(shooter).scatter);
 
     const dmgById = new Map<string, { target: PlayerState; dmg: number }>();
     for (const off of offsets) {

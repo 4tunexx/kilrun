@@ -49,7 +49,7 @@ export const LAND_SNAP_SLOW = 0.4;
 export const LAND_SNAP_FAST = 0.7;
 /** Soft vertical glue while grounded (m/s) — stepped ramps stay smooth. */
 export const GROUND_FOLLOW_SPEED = 7;
-export const LAND_STEP_CLIMB = 0.75;
+export const LAND_STEP_CLIMB = 0.5;
 export const LAND_STEP_DESCEND = 0.9;
 // Forgives a tiny accidental overshoot off a platform edge without
 // blocking deliberate walking/jumping off. 0.55 (half a meter) made edges
@@ -121,8 +121,8 @@ export const WALL_RUN_REACH = 0.3;
 /** A jump has to slow to this rising speed before it can turn into a wall run. */
 export const WALL_RUN_START_VZ = 6;
 /** Sprint into a wall this tall (above where you stand) and you climb it. */
-export const CLIMB_MIN_HEIGHT = 0.9;
-export const CLIMB_MAX_HEIGHT = 2.6;
+export const CLIMB_MIN_HEIGHT = 0.55;
+export const CLIMB_MAX_HEIGHT = 2.0;
 /** The climb take plays this long: the pull up, then the step over the top. */
 export const CLIMB_MS = 1000;
 /** Share of that spent rising; the rest is the step onto the top. */

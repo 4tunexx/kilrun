@@ -235,6 +235,9 @@ export function applyMovement(
   player.aimAngle = input.aimAngle;
   player.aimPitch = Number.isFinite(input.aimPitch) ? input.aimPitch : 0;
   player.isCrouching = input.crouch;
+  player.moveMag = Math.min(1, Math.hypot(Number(input.moveX) || 0, Number(input.moveY) || 0));
+  if (!player.wasGrounded && player.isGrounded) player.landedAt = Date.now();
+  player.wasGrounded = player.isGrounded;
 
   scratch.extraAirJumps = player.ability.extraAirJumps || 0;
   scratch.slowUntil = player.ability.slowUntil || 0;
