@@ -220,7 +220,8 @@ import { LocalPowerups } from '@/lib/powerup-local';
 import { PowerupHud } from '@/components/game/ui/powerup-hud';
 import { PowerupTrails } from '@/components/game/effects/powerup-trail';
 import { getMyPowerups } from '@/lib/powerup-actions';
-import { DEFAULT_KEY_BINDINGS, eventMatchesBind, formatBindKey, keyBindToCodes, mouseButtonFromBind, type KeyBindAction } from '@shared/key-bindings';
+import { guardCtrlBinding } from '@/lib/ctrl-bind-guard';
+import { canonicalBindKey, DEFAULT_KEY_BINDINGS, eventMatchesBind, formatBindKey, keyBindToCodes, mouseButtonFromBind, type KeyBindAction } from '@shared/key-bindings';
 import { customMoveSoundKey } from '@shared/custom-moves';
 
 const ABILITY_UI_FIELDS: Record<AbilitySlotKind, { endsAt: string; cooldownEndsAt: string }> = {
@@ -1088,6 +1089,7 @@ export function MapPlayPreview({
     let playAnim: PlayerAnimController | null = null;
     const inspectCam = new InspectCamera();
     let inspectWasHeld = false;
+    let lastInspectPressAt = 0;
     let playStance: WeaponStance = 'unarmed';
     let playGrip: WeaponGrip | null = null;
     let playAuthoredGrip: MapWeaponGrip | undefined;
@@ -1594,6 +1596,9 @@ export function MapPlayPreview({
     };
     const onContextMenu = (e: Event) => e.preventDefault();
     window.addEventListener('keydown', onKeyDown);
+    const stopCtrlGuard = guardCtrlBinding(() =>
+      Object.values(bindingsRef.current).some((v) => canonicalBindKey(v) === 'control')
+    );
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mousedown', onMouseDown);
@@ -1783,9 +1788,17 @@ export function MapPlayPreview({
           inspectCam.cancel();
           playAnim?.cancelInspect();
         }
-        if (pulse && !acting && body.isGrounded && hpLocal > 0 && !inspectCam.isActive(nowI)) {
-          const ms = playAnim?.triggerInspect() ?? 0;
-          if (ms > 0) inspectCam.start(ms, nowI);
+        if (pulse && !acting && body.isGrounded && hpLocal > 0) {
+          // A second F while the knife inspect is up spins the knife instead.
+          const second = nowI - lastInspectPressAt <= 450;
+          lastInspectPressAt = second ? 0 : nowI;
+          if (second && inspectCam.isActive(nowI) && !playAnim?.isFlourishing()) {
+            const ms = playAnim?.triggerFlourish() ?? 0;
+            if (ms > 0) inspectCam.start(ms, nowI);
+          } else if (!inspectCam.isActive(nowI)) {
+            const ms = playAnim?.triggerInspect() ?? 0;
+            if (ms > 0) inspectCam.start(ms, nowI);
+          }
         }
       }
 
@@ -2862,6 +2875,7 @@ export function MapPlayPreview({
       stopIngameMusic();
       ro.disconnect();
       window.removeEventListener('keydown', onKeyDown);
+      stopCtrlGuard();
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mousedown', onMouseDown);

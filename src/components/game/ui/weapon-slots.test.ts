@@ -28,9 +28,10 @@ describe('weapon keys', () => {
   });
 });
 
-describe('crouch never uses Ctrl', () => {
-  it('moves a saved Ctrl binding back to C, so Ctrl+W cannot close the game', () => {
-    expect(normalizeBindings({ crouch: 'control' }).crouch).toBe('c');
-    expect(normalizeBindings({ slide: 'ctrl' }).slide).toBe('g');
+describe('Ctrl can be bound', () => {
+  // Ctrl+W is guarded at runtime (src/lib/ctrl-bind-guard.ts) instead of refusing the bind.
+  it('keeps a saved Ctrl binding', () => {
+    expect(normalizeBindings({ crouch: 'control' }).crouch).toBe('control');
+    expect(normalizeBindings({ slide: 'ctrl' }).slide).toBe('control');
   });
 });

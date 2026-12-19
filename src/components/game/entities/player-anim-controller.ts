@@ -42,6 +42,11 @@ const CROUCH_TRANSITION_MS = 330;
 const CROUCH_LEAN_BASE = 0.3;
 const CROUCH_LEAN_CHEST = 0.15;
 const HIT_MS = 450;
+/** Procedural inspect lengths (ms) and the flourish's spin count. */
+const INSPECT_GUN_MS = 3600;
+const INSPECT_BLADE_MS = 3400;
+const FLOURISH_MS = 1900;
+const FLOURISH_TURNS = 3;
 const GRAPPLE_HOLD_MS = 1800;
 /** Slowest travel speed (m/s) that still plays the stop take when released. */
 const STOP_MIN_SPEED = 1.2;
@@ -176,6 +181,12 @@ export class PlayerAnimController {
   private peakSpeed = 0;
   private stopUntil = 0;
   private inspectUntil = 0;
+  /** How the current inspect is shown: the whole-body take (bare hands) or a procedural pose over the weapon stance. */
+  private inspectKind: 'clip' | 'gun' | 'blade' | 'flourish' = 'clip';
+  private inspectStart = 0;
+  private inspectMs = 0;
+  /** Spin of the held blade (radians, about the grip) during a flourish. */
+  private spin = 0;
   private crouchEvent: 'enter' | 'exit' | 'sprint' | null = null;
   private crouchEventUntil = 0;
 
@@ -294,17 +305,47 @@ export class PlayerAnimController {
     return this.reloadMs;
   }
 
-  /** Start looking the weapon over. Returns how long it runs (ms), 0 = no take bound. */
+  /**
+   * Start looking the weapon over. Guns and blades are shown by lifting the arms
+   * the stance already holds them with, so both hands stay on the weapon whatever
+   * its size; bare hands play the whole-body take. Returns how long it runs (ms).
+   */
   triggerInspect(): number {
-    const clip = this.clipFor('inspect');
-    if (!clip) return 0;
-    const ms = (clip.duration * 1000) / INSPECT_RATE;
-    this.inspectUntil = this.now() + ms;
-    return ms;
+    const stance = this.activeStance;
+    if (stance === 'rifle' || stance === 'pistol' || stance === 'melee') {
+      this.inspectKind = stance === 'melee' ? 'blade' : 'gun';
+      this.inspectMs = stance === 'melee' ? INSPECT_BLADE_MS : INSPECT_GUN_MS;
+    } else {
+      const clip = this.clipFor('inspect');
+      if (!clip) return 0;
+      this.inspectKind = 'clip';
+      this.inspectMs = (clip.duration * 1000) / INSPECT_RATE;
+    }
+    this.inspectStart = this.now();
+    this.inspectUntil = this.inspectStart + this.inspectMs;
+    this.spin = 0;
+    return this.inspectMs;
+  }
+
+  /** Knife only: spin it round the grip like a bayonet flourish. Returns its length (ms), 0 = not a blade. */
+  triggerFlourish(): number {
+    if (this.activeStance !== 'melee') return 0;
+    this.inspectKind = 'flourish';
+    this.inspectMs = FLOURISH_MS;
+    this.inspectStart = this.now();
+    this.inspectUntil = this.inspectStart + this.inspectMs;
+    this.spin = 0;
+    return this.inspectMs;
+  }
+
+  /** True while a flourish (not a plain inspect) is playing. */
+  isFlourishing(): boolean {
+    return this.inspectKind === 'flourish' && this.now() < this.inspectUntil;
   }
 
   cancelInspect() {
     this.inspectUntil = 0;
+    this.spin = 0;
   }
 
   isInspecting(): boolean {
@@ -409,7 +450,7 @@ export class PlayerAnimController {
 
   private applyArmPose() {
     const pose = this.armPose;
-    if (!pose || this.activeStance === 'unarmed' || this.now() < this.inspectUntil) return;
+    if (!pose || this.activeStance === 'unarmed' || (this.now() < this.inspectUntil && this.inspectKind === 'clip')) return;
     // Shoulder first, so the elbow and wrist turn with it.
     for (const [part, pattern, outward] of ARM_PARTS) {
       const turn = pose[part];
@@ -591,7 +632,7 @@ export class PlayerAnimController {
       slam: frame.alive ? frame.slam ?? null : null,
       flying: frame.alive && !!frame.flying,
       grappling: frame.alive && !frame.grounded && (!!frame.grappling || now < this.grappleHoldUntil),
-      inspecting: now < this.inspectUntil,
+      inspecting: now < this.inspectUntil && this.inspectKind === 'clip',
     };
     const selection = selectPlayerAnim(input, this.has);
 
@@ -619,6 +660,73 @@ export class PlayerAnimController {
     this.applyAimPitch(dt);
     this.applyCrouchLean(dt);
     this.applyArmPose();
+    this.applyInspectPose();
+  }
+
+  /**
+   * Procedural inspect over the weapon stance: both arms rise together so the weapon
+   * comes up and across, the chest turns it to the camera, and a blade is rolled to
+   * show each edge. Nothing here moves a hand relative to the weapon, so it never
+   * clips or floats.
+   */
+  private applyInspectPose() {
+    const now = this.now();
+    if (now >= this.inspectUntil || this.inspectKind === 'clip') {
+      this.spin = 0;
+      return;
+    }
+    const t = THREE.MathUtils.clamp((now - this.inspectStart) / Math.max(1, this.inspectMs), 0, 1);
+    const env = THREE.MathUtils.smoothstep(t, 0, 0.16) * (1 - THREE.MathUtils.smoothstep(t, 0.86, 1));
+    const deg = THREE.MathUtils.degToRad;
+    const arm = (pattern: RegExp) => this.findBone(pattern);
+    const upperR = arm(/^DEF-upper_?arm\.?R$/i);
+    const upperL = arm(/^DEF-upper_?arm\.?L$/i);
+    const lowerR = arm(/^DEF-forearm\.?R$/i);
+    const handR = arm(/^DEF-hand\.?R$/i);
+    const chest = this.chest;
+
+    if (this.inspectKind === 'gun') {
+      // Present the gun: lift, turn the body a little each way, settle.
+      const lift = deg(this.activeStance === 'rifle' ? 10 : 22) * env;
+      const sway = Math.sin(t * Math.PI * 2) * env;
+      // A long gun keeps its support hand on the fore-end however the arms move.
+      const grip = this.activeStance === 'rifle' ? this.captureSupportHand() : null;
+      if (upperR) this.pitchBone(upperR, -lift);
+      if (upperL && !grip) this.pitchBone(upperL, -lift);
+      if (chest) {
+        this.turnBone(chest, UP, deg(22) * sway);
+        this.pitchBone(chest, -deg(4) * env);
+      }
+      if (grip) this.reachSupportHand(grip);
+      return;
+    }
+
+    if (this.inspectKind === 'blade') {
+      // Bring the blade up, show one edge, then the other.
+      const roll = (Math.sin(t * Math.PI * 2 - 0.4) * 0.5 + 0.1) * env;
+      if (upperR) this.pitchBone(upperR, -deg(38) * env);
+      if (upperR) this.turnBone(upperR, UP, deg(12) * env);
+      if (lowerR) this.twistBone(lowerR, deg(70) * roll);
+      if (handR) this.twistBone(handR, deg(50) * roll);
+      if (chest) this.turnBone(chest, UP, deg(14) * Math.sin(t * Math.PI * 2) * env);
+      return;
+    }
+
+    // Flourish: arm out and up, wrist flicks, the knife turns over and over in the hand.
+    const flick = Math.sin(t * Math.PI * 6) * env;
+    if (upperR) this.pitchBone(upperR, -deg(34) * env);
+    if (upperR) this.turnBone(upperR, UP, deg(10) * env);
+    if (lowerR) this.pitchBone(lowerR, -deg(10) * env + deg(6) * flick);
+    if (chest) this.turnBone(chest, UP, deg(8) * Math.sin(t * Math.PI * 2) * env);
+    const run = THREE.MathUtils.clamp((t - 0.1) / 0.8, 0, 1);
+    const eased = run < 0.5 ? 4 * run * run * run : 1 - Math.pow(-2 * run + 2, 3) / 2;
+    this.spin = Math.PI * 2 * FLOURISH_TURNS * eased;
+  }
+
+  /** Roll a bone about its own length. */
+  private twistBone(bone: THREE.Object3D, radians: number) {
+    if (!this.upperRestore.has(bone)) this.upperRestore.set(bone, bone.quaternion.clone());
+    bone.quaternion.multiply(_qa.setFromAxisAngle(UP, radians));
   }
 
   /** Crouched, the upper body tips forward so the pose reads as ducked down. */
@@ -1047,6 +1155,10 @@ export class PlayerAnimController {
     holder.quaternion.copy(t.quaternion);
     if (extraX || extraZ) {
       holder.quaternion.multiply(_q.setFromEuler(new THREE.Euler(extraX, 0, extraZ)));
+    }
+    if (this.spin !== 0 && opts.drawn) {
+      // Turn the blade end over end about the grip.
+      holder.quaternion.multiply(_q.setFromAxisAngle(SIDEWAYS, this.spin));
     }
     return true;
   }

@@ -125,6 +125,7 @@ export class ThreeCharacter {
   growth = 1;
   private castSeen: Record<string, number> | null = null;
   private seenInspecting = false;
+  private seenFlourish = false;
   private skinTime = 0;
   private isLocal = false;
   private armsOnly = false;
@@ -346,6 +347,11 @@ export class ThreeCharacter {
   /** Look the weapon over (F). Returns how long it runs (ms), 0 if this avatar has no inspect take. */
   public triggerInspect(): number {
     return this.anim?.triggerInspect() ?? 0;
+  }
+
+  /** Knife only: spin it in the hand. Returns its length (ms), 0 when not holding a blade. */
+  public triggerFlourish(): number {
+    return this.anim?.triggerFlourish() ?? 0;
   }
 
   public isInspecting(): boolean {
@@ -880,9 +886,13 @@ export class ThreeCharacter {
     // Other players' inspections arrive as a synced flag (yours is started locally).
     if (!this.isLocal) {
       const inspecting = !!player.customMoves?.inspecting;
-      if (inspecting && !this.seenInspecting) this.anim?.triggerInspect();
-      else if (!inspecting && this.seenInspecting) this.anim?.cancelInspect();
+      const flourish = inspecting && !!player.customMoves?.flourish;
+      if (inspecting && (!this.seenInspecting || (flourish && !this.seenFlourish))) {
+        if (flourish) this.anim?.triggerFlourish();
+        else this.anim?.triggerInspect();
+      } else if (!inspecting && this.seenInspecting) this.anim?.cancelInspect();
       this.seenInspecting = inspecting;
+      this.seenFlourish = flourish;
     }
 
     const reloadEndsAt = player.reloadEndsAt ?? 0;

@@ -176,6 +176,16 @@ export class InputManager {
 
   private inspectWasDown = false;
   /** Edge press of Inspect Weapon (default F). */
+  /** Time of the last Inspect press, for double-press (flourish) detection. */
+  private lastInspectPressAt = 0;
+
+  /** True when this edge press follows another within `windowMs` (double F). */
+  public isDoubleInspect(windowMs = 450, now = performance.now()): boolean {
+    const dbl = now - this.lastInspectPressAt <= windowMs;
+    this.lastInspectPressAt = dbl ? 0 : now;
+    return dbl;
+  }
+
   public consumeInspectPulse(): boolean {
     const down = this.keyboard.isPressed(this.bindings.inspect);
     const edge = down && !this.inspectWasDown;

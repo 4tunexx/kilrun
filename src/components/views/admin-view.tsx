@@ -259,6 +259,7 @@ export default function AdminView({
     body: '',
   });
   const [detailUserId, setDetailUserId] = useState<string | null>(null);
+  const [adminTab, setAdminTab] = useState('dashboard');
   const [siteForm, setSiteForm] = useState({
     logoUrl: '',
     headerLogoUrl: '',
@@ -411,7 +412,7 @@ export default function AdminView({
 
   return (
     <div className="px-4 sm:px-8 py-6 space-y-4">
-      <Tabs defaultValue="dashboard" className="w-full">
+      <Tabs value={adminTab} onValueChange={setAdminTab} className="w-full">
         <TabsList className="w-full h-auto flex flex-wrap justify-start gap-1 bg-slate-800/60 p-1">
           {visibleTabs.map((tab) => {
             const meta = TAB_META[tab] ?? { label: tab, icon: <ClipboardList className="h-3.5 w-3.5" /> };
@@ -429,7 +430,13 @@ export default function AdminView({
         </TabsList>
 
         <TabsContent value="dashboard" className="mt-4">
-          <AdminDashboardPanel isAdmin={isAdmin} />
+          <AdminDashboardPanel
+            isAdmin={isAdmin}
+            onNavigate={(tab) => {
+              if ((visibleTabs as readonly string[]).includes(tab)) setAdminTab(tab);
+            }}
+            onOpenUser={(id) => setDetailUserId(id)}
+          />
         </TabsContent>
 
         {isAdmin && (

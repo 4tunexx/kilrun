@@ -222,6 +222,20 @@ export function getStoredRejoin(): { roomName: GameRoomName } | null {
   }
 }
 
+/**
+ * Listen for changes on a synced object. An object that was already replaced or
+ * removed again in the very same patch has no ref id yet, and the library throws
+ * ("Can't addCallback on 'REPLACE' (refId is undefined)"); that must not fail the
+ * whole join, the next add/remove event covers it.
+ */
+function watchChanges(proxy: { onChange: (cb: () => void) => void }, cb: () => void) {
+  try {
+    proxy.onChange(cb);
+  } catch (err) {
+    console.warn('[net] skipped change listener', err);
+  }
+}
+
 export class GameConnection {
   private client: Client;
   private room: Room | null = null;
@@ -501,7 +515,7 @@ export class GameConnection {
     proxy.players.onAdd((player, sessionId) => {
       callbacks.onPlayerAdd?.(player, sessionId);
       const playerProxy = $(player as never) as unknown as { onChange: (cb: () => void) => void };
-      playerProxy.onChange(() => callbacks.onPlayerChange?.(player, sessionId));
+      watchChanges(playerProxy, () => callbacks.onPlayerChange?.(player, sessionId));
     });
     proxy.players.onRemove((_player, sessionId) => {
       callbacks.onPlayerRemove?.(sessionId);
@@ -509,7 +523,7 @@ export class GameConnection {
     proxy.obstacles.onAdd((obstacle) => {
       callbacks.onObstacleAdd?.(obstacle);
       const obstacleProxy = $(obstacle as never) as unknown as { onChange: (cb: () => void) => void };
-      obstacleProxy.onChange(() => callbacks.onObstacleChange?.(obstacle));
+      watchChanges(obstacleProxy, () => callbacks.onObstacleChange?.(obstacle));
     });
     proxy.obstacles.onRemove?.((obstacle) => {
       callbacks.onObstacleRemove?.(obstacle.id);
@@ -517,7 +531,7 @@ export class GameConnection {
     proxy.platforms?.onAdd?.((platform, index) => {
       callbacks.onPlatformAdd?.(platform, index);
       const platformProxy = $(platform as never) as unknown as { onChange: (cb: () => void) => void };
-      platformProxy.onChange(() => callbacks.onPlatformChange?.(platform, index));
+      watchChanges(platformProxy, () => callbacks.onPlatformChange?.(platform, index));
     });
     proxy.platforms?.onRemove?.((_platform, index) => {
       callbacks.onPlatformRemove?.(index);

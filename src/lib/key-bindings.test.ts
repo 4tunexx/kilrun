@@ -74,3 +74,11 @@ describe('key-bindings', () => {
     expect(rebound.aim).toBe('mouse0');
   });
 });
+
+describe('Ctrl binding', () => {
+  it('keeps Ctrl as crouch instead of silently resetting it', () => {
+    expect(normalizeBindings({ crouch: 'Control' }).crouch).toBe('control');
+    expect(normalizeBindings({ crouch: 'ctrl' }).crouch).toBe('control');
+    expect(eventMatchesBind({ code: 'ControlLeft' }, normalizeBindings({ crouch: 'control' }).crouch)).toBe(true);
+  });
+});

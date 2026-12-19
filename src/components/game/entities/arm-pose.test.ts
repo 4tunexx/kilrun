@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PlayerAnimController } from './player-anim-controller';
 
 function rig() {
@@ -100,5 +100,72 @@ describe('per-weapon arm pose', () => {
     expect(tipped.distanceTo(rest)).toBeLessThan(0.02);
     const wp = hl.getWorldPosition(new THREE.Vector3());
     expect(wp.y).toBeGreaterThan(0.2);
+  });
+});
+
+describe('weapon inspect and knife flourish', () => {
+  function inspectRig(stance: 'pistol' | 'melee') {
+    const root = new THREE.Group();
+    const bone = (name: string, parent: THREE.Object3D) => {
+      const b = new THREE.Bone();
+      b.name = name;
+      parent.add(b);
+      return b;
+    };
+    const upper = bone('DEF-upper_armR', root);
+    const lower = bone('DEF-forearmR', upper);
+    const hand = bone('DEF-handR', lower);
+    lower.position.set(0, 0, 1);
+    hand.position.set(0, 0, 1);
+    const clips = [new THREE.AnimationClip('p', 1, [])];
+    const anim = new PlayerAnimController(root, clips, { pistol_idle: 'p', melee_idle: 'p', idle: 'p' });
+    anim.setStance(stance);
+    const step = () => {
+      anim.update(0.016, { alive: true, moving: false, speed: 0, grounded: true, crouch: false, sliding: false, flipping: false, aiming: false, sprint: false, walk: false } as never);
+      root.updateMatrixWorld(true);
+    };
+    return { anim, step, hand: () => hand.getWorldPosition(new THREE.Vector3()) };
+  }
+
+  it('lifts the arm for a gun inspect and settles back afterwards', () => {
+    const { anim, step, hand } = inspectRig('pistol');
+    step();
+    const rest = hand();
+    expect(anim.triggerInspect()).toBeGreaterThan(0);
+    // Into the middle of the take.
+    const start = performance.now();
+    const spy = vi.spyOn(performance, 'now').mockReturnValue(start + 1500);
+    step();
+    expect(hand().distanceTo(rest)).toBeGreaterThan(0.05);
+    spy.mockReturnValue(start + 10000);
+    step();
+    expect(hand().distanceTo(rest)).toBeLessThan(1e-6);
+    spy.mockRestore();
+  });
+
+  it('only a blade can be flourished', () => {
+    expect(inspectRig('pistol').anim.triggerFlourish()).toBe(0);
+    const { anim } = inspectRig('melee');
+    expect(anim.triggerFlourish()).toBeGreaterThan(0);
+    expect(anim.isFlourishing()).toBe(true);
+    anim.cancelInspect();
+    expect(anim.isFlourishing()).toBe(false);
+  });
+
+  it('spins the knife about the grip during a flourish, and stops after', () => {
+    const { anim, step } = inspectRig('melee');
+    const holder = new THREE.Object3D();
+    step();
+    anim.triggerFlourish();
+    const start = performance.now();
+    const spy = vi.spyOn(performance, 'now').mockReturnValue(start + 1000);
+    step();
+    anim.placeWeapon(holder, { drawn: true });
+    const mid = holder.quaternion.clone();
+    spy.mockReturnValue(start + 10000);
+    step();
+    anim.placeWeapon(holder, { drawn: true });
+    expect(holder.quaternion.angleTo(mid)).toBeGreaterThan(0.2);
+    spy.mockRestore();
   });
 });

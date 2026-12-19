@@ -169,8 +169,9 @@ export function normalizeBindings(
   if (!input) return result;
   for (const meta of KEY_BIND_ACTIONS) {
     const raw = input[meta.action];
-    // Ctrl is never kept: Ctrl+W closes the browser tab mid-game.
-    if (typeof raw === 'string' && isValidBindKey(raw) && canonicalBindKey(raw) !== 'control') {
+    // Ctrl is allowed (crouch on Ctrl is common). Ctrl+W would close the tab, so the
+    // game guards it: see guardCtrlBinding in src/lib/ctrl-bind-guard.ts.
+    if (typeof raw === 'string' && isValidBindKey(raw)) {
       result[meta.action] = canonicalBindKey(raw);
     }
   }

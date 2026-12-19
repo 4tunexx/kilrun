@@ -1,18 +1,32 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import {
   Activity,
   AlertTriangle,
+  Bell,
   CheckCircle2,
   Database,
+  Flag,
+  Gamepad2,
+  Gift,
   Loader2,
   MessageCircle,
+  MessageSquare,
   RefreshCw,
   Server,
+  ShieldAlert,
+  ShoppingBag,
+  Sparkles,
+  Ticket,
+  Trophy,
   Upload,
+  UserPlus,
+  Users,
+  Wifi,
   XCircle,
+  Coins,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -30,38 +44,39 @@ import {
   adminSyncDatabaseSchema,
 } from '@/lib/admin-db-sync';
 import { adminSeedProgression } from '@/lib/progression-actions';
+import { adminGetDashboardInsights, type AdminInsights } from '@/lib/admin-dashboard-insights';
+import {
+  ActivityChart,
+  DonutPanel,
+  EconomyChart,
+  HourlyChart,
+  KpiCard,
+  Leaderboards,
+  LiveFeeds,
+  ModesChart,
+  RankChart,
+  SERIES_COLORS,
+  type KpiSpec,
+} from '@/components/views/admin/admin-dashboard-insights';
 import { adminImportSeedFile } from '@/lib/admin-seed-import';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
-function StatCard({
-  label,
-  value,
-  hint,
-  warn,
+export function AdminDashboardPanel({
+  isAdmin,
+  onNavigate,
+  onOpenUser,
 }: {
-  label: string;
-  value: number | string;
-  hint?: string;
-  warn?: boolean;
+  isAdmin: boolean;
+  /** Jump to another admin tab (cards, quick actions and lists use this). */
+  onNavigate?: (tab: string) => void;
+  onOpenUser?: (userId: string) => void;
 }) {
-  return (
-    <Card
-      className={cn(
-        'bg-slate-800/40 border-slate-700/30',
-        warn && 'border-amber-500/40'
-      )}
-    >
-      <CardContent className="pt-4 pb-3 px-4">
-        <p className="text-xs text-slate-400 mb-1">{label}</p>
-        <p className="text-2xl font-black tabular-nums">{value}</p>
-        {hint && <p className="text-[11px] text-slate-500 mt-0.5">{hint}</p>}
-      </CardContent>
-    </Card>
-  );
-}
-
-export function AdminDashboardPanel({ isAdmin }: { isAdmin: boolean }) {
+  const go = useCallback((tab: string) => onNavigate?.(tab), [onNavigate]);
+  const openUser = useCallback((id: string) => onOpenUser?.(id), [onOpenUser]);
+  const [insights, setInsights] = useState<AdminInsights | null>(null);
+  const [rangeDays, setRangeDays] = useState(14);
+  const [auto, setAuto] = useState(false);
   const [data, setData] = useState<AdminDashboardOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -76,15 +91,17 @@ export function AdminDashboardPanel({ isAdmin }: { isAdmin: boolean }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  const load = async () => {
+  const load = async (days = rangeDays) => {
     setLoading(true);
     try {
-      const [overview, sync] = await Promise.all([
+      const [overview, sync, ins] = await Promise.all([
         adminGetDashboardOverview(),
         adminGetSchemaSyncStatus(),
+        adminGetDashboardInsights(days).catch(() => null),
       ]);
       setData(overview);
       setSchemaStatus(sync);
+      if (ins) setInsights(ins);
     } catch (e: unknown) {
       toast({
         title: e instanceof Error ? e.message : 'Failed to load dashboard',
@@ -99,6 +116,13 @@ export function AdminDashboardPanel({ isAdmin }: { isAdmin: boolean }) {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!auto) return;
+    const t = window.setInterval(() => void load(), 30_000);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, rangeDays]);
 
   const toggle = async (service: 'chat' | 'game', enabled: boolean) => {
     setBusy(`toggle-${service}`);
@@ -247,6 +271,196 @@ export function AdminDashboardPanel({ isAdmin }: { isAdmin: boolean }) {
 
   if (!data) return null;
   const s = data.stats;
+  const ser = (k: keyof Omit<import('@/lib/admin-dashboard-insights').InsightDay, 'date'>) =>
+    insights?.days.map((d) => d[k]);
+  const cur = insights?.current;
+  const prev = insights?.previous;
+
+  const kpis: KpiSpec[] = [
+    {
+      id: 'players',
+      label: 'Players',
+      value: s.players.toLocaleString(),
+      icon: <Users className="h-4 w-4" />,
+      color: SERIES_COLORS.cyan,
+      series: ser('signups'),
+      cur: cur?.signups,
+      prev: prev?.signups,
+      hint: `+${s.newPlayers7d} this week`,
+      details: [
+        ['Email verified', s.emailVerified],
+        ['VIP', s.vip],
+        ['Banned', s.banned],
+        ['Muted', s.muted],
+      ],
+      goto: 'users',
+    },
+    {
+      id: 'online',
+      label: 'Online now',
+      value: insights ? insights.activeNow : '—',
+      icon: <Wifi className="h-4 w-4" />,
+      color: SERIES_COLORS.emerald,
+      hint: insights ? `${insights.active24h} in 24h · ${insights.active7d} in 7d` : undefined,
+      details: insights
+        ? [
+            ['Seen in last 5 min', insights.activeNow],
+            ['Seen in last 24h', insights.active24h],
+            ['Seen in last 7 days', insights.active7d],
+          ]
+        : undefined,
+      goto: 'live',
+    },
+    {
+      id: 'matches',
+      label: 'Matches today',
+      value: s.matchesToday,
+      icon: <Gamepad2 className="h-4 w-4" />,
+      color: SERIES_COLORS.violet,
+      series: ser('matches'),
+      cur: cur?.matches,
+      prev: prev?.matches,
+      hint: `${s.matches.toLocaleString()} all-time`,
+      details: insights?.modes.slice(0, 4).map((m) => [m.mode.replace(/[_-]/g, ' '), m.matches] as [string, number]),
+      goto: 'live',
+    },
+    {
+      id: 'vp',
+      label: 'VP spent',
+      value: s.vpSpent.toLocaleString(),
+      icon: <Coins className="h-4 w-4" />,
+      color: SERIES_COLORS.amber,
+      series: ser('vpSpent'),
+      cur: cur?.vpSpent,
+      prev: prev?.vpSpent,
+      hint: `${s.purchases} purchases all-time`,
+      details: [
+        ['Purchases (period)', cur?.purchases ?? 0],
+        ['VP earned (period)', (cur?.vpEarned ?? 0).toLocaleString()],
+        ['Shop items', s.storeItems],
+      ],
+      goto: 'shop',
+    },
+    {
+      id: 'tickets',
+      label: 'Open tickets',
+      value: s.openTickets,
+      icon: <Ticket className="h-4 w-4" />,
+      color: SERIES_COLORS.rose,
+      series: ser('tickets'),
+      cur: cur?.tickets,
+      prev: prev?.tickets,
+      goodWhenDown: true,
+      warn: s.openTickets > 0,
+      hint: `${s.inProgressTickets} in progress · ${s.resolvedTickets} resolved`,
+      goto: 'support',
+    },
+    {
+      id: 'moderation',
+      label: 'Banned / muted',
+      value: `${s.banned} / ${s.muted}`,
+      icon: <ShieldAlert className="h-4 w-4" />,
+      color: SERIES_COLORS.orange,
+      warn: s.banned > 0,
+      hint: `${s.auditLast24h} staff actions (24h)`,
+      goto: 'moderation',
+    },
+    {
+      id: 'chat',
+      label: 'Chat messages',
+      value: s.chatMessages.toLocaleString(),
+      icon: <MessageSquare className="h-4 w-4" />,
+      color: SERIES_COLORS.emerald,
+      series: ser('chat'),
+      cur: cur?.chat,
+      prev: prev?.chat,
+      hint: data.site.chatEnabled ? 'Live chat on' : 'Live chat OFF',
+      goto: 'moderation',
+    },
+    {
+      id: 'forum',
+      label: 'Forum posts',
+      value: s.forumPosts,
+      icon: <MessageCircle className="h-4 w-4" />,
+      color: SERIES_COLORS.sky,
+      series: ser('forum'),
+      cur: cur?.forum,
+      prev: prev?.forum,
+      hint: `${s.forumReplies} replies`,
+      goto: 'moderation',
+    },
+    {
+      id: 'cases',
+      label: 'Case opens',
+      value: cur?.caseOpens ?? '—',
+      icon: <Gift className="h-4 w-4" />,
+      color: SERIES_COLORS.orange,
+      series: ser('caseOpens'),
+      cur: cur?.caseOpens,
+      prev: prev?.caseOpens,
+      hint: `in the last ${rangeDays} days`,
+      goto: 'cases',
+    },
+    {
+      id: 'clans',
+      label: 'Clans',
+      value: insights?.clans.total ?? '—',
+      icon: <Flag className="h-4 w-4" />,
+      color: SERIES_COLORS.violet,
+      hint: insights ? `${insights.clans.members} members` : undefined,
+      goto: 'clans',
+    },
+    {
+      id: 'progression',
+      label: 'Progression',
+      value: `${s.missions} missions`,
+      icon: <Trophy className="h-4 w-4" />,
+      color: SERIES_COLORS.amber,
+      hint: `${s.achievements} achievements · ${s.badges} badges`,
+      details: [
+        ['Missions', s.missions],
+        ['Achievements', s.achievements],
+        ['Badges', s.badges],
+        ['Inventory rows', s.inventoryItems],
+      ],
+      goto: 'missions',
+    },
+    {
+      id: 'content',
+      label: 'Content',
+      value: `${s.newsPosts + s.guides} items`,
+      icon: <Sparkles className="h-4 w-4" />,
+      color: SERIES_COLORS.cyan,
+      hint: `${s.newsPosts} news · ${s.guides} guides · ${s.friendships} friendships`,
+      goto: 'content',
+    },
+  ];
+
+  const attention: Array<{ label: string; tab?: string; tone: 'bad' | 'warn' }> = [];
+  data.services.forEach((svc) => {
+    if (!svc.ok && !svc.toggleable) attention.push({ label: `${svc.label}: ${svc.detail}`, tone: 'bad' });
+  });
+  if (data.site.gameDisabled) attention.push({ label: 'Maintenance mode is ON', tone: 'warn' });
+  if (!data.site.chatEnabled) attention.push({ label: 'Live chat is disabled', tone: 'warn' });
+  if (s.openTickets > 0) attention.push({ label: `${s.openTickets} open support ticket${s.openTickets > 1 ? 's' : ''}`, tab: 'support', tone: 'warn' });
+  if (schemaStatus && !schemaStatus.upToDate && isAdmin) attention.push({ label: 'Database schema needs sync', tone: 'warn' });
+
+  const quickActions: Array<{ label: string; tab: string; icon: React.ReactNode; hint: string; badge?: number }> = [
+    { label: 'Players', tab: 'users', icon: <Users className="h-3.5 w-3.5" />, hint: 'Search, edit, ban or grant items' },
+    { label: 'Support', tab: 'support', icon: <Ticket className="h-3.5 w-3.5" />, hint: 'Answer tickets', badge: s.openTickets },
+    { label: 'Moderation', tab: 'moderation', icon: <ShieldAlert className="h-3.5 w-3.5" />, hint: 'Chat, forum, bans and mutes' },
+    ...(isAdmin
+      ? [
+          { label: 'Live matches', tab: 'live', icon: <Gamepad2 className="h-3.5 w-3.5" />, hint: 'Rooms running right now' },
+          { label: 'Shop', tab: 'shop', icon: <ShoppingBag className="h-3.5 w-3.5" />, hint: 'Items, prices and sales' },
+          { label: 'Cases', tab: 'cases', icon: <Gift className="h-3.5 w-3.5" />, hint: 'Crate drops and odds' },
+          { label: 'Missions', tab: 'missions', icon: <Trophy className="h-3.5 w-3.5" />, hint: 'Daily and weekly missions' },
+          { label: 'Invite player', tab: 'engineInvites', icon: <UserPlus className="h-3.5 w-3.5" />, hint: 'Kilrun Engine invites' },
+          { label: 'Powers', tab: 'powers', icon: <Sparkles className="h-3.5 w-3.5" />, hint: 'Skill-tree powers' },
+        ]
+      : []),
+    { label: 'Audit log', tab: 'audit', icon: <Activity className="h-3.5 w-3.5" />, hint: 'Who changed what' },
+  ];
 
   return (
     <div className="space-y-4">
@@ -256,49 +470,148 @@ export function AdminDashboardPanel({ isAdmin }: { isAdmin: boolean }) {
             <Activity className="h-5 w-5 text-primary" /> Operations overview
           </h2>
           <p className="text-xs text-slate-400">
-            Live Mongo counts, service health, and quick controls
+            Live platform health, growth, economy and moderation in one place
+            {insights && (
+              <> · updated {formatDistanceToNow(new Date(insights.generatedAt), { addSuffix: true })}</>
+            )}
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={loading || Boolean(busy)}
-          onClick={() => void load()}
-        >
-          {loading ? (
-            <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
-          ) : (
-            <RefreshCw className="h-4 w-4 mr-1.5" />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-slate-700/60 bg-slate-900/60 p-0.5">
+            {[7, 14, 30].map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => {
+                  setRangeDays(d);
+                  void load(d);
+                }}
+                className={cn(
+                  'rounded-md px-2.5 py-1 text-xs font-medium transition',
+                  rangeDays === d ? 'bg-primary/20 text-primary' : 'text-slate-400 hover:text-slate-200'
+                )}
+              >
+                {d}d
+              </button>
+            ))}
+          </div>
+          <label className="flex items-center gap-1.5 text-xs text-slate-400" title="Reload every 30 seconds">
+            <Switch checked={auto} onCheckedChange={setAuto} /> Auto
+          </label>
+          <Button variant="outline" size="sm" disabled={loading || Boolean(busy)} onClick={() => void load()}>
+            {loading ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <RefreshCw className="h-4 w-4 mr-1.5" />}
+            Refresh
+          </Button>
+        </div>
+      </div>
+
+      {/* Needs attention */}
+      {attention.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {attention.map((a) => (
+            <button
+              key={a.label}
+              type="button"
+              onClick={() => (a.tab ? go(a.tab) : undefined)}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition hover:brightness-125',
+                a.tone === 'bad'
+                  ? 'border-rose-500/50 bg-rose-950/30 text-rose-200'
+                  : 'border-amber-500/50 bg-amber-950/30 text-amber-200'
+              )}
+            >
+              {a.tone === 'bad' ? <ShieldAlert className="h-3.5 w-3.5" /> : <Bell className="h-3.5 w-3.5" />}
+              {a.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Quick actions */}
+      <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 p-3">
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Quick actions</p>
+        <div className="flex flex-wrap gap-2">
+          {quickActions.map((q) => (
+            <Button
+              key={q.label}
+              size="sm"
+              variant="secondary"
+              className="h-8 gap-1.5 bg-slate-700/50 text-xs hover:bg-slate-600/60"
+              onClick={() => go(q.tab)}
+              title={q.hint}
+            >
+              {q.icon}
+              {q.label}
+              {q.badge ? (
+                <span className="ml-0.5 rounded-full bg-amber-500/25 px-1.5 text-[10px] font-bold text-amber-200">{q.badge}</span>
+              ) : null}
+            </Button>
+          ))}
+          {isAdmin && (
+            <Button
+              size="sm"
+              variant="outline"
+              className={cn('h-8 gap-1.5 text-xs', data.site.gameDisabled ? 'border-amber-500/60 text-amber-200' : '')}
+              disabled={busy === 'toggle-game'}
+              onClick={() => void toggle('game', data.site.gameDisabled)}
+              title="Open or close matchmaking for players"
+            >
+              <Gamepad2 className="h-3.5 w-3.5" />
+              {data.site.gameDisabled ? 'Re-open matches' : 'Maintenance mode'}
+            </Button>
           )}
-          Refresh
-        </Button>
+          {isAdmin && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1.5 text-xs"
+              disabled={busy === 'toggle-chat'}
+              onClick={() => void toggle('chat', !data.site.chatEnabled)}
+              title="Turn live chat on or off"
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              {data.site.chatEnabled ? 'Mute chat' : 'Enable chat'}
+            </Button>
+          )}
+        </div>
       </div>
 
-      {/* Primary stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-        <StatCard label="Players" value={s.players} hint={`+${s.newPlayers7d} this week`} />
-        <StatCard label="VIP" value={s.vip} />
-        <StatCard label="Email verified" value={s.emailVerified} />
-        <StatCard
-          label="Open tickets"
-          value={s.openTickets}
-          warn={s.openTickets > 0}
-          hint={`${s.inProgressTickets} in progress`}
-        />
-        <StatCard label="Matches today" value={s.matchesToday} hint={`${s.matches} all-time`} />
-        <StatCard label="VP spent" value={s.vpSpent} hint={`${s.purchases} purchases`} />
+      {/* KPIs */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+        {kpis.map((k) => (
+          <KpiCard key={k.id} spec={k} onOpen={go} rangeDays={rangeDays} />
+        ))}
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
-        <StatCard label="Banned" value={s.banned} warn={s.banned > 0} />
-        <StatCard label="Muted" value={s.muted} warn={s.muted > 0} />
-        <StatCard label="Friends" value={s.friendships} />
-        <StatCard label="Forum posts" value={s.forumPosts} hint={`${s.forumReplies} replies`} />
-        <StatCard label="Chat msgs" value={s.chatMessages} />
-        <StatCard label="Missions" value={s.missions} />
-        <StatCard label="Shop items" value={s.storeItems} />
-        <StatCard label="Audit (24h)" value={s.auditLast24h} />
-      </div>
+      {insights ? (
+        <>
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+            <div className="xl:col-span-2">
+              <ActivityChart insights={insights} />
+            </div>
+            <EconomyChart insights={insights} />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <ModesChart insights={insights} onOpen={go} />
+            <RankChart insights={insights} />
+            <HourlyChart insights={insights} />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <DonutPanel title="Players by role" data={insights.roles} nameKey="role" onOpen={go} goto="users" />
+            <DonutPanel title="Support by category" data={insights.ticketCategories} nameKey="category" onOpen={go} goto="support" />
+            <DonutPanel title="Case drops by rarity" data={insights.caseRarities} nameKey="rarity" onOpen={go} goto="cases" />
+          </div>
+
+          <Leaderboards insights={insights} onOpenUser={openUser} onOpen={go} />
+          <LiveFeeds insights={insights} onOpenUser={openUser} />
+        </>
+      ) : (
+        <p className="rounded-xl border border-slate-700/40 bg-slate-800/30 p-4 text-sm text-slate-400">
+          Charts could not be loaded. Counts above are still live — press Refresh to retry.
+        </p>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Services */}
@@ -419,9 +732,11 @@ export function AdminDashboardPanel({ isAdmin }: { isAdmin: boolean }) {
               <p className="text-sm text-slate-500">No recent tickets.</p>
             ) : (
               data.recentTickets.map((t) => (
-                <div
+                <button
+                  type="button"
+                  onClick={() => go('support')}
                   key={t.id}
-                  className="rounded-lg bg-slate-950/40 border border-slate-700/30 px-2.5 py-2"
+                  className="block w-full text-left rounded-lg bg-slate-950/40 border border-slate-700/30 px-2.5 py-2 hover:border-slate-500/60"
                 >
                   <p className="text-sm font-medium truncate">{t.subject}</p>
                   <p className="text-[11px] text-slate-500">
@@ -430,7 +745,7 @@ export function AdminDashboardPanel({ isAdmin }: { isAdmin: boolean }) {
                       addSuffix: true,
                     })}
                   </p>
-                </div>
+                </button>
               ))
             )}
             <div className="pt-2 grid grid-cols-2 gap-2 text-xs text-slate-400">

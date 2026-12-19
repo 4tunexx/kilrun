@@ -109,7 +109,8 @@ import {
   resolveCatalogCombat,
 } from '@/lib/weapon-catalog';
 import { getKeyBindings } from '@/lib/key-bindings-config';
-import { DEFAULT_KEY_BINDINGS, eventMatchesBind, formatBindKey, keyBindToCodes, type KeyBindAction } from '@shared/key-bindings';
+import { guardCtrlBinding } from '@/lib/ctrl-bind-guard';
+import { canonicalBindKey, DEFAULT_KEY_BINDINGS, eventMatchesBind, formatBindKey, keyBindToCodes, type KeyBindAction } from '@shared/key-bindings';
 import { resolveWallJumpEnabled } from '@shared/sim-constants';
 import {
   loadPlayerMatchSettings,
@@ -911,11 +912,14 @@ export default function KilrunEngine({
     };
     // Admin-configured global scheme (Map Editor → Controls) — fetched async
     // so match start never blocks on it; defaults apply until it resolves.
+    let ctrlBound = false;
+    const stopCtrlGuard = guardCtrlBinding(() => ctrlBound);
     getKeyBindings()
       .then((bindings) => {
         if (!disposed) {
           inputManager.setBindings(bindings);
           setKeyBindings(bindings);
+          ctrlBound = Object.values(bindings).some((v) => canonicalBindKey(v) === 'control');
         }
       })
       .catch(() => {});
@@ -1017,6 +1021,7 @@ export default function KilrunEngine({
     let handsChargeStart = 0;
     const inspectCam = new InspectCamera();
     let inspectingLocal = false;
+    let inspectFlourishLocal = false;
     let heavyPunchNext = false;
     let meleeUntil = 0;
     let interactPulse = false;
@@ -1329,14 +1334,26 @@ export default function KilrunEngine({
           aimHeld;
         if (inspectingLocal && (frozen || acting || !viewI || !viewI.isInspecting() || !inspectCam.isActive(nowI))) {
           inspectingLocal = false;
+          inspectFlourishLocal = false;
           inspectCam.cancel();
           viewI?.cancelInspect();
         }
-        if (inspectPulse && !inspectingLocal && !frozen && !acting && viewI && (predictedBody?.isGrounded ?? true)) {
-          const ms = viewI.triggerInspect();
-          if (ms > 0) {
-            inspectCam.start(ms, nowI);
-            inspectingLocal = true;
+        if (inspectPulse && !frozen && !acting && viewI && (predictedBody?.isGrounded ?? true)) {
+          // A second F while the knife inspect is up spins the knife instead.
+          const second = inputManager.isDoubleInspect(450, nowI);
+          if (second && inspectingLocal && !inspectFlourishLocal) {
+            const ms = viewI.triggerFlourish();
+            if (ms > 0) {
+              inspectCam.start(ms, nowI);
+              inspectFlourishLocal = true;
+            }
+          } else if (!inspectingLocal) {
+            const ms = viewI.triggerInspect();
+            if (ms > 0) {
+              inspectCam.start(ms, nowI);
+              inspectingLocal = true;
+              inspectFlourishLocal = false;
+            }
           }
         }
       }
@@ -2361,6 +2378,7 @@ export default function KilrunEngine({
             heavyPunch: heavyPunchNext,
             aimHeld,
             inspecting: inspectingLocal,
+            flourish: inspectingLocal && inspectFlourishLocal,
             interactPressed: inputManager.isInteractPressed(),
             meleeActive: performance.now() < meleeUntil,
             flipPressed: inputManager.isFlipPressed(),
@@ -2382,6 +2400,7 @@ export default function KilrunEngine({
       disposed = true;
       cancelAnimationFrame(raf);
       window.clearInterval(syncTimer);
+      stopCtrlGuard();
       hitFxConnection?.offHitFx();
       hitFxConnection?.offReactive();
       hitFxConnection?.offKillFeed();

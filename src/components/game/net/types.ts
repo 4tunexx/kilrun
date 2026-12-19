@@ -87,6 +87,8 @@ export interface NetPlayerState {
     isAiming?: boolean;
     /** Looking the weapon over (F). */
     inspecting?: boolean;
+    /** The inspect is a knife flourish. */
+    flourish?: boolean;
     /** The latest swing was a charged heavy punch. */
     heavyAttack?: boolean;
     /** Wall move on show: 0 none, 1 climb, 2 flip kick, 3 jump from wall. */
@@ -310,6 +312,8 @@ export interface PlayerInputMessage {
   aimHeld?: boolean;
   /** Looking the weapon over (F); drives the other players' view of it. */
   inspecting?: boolean;
+  /** Knife flourish while inspecting (double F). */
+  flourish?: boolean;
   interactPressed: boolean;
   /** Foundry melee speed_mod 0.5 while swing is active. */
   meleeActive?: boolean;
