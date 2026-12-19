@@ -10,6 +10,7 @@ import {
   type PlatformBlueprint,
 } from '../sim/platforms.js';
 import { SolidFxHost } from '../sim/solid-fx-host.js';
+import { ReactiveHost } from '../sim/reactive-host.js';
 import {
   COMPETITIVE_MIN_PLAYERS_TO_START,
   LOBBY_COUNTDOWN_MS,
@@ -246,6 +247,25 @@ export class CompetitiveRoom extends Room<RoomState> {
   private simScratch = new Map<string, PlayerSimScratch>();
   private padIndex = new PadSpatialIndex<PlatformState>();
   private solidFx = new SolidFxHost();
+  /** Reaction-material props (break / explode / burn / shove). */
+  private reactive = new ReactiveHost({
+    players: () => this.state.players.values(),
+    damagePlayer: (p, amount) => this.damagePlayer(p, amount),
+    knockPlayer: (p, fromX, fromY, force) => {
+      const sc = this.simScratch.get(p.sessionId);
+      const dx = p.x - fromX;
+      const dy = p.y - fromY;
+      const len = Math.hypot(dx, dy) || 1;
+      if (sc) {
+        sc.velX += (dx / len) * force;
+        sc.velY += (dy / len) * force;
+      }
+      p.vz = Math.max(p.vz, force * 0.55);
+    },
+    onPadsMoved: () => this.padIndex.rebuild(this.state.platforms),
+    broadcast: (type, payload) => this.broadcast(type, payload),
+  });
+
   protected minPlayersToStart = COMPETITIVE_MIN_PLAYERS_TO_START;
   private lastObstacleHitAt = new Map<string, number>();
   private lastShotAt = new Map<string, number>();
@@ -639,6 +659,7 @@ export class CompetitiveRoom extends Room<RoomState> {
         const radius = stats.kind === 'radius_damage' ? stats.radiusMeters || 0 : 0;
         const damage = stats.kind === 'radius_damage' ? stats.damage || 0 : 0;
         if (radius > 0 && damage > 0) {
+          this.reactive.blast(player.x, player.y, player.z, radius, damage, 0, true);
           for (const target of this.state.players.values()) {
             if (target.sessionId === player.sessionId || !target.isAlive || target.hasFinished) continue;
             // Same friendly-fire rule regular gunfire respects — this AOE
@@ -798,6 +819,7 @@ export class CompetitiveRoom extends Room<RoomState> {
       this.state.platforms.push(...createFromBlueprints(platforms));
       this.padIndex.rebuild(this.state.platforms);
       this.solidFx.load(platforms);
+      this.reactive.load(platforms, this.state);
       this.platformMotion.clear();
       this.matchElapsedMs = 0;
 
@@ -923,6 +945,7 @@ export class CompetitiveRoom extends Room<RoomState> {
       this.state.platforms.push(...createFromBlueprints(pads));
       this.padIndex.rebuild(this.state.platforms);
       this.solidFx.load(pads);
+      this.reactive.load(pads, this.state);
       this.platformMotion.clear();
       this.matchElapsedMs = 0;
       while (this.state.obstacles.length > 0) this.state.obstacles.pop();
@@ -1404,6 +1427,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     );
     this.padIndex.rebuild(this.state.platforms);
     this.tickSolidFx();
+    this.tickReactive(dtMs);
     this.tickButtonArming(dtMs);
     this.tickTestBots(dtMs);
     this.tickPlayers(dtMs, platformDeltas);
@@ -1776,6 +1800,11 @@ export class CompetitiveRoom extends Room<RoomState> {
     return Math.floor(this.maxRounds / 2) + 1;
   }
 
+private tickReactive(dtMs: number) {
+    if (this.reactive.size === 0) return;
+    this.reactive.tick(dtMs, Date.now(), this.reactive.standing(this.simScratch));
+  }
+
   private tickSolidFx() {
     if (this.solidFx.configs.size === 0) return;
     const players: { x: number; y: number; z: number; supportPadId: string | null }[] = [];
@@ -1918,6 +1947,7 @@ export class CompetitiveRoom extends Room<RoomState> {
       if (scratch.fallDamageThisTick > 0) this.damagePlayer(player, scratch.fallDamageThisTick);
       const slam = takeSlamImpact(player, now);
       if (slam) {
+        this.reactive.blast(slam.x, slam.y, player.z, slam.radius, slam.damage, 0, true);
         for (const target of this.state.players.values()) {
           if (target.sessionId === player.sessionId || !target.isAlive || target.hasFinished) continue;
           if (target.role === player.role && !this.friendlyFire) continue;
@@ -1985,6 +2015,7 @@ export class CompetitiveRoom extends Room<RoomState> {
 
     const dmgById = new Map<string, { target: PlayerState; dmg: number }>();
     for (const off of offsets) {
+      this.reactive.shoot(shooter, range, cone, off.yaw, off.pitch, damage, shooter.weaponKind === 'melee' ? 'melee' : 'bullet');
       let closest: PlayerState | null = null;
       let closestDistSq = Infinity;
       for (const target of this.state.players.values()) {

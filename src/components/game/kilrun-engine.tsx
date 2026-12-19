@@ -166,6 +166,8 @@ import { ensurePowerupDefsLoaded, netPowerupMods } from '@/lib/powerup-client';
 import { PowerupTrails } from './effects/powerup-trail';
 import { packDefFor, weaponKick } from '@shared/weapon-weight';
 import { RecoilTracker } from '@shared/recoil-pattern';
+import { ReactiveClientFx, type ReactiveNetEvent } from './effects/reactive-client';
+import { ensureReactive } from './editor/map-document';
 import { scatterOffset, shotAccuracy } from '@shared/shot-accuracy';
 import { advanceMovingPads, applyPadCarry } from '@shared/moving-platform';
 import {
@@ -1052,6 +1054,16 @@ export default function KilrunEngine({
     const sprintParticles = new SprintParticles(world.camera);
     const powerFx = new PowerFx(world.scene);
     const powerupFx = new PowerupFx(world.scene);
+    const reactiveFx = new ReactiveClientFx(
+      world.scene,
+      (id) => overlay.getRoot(id),
+      (id) => {
+        const ent = customDocRef.current?.entities.find((e) => e.id === id);
+        return ent?.reactive?.enabled ? ensureReactive(ent) : null;
+      },
+      (key) => playSound(key, { volume: 0.8 })
+    );
+    hitFxConnection?.onReactive((msg) => reactiveFx.handle(msg as ReactiveNetEvent));
     const powerFxListener = new THREE.Vector3();
     const dipTarget = new THREE.Vector3();
     const targetPos = new THREE.Vector3(WORLD_HEIGHT / 2, 1, SPAWN_X);
@@ -1415,6 +1427,24 @@ export default function KilrunEngine({
                   }
                 }
               }
+              // Shoved reaction-material props: follow the server so we stand on / bump into the same thing.
+              const shoved = connectionRef.current?.getReactiveProps();
+              if (shoved?.length) {
+                let moved = false;
+                for (const prop of shoved) {
+                  for (const pad of predictedPads) {
+                    if (pad.entityId !== prop.id) continue;
+                    const nx = (pad.homeX ?? pad.x) + prop.offX;
+                    const ny = (pad.homeY ?? pad.y) + prop.offY;
+                    if (pad.x !== nx || pad.y !== ny) {
+                      pad.x = nx;
+                      pad.y = ny;
+                      moved = true;
+                    }
+                  }
+                }
+                if (moved) invalidatePadSpatialCache();
+              }
               const cos = Math.cos(cameraYaw);
               const sin = Math.sin(cameraYaw);
               const moveX = wishFwd * cos + wishStrafe * sin;
@@ -1520,7 +1550,10 @@ export default function KilrunEngine({
 
       powerFx.update(dt);
       powerupFx.update(dt);
-      shakeAmp = Math.max(shakeAmp, powerFx.consumeShake(), powerupFx.consumeShake());
+      const reactiveProps = connectionRef.current?.getReactiveProps();
+      if (reactiveProps) reactiveFx.sync(reactiveProps);
+      reactiveFx.update(dt, world.camera);
+      shakeAmp = Math.max(shakeAmp, powerFx.consumeShake(), powerupFx.consumeShake(), reactiveFx.consumeShake());
       damageNumbers.update(dt, world.camera, hostElement.clientWidth, hostElement.clientHeight);
       if (pendingImpactRef.current && performance.now() >= pendingImpactRef.current.at) {
         const pending = pendingImpactRef.current;
@@ -2350,6 +2383,7 @@ export default function KilrunEngine({
       cancelAnimationFrame(raf);
       window.clearInterval(syncTimer);
       hitFxConnection?.offHitFx();
+      hitFxConnection?.offReactive();
       hitFxConnection?.offKillFeed();
       movementSounds.stop();
       stopIngameMusic();
@@ -2358,6 +2392,7 @@ export default function KilrunEngine({
       powerupTrails.dispose();
       powerFx.dispose();
       powerupFx.dispose();
+      reactiveFx.dispose();
       brLayer?.dispose();
       sprintParticles.dispose();
       damageNumbers.dispose();

@@ -8,6 +8,7 @@ import {
   ensureSpinHazard,
   ensurePlatformMotion,
   ensureSolidFx,
+  ensureReactive,
   ensureWaveAnchor,
   generateId,
   isHammerSolidEntity,
@@ -238,6 +239,8 @@ export interface SimPlatformBlueprint {
   doorControlled?: boolean;
   /** Authored vanish / unveil FX (copied from the source entity). */
   fx?: import('@shared/solid-fx').SolidFxConfig;
+  /** Reaction material authored on the source entity (breaks, explodes, burns…). */
+  reactive?: import('@shared/reactive-material').ReactiveConfig;
   /** Visual AABB relative to this pad — Solid FX proximity (not collision). */
   fxVol?: {
     ox: number;
@@ -1309,6 +1312,10 @@ export function mapDocToSimPlatforms(doc: MapDocument): SimPlatformBlueprint[] {
       }));
     } else {
       basePads = basePads.map((p) => (p.entityId ? p : { ...p, entityId: e.id }));
+    }
+    if (e.reactive?.enabled) {
+      const reactive = ensureReactive(e.reactive);
+      basePads = basePads.map((p) => ({ ...p, reactive, entityId: p.entityId || e.id }));
     }
     return basePads;
   });

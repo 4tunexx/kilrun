@@ -33,7 +33,7 @@ export const GROUND_FRICTION = 24;
 export const AIR_ACCEL = 80;
 export const AIR_CONTROL = 1;
 export const MAX_AIR_SPEED_MULT = 1;
-export const CROUCH_SPEED_MULTIPLIER = 0.55;
+export const CROUCH_SPEED_MULTIPLIER = 0.275;
 
 export const GRAVITY = 20;
 export const APEX_GRAVITY_MULT = 1;

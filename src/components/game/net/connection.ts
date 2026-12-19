@@ -241,6 +241,7 @@ export class GameConnection {
   private chatCallback: ((msg: ChatMessage) => void) | null = null;
   private hitFxCallback: ((msg: HitFxMessage) => void) | null = null;
   private killFeedCallback: ((msg: KillFeedMessage) => void) | null = null;
+  private reactiveCallback: ((msg: unknown) => void) | null = null;
 
   constructor(endpoint: string = resolveGameServerUrl()) {
     this.client = new Client(endpoint);
@@ -478,6 +479,7 @@ export class GameConnection {
     if (this.chatCallback) this.room.onMessage('chat', this.chatCallback);
     if (this.hitFxCallback) this.room.onMessage('hitFx', this.hitFxCallback);
     if (this.killFeedCallback) this.room.onMessage('killFeed', this.killFeedCallback);
+    if (this.reactiveCallback) this.room.onMessage('reactive', this.reactiveCallback);
     const state = this.room.state as never;
     const $ = getStateCallbacks(this.room) as <T>(instance: T) => never;
     const proxy = $(state) as unknown as {
@@ -752,6 +754,34 @@ export class GameConnection {
   /** Drop the hit-fx listener so an unmounted engine cannot spawn into a destroyed overlay. */
   public offHitFx(): void {
     this.hitFxCallback = null;
+  }
+
+  /** Reaction-material prop events (break, explode, shock…). Re-attached on reconnect. */
+  public onReactive(callback: (msg: unknown) => void): void {
+    this.reactiveCallback = callback;
+    this.room?.onMessage('reactive', callback);
+  }
+
+  public offReactive(): void {
+    this.reactiveCallback = null;
+  }
+
+  /** Current state of every reaction-material prop (cheap; read each frame). */
+  public getReactiveProps(): Array<{ id: string; phase: string; offX: number; offY: number; cloudUntil: number }> {
+    const raw = (this.room?.state as unknown as Record<string, unknown> | undefined)?.reactiveProps as
+      | { forEach?: (cb: (p: Record<string, unknown>) => void) => void }
+      | undefined;
+    const out: Array<{ id: string; phase: string; offX: number; offY: number; cloudUntil: number }> = [];
+    raw?.forEach?.((p) =>
+      out.push({
+        id: String(p.id),
+        phase: String(p.phase),
+        offX: Number(p.offX) || 0,
+        offY: Number(p.offY) || 0,
+        cloudUntil: Number(p.cloudUntil) || 0,
+      })
+    );
+    return out;
   }
 
   /** In-match kill ticker. Re-attached on reconnect like onHitFx. */

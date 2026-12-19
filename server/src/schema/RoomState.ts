@@ -284,6 +284,18 @@ export class PlatformState extends Schema {
   @type('number') fxProgress = 1;
 }
 
+/** Live state of a reaction-material prop (broken, burning, pushed…), for client visuals. */
+export class ReactivePropState extends Schema {
+  @type('string') id = '';
+  /** intact | burning | crumbling | down */
+  @type('string') phase = 'intact';
+  /** How far it has been shoved from where it was placed (sim x / y). */
+  @type('number') offX = 0;
+  @type('number') offY = 0;
+  /** Date.now() ms until which its poison cloud lingers. */
+  @type('number') cloudUntil = 0;
+}
+
 /** A hazard that toggles on/off on a fixed interval (or stays on when alwaysActive). */
 export class ObstacleState extends Schema {
   @type('string') id = '';
@@ -364,6 +376,8 @@ export class RoomState extends Schema {
   @type({ map: PlayerState }) players = new MapSchema<PlayerState>();
   @type([ObstacleState]) obstacles = new ArraySchema<ObstacleState>();
   @type([PlatformState]) platforms = new ArraySchema<PlatformState>();
+  /** Reaction-material props (Reaction Material in the editor). */
+  @type([ReactivePropState]) reactiveProps = new ArraySchema<ReactivePropState>();
   /** Battle Royale loot crates currently on the map. */
   @type([LootCrateState]) loot = new ArraySchema<LootCrateState>();
   /** Battle Royale closing zone (death circle). radius<=0 = no zone. */

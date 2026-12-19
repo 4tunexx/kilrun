@@ -419,7 +419,7 @@ describe('stepPlatformer (Foundry feel)', () => {
       bounds,
       { slideEnabled: false }
     );
-    expect(plainScratch.velX).toBeCloseTo(5 * 0.55, 5);
+    expect(plainScratch.velX).toBeCloseTo(5 * 0.275, 5);
     // Crouch while sprinting also triggers slide
     const crouchSlideBody = groundedBody();
     const crouchSlideScratch = createSimScratch();

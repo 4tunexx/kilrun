@@ -4,6 +4,7 @@
  */
 import { ObstacleState, PlatformState } from '../schema/RoomState.js';
 import type { SolidFxConfig } from '../../../shared/solid-fx.js';
+import type { ReactiveConfig } from '../../../shared/reactive-material.js';
 import { PLAYER_BODY_RADIUS, PLAYER_HEIGHT, WORLD_HEIGHT, WORLD_WIDTH } from './constants.js';
 import {
   findSupportPad,
@@ -41,6 +42,8 @@ export interface PlatformBlueprint {
   /** True for a Solid door wired to a Button — starts closed, opens on activation. */
   doorControlled?: boolean;
   fx?: SolidFxConfig;
+  /** Reaction material authored on this pad's entity. */
+  reactive?: ReactiveConfig;
 }
 
 export interface ObstacleBlueprint {

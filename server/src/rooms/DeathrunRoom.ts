@@ -11,6 +11,7 @@ import {
   type PlatformBlueprint,
 } from '../sim/platforms.js';
 import { SolidFxHost } from '../sim/solid-fx-host.js';
+import { ReactiveHost } from '../sim/reactive-host.js';
 import {
   FINISH_X,
   LOBBY_COUNTDOWN_MS,
@@ -278,6 +279,25 @@ export class DeathrunRoom extends Room<RoomState> {
   private lastObstacleHitAt = new Map<string, number>();
   private padIndex = new PadSpatialIndex<PlatformState>();
   private solidFx = new SolidFxHost();
+  /** Reaction-material props (break / explode / burn / shove). */
+  private reactive = new ReactiveHost({
+    players: () => this.state.players.values(),
+    damagePlayer: (p, amount) => this.damagePlayer(p, amount),
+    knockPlayer: (p, fromX, fromY, force) => {
+      const sc = this.simScratch.get(p.sessionId);
+      const dx = p.x - fromX;
+      const dy = p.y - fromY;
+      const len = Math.hypot(dx, dy) || 1;
+      if (sc) {
+        sc.velX += (dx / len) * force;
+        sc.velY += (dy / len) * force;
+      }
+      p.vz = Math.max(p.vz, force * 0.55);
+    },
+    onPadsMoved: () => this.padIndex.rebuild(this.state.platforms),
+    broadcast: (type, payload) => this.broadcast(type, payload),
+  });
+
   /** Shop pool for deathrun warmup (empty = no buy menu). */
   private shopPowerUps: Array<{
     id: string;
@@ -663,6 +683,7 @@ export class DeathrunRoom extends Room<RoomState> {
         const radius = stats.kind === 'radius_damage' ? stats.radiusMeters || 0 : 0;
         const damage = stats.kind === 'radius_damage' ? stats.damage || 0 : 0;
         if (radius > 0 && damage > 0) {
+          this.reactive.blast(player.x, player.y, player.z, radius, damage, 0, true);
           for (const target of this.state.players.values()) {
             if (target.sessionId === player.sessionId || !target.isAlive || target.hasFinished) continue;
             // Runners are one team here (see the chat "team" scope above) —
@@ -781,6 +802,7 @@ export class DeathrunRoom extends Room<RoomState> {
     this.state.platforms.push(...createFromBlueprints(platforms));
     this.padIndex.rebuild(this.state.platforms);
     this.solidFx.load(platforms);
+    this.reactive.load(platforms, this.state);
 
     while (this.state.obstacles.length > 0) this.state.obstacles.pop();
     const hazards = Array.isArray(data?.obstacles) ? data.obstacles : [];
@@ -1334,6 +1356,7 @@ export class DeathrunRoom extends Room<RoomState> {
     );
     this.padIndex.rebuild(this.state.platforms);
     this.tickSolidFx();
+    this.tickReactive(dtMs);
     this.tickObstacles(dtMs);
     this.tickPlayers(dtMs, platformDeltas);
 
@@ -1369,6 +1392,11 @@ export class DeathrunRoom extends Room<RoomState> {
         this.endRound('trapper');
       }
     }
+  }
+
+private tickReactive(dtMs: number) {
+    if (this.reactive.size === 0) return;
+    this.reactive.tick(dtMs, Date.now(), this.reactive.standing(this.simScratch));
   }
 
   private tickSolidFx() {
@@ -1469,6 +1497,7 @@ export class DeathrunRoom extends Room<RoomState> {
       if (scratch.fallDamageThisTick > 0) this.damagePlayer(player, scratch.fallDamageThisTick);
       const slam = takeSlamImpact(player, now);
       if (slam) {
+        this.reactive.blast(slam.x, slam.y, player.z, slam.radius, slam.damage, 0, true);
         for (const target of this.state.players.values()) {
           if (target.sessionId === player.sessionId || !target.isAlive || target.hasFinished) continue;
           if (target.role === player.role) continue;
@@ -1593,6 +1622,7 @@ export class DeathrunRoom extends Room<RoomState> {
     const damage = trapper.weaponDamage > 0 ? trapper.weaponDamage : 25;
     const berserkDamage = Math.max(damage, 999);
     const cone = trapper.weaponConeRadians > 0 ? trapper.weaponConeRadians : 0.18;
+    this.reactive.shoot(trapper, range, cone, 0, 0, damage);
     // Pick the CLOSEST target inside the cone, not just the first one found
     // in Map iteration order — otherwise a farther runner could "steal" a
     // hit that should've landed on someone standing closer to the trapper.
@@ -1629,6 +1659,7 @@ export class DeathrunRoom extends Room<RoomState> {
     const range = runner.weaponRange > 0 ? runner.weaponRange : 1.8;
     const cone = runner.weaponConeRadians > 0 ? runner.weaponConeRadians : 0.6;
     const dmg = runner.weaponDamage > 0 ? runner.weaponDamage : 10;
+    this.reactive.shoot(runner, range, cone, 0, 0, dmg, 'melee');
     for (const target of this.state.players.values()) {
       if (target.role !== 'trapper' || !target.isAlive) continue;
       if (

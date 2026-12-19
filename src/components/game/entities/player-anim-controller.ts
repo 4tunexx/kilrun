@@ -38,6 +38,9 @@ const RIG_TO_WORLD = 1.09;
 const HEAVY_LAND_AIR_MS = 850;
 const SOFT_LAND_MS = 280;
 const CROUCH_TRANSITION_MS = 330;
+/** Forward tip of the torso (radians) when fully crouched: lower back, then chest. */
+const CROUCH_LEAN_BASE = 0.3;
+const CROUCH_LEAN_CHEST = 0.15;
 const HIT_MS = 450;
 /** Slowest travel speed (m/s) that still plays the stop take when released. */
 const STOP_MIN_SPEED = 1.2;
@@ -204,6 +207,9 @@ export class PlayerAnimController {
   private armPose: ArmPose | null = null;
   private aimPitchTarget = 0;
   private aimPitch = 0;
+  /** 0..1 how far the upper body has hunched forward for a crouch. */
+  private crouchLean = 0;
+  private crouchWanted = false;
 
   setStance(stance: WeaponStance) {
     this.stance = stance;
@@ -511,6 +517,7 @@ export class PlayerAnimController {
     if (!frame.moving) this.peakSpeed = 0;
     this.wasMoving = frame.moving;
 
+    this.crouchWanted = frame.crouch && frame.alive && !frame.sliding;
     // ── Crouch transitions ──
     if (frame.crouch !== this.wasCrouch) {
       this.wasCrouch = frame.crouch;
@@ -579,7 +586,17 @@ export class PlayerAnimController {
     this.applyHit();
     this.applyShot();
     this.applyAimPitch(dt);
+    this.applyCrouchLean(dt);
     this.applyArmPose();
+  }
+
+  /** Crouched, the upper body tips forward so the pose reads as ducked down. */
+  private applyCrouchLean(dt: number) {
+    this.crouchLean += ((this.crouchWanted ? 1 : 0) - this.crouchLean) * Math.min(1, dt * 9);
+    if (this.crouchLean < 1e-3) return;
+    const base = this.findBone(UPPER_ROOT_BONE);
+    if (base) this.pitchBone(base, CROUCH_LEAN_BASE * this.crouchLean);
+    if (this.chest) this.pitchBone(this.chest, CROUCH_LEAN_CHEST * this.crouchLean);
   }
 
   // ── Base layer ──

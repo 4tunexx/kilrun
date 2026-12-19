@@ -338,6 +338,11 @@ export class CustomMapOverlay {
    * already carries `userData.editorEntity` (set at creation in load()
    * above), so no separate bookkeeping is needed here.
    */
+  /** The scene root a map entity was planted as. */
+  getRoot(id: string): THREE.Object3D | undefined {
+    return this.entityRoots.get(id);
+  }
+
   getCollidableRoots(): THREE.Object3D[] {
     const out: THREE.Object3D[] = [];
     this.entityRoots.forEach((root) => {

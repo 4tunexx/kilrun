@@ -41,6 +41,7 @@ import {
   ensureEnvironment,
   ensureSpinHazard,
   ensureSolidFx,
+  ensureReactive,
 } from './map-document';
 import {
   bakeMeshCollisionForEntity,
@@ -255,6 +256,8 @@ function syncLightParams(root: THREE.Object3D, ent: EditorEntity) {
 }
 import { AnimationDirector } from './animation-director';
 import { SolidFxDirector } from './solid-fx-director';
+import { ReactiveDirector } from './reactive-director';
+import { ReactiveFx } from '../effects/reactive-fx';
 import { loadAnimatedPrefab, resolveModelSrc, scanModelClips } from './model-scan';
 import { DEFAULT_DOOR_MODEL, modelFootprint } from './prototype-catalog';
 
@@ -398,6 +401,8 @@ export interface EditorViewportApi {
   previewAnim: (which: 'default' | 'active') => void;
   /** Play the selected solid's vanish / unveil FX once, then restore the mesh. */
   previewSolidFx: () => void;
+  /** Play the selected prop's reaction material once (break, blast, burn…), then restore it. */
+  previewReactive: () => void;
   /** Freeze the selected (or given) entity's animation in the editor viewport — does not touch the map document. */
   stopEntityAnim: (entityId?: string) => void;
   /** Resume normal trigger-driven animation for one entity after stopEntityAnim(). */
@@ -610,6 +615,15 @@ export function createEditorViewport(
   const DEFAULT_CAM_TARGET = new THREE.Vector3(0, 0, 0);
   const director = new AnimationDirector();
   const solidFxDirector = new SolidFxDirector();
+  let reactivePreview: { fx: ReactiveFx; dir: ReactiveDirector; timer: number } | null = null;
+  const endReactivePreview = () => {
+    if (!reactivePreview) return;
+    window.clearTimeout(reactivePreview.timer);
+    reactivePreview.dir.reset();
+    reactivePreview.dir.clear();
+    reactivePreview.fx.dispose();
+    reactivePreview = null;
+  };
   const entityClips = new Map<string, THREE.AnimationClip[]>();
 
   // Box-select (Alt+drag). Short Alt+click falls through so Brush can force-stack.
@@ -3617,6 +3631,11 @@ export function createEditorViewport(
     }
     director.update(dt);
     solidFxDirector.update(dt);
+    if (reactivePreview) {
+      reactivePreview.dir.update(dt, performance.now(), new Set());
+      reactivePreview.fx.update(dt, camera);
+      drawThisFrame = true;
+    }
 
     // Anything still moving under its own power has to keep drawing, otherwise
     // the dirty window expires mid-animation and the picture freezes.
@@ -4774,6 +4793,43 @@ export function createEditorViewport(
       if (which === 'active') director.previewActive(ent);
       else director.playDefault(ent);
     },
+    previewReactive: () => {
+      if (!selectedId) return;
+      const ent = doc.entities.find((e) => e.id === selectedId);
+      if (!ent?.reactive?.enabled) return;
+      const root = roots.get(selectedId);
+      if (!root) return;
+      endReactivePreview();
+      const cfg = { ...ensureReactive(ent), respawnMs: 0 };
+      const fx = new ReactiveFx(scene);
+      const far = new THREE.Vector3(0, -1000, 0);
+      const dir = new ReactiveDirector({
+        fx,
+        playerPos: () => far,
+        damagePlayer: () => {},
+        knockPlayer: () => {},
+        damageBotsNear: () => {},
+        setPassThrough: () => {},
+        movePads: () => true,
+        setCollidable: () => {},
+        playSound: () => {},
+      });
+      dir.attach(selectedId, root, cfg);
+      const bounds = new THREE.Box3().setFromObject(root);
+      const top = bounds.isEmpty() ? root.position.clone() : bounds.getCenter(new THREE.Vector3()).setY(bounds.max.y);
+      const heading = new THREE.Vector3(0, 0, -1);
+      const hits = cfg.kind === 'flammable' ? 1 : cfg.kind === 'metal' || cfg.kind === 'jelly' || cfg.kind === 'electric' ? 3 : 1;
+      for (let i = 0; i < hits; i++) {
+        window.setTimeout(() => {
+          if (reactivePreview?.dir !== dir) return;
+          const source = cfg.kind === 'crumbling' ? 'step' : 'bullet';
+          dir.hit(selectedId!, cfg.kind === 'flammable' ? 1 : 9999, source, top.clone(), heading);
+        }, i * 350);
+      }
+      const holdMs = cfg.kind === 'flammable' ? Math.min(cfg.burnMs, 6000) + 1500 : cfg.kind === 'toxic' ? Math.min(cfg.cloudMs, 4000) + 800 : 3000;
+      reactivePreview = { fx, dir, timer: window.setTimeout(endReactivePreview, holdMs) };
+      requestRender(holdMs);
+    },
     previewSolidFx: () => {
       if (!selectedId) return;
       const ent = doc.entities.find((e) => e.id === selectedId);
@@ -4938,6 +4994,7 @@ export function createEditorViewport(
       boxOverlay.remove();
       director.clear();
       solidFxDirector.clear();
+      endReactivePreview();
       for (const id of [...roots.keys()]) disposeRoot(id);
       if (skyTexture) {
         skyTexture.dispose();

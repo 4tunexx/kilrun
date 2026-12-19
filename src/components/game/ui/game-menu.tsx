@@ -146,10 +146,25 @@ export function GameMenu({
     if (!el) return;
     const { width, height } = el.getBoundingClientRect();
     if (!width || !height) return;
-    const fit = Math.min(1, (width - 24) / tree.width, (height - 24) / tree.height);
-    setZoom(clamp(fit, MIN_ZOOM, 1));
-    setPan({ x: 0, y: 0 });
-  }, [tree.width, tree.height]);
+    // Fit the nodes that actually exist (not the symmetric worst-case box), so one
+    // far-dragged power doesn't shrink everything to unreadable, and centre on them.
+    let minX = -tree.centerHexSize / 2;
+    let maxX = tree.centerHexSize / 2;
+    let minY = -tree.centerHexSize / 2;
+    let maxY = tree.centerHexSize / 2;
+    tree.positions.forEach((p) => {
+      minX = Math.min(minX, p.x - tree.hexWidth / 2);
+      maxX = Math.max(maxX, p.x + tree.hexWidth / 2);
+      minY = Math.min(minY, p.y - tree.hexHeight / 2);
+      maxY = Math.max(maxY, p.y + tree.hexHeight / 2);
+    });
+    const bw = maxX - minX + 24;
+    const bh = maxY - minY + 24;
+    const fit = Math.min(1, (width - 24) / bw, (height - 24) / bh);
+    const z = clamp(fit, MIN_ZOOM, 1);
+    setZoom(z);
+    setPan({ x: -((minX + maxX) / 2) * z, y: -((minY + maxY) / 2) * z });
+  }, [tree]);
 
   useEffect(() => {
     if (!open) return;

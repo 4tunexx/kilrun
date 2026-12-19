@@ -29,7 +29,9 @@ import {
   type SolidFxConfig,
 } from '@shared/solid-fx';
 
-export type { SolidFxConfig };
+import { ensureReactive as ensureReactiveShared, type ReactiveConfig } from '@shared/reactive-material';
+
+export type { SolidFxConfig, ReactiveConfig };
 export type EntitySolidFx = SolidFxConfig;
 
 export type { CustomMoveDef } from '@shared/custom-moves';
@@ -1198,6 +1200,8 @@ export interface EditorEntity {
   animation?: EntityAnimation;
   /** Vanish / unveil / glitch FX for walkable solids. */
   solidFx?: SolidFxConfig;
+  /** Reaction material: breaks, explodes, burns, shoves… when shot or touched. */
+  reactive?: ReactiveConfig;
   /** Only for kind === 'player' */
   playerAnims?: PlayerAnimBindings;
   /**
@@ -1590,7 +1594,7 @@ export interface CombatSettings {
 export const DEFAULT_COMBAT_SETTINGS: CombatSettings = {
   walkSpeed: 5,
   sprintMult: 1.35,
-  crouchMult: 0.55,
+  crouchMult: 0.275,
   jumpVelocity: 10,
   doubleJumpVelocity: 8,
   doubleJumpEnabled: true,
@@ -2825,6 +2829,18 @@ export function entityShowsSolidFx(ent: EditorEntity): boolean {
   return entityExportsAsPlatform(ent) || isHammerSolidEntity(ent);
 }
 
+/** Props that can take a reaction material (same set that can carry Solid FX). */
+export function entityShowsReactive(ent: EditorEntity): boolean {
+  return entityShowsSolidFx(ent);
+}
+
+export function ensureReactive(input?: Partial<ReactiveConfig> | EditorEntity | null): ReactiveConfig {
+  if (input && typeof input === 'object' && 'kind' in input && 'position' in input) {
+    return ensureReactiveShared((input as EditorEntity).reactive);
+  }
+  return ensureReactiveShared(input as Partial<ReactiveConfig> | null | undefined);
+}
+
 export function defaultSolidFx(): SolidFxConfig {
   return defaultSolidFxShared();
 }
@@ -3590,6 +3606,7 @@ export function cloneEntity(ent: EditorEntity): EditorEntity {
     textureRepeat: ent.textureRepeat ? ([...ent.textureRepeat] as [number, number]) : undefined,
     textureOffset: ent.textureOffset ? ([...ent.textureOffset] as [number, number]) : undefined,
     solidFx: ent.solidFx ? { ...ent.solidFx } : undefined,
+    reactive: ent.reactive ? { ...ent.reactive } : undefined,
   };
 }
 

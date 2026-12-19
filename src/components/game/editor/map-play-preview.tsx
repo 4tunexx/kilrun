@@ -5,6 +5,8 @@ import { weaponMuzzle } from '../entities/muzzle';
 import { TestBots, type BotView } from './test-bots';
 import { RecoilTracker } from '@shared/recoil-pattern';
 import { scatterOffset, shotAccuracy } from '@shared/shot-accuracy';
+import { pushBlocked } from '@shared/reactive-material';
+import { getBurstEffectStatsByKey } from '@shared/power-definitions';
 import { TestBotPanel } from './test-bot-panel';
 import { TestPowerPanel } from './test-power-panel';
 import { packWeaponUrl } from '@shared/weapon-pack';
@@ -75,6 +77,9 @@ import {
 import { loadAnimatedPrefab, resolveModelSrc } from './model-scan';
 import { AnimationDirector } from './animation-director';
 import { SolidFxDirector } from './solid-fx-director';
+import { ReactiveDirector } from './reactive-director';
+import { ReactiveFx } from '../effects/reactive-fx';
+import { ensureReactive } from './map-document';
 import {
   configsFromFxPads,
   createSolidFxRuntime,
@@ -899,6 +904,73 @@ export function MapPlayPreview({
     const director = new AnimationDirector();
     const solidFxDirector = new SolidFxDirector();
     const roots = new Map<string, THREE.Object3D>();
+    // Reaction materials: props that break, explode, burn or move when shot or touched.
+    const reactiveFx = new ReactiveFx(scene);
+    const simFeet = () => {
+      const [fx, fy, fz] = simToThree(body.x, body.y, body.z);
+      return new THREE.Vector3(fx, fy, fz);
+    };
+    const reactiveDir = new ReactiveDirector({
+      fx: reactiveFx,
+      playerPos: simFeet,
+      damagePlayer: (n) => {
+        if (hpLocal <= 0 || isBerserkActive(abilityHost, Date.now())) return;
+        hpLocal = Math.max(0, hpLocal - n);
+        setHp(hpLocal);
+      },
+      knockPlayer: (from, force) => {
+        const at = simFeet();
+        const dx = at.x - from.x;
+        const dz = at.z - from.z;
+        const len = Math.hypot(dx, dz) || 1;
+        // Sim x = three z, sim y = three x.
+        scratch.velX += (dz / len) * force;
+        scratch.velY += (dx / len) * force;
+        body.vz = Math.max(body.vz, force * 0.55);
+        body.isGrounded = false;
+      },
+      damageBotsNear: (center, radius, damage, _force) => {
+        const nowB = performance.now();
+        for (const info of bots.snapshot()) {
+          if (info.dead) continue;
+          const at = bots.positionOf(info.id);
+          if (!at) continue;
+          const d = at.distanceTo(center);
+          if (d >= radius) continue;
+          const dealt = _force > 0 ? Math.max(1, damage * (1 - d / radius) * 1.2) : damage;
+          const died = bots.damage(info.id, dealt, nowB);
+          damageFx.spawn(at.z, at.x, at.y + 1.5, dealt, 'player');
+          if (died) playSound('player_death', { volume: 0.7 });
+        }
+      },
+      setPassThrough: (id, on) => {
+        for (const p of pads) if (p.entityId === id) p.fxHidden = on;
+        invalidatePadSpatialCache();
+      },
+      movePads: (id, dx, dz) => {
+        // Sim x = three z, sim y = three x.
+        const mine = pads
+          .filter((p) => p.entityId === id)
+          .map((p) => ({ ...p, height: p.height ?? 0.2 }));
+        const others = pads
+          .filter((p) => p.entityId !== id && !p.topOnly && !p.fxHidden)
+          .map((p) => ({ ...p, height: p.height ?? 0.2 }));
+        if (pushBlocked(mine, dz, dx, others, id)) return false;
+        for (const p of pads) {
+          if (p.entityId !== id) continue;
+          p.x += dz;
+          p.y += dx;
+        }
+        invalidatePadSpatialCache();
+        return true;
+      },
+      setCollidable: (root, on) => {
+        const i = cameraCollidables.indexOf(root);
+        if (!on && i >= 0) cameraCollidables.splice(i, 1);
+        else if (on && i < 0) cameraCollidables.push(root);
+      },
+      playSound: (key) => playSound(key, { volume: 0.8 }),
+    });
     // TPS camera wall-avoidance raycast target list (see updateFollowCamera's
     // `collidables` option) — built once after entity placement finishes
     // below, filtered to genuinely solid entities only.
@@ -1314,6 +1386,7 @@ export function MapPlayPreview({
           if (ent.solidFx?.enabled) {
             solidFxDirector.attach(ent.id, planted, ensureSolidFx(ent));
           }
+          if (ent.reactive?.enabled) reactiveDir.attach(ent.id, planted, ensureReactive(ent));
           const motion = ensurePlatformMotion(ent);
           if (motion.enabled) {
             motionVisual.set(ent.id, {
@@ -1387,7 +1460,7 @@ export function MapPlayPreview({
       cameraCollidables = [];
       roots.forEach((root) => {
         const ent = root.userData.editorEntity as MapDocument['entities'][number] | undefined;
-        if (ent && entityExportsAsPlatform(ent)) cameraCollidables.push(root);
+        if (ent && (entityExportsAsPlatform(ent) || ent.reactive?.enabled)) cameraCollidables.push(root);
       });
 
       if (!disposed) {
@@ -1949,6 +2022,12 @@ export function MapPlayPreview({
                 if (activated) {
                   abilityChanged = true;
                   playSound(`power_${abilityKey}`);
+                  // Radius-damage powers (Thunder Bolt…) also strike reaction props in reach.
+                  const burst = getBurstEffectStatsByKey(abilityKey, abilityLevelsMaxed()[abilityKey] ?? 0);
+                  if (burst.kind === 'radius_damage' && burst.radiusMeters && burst.damage) {
+                    const [bx, by, bz] = simToThree(body.x, body.y, body.z);
+                    reactiveDir.blastProps(new THREE.Vector3(bx, by, bz), burst.radiusMeters, burst.damage, true);
+                  }
                   if (abilityKey === 'berserk' || abilityKey === 'thunder' || abilityKey === 'bullet' || abilityKey === 'visibility') {
                     playAnim?.triggerPowerCast();
                   }
@@ -1958,7 +2037,12 @@ export function MapPlayPreview({
             tickActiveAbilityTimers(abilityHost, nowMs);
             // A slam leap lifts the body off the ground; its touchdown fires the shockwave.
             if (abilityHost.isGrounded === false && body.isGrounded && abilityHost.vz > 0.5) body.isGrounded = false;
-            if (consumeSlamImpact(abilityHost, nowMs, abilityLevelsMaxed())) abilityChanged = true;
+            const slamHit = consumeSlamImpact(abilityHost, nowMs, abilityLevelsMaxed());
+            if (slamHit) {
+              abilityChanged = true;
+              const [sx, sy, sz] = simToThree(slamHit.x, slamHit.y, body.z);
+              reactiveDir.blastProps(new THREE.Vector3(sx, sy, sz), slamHit.radius, slamHit.damage, true);
+            }
             body.x = abilityHost.x;
             body.y = abilityHost.y;
             body.vz = abilityHost.vz;
@@ -2283,7 +2367,16 @@ export function MapPlayPreview({
       if (playerRoot) powerupFx.trackActor('local', localPowerups.asNet(), playerRoot.position, { alive: hpLocal > 0 });
       powerFx.update(frameDt);
       powerupFx.update(frameDt);
-      shakeAmp = Math.max(shakeAmp, powerFx.consumeShake(), powerupFx.consumeShake());
+      if (reactiveDir.size > 0) {
+        const standing = new Set<string>();
+        const sup = scratch.supportPadId;
+        if (sup) {
+          for (const p of pads) if ((p.id === sup || p.entityId === sup) && p.entityId) standing.add(p.entityId);
+        }
+        reactiveDir.update(frameDt, performance.now(), standing);
+      }
+      reactiveFx.update(frameDt, camera);
+      shakeAmp = Math.max(shakeAmp, powerFx.consumeShake(), powerupFx.consumeShake(), reactiveFx.consumeShake());
       weaponKick *= Math.max(0, 1 - frameDt * 12);
       const shakeX = (Math.random() - 0.5) * 2 * shakeAmp;
       const shakeY = (Math.random() - 0.5) * 2 * shakeAmp;
@@ -2577,6 +2670,16 @@ export function MapPlayPreview({
                     if (!skip) {
                       metalHit = true;
                       wallDist = h.distance;
+                      const reactiveId = reactiveDir.idOf(h.object);
+                      if (reactiveId) {
+                        reactiveDir.hit(
+                          reactiveId,
+                          combat.damage * Math.max(1, combat.pellets ?? 1),
+                          'bullet',
+                          h.point.clone(),
+                          impactRay.ray.direction.clone()
+                        );
+                      }
                       break;
                     }
                   }
@@ -2603,6 +2706,7 @@ export function MapPlayPreview({
                 }
               } else if (combat.kind === 'melee') {
                 const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+                if (reactiveDir.size > 0) reactiveDir.hitNear(simFeet(), fwd, Math.max(1.4, combat.range), combat.damage);
                 const ids = bots.meleeTargets(playerPos.clone().setY(playerPos.y + 1.1), fwd, combat.range);
                 ids.forEach((id) => {
                   const at = bots.positionOf(id);
@@ -2777,6 +2881,8 @@ export function MapPlayPreview({
       director.clear();
       playAnim?.dispose();
       solidFxDirector.clear();
+      reactiveDir.clear();
+      reactiveFx.dispose();
       // Every entity mesh here mixes uniquely-created geometry (hammer
       // solids, placeholders, the fallback capsule, floor, ghost) with
       // cache-derived GLB parts (loadAnimatedPrefab / loadPlayerAvatar —
