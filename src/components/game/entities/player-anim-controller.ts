@@ -733,9 +733,18 @@ export class PlayerAnimController {
   private applyCrouchLean(dt: number) {
     this.crouchLean += ((this.crouchWanted ? 1 : 0) - this.crouchLean) * Math.min(1, dt * 9);
     if (this.crouchLean < 1e-3) return;
+    // The body tips forward, but a held weapon keeps pointing where the player aims:
+    // the arms (and the support hand on a long gun) are turned back by the same amount.
+    const armed = this.activeStance !== 'unarmed';
+    const grip = armed && this.activeStance === 'rifle' ? this.captureSupportHand() : null;
     const base = this.findBone(UPPER_ROOT_BONE);
     if (base) this.pitchBone(base, CROUCH_LEAN_BASE * this.crouchLean);
     if (this.chest) this.pitchBone(this.chest, CROUCH_LEAN_CHEST * this.crouchLean);
+    if (armed) {
+      const back = (CROUCH_LEAN_BASE + CROUCH_LEAN_CHEST) * this.crouchLean;
+      for (const arm of [this.upperArmR, this.upperArmL]) if (arm) this.pitchBone(arm, -back);
+      if (grip) this.reachSupportHand(grip);
+    }
   }
 
   // ── Base layer ──
