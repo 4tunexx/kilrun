@@ -60,7 +60,40 @@ export interface StatBonusParams {
 
 export type TimedBuffKind = 'invisibility' | 'fly' | 'berserk' | 'unlimited_ammo';
 
+/**
+ * How a power looks when used. Stored inside effectParams.fx so the Power
+ * Editor can tune it and every client picks it up with the definitions.
+ */
+export interface PowerFxStyle {
+  /** Hex colour replacing the power's stock palette ('' / missing = stock). */
+  color?: string;
+  /** 0 hides the effect, 1 = stock, up to 2.5 = louder (particles, glow, shake). */
+  intensity?: number;
+  /** Scales the visual size (auras, rings, bolts). The damage radius is unaffected. */
+  size?: number;
+}
+
+export function sanitizePowerFx(raw: unknown): PowerFxStyle {
+  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const out: PowerFxStyle = {};
+  if (typeof r.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(r.color)) out.color = r.color;
+  const i = Number(r.intensity);
+  if (Number.isFinite(i)) out.intensity = Math.min(2.5, Math.max(0, i));
+  const z = Number(r.size);
+  if (Number.isFinite(z)) out.size = Math.min(2.5, Math.max(0.4, z));
+  return out;
+}
+
+/** The look of a power; stock values when nothing is authored. */
+export function getPowerFxStyle(key: string): Required<Pick<PowerFxStyle, 'intensity' | 'size'>> & { color: string } {
+  const def = getPowerDefinitionByKey(key);
+  const raw = def && def.effectType !== 'stat_bonus' ? (def.effectParams as { fx?: unknown }).fx : undefined;
+  const fx = sanitizePowerFx(raw);
+  return { color: fx.color ?? '', intensity: fx.intensity ?? 1, size: fx.size ?? 1 };
+}
+
 export interface TimedBuffParams {
+  fx?: PowerFxStyle;
   buffKind: TimedBuffKind;
   /** Duration in seconds at level 0 (usually unused; level>0 required to activate). */
   durationBaseSec: number;
@@ -76,6 +109,7 @@ export type BurstEffectKind = 'radius_damage' | 'range_pull' | 'range_dash' | 's
 
 export interface BurstEffectParams {
   kind: BurstEffectKind;
+  fx?: PowerFxStyle;
   // radius_damage (thunder-style)
   radiusBaseMeters?: number;
   radiusPerLevelMeters?: number;

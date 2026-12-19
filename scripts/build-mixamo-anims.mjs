@@ -129,6 +129,7 @@ const RECIPES = {
   // Braking from a walk, run or sprint to a standstill: a one-shot played over the idle.
   'To Stop.fbx': [{ name: 'To Stop' }],
   // Slam power: leap, then the strike on the way down. Physics does the leap.
+  'Inspecting.fbx': [{ name: 'Inspect', hipY: (y) => compress(y, 0.52, 0.25) }],
   'Jump Attack.fbx': [{ name: 'Jump Attack', trim: [0.35, 2.1], hipY: (y) => compress(y, 0.52, 0.25) }],
 };
 

@@ -36,6 +36,7 @@ export type KeyBindAction =
   | 'power_fly'
   | 'power_backflip'
   | 'power_slam'
+  | 'inspect'
   | 'powerup_1'
   | 'powerup_2'
   | 'powerup_3'
@@ -69,6 +70,7 @@ export const DEFAULT_KEY_BINDINGS: Record<KeyBindAction, string> = {
   slide: 'g',
   interact: 'e',
   reload: 'r',
+  inspect: 'f',
   flip: 'v',
   cameraTurnLeft: 'j',
   pause: 'escape',
@@ -101,6 +103,7 @@ export const KEY_BIND_ACTIONS: KeyBindActionMeta[] = [
   { action: 'slide', label: 'Slide (while running, press)', group: 'Actions' },
   { action: 'interact', label: 'Interact', group: 'Actions' },
   { action: 'reload', label: 'Reload', group: 'Actions' },
+  { action: 'inspect', label: 'Inspect weapon', group: 'Actions' },
   { action: 'flip', label: 'Back Flip (free move)', group: 'Actions' },
   { action: 'cameraTurnLeft', label: 'Camera Turn Left (accessibility)', group: 'Actions' },
   { action: 'pause', label: 'Pause / Menu', group: 'Interface' },

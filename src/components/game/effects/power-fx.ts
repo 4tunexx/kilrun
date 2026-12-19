@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { simToThree } from '@/lib/platformer-sim';
 import { playSound } from './soundboard';
+import { getPowerFxStyle, type PowerFxStyle } from '@shared/power-definitions';
 
 /** The slice of ability state the effects read (live schema or Play Test host). */
 export interface PowerFxAbility {
@@ -28,6 +29,8 @@ export interface PowerFxAbility {
 }
 
 export interface PowerFxOptions {
+  /** Looks to use instead of the saved power definitions (the editor previews drafts). */
+  styleOverride?: Record<string, PowerFxStyle>;
   /** Radius (m) of a Thunder Bolt, for the strike ring. Defaults to 5. */
   thunderRadius?: number;
 }
@@ -46,13 +49,14 @@ interface ActorFx {
   lastPos: THREE.Vector3;
   aura?: THREE.Group;
   auraKind?: 'berserk' | 'fly' | 'bullet';
+  auraColor?: number;
   light?: THREE.PointLight;
   emberTimer: number;
 }
 
 const ADD = THREE.AdditiveBlending;
 
-function glowMat(color: number | string, opacity = 1): THREE.MeshBasicMaterial {
+export function glowMat(color: number | string, opacity = 1): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({
     color,
     transparent: true,
@@ -64,13 +68,13 @@ function glowMat(color: number | string, opacity = 1): THREE.MeshBasicMaterial {
   });
 }
 
-const RING_GEO = new THREE.RingGeometry(0.82, 1, 64);
-const DISC_GEO = new THREE.CircleGeometry(1, 40);
-const SPHERE_GEO = new THREE.SphereGeometry(1, 24, 16);
-const PUFF_GEO = new THREE.SphereGeometry(1, 10, 8);
-const BOX_GEO = new THREE.BoxGeometry(1, 1, 1);
+export const RING_GEO = new THREE.RingGeometry(0.82, 1, 64);
+export const DISC_GEO = new THREE.CircleGeometry(1, 40);
+export const SPHERE_GEO = new THREE.SphereGeometry(1, 24, 16);
+export const PUFF_GEO = new THREE.SphereGeometry(1, 10, 8);
+export const BOX_GEO = new THREE.BoxGeometry(1, 1, 1);
 
-const easeOut = (t: number) => 1 - (1 - t) * (1 - t) * (1 - t);
+export const easeOut = (t: number) => 1 - (1 - t) * (1 - t) * (1 - t);
 
 export class PowerFx {
   private readonly scene: THREE.Scene;
@@ -83,6 +87,36 @@ export class PowerFx {
   constructor(scene: THREE.Scene, opts: PowerFxOptions = {}) {
     this.scene = scene;
     this.opts = opts;
+  }
+
+  /** The look of the power now being played (set by using()). */
+  private fxs = { color: 0, hasColor: false, intensity: 1, size: 1 };
+
+  private styleOf(key: string) {
+    const o = this.opts.styleOverride?.[key];
+    if (o) {
+      const hex = o.color && /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '';
+      return { color: hex, intensity: o.intensity ?? 1, size: o.size ?? 1 };
+    }
+    return getPowerFxStyle(key);
+  }
+
+  /** Select a power's look; false when its effect is switched off. */
+  private using(key: string): boolean {
+    const st = this.styleOf(key);
+    this.fxs.hasColor = !!st.color;
+    this.fxs.color = st.color ? parseInt(st.color.slice(1), 16) : 0;
+    this.fxs.intensity = st.intensity;
+    this.fxs.size = st.size;
+    return st.intensity > 0;
+  }
+
+  /** The authored colour, else `base`. */
+  private c(base: number, shade = 1): number {
+    if (!this.fxs.hasColor) return base;
+    const col = new THREE.Color(this.fxs.color);
+    col.multiplyScalar(shade);
+    return col.getHex();
   }
 
   setOptions(opts: PowerFxOptions) {
@@ -131,32 +165,32 @@ export class PowerFx {
     const prev = actor.seen;
     const fresh = (a: number, b: number) => a > 0 && a !== b && a > now - 1500;
 
-    if (fresh(cur.slamImpactAt, prev.slamImpactAt)) {
+    if (fresh(cur.slamImpactAt, prev.slamImpactAt) && this.using('slam')) {
       const [cx, , cz] = simToThree(cur.slamImpactX, cur.slamImpactY, 0);
       const center = new THREE.Vector3(cx, pos.y, cz);
       this.shockwave(center, cur.slamImpactRadius || 5);
       if (!listener || center.distanceTo(listener) < 45) playSound('power_slam_impact');
-      this.addShake(center, listener, 0.045, cur.slamImpactRadius * 3);
+      this.addShake(center, listener, 0.045 * this.fxs.intensity, cur.slamImpactRadius * 3);
     }
-    if (cur.slamEndsAt > 0 && prev.slamEndsAt === 0) this.leapBurst(pos);
-    if (fresh(cur.thunderEndsAt, prev.thunderEndsAt) || (cur.thunderEndsAt > 0 && prev.thunderEndsAt === 0)) {
+    if (cur.slamEndsAt > 0 && prev.slamEndsAt === 0 && this.using('slam')) this.leapBurst(pos);
+    if ((fresh(cur.thunderEndsAt, prev.thunderEndsAt) || (cur.thunderEndsAt > 0 && prev.thunderEndsAt === 0)) && this.using('thunder')) {
       this.lightning(pos, this.opts.thunderRadius ?? 5);
       if (!listener || pos.distanceTo(listener) < 45) playSound('power_thunder_strike');
-      this.addShake(pos, listener, 0.03, 18);
+      this.addShake(pos, listener, 0.03 * this.fxs.intensity, 18);
     }
-    if (cur.hookEndsAt > 0 && prev.hookEndsAt === 0) this.streak(actor.lastPos, pos, 0xffd27a, 0.1);
-    if (cur.backflipEndsAt > 0 && prev.backflipEndsAt === 0) {
+    if (cur.hookEndsAt > 0 && prev.hookEndsAt === 0 && this.using('hook')) this.streak(actor.lastPos, pos, 0xffd27a, 0.1);
+    if (cur.backflipEndsAt > 0 && prev.backflipEndsAt === 0 && this.using('backflip')) {
       this.streak(actor.lastPos, pos, 0x9ad7ff, 0.18);
       this.dustRing(actor.lastPos, 1.4, 0xd8d0c0);
     }
-    if (cur.visibilityEndsAt > 0 && prev.visibilityEndsAt === 0) this.cloakShimmer(pos, 0x9fb7ff);
-    if (cur.visibilityEndsAt === 0 && prev.visibilityEndsAt > 0) this.cloakShimmer(pos, 0xffffff);
-    if (cur.berserkEndsAt > 0 && prev.berserkEndsAt === 0) {
+    if (cur.visibilityEndsAt > 0 && prev.visibilityEndsAt === 0 && this.using('visibility')) this.cloakShimmer(pos, 0x9fb7ff);
+    if (cur.visibilityEndsAt === 0 && prev.visibilityEndsAt > 0 && this.using('visibility')) this.cloakShimmer(pos, 0xffffff);
+    if (cur.berserkEndsAt > 0 && prev.berserkEndsAt === 0 && this.using('berserk')) {
       this.burstRing(pos, 3.2, 0xff2a1a, 0.5);
-      this.addShake(pos, listener, 0.025, 12);
+      this.addShake(pos, listener, 0.025 * this.fxs.intensity, 12);
     }
-    if (cur.flyEndsAt > 0 && prev.flyEndsAt === 0) this.burstRing(pos, 2.4, 0xbfe9ff, 0.45);
-    if (cur.bulletEndsAt > 0 && prev.bulletEndsAt === 0) this.burstRing(pos, 2.0, 0xffd34a, 0.4);
+    if (cur.flyEndsAt > 0 && prev.flyEndsAt === 0 && this.using('fly')) this.burstRing(pos, 2.4, 0xbfe9ff, 0.45);
+    if (cur.bulletEndsAt > 0 && prev.bulletEndsAt === 0 && this.using('bullet')) this.burstRing(pos, 2.0, 0xffd34a, 0.4);
 
     actor.seen = cur;
     actor.lastPos.copy(pos);
@@ -189,11 +223,11 @@ export class PowerFx {
     for (const actor of this.actors.values()) {
       if (actor.aura) {
         const pulse = 1 + Math.sin(this.time * 9) * 0.06;
-        if (actor.auraKind === 'berserk') actor.aura.scale.setScalar(pulse * 1.05);
-        else actor.aura.scale.setScalar(pulse);
+        if (actor.auraKind === 'berserk') actor.aura.scale.setScalar(pulse * 1.05 * ((actor.aura.userData.size as number) || 1));
+        else actor.aura.scale.setScalar(pulse * ((actor.aura.userData.size as number) || 1));
         actor.aura.rotation.y += dt * (actor.auraKind === 'fly' ? 2.4 : 1.2);
       }
-      if (actor.light) actor.light.intensity = 1.6 + Math.sin(this.time * 14) * 0.5;
+      if (actor.light) actor.light.intensity = (1.6 + Math.sin(this.time * 14) * 0.5) * this.styleOf(actor.auraKind ?? 'berserk').intensity;
       // Embers / wind streaks around active auras.
       if (actor.aura && actor.auraKind) {
         actor.emberTimer -= dt;
@@ -218,7 +252,8 @@ export class PowerFx {
   // ── Effects ─────────────────────────────────────────────────────────────
 
   /** The slam's landing: rings racing out to the real damage radius, dome, dust, debris, cracks. */
-  shockwave(center: THREE.Vector3, radius: number) {
+  shockwave(center: THREE.Vector3, radiusReal: number) {
+    const radius = radiusReal * this.fxs.size;
     const group = new THREE.Group();
     group.position.copy(center);
     group.position.y += 0.05;
@@ -233,21 +268,21 @@ export class PowerFx {
 
     const rings: THREE.Mesh[] = [];
     for (let i = 0; i < 3; i++) {
-      const ring = new THREE.Mesh(RING_GEO, mk(i === 0 ? 0xffffff : i === 1 ? 0xffb347 : 0xff5a2a));
+      const ring = new THREE.Mesh(RING_GEO, mk(i === 0 ? 0xffffff : i === 1 ? this.c(0xffb347) : this.c(0xff5a2a, 0.8)));
       ring.rotation.x = -Math.PI / 2;
       ring.scale.setScalar(0.01);
       group.add(ring);
       rings.push(ring);
     }
-    const flash = new THREE.Mesh(DISC_GEO, mk(0xfff1c0, 0.9));
+    const flash = new THREE.Mesh(DISC_GEO, mk(this.c(0xfff1c0, 1.2), 0.9));
     flash.rotation.x = -Math.PI / 2;
     group.add(flash);
-    const dome = new THREE.Mesh(SPHERE_GEO, mk(0xffc27a, 0.5));
+    const dome = new THREE.Mesh(SPHERE_GEO, mk(this.c(0xffc27a), 0.5));
     group.add(dome);
 
     // Radial cracks: thin strips flat on the ground.
     const cracks: THREE.Mesh[] = [];
-    const crackMat = mk(0xff8a3a, 0.9);
+    const crackMat = mk(this.c(0xff8a3a), 0.9);
     const crackCount = 9;
     for (let i = 0; i < crackCount; i++) {
       const len = radius * (0.45 + Math.random() * 0.5);
@@ -264,7 +299,7 @@ export class PowerFx {
     const puffs: { mesh: THREE.Mesh; vx: number; vy: number; vz: number; size: number }[] = [];
     const puffMat = new THREE.MeshBasicMaterial({ color: 0xcfc4ad, transparent: true, opacity: 0.6, depthWrite: false, fog: false });
     mats.push(puffMat);
-    const puffCount = Math.round(18 + radius * 3);
+    const puffCount = Math.round((18 + radius * 3) * this.fxs.intensity);
     for (let i = 0; i < puffCount; i++) {
       const mesh = new THREE.Mesh(PUFF_GEO, puffMat);
       const a = Math.random() * Math.PI * 2;
@@ -276,7 +311,7 @@ export class PowerFx {
       puffs.push({ mesh, vx: Math.cos(a) * speed, vy: 1.5 + Math.random() * 4, vz: Math.sin(a) * speed, size });
     }
 
-    const light = new THREE.PointLight(0xffa24a, 6, radius * 2.2, 1.6);
+    const light = new THREE.PointLight(this.c(0xffa24a), 6 * this.fxs.intensity, radius * 2.2, 1.6);
     light.position.y = 0.6;
     group.add(light);
 
@@ -305,21 +340,23 @@ export class PowerFx {
           p.mesh.scale.setScalar(p.size * (1 + t * 2.2));
         }
         puffMat.opacity = Math.max(0, 0.6 * (1 - t));
-        light.intensity = Math.max(0, 6 * (1 - t * 2.5));
+        light.intensity = Math.max(0, 6 * this.fxs.intensity * (1 - t * 2.5));
       },
       dispose: () => mats.forEach((m) => m.dispose()),
     });
   }
 
   /** Thunder Bolt: a forked bolt from the sky to the centre, a flash and a ring at the real radius. */
-  lightning(center: THREE.Vector3, radius: number) {
+  lightning(center: THREE.Vector3, radiusReal: number) {
+    const radius = radiusReal * this.fxs.size;
+    const k = this.fxs.intensity;
     const group = new THREE.Group();
     group.position.copy(center);
     this.scene.add(group);
     const mats: THREE.Material[] = [];
     const geos: THREE.BufferGeometry[] = [];
-    const boltMat = new THREE.LineBasicMaterial({ color: 0xcfe6ff, transparent: true, opacity: 1, blending: ADD, depthWrite: false, fog: false });
-    const haloMat = new THREE.LineBasicMaterial({ color: 0x6aa8ff, transparent: true, opacity: 0.8, blending: ADD, depthWrite: false, fog: false });
+    const boltMat = new THREE.LineBasicMaterial({ color: this.c(0xcfe6ff, 1.2), transparent: true, opacity: 1, blending: ADD, depthWrite: false, fog: false });
+    const haloMat = new THREE.LineBasicMaterial({ color: this.c(0x6aa8ff), transparent: true, opacity: 0.8, blending: ADD, depthWrite: false, fog: false });
     mats.push(boltMat, haloMat);
 
     const makeBolt = (x: number, z: number, height: number, jitter: number) => {
@@ -344,26 +381,26 @@ export class PowerFx {
       }
     };
     makeBolt(0, 0, 14, 1.6);
-    const strikes = Math.round(2 + radius * 0.6);
+    const strikes = Math.round((2 + radius * 0.6) * k);
     for (let i = 0; i < strikes; i++) {
       const a = Math.random() * Math.PI * 2;
       const d = radius * (0.3 + Math.random() * 0.65);
       makeBolt(Math.cos(a) * d, Math.sin(a) * d, 9 + Math.random() * 4, 1.1);
     }
 
-    const ring = new THREE.Mesh(RING_GEO, glowMat(0x8fc4ff));
+    const ring = new THREE.Mesh(RING_GEO, glowMat(this.c(0x8fc4ff)));
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.06;
     const ringMat = ring.material as THREE.MeshBasicMaterial;
     mats.push(ringMat);
     group.add(ring);
-    const scorch = new THREE.Mesh(DISC_GEO, glowMat(0x4a78ff, 0.45));
+    const scorch = new THREE.Mesh(DISC_GEO, glowMat(this.c(0x4a78ff), 0.45));
     scorch.rotation.x = -Math.PI / 2;
     scorch.position.y = 0.04;
     const scorchMat = scorch.material as THREE.MeshBasicMaterial;
     mats.push(scorchMat);
     group.add(scorch);
-    const light = new THREE.PointLight(0xb5d4ff, 14, radius * 4, 1.5);
+    const light = new THREE.PointLight(this.c(0xb5d4ff), 14 * k, radius * 4, 1.5);
     light.position.y = 3;
     group.add(light);
 
@@ -379,7 +416,7 @@ export class PowerFx {
         ringMat.opacity = Math.max(0, 1 - t * 1.4);
         scorch.scale.setScalar(Math.max(0.01, radius * 0.9));
         scorchMat.opacity = Math.max(0, 0.45 * (1 - t));
-        light.intensity = Math.max(0, 14 * flicker);
+        light.intensity = Math.max(0, 14 * k * flicker);
       },
       dispose: () => {
         mats.forEach((m) => m.dispose());
@@ -394,8 +431,9 @@ export class PowerFx {
     this.dustRing(pos, 1.8, 0xd8d0c0);
   }
 
-  private burstRing(pos: THREE.Vector3, radius: number, color: number, life: number) {
-    const ring = new THREE.Mesh(RING_GEO, glowMat(color));
+  private burstRing(pos: THREE.Vector3, radiusBase: number, colorBase: number, life: number) {
+    const radius = radiusBase * this.fxs.size;
+    const ring = new THREE.Mesh(RING_GEO, glowMat(this.c(colorBase), Math.min(1, this.fxs.intensity)));
     ring.rotation.x = -Math.PI / 2;
     ring.position.copy(pos);
     ring.position.y += 0.08;
@@ -442,7 +480,9 @@ export class PowerFx {
   }
 
   /** A bright streak from where the actor was to where it is now (hook pull / dash). */
-  private streak(from: THREE.Vector3, to: THREE.Vector3, color: number, width: number) {
+  private streak(from: THREE.Vector3, to: THREE.Vector3, colorBase: number, widthBase: number) {
+    const color = this.c(colorBase);
+    const width = widthBase * this.fxs.size;
     const dir = new THREE.Vector3().subVectors(to, from);
     const len = dir.length();
     if (len < 0.3) return;
@@ -465,7 +505,8 @@ export class PowerFx {
     });
   }
 
-  private cloakShimmer(pos: THREE.Vector3, color: number) {
+  private cloakShimmer(pos: THREE.Vector3, colorBase: number) {
+    const color = this.c(colorBase);
     const mesh = new THREE.Mesh(SPHERE_GEO, glowMat(color, 0.4));
     mesh.position.copy(pos);
     mesh.position.y += 0.9;
@@ -483,7 +524,8 @@ export class PowerFx {
   }
 
   private ember(actor: ActorFx) {
-    const color = actor.auraKind === 'berserk' ? 0xff5a2a : actor.auraKind === 'fly' ? 0xcfeeff : 0xffd34a;
+    if (Math.random() > this.styleOf(actor.auraKind ?? 'berserk').intensity) return;
+    const color = actor.auraColor ?? (actor.auraKind === 'berserk' ? 0xff5a2a : actor.auraKind === 'fly' ? 0xcfeeff : 0xffd34a);
     const mesh = new THREE.Mesh(PUFF_GEO, glowMat(color, 0.9));
     const a = Math.random() * Math.PI * 2;
     const r = 0.35 + Math.random() * 0.3;
@@ -514,15 +556,17 @@ export class PowerFx {
       s.berserkEndsAt > now ? 'berserk' : s.flyEndsAt > now ? 'fly' : s.bulletEndsAt > now ? 'bullet' : undefined;
     if (kind !== actor.auraKind) {
       this.clearAura(actor);
-      if (kind) this.makeAura(actor, kind);
+      if (kind && this.using(kind)) this.makeAura(actor, kind);
     }
     if (actor.aura) actor.aura.position.set(pos.x, pos.y + 0.95, pos.z);
     if (actor.light) actor.light.position.set(pos.x, pos.y + 1.1, pos.z);
   }
 
   private makeAura(actor: ActorFx, kind: 'berserk' | 'fly' | 'bullet') {
-    const color = kind === 'berserk' ? 0xff2a1a : kind === 'fly' ? 0xbfe9ff : 0xffd34a;
+    const color = this.c(kind === 'berserk' ? 0xff2a1a : kind === 'fly' ? 0xbfe9ff : 0xffd34a);
+    actor.auraColor = color;
     const group = new THREE.Group();
+    group.userData.size = this.fxs.size;
     const shell = new THREE.Mesh(SPHERE_GEO, glowMat(color, kind === 'berserk' ? 0.26 : 0.16));
     shell.scale.set(0.7, 1.15, 0.7);
     group.add(shell);
@@ -534,7 +578,7 @@ export class PowerFx {
     this.scene.add(group);
     actor.aura = group;
     actor.auraKind = kind;
-    const light = new THREE.PointLight(color, 1.6, kind === 'berserk' ? 7 : 4.5, 1.8);
+    const light = new THREE.PointLight(color, 1.6 * this.fxs.intensity, kind === 'berserk' ? 7 : 4.5, 1.8);
     this.scene.add(light);
     actor.light = light;
   }

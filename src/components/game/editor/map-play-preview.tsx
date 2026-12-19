@@ -13,6 +13,8 @@ import { CustomHud, defaultHudHints } from '../ui/custom-hud';
 import { HUD_PRESETS, sanitizeHudSettings } from '../ui/hud-settings';
 import { SprintParticles } from '../effects/sprint-particles';
 import { PowerFx } from '../effects/power-fx';
+import { PowerupFx } from '../effects/powerup-fx';
+import { InspectCamera, inspectCameraOpts } from '../tps/inspect-camera';
 import {
   SPEED_FOV_KICK,
   SPEED_OVERLAY_STYLE,
@@ -980,6 +982,7 @@ export function MapPlayPreview({
     const impactRay = new THREE.Raycaster();
     const shotFx = new ShotFx(scene);
     const powerFx = new PowerFx(scene);
+    const powerupFx = new PowerupFx(scene);
     // Sprint streaks hang off the camera, so it has to be in the scene.
     scene.add(camera);
     const sprintParticles = new SprintParticles(camera);
@@ -1010,6 +1013,8 @@ export function MapPlayPreview({
     let animHp: number | null = null;
     // Same animation controller and weapon grip as the live match.
     let playAnim: PlayerAnimController | null = null;
+    const inspectCam = new InspectCamera();
+    let inspectWasHeld = false;
     let playStance: WeaponStance = 'unarmed';
     let playGrip: WeaponGrip | null = null;
     let playAuthoredGrip: MapWeaponGrip | undefined;
@@ -1467,7 +1472,7 @@ export function MapPlayPreview({
       if (pausedRef.current) return;
       keys.add(e.code);
       if (keyBindToCodes(bindingsRef.current.interact).includes(e.code)) interactPulse = true;
-      if (e.code === 'KeyF' || e.code === 'Mouse0') attackPulse = true;
+      if (e.code === 'Mouse0') attackPulse = true;
     };
     const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code);
     const onMove = (e: MouseEvent) => {
@@ -1679,6 +1684,30 @@ export function MapPlayPreview({
       const moveY = wishFwd * s - wishStrafe * c;
       const jumpPressed =
         keyBindToCodes(bindingsRef.current.jump).some((c) => keys.has(c)) || !!joy?.isJumpHeld();
+
+      // Weapon inspect (F): close camera while the take plays; any input ends it.
+      {
+        const nowI = performance.now();
+        const held = keyBindToCodes(bindingsRef.current.inspect).some((c) => keys.has(c));
+        const pulse = held && !inspectWasHeld;
+        inspectWasHeld = held;
+        const acting =
+          wishFwd !== 0 ||
+          wishStrafe !== 0 ||
+          jumpPressed ||
+          crouch ||
+          aimNow ||
+          keys.has('Mouse0') ||
+          keyBindToCodes(bindingsRef.current.reload).some((c) => keys.has(c));
+        if (inspectCam.isActive(nowI) && (acting || !playAnim?.isInspecting() || hpLocal <= 0)) {
+          inspectCam.cancel();
+          playAnim?.cancelInspect();
+        }
+        if (pulse && !acting && body.isGrounded && hpLocal > 0 && !inspectCam.isActive(nowI)) {
+          const ms = playAnim?.triggerInspect() ?? 0;
+          if (ms > 0) inspectCam.start(ms, nowI);
+        }
+      }
 
       // --- Fixed-rate simulation: platforms, stepPlatformer, hazards,
       // checkpoints, finish/void — identical cadence to the server tick, run
@@ -2244,8 +2273,10 @@ export function MapPlayPreview({
       shakeAmp *= Math.max(0, 1 - frameDt * 8);
       shotFx.update(frameDt);
       if (playerRoot) powerFx.trackActor('local', abilityHost.ability, playerRoot.position);
+      if (playerRoot) powerupFx.trackActor('local', localPowerups.asNet(), playerRoot.position, { alive: hpLocal > 0 });
       powerFx.update(frameDt);
-      shakeAmp = Math.max(shakeAmp, powerFx.consumeShake());
+      powerupFx.update(frameDt);
+      shakeAmp = Math.max(shakeAmp, powerFx.consumeShake(), powerupFx.consumeShake());
       weaponKick *= Math.max(0, 1 - frameDt * 12);
       const shakeX = (Math.random() - 0.5) * 2 * shakeAmp;
       const shakeY = (Math.random() - 0.5) * 2 * shakeAmp;
@@ -2263,12 +2294,14 @@ export function MapPlayPreview({
       leanBob = lean.bob;
       leanRoll = lean.roll;
       camTarget.copy(playerPos).y += leanBob - landDip;
+      const inspectState = inspectCam.update(frameDt);
       updateFollowCamera(
         camera,
         camTarget,
-        yaw + shakeX * 0.35,
-        pitch + recoilPitch + shakeY * 0.5,
+        yaw + shakeX * 0.35 + inspectState.yawOffset,
+        pitch + recoilPitch + shakeY * 0.5 + inspectState.pitchOffset,
         frameDt,
+        inspectCameraOpts(
         aimNow
           ? {
               ...liveTps.camera,
@@ -2280,7 +2313,8 @@ export function MapPlayPreview({
               followSharpness: liveTps.camera.followSharpness + 8,
               collidables: cameraCollidables,
             }
-          : { ...liveTps.camera, fov: wideFov, collidables: cameraCollidables }
+          : { ...liveTps.camera, fov: wideFov, collidables: cameraCollidables },
+        inspectState.blend)
       );
 
       camera.rotateZ(leanRoll);
@@ -2710,6 +2744,7 @@ export function MapPlayPreview({
       shotFx.dispose();
       sprintParticles.dispose();
       powerFx.dispose();
+      powerupFx.dispose();
       speedOverlay.remove();
       host.removeEventListener('contextmenu', onContextMenu);
       bots.clear();

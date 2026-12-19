@@ -6,6 +6,7 @@
  *  - the held weapon's transform, so it stays in the hand through every take.
  */
 import * as THREE from 'three';
+import { INSPECT_RATE } from '../tps/inspect-camera';
 import type { ArmPart, ArmPose } from '../editor/map-document';
 import type { PlayerAnimBindings, PlayerAnimSlot } from '../editor/map-document';
 import type { WeaponStance } from '@shared/weapon-stance';
@@ -161,6 +162,7 @@ export class PlayerAnimController {
   private wasMoving = false;
   private peakSpeed = 0;
   private stopUntil = 0;
+  private inspectUntil = 0;
   private crouchEvent: 'enter' | 'exit' | 'sprint' | null = null;
   private crouchEventUntil = 0;
 
@@ -276,6 +278,23 @@ export class PlayerAnimController {
     return this.reloadMs;
   }
 
+  /** Start looking the weapon over. Returns how long it runs (ms), 0 = no take bound. */
+  triggerInspect(): number {
+    const clip = this.clipFor('inspect');
+    if (!clip) return 0;
+    const ms = (clip.duration * 1000) / INSPECT_RATE;
+    this.inspectUntil = this.now() + ms;
+    return ms;
+  }
+
+  cancelInspect() {
+    this.inspectUntil = 0;
+  }
+
+  isInspecting(): boolean {
+    return this.now() < this.inspectUntil;
+  }
+
   cancelReload() {
     this.reloadUntil = 0;
   }
@@ -374,7 +393,7 @@ export class PlayerAnimController {
 
   private applyArmPose() {
     const pose = this.armPose;
-    if (!pose || this.activeStance === 'unarmed') return;
+    if (!pose || this.activeStance === 'unarmed' || this.now() < this.inspectUntil) return;
     // Shoulder first, so the elbow and wrist turn with it.
     for (const [part, pattern, outward] of ARM_PARTS) {
       const turn = pose[part];
@@ -514,6 +533,13 @@ export class PlayerAnimController {
       this.shotAt = -1e9;
     }
 
+    // Any movement, jump, crouch or action ends the inspection.
+    if (
+      this.inspectUntil > 0 &&
+      (!frame.alive || frame.speed > 0.5 || !frame.grounded || frame.crouch || frame.sliding || now < this.attackUntil || now < this.reloadUntil)
+    ) {
+      this.inspectUntil = 0;
+    }
     const input: AnimSelectInput = {
       ...frame,
       stance: this.stance,
@@ -527,6 +553,7 @@ export class PlayerAnimController {
       crouchTransition: this.crouchEvent,
       stopping: now < this.stopUntil,
       slam: frame.alive ? frame.slam ?? null : null,
+      inspecting: now < this.inspectUntil,
     };
     const selection = selectPlayerAnim(input, this.has);
 
@@ -609,7 +636,7 @@ export class PlayerAnimController {
       layer.slot === 'wall_kick' ||
       this.currentSlot === 'slide';
     this.crossfadeTo(action, layer.slot, slow ? Math.max(this.blend, 0.22) : this.blend);
-    action.timeScale = this.rateFor(layer, clip, speed);
+    action.timeScale = this.rateFor(layer, clip, speed) * (layer.slot === 'inspect' ? INSPECT_RATE : 1);
   }
 
   private crossfadeTo(

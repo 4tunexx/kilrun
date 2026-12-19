@@ -124,6 +124,7 @@ export class ThreeCharacter {
   /** Berserk makes the body swell; eased 1 → BERSERK_GROWTH and back. */
   growth = 1;
   private castSeen: Record<string, number> | null = null;
+  private seenInspecting = false;
   private skinTime = 0;
   private isLocal = false;
   private armsOnly = false;
@@ -340,6 +341,19 @@ export class ThreeCharacter {
   /** Arms-only reload pose over locomotion. Returns how long it runs (ms). */
   public triggerReload(durationMs?: number): number {
     return this.anim?.triggerReload(durationMs) ?? 0;
+  }
+
+  /** Look the weapon over (F). Returns how long it runs (ms), 0 if this avatar has no inspect take. */
+  public triggerInspect(): number {
+    return this.anim?.triggerInspect() ?? 0;
+  }
+
+  public isInspecting(): boolean {
+    return this.anim?.isInspecting() ?? false;
+  }
+
+  public cancelInspect() {
+    this.anim?.cancelInspect();
   }
 
   /** Arms-only draw pose (weapon switch), when a take is bound to Equip. */
@@ -862,6 +876,14 @@ export class ThreeCharacter {
     this.root.rotation.y = this.bodyYaw;
 
     this.motion.track(this.displayPos.x, this.displayPos.z, dt);
+
+    // Other players' inspections arrive as a synced flag (yours is started locally).
+    if (!this.isLocal) {
+      const inspecting = !!player.customMoves?.inspecting;
+      if (inspecting && !this.seenInspecting) this.anim?.triggerInspect();
+      else if (!inspecting && this.seenInspecting) this.anim?.cancelInspect();
+      this.seenInspecting = inspecting;
+    }
 
     const reloadEndsAt = player.reloadEndsAt ?? 0;
     const reloading = reloadEndsAt > Date.now();

@@ -674,14 +674,14 @@ export function AdminPowerupsPanel() {
                             />
                             <Input
                               value={hex}
-                              placeholder={s.key === 'color2' ? 'same as colour' : '#rrggbb'}
+                              placeholder={s.key === 'color2' ? 'same as colour' : s.key === 'fxColor' ? 'stock colour' : '#rrggbb'}
                               onChange={(e) => {
                                 const t = e.target.value.trim();
                                 if (t === '' || /^#?[0-9a-f]{0,6}$/i.test(t)) setParam(t === '' ? '' : t.startsWith('#') ? t : `#${t}`);
                               }}
                               className="h-7 w-24 px-1 font-mono text-xs"
                             />
-                            {s.key === 'color2' && hex && (
+                            {(s.key === 'color2' || s.key === 'fxColor') && hex && (
                               <button type="button" className="text-[10px] text-slate-500 hover:text-slate-300" onClick={() => setParam('')}>
                                 clear
                               </button>

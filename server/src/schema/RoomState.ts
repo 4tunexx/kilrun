@@ -71,6 +71,8 @@ export class CustomMoveState extends Schema {
   @type('boolean') isAiming = false;
   /** The latest swing was a charged heavy punch (here for the same reason). */
   @type('boolean') heavyAttack = false;
+  /** Looking the weapon over (F). */
+  @type('boolean') inspecting = false;
   /** Wall move on show: 0 none, 1 climb, 2 flip kick, 3 jump from wall. */
   @type('int8') wallAction = 0;
   /** Shop power-ups: running timed buff slug -> wall-clock epoch ms it ends. */

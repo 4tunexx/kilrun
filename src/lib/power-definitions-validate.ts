@@ -1,4 +1,4 @@
-import { type PowerDefinitionRecord } from '@shared/power-definitions';
+import { sanitizePowerFx, type PowerDefinitionRecord } from '@shared/power-definitions';
 
 const NON_NEGATIVE_EFFECT_FIELDS = [
   'durationBaseSec',
@@ -13,6 +13,8 @@ const NON_NEGATIVE_EFFECT_FIELDS = [
   'rangePerLevelMeters',
   'pullDurationBaseSec',
   'pullDurationPerLevelSec',
+  'leapVelocity',
+  'falloffMin',
 ] as const;
 
 function sanitizeEffectParams(
@@ -27,6 +29,7 @@ function sanitizeEffectParams(
       p[field] = Math.max(0, Number.isFinite(n) ? n : 0);
     }
   }
+  if ('fx' in p) p.fx = sanitizePowerFx(p.fx);
   return p as unknown as PowerDefinitionRecord['effectParams'];
 }
 

@@ -19,6 +19,7 @@ import { resolvePlayerBindings } from '../editor/map-document';
 import { loadPlayerAvatar } from '../editor/player-avatar';
 import { waitForTextures } from '../editor/thumbnail-capture';
 import { TrailView, trailStyleOf } from './powerup-trail';
+import { PowerupFx } from './powerup-fx';
 
 const AVATAR_HEIGHT = 1.75;
 const FOV = 32;
@@ -163,6 +164,12 @@ export function createPowerupStage(opts: { onFail?: (err: unknown) => void } = {
 
   const avatarRoot = new THREE.Group();
   scene.add(avatarRoot);
+  // The same effects the match plays, so what the admin edits is what players see.
+  const fx = new PowerupFx(scene);
+  const fxPos = new THREE.Vector3();
+  const fxVel = new THREE.Vector3();
+  let fxKey = '';
+  let fxRunning = false;
 
   let anim: PlayerAnimController | null = null;
   let avatar: THREE.Object3D | null = null;
@@ -176,6 +183,8 @@ export function createPowerupStage(opts: { onFail?: (err: unknown) => void } = {
   let fxSeq = 0;
   let castFired = false;
   let ringAge = 99;
+  let pendingReplay = false;
+  let castEdge = false;
   const anchor = new THREE.Vector3();
 
   void (async () => {
@@ -251,6 +260,16 @@ export function createPowerupStage(opts: { onFail?: (err: unknown) => void } = {
       const restart = nextMode !== mode || next?.slug !== def?.slug || (next?.effect ?? '') !== (def?.effect ?? '');
       def = next;
       mode = nextMode;
+      // Any edit that changes the look or numbers replays it, so changes are seen at once.
+      const key = next ? `${next.slug}|${next.effect}|${JSON.stringify(next.params)}|${next.durationMs}` : '';
+      if (key !== fxKey) {
+        fxKey = key;
+        if (fxRunning && next) fx.previewStop('stage', next, fxPos);
+        fxRunning = false;
+        castFired = false;
+        if (next && powerupKind(next) !== 'timed' && next.effect !== 'trail') ringAge = 99;
+        pendingReplay = true;
+      }
       if (restart) resetSequence();
       syncTrail();
     },
@@ -281,6 +300,7 @@ export function createPowerupStage(opts: { onFail?: (err: unknown) => void } = {
         castFired = true;
         fxSeq = (fxSeq + 1) & 0xff;
         ringAge = 0;
+        castEdge = true;
       }
       if (!inCast && cycle > castS) castFired = false;
       if (mode === 'cast' && cycle < 0.05) castFired = false;
@@ -305,29 +325,33 @@ export function createPowerupStage(opts: { onFail?: (err: unknown) => void } = {
         trail.update(anchor.x, anchor.y, anchor.z + travel, 0, step);
       }
 
-      // Effect visuals around the character.
-      const tint = def ? previewTint(def) : 0xffffff;
-      const auraMat = aura.material as THREE.MeshBasicMaterial;
-      const ringMat = ring.material as THREE.MeshBasicMaterial;
-      auraMat.color.setHex(tint);
-      ringMat.color.setHex(tint);
-      const showsAura = def != null && kind === 'timed' && !(mode === 'auto' && casting);
-      const pulse = 0.5 + 0.5 * Math.sin(clock * 3);
-      auraMat.opacity += ((showsAura ? 0.1 + pulse * 0.1 : 0) - auraMat.opacity) * Math.min(1, step * 6);
-      aura.scale.setScalar(1 + pulse * 0.05);
-      aura.visible = auraMat.opacity > 0.005;
-
-      // A ring bursts out from the feet when the power is used (instants and nova especially).
-      if (def && def.effect !== 'trail' && (mode === 'run' ? Math.floor(clock / 2.6) !== Math.floor((clock - step) / 2.6) : false)) {
-        ringAge = 0;
+      // Effect visuals: the real match effects, played on the stage character.
+      aura.visible = false;
+      ring.visible = false;
+      fxPos.set(0, 0, 0);
+      fxVel.set(0, 0, moving ? RUN_SPEED * step : 0);
+      fx.previewMove('stage', fxPos, fxVel);
+      if (def && def.effect !== 'trail') {
+        const timed = kind === 'timed';
+        // Instants fire when the character casts (or every few seconds in "run" mode); a buff
+        // starts then and runs until the cycle ends.
+        const fire =
+          pendingReplay ||
+          (mode === 'run' ? Math.floor(clock / 2.6) !== Math.floor((clock - step) / 2.6) : castEdge);
+        castEdge = false;
+        if (fire) {
+          pendingReplay = false;
+          if (timed && fxRunning) fx.previewStop('stage', def, fxPos);
+          fx.previewPlay('stage', def, fxPos);
+          fxRunning = timed;
+        }
+        const cycleEnds = mode !== 'run' && cycle < step && clock > castS + 0.2;
+        if (timed && fxRunning && cycleEnds) {
+          fx.previewStop('stage', def, fxPos);
+          fxRunning = false;
+        }
       }
-      ringAge += step;
-      const rk = Math.min(1, ringAge / 0.9);
-      const rr = ringRadius(def ?? ({ params: {} } as unknown as PowerupDef)) * (0.25 + rk * 0.75);
-      ring.scale.setScalar(Math.max(0.01, rr));
-      ringMat.opacity = rk >= 1 || !def || def.effect === 'trail' ? 0 : (1 - rk) * 0.7;
-      ring.visible = ringMat.opacity > 0.005;
-
+      fx.update(step);
       renderer.render(scene, camera);
     },
     dispose() {
@@ -337,6 +361,7 @@ export function createPowerupStage(opts: { onFail?: (err: unknown) => void } = {
         trail = null;
       }
       anim?.dispose();
+      fx.dispose();
       groundTex.dispose();
       ground.geometry.dispose();
       (ground.material as THREE.Material).dispose();

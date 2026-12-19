@@ -158,6 +158,19 @@ export const EFFECT_PARAM_SPECS: Record<PowerupEffect, PowerupParamSpec[]> = {
   ],
 };
 
+/**
+ * Look of every non-cosmetic power: the admin tunes these and the preview and
+ * the match both read them (see PowerupFx). Missing / empty = stock look.
+ */
+export const FX_PARAM_SPECS: PowerupParamSpec[] = [
+  { key: 'fxColor', label: 'Effect colour (empty = stock)', min: 0, max: 0, step: 0, default: 0, kind: 'color' },
+  { key: 'fxIntensity', label: 'Effect intensity (0 = off)', min: 0, max: 2.5, step: 0.1, default: 1 },
+  { key: 'fxSize', label: 'Effect size', min: 0.4, max: 2.5, step: 0.1, default: 1 },
+];
+for (const [effect, specs] of Object.entries(EFFECT_PARAM_SPECS)) {
+  if (effect !== 'trail') specs.push(...FX_PARAM_SPECS.map((x) => ({ ...x })));
+}
+
 // Editor metadata for the specs above: unit shown on the slider + section.
 const SPEC_META: Record<string, { unit?: string; group: string }> = {
   speedMult: { unit: '×', group: 'Movement' },
@@ -186,6 +199,9 @@ const SPEC_META: Record<string, { unit?: string; group: string }> = {
   length: { unit: '×', group: 'Motion' },
   size: { unit: '×', group: 'Look' },
   speed: { unit: '×', group: 'Motion' },
+  fxColor: { group: 'Effects (FX)' },
+  fxIntensity: { unit: '×', group: 'Effects (FX)' },
+  fxSize: { unit: '×', group: 'Effects (FX)' },
 };
 for (const specs of Object.values(EFFECT_PARAM_SPECS)) {
   for (const spec of specs) Object.assign(spec, SPEC_META[spec.key] ?? { group: 'Effect' });

@@ -174,6 +174,15 @@ export class InputManager {
     return edge;
   }
 
+  private inspectWasDown = false;
+  /** Edge press of Inspect Weapon (default F). */
+  public consumeInspectPulse(): boolean {
+    const down = this.keyboard.isPressed(this.bindings.inspect);
+    const edge = down && !this.inspectWasDown;
+    this.inspectWasDown = down;
+    return edge;
+  }
+
   /** @deprecated Use isAimHeld — kept for callers that gated mobile crosshair. */
   public isAiming(): boolean {
     return this.isAimHeld();

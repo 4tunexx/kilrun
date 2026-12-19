@@ -85,6 +85,8 @@ export interface NetPlayerState {
     cooldownEndsAt: { get(key: string): number | undefined };
     /** Zoomed in. Absent on a game server from before it was synced. */
     isAiming?: boolean;
+    /** Looking the weapon over (F). */
+    inspecting?: boolean;
     /** The latest swing was a charged heavy punch. */
     heavyAttack?: boolean;
     /** Wall move on show: 0 none, 1 climb, 2 flip kick, 3 jump from wall. */
@@ -306,6 +308,8 @@ export interface PlayerInputMessage {
   heavyPunch?: boolean;
   /** True while RMB / aim stick held — server uses for ADS cone scale. */
   aimHeld?: boolean;
+  /** Looking the weapon over (F); drives the other players' view of it. */
+  inspecting?: boolean;
   interactPressed: boolean;
   /** Foundry melee speed_mod 0.5 while swing is active. */
   meleeActive?: boolean;

@@ -339,6 +339,7 @@ export type PlayerAnimSlot =
   | 'crouch_exit'
   | 'to_stop'
   | 'jump_attack'
+  | 'inspect'
   | 'crouch_sprint'
   | 'heavy_land'
   | 'pistol_idle'
@@ -366,6 +367,7 @@ export const PLAYER_ANIM_SLOTS: { id: PlayerAnimSlot; label: string; hint?: stri
   { id: 'crouch_walk', label: 'Crouch Walk', hint: 'Moving while crouched' },
   { id: 'crouch_enter', label: 'Crouch Down', hint: 'Plays once when crouching from standing' },
   { id: 'crouch_exit', label: 'Stand Up', hint: 'Plays once when releasing crouch' },
+  { id: 'inspect', label: 'Inspect Weapon', hint: 'Plays when you press F standing still: look the weapon over' },
   { id: 'jump_attack', label: 'Jump Attack', hint: 'Plays through the Slam power: the leap and the strike on the way down' },
   { id: 'to_stop', label: 'To Stop', hint: 'Plays once when walking, running or sprinting comes to a stop' },
   { id: 'crouch_sprint', label: 'Crouch → Sprint', hint: 'Plays once when sprinting out of a crouch' },
@@ -437,6 +439,7 @@ export const OPTIONAL_ANIM_SLOTS: PlayerAnimSlot[] = [
   'crouch_exit',
   'to_stop',
   'jump_attack',
+  'inspect',
   'crouch_sprint',
   'heavy_land',
   'pistol_idle',
@@ -548,6 +551,7 @@ export const PLAYER_ANIM_MATCH: Record<
   crouch_exit: { keys: ['crouch exit', 'crouched to standing'] },
   to_stop: { keys: ['to stop', 'running stop', 'braking'] },
   jump_attack: { keys: ['jump attack', 'slam', 'leap attack'] },
+  inspect: { keys: ['inspect', 'inspecting'] },
   crouch_sprint: { keys: ['crouch to sprint', 'crouched to sprinting'] },
   heavy_land: { keys: ['heavy impact', 'hard landing'] },
   pistol_idle: { keys: ['pistol idle'] },
@@ -722,6 +726,7 @@ export const ONE_SHOT_SLOTS: PlayerAnimSlot[] = [
   'crouch_exit',
   'to_stop',
   'jump_attack',
+  'inspect',
   'crouch_sprint',
   'hit',
   'rifle_reload',

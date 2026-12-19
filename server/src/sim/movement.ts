@@ -49,6 +49,8 @@ export interface PlayerInput {
   heavyPunch?: boolean;
   /** ADS / RMB â€” used for sniper cone tighten. */
   aimHeld?: boolean;
+  /** Looking the weapon over (F). */
+  inspecting?: boolean;
   interactPressed: boolean;
   /** True while melee swing is active (Foundry speed_mod 0.5). */
   meleeActive?: boolean;
@@ -73,6 +75,7 @@ const EMPTY_INPUT: PlayerInput = {
   jumpPressed: false,
   shootPressed: false,
   aimHeld: false,
+  inspecting: false,
   interactPressed: false,
   meleeActive: false,
   flipPressed: false,
@@ -120,6 +123,7 @@ export function sanitizeInput(raw: unknown): Partial<PlayerInput> {
   if (typeof r.shootPressed === 'boolean') out.shootPressed = r.shootPressed;
   if (typeof r.heavyPunch === 'boolean') out.heavyPunch = r.heavyPunch;
   if (typeof r.aimHeld === 'boolean') out.aimHeld = r.aimHeld;
+  if (typeof r.inspecting === 'boolean') out.inspecting = r.inspecting;
   if (typeof r.interactPressed === 'boolean') out.interactPressed = r.interactPressed;
   if (typeof r.meleeActive === 'boolean') out.meleeActive = r.meleeActive;
   if (typeof r.flipPressed === 'boolean') out.flipPressed = r.flipPressed;
@@ -223,6 +227,7 @@ export function applyMovement(
 ): void {
   const canAct = player.isAlive && !player.hasFinished;
   player.customMoves.isAiming = canAct && Boolean(input.aimHeld);
+  player.customMoves.inspecting = canAct && Boolean(input.inspecting);
   if (!canAct) return;
 
   const nowMs = Date.now();

@@ -39,6 +39,7 @@ import {
   type BurstEffectParams,
 } from '@shared/power-definitions';
 import { getLucideIcon } from '@/lib/move-icons';
+import { PowerFxPreview, type PreviewSlot } from './power-fx-preview';
 import { isKilrunEngineDesktop } from '@/lib/engine/runtime';
 import { hasEngineSession, siteOrEngineFetch, persistEditorImageFile } from '@/lib/engine/platform-client';
 
@@ -868,6 +869,8 @@ function PowerForm({
         />
       )}
 
+      {draft.effectType !== 'stat_bonus' && <PowerFxEditor draft={draft} onChange={onChange} />}
+
       <div className="rounded-lg border border-white/10 bg-black/20 p-2 text-[10px] text-white/40">
         Preview @ max level: <span className="text-sky-300">{effectLabelGeneric(draft, draft.maxLevel)}</span>
       </div>
@@ -1006,6 +1009,90 @@ function StatBonusEditor({
         <Plus className="w-3 h-3" />
         Add stat bonus
       </Button>
+    </div>
+  );
+}
+
+/** Which synced ability slot a draft plays its visuals through. */
+function previewSlotOf(draft: PowerDefinitionRecord): PreviewSlot {
+  if (draft.effectType === 'timed_buff') {
+    const k = (draft.effectParams as TimedBuffParams).buffKind;
+    return k === 'invisibility' ? 'visibility' : k === 'unlimited_ammo' ? 'bullet' : k;
+  }
+  const kind = (draft.effectParams as BurstEffectParams).kind;
+  return kind === 'range_pull' ? 'hook' : kind === 'range_dash' ? 'backflip' : kind === 'slam_attack' ? 'slam' : 'thunder';
+}
+
+/** Colour / intensity / size of the power's effect, with a live preview. */
+function PowerFxEditor({
+  draft,
+  onChange,
+}: {
+  draft: PowerDefinitionRecord;
+  onChange: (patch: Partial<PowerDefinitionRecord>) => void;
+}) {
+  const params = draft.effectParams as TimedBuffParams & BurstEffectParams;
+  const fx = params.fx ?? {};
+  const setFx = (patch: Partial<NonNullable<typeof params.fx>>) =>
+    onChange({ effectParams: { ...params, fx: { ...fx, ...patch } } as PowerDefinitionRecord['effectParams'] });
+  const slot = previewSlotOf(draft);
+  const hex = typeof fx.color === 'string' && /^#[0-9a-f]{6}$/i.test(fx.color) ? fx.color : '';
+  const radius = (params.radiusBaseMeters ?? 5) + (params.radiusPerLevelMeters ?? 0) * Math.max(0, draft.maxLevel - 1);
+  return (
+    <div className="space-y-2 rounded-lg border border-white/10 p-2">
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-white/50">Effects (FX)</p>
+      <PowerFxPreview slot={slot} fx={fx} radius={radius} />
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Colour (empty = stock)">
+          <div className="flex items-center gap-1.5">
+            <input
+              type="color"
+              aria-label="Effect colour"
+              value={hex || '#ffffff'}
+              onChange={(e) => setFx({ color: e.target.value })}
+              className="h-7 w-10 cursor-pointer rounded border border-white/10 bg-transparent"
+            />
+            <input
+              className={inputCls}
+              value={hex}
+              placeholder="stock"
+              onChange={(e) => {
+                const t = e.target.value.trim();
+                if (t === '' || /^#?[0-9a-f]{0,6}$/i.test(t)) setFx({ color: t === '' ? '' : t.startsWith('#') ? t : `#${t}` });
+              }}
+            />
+          </div>
+        </Field>
+        <Field label={`Intensity ${(fx.intensity ?? 1).toFixed(1)}× (0 = off)`}>
+          <input
+            type="range"
+            min={0}
+            max={2.5}
+            step={0.1}
+            className="w-full"
+            value={fx.intensity ?? 1}
+            onChange={(e) => setFx({ intensity: Number(e.target.value) })}
+          />
+        </Field>
+        <Field label={`Size ${(fx.size ?? 1).toFixed(1)}×`}>
+          <input
+            type="range"
+            min={0.4}
+            max={2.5}
+            step={0.1}
+            className="w-full"
+            value={fx.size ?? 1}
+            onChange={(e) => setFx({ size: Number(e.target.value) })}
+          />
+        </Field>
+        <button
+          type="button"
+          className="self-end rounded border border-white/10 px-2 py-1 text-[10px] text-white/60 hover:bg-white/5"
+          onClick={() => onChange({ effectParams: { ...params, fx: {} } as PowerDefinitionRecord['effectParams'] })}
+        >
+          Reset to stock look
+        </button>
+      </div>
     </div>
   );
 }

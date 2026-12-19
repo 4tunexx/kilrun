@@ -44,6 +44,8 @@ export interface AnimSelectInput {
   crouchTransition: 'enter' | 'exit' | 'sprint' | null;
   /** Shockwave Slam: 'leap' from take-off to touchdown, 'impact' just after. */
   slam?: 'leap' | 'impact' | null;
+  /** Looking the weapon over (F). */
+  inspecting?: boolean;
   /** Just let go of the move keys while walking, running or sprinting. */
   stopping?: boolean;
 }
@@ -106,6 +108,8 @@ export function selectPlayerAnim(input: AnimSelectInput, has: Has): AnimSelectio
     if (standing) return full({ slot: 'powerup', loop: false, fit: 'powerup' });
     return { base: selectBase(input, stance, has, first), upper: { slot: 'powerup', loop: false, fit: 'powerup' } };
   }
+  // Inspecting: the whole body, only while standing still.
+  if (input.inspecting && standing && has('inspect')) return full({ slot: 'inspect', loop: false });
   const meleeSwing = stance === 'melee' && has('melee_attack');
 
   // Bare-handed swings (guns recoil procedurally instead). Standing still

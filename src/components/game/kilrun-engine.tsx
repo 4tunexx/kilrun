@@ -82,6 +82,8 @@ import { MobileActionButtons } from './ui/mobile-action-buttons';
 import { Crosshair, kickCrosshair } from './ui/crosshair';
 import { ShotFx } from './entities/shot-fx';
 import { PowerFx } from './effects/power-fx';
+import { PowerupFx } from './effects/powerup-fx';
+import { InspectCamera, inspectCameraOpts } from './tps/inspect-camera';
 import { HitMarker } from './ui/hit-marker';
 import { KillFeed } from './ui/kill-feed';
 import { LiveChatOverlay } from './ui/live-chat-overlay';
@@ -1010,6 +1012,8 @@ export default function KilrunEngine({
     let wasShootEdge = false;
     let lastLocalShotAt = 0;
     let handsChargeStart = 0;
+    const inspectCam = new InspectCamera();
+    let inspectingLocal = false;
     let heavyPunchNext = false;
     let meleeUntil = 0;
     let interactPulse = false;
@@ -1044,6 +1048,7 @@ export default function KilrunEngine({
     let sprintFx = 0;
     const sprintParticles = new SprintParticles(world.camera);
     const powerFx = new PowerFx(world.scene);
+    const powerupFx = new PowerupFx(world.scene);
     const powerFxListener = new THREE.Vector3();
     const dipTarget = new THREE.Vector3();
     const targetPos = new THREE.Vector3(WORLD_HEIGHT / 2, 1, SPAWN_X);
@@ -1295,6 +1300,32 @@ export default function KilrunEngine({
       const handsOnly = localState?.weaponId === HANDS_ID && localState.weaponKind === 'melee';
       const aimHeld = !frozen && !handsOnly && (scopes.length ? scopeLevel > 0 : inputManager.isAimHeld());
       {
+        // Weapon inspect (F): the camera comes in close while the take plays;
+        // any input, or the take ending, brings it back.
+        const nowI = performance.now();
+        const viewI = localSessionId ? characters.get(localSessionId) : undefined;
+        const inspectPulse = inputManager.consumeInspectPulse();
+        const acting =
+          Math.abs(wishFwd) + Math.abs(wishStrafe) > 0.05 ||
+          inputManager.isJumpPressed() ||
+          inputManager.isShootPressed() ||
+          inputManager.isCrouchPressed() ||
+          inputManager.isReloadPressed() ||
+          aimHeld;
+        if (inspectingLocal && (frozen || acting || !viewI || !viewI.isInspecting() || !inspectCam.isActive(nowI))) {
+          inspectingLocal = false;
+          inspectCam.cancel();
+          viewI?.cancelInspect();
+        }
+        if (inspectPulse && !inspectingLocal && !frozen && !acting && viewI && (predictedBody?.isGrounded ?? true)) {
+          const ms = viewI.triggerInspect();
+          if (ms > 0) {
+            inspectCam.start(ms, nowI);
+            inspectingLocal = true;
+          }
+        }
+      }
+      {
         const nowMs = performance.now();
         const localView = localSessionId ? characters.get(localSessionId) : undefined;
         let charge = 0;
@@ -1485,7 +1516,8 @@ export default function KilrunEngine({
       }
 
       powerFx.update(dt);
-      shakeAmp = Math.max(shakeAmp, powerFx.consumeShake());
+      powerupFx.update(dt);
+      shakeAmp = Math.max(shakeAmp, powerFx.consumeShake(), powerupFx.consumeShake());
       damageNumbers.update(dt, world.camera, hostElement.clientWidth, hostElement.clientHeight);
       if (pendingImpactRef.current && performance.now() >= pendingImpactRef.current.at) {
         const pending = pendingImpactRef.current;
@@ -1630,10 +1662,15 @@ export default function KilrunEngine({
       const localViewForFx = localSessionId ? characters.get(localSessionId) : undefined;
       if (localViewForFx) powerFxListener.copy(localViewForFx.root.position);
       powerFx.pruneActors(characters.keys());
+      powerupFx.pruneActors(characters.keys());
       characters.forEach((view, sessionId) => {
         const player = playersRef.current.get(sessionId);
         if (!player) return;
         powerFx.trackActor(sessionId, player.ability, view.root.position, localViewForFx ? powerFxListener : null);
+        powerupFx.trackActor(sessionId, player.customMoves, view.root.position, {
+          shieldHp: player.shieldHp,
+          alive: player.isAlive !== false,
+        });
         powerupTrails.update(
           sessionId,
           player.customMoves?.trail,
@@ -1974,13 +2011,14 @@ export default function KilrunEngine({
           amount: ensureCombatSettings(customDocRef.current ?? ({} as MapDocument)).cameraSway,
         });
         camFollow.y += lean.bob - landDip;
+        const inspectState = inspectCam.update(dt);
         updateFollowCamera(
           world.camera,
           camFollow,
-          cameraYaw + shakeX * 0.35,
-          cameraPitch + recoilPitch + shakeY * 0.5,
+          cameraYaw + shakeX * 0.35 + inspectState.yawOffset,
+          cameraPitch + recoilPitch + shakeY * 0.5 + inspectState.pitchOffset,
           dt,
-          aimCam
+          inspectCameraOpts(aimCam, inspectState.blend)
         );
         world.camera.rotateZ(lean.roll);
         const body = localSessionId ? characters.get(localSessionId) : undefined;
@@ -2269,6 +2307,7 @@ export default function KilrunEngine({
             shootPressed: shootHeld,
             heavyPunch: heavyPunchNext,
             aimHeld,
+            inspecting: inspectingLocal,
             interactPressed: inputManager.isInteractPressed(),
             meleeActive: performance.now() < meleeUntil,
             flipPressed: inputManager.isFlipPressed(),
@@ -2298,6 +2337,7 @@ export default function KilrunEngine({
       characters.forEach((c) => c.destroy());
       powerupTrails.dispose();
       powerFx.dispose();
+      powerupFx.dispose();
       brLayer?.dispose();
       sprintParticles.dispose();
       damageNumbers.dispose();
