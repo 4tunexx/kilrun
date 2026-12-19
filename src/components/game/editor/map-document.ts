@@ -341,6 +341,10 @@ export type PlayerAnimSlot =
   | 'crouch_exit'
   | 'to_stop'
   | 'jump_attack'
+  | 'fly'
+  | 'fly_land'
+  | 'grapple'
+  | 'grapple_land'
   | 'inspect'
   | 'crouch_sprint'
   | 'heavy_land'
@@ -370,6 +374,10 @@ export const PLAYER_ANIM_SLOTS: { id: PlayerAnimSlot; label: string; hint?: stri
   { id: 'crouch_enter', label: 'Crouch Down', hint: 'Plays once when crouching from standing' },
   { id: 'crouch_exit', label: 'Stand Up', hint: 'Plays once when releasing crouch' },
   { id: 'inspect', label: 'Inspect Weapon', hint: 'Plays when you press F standing still: look the weapon over' },
+  { id: 'fly', label: 'Fly', hint: 'Plays when the Fly power starts and holds while you are flying' },
+  { id: 'fly_land', label: 'Fly Landing', hint: 'Hard touchdown after flying' },
+  { id: 'grapple', label: 'Grapple Swing', hint: 'Plays when the Grapple Hook pulls you and holds until you touch down' },
+  { id: 'grapple_land', label: 'Grapple Landing', hint: 'Touchdown after a grapple swing' },
   { id: 'jump_attack', label: 'Jump Attack', hint: 'Plays through the Slam power: the leap and the strike on the way down' },
   { id: 'to_stop', label: 'To Stop', hint: 'Plays once when walking, running or sprinting comes to a stop' },
   { id: 'crouch_sprint', label: 'Crouch → Sprint', hint: 'Plays once when sprinting out of a crouch' },
@@ -441,6 +449,10 @@ export const OPTIONAL_ANIM_SLOTS: PlayerAnimSlot[] = [
   'crouch_exit',
   'to_stop',
   'jump_attack',
+  'fly',
+  'fly_land',
+  'grapple',
+  'grapple_land',
   'inspect',
   'crouch_sprint',
   'heavy_land',
@@ -515,7 +527,7 @@ export const PLAYER_ANIM_MATCH: Record<
   },
   jump: { keys: ['jump', 'hop', 'leap'], exclude: ['end', 'middle', 'down', 'attack'] },
   fall: { keys: ['fall', 'falling', 'air'], exclude: ['idle', 'attack'] },
-  land: { keys: ['land', 'landing'], exclude: ['hard'] },
+  land: { keys: ['land', 'landing'], exclude: ['hard', 'fly', 'grapple'] },
   crouch: {
     keys: ['crouch', 'sneak', 'duck'],
     exclude: ['walk', 'enter', 'exit', 'sprint', 'to ', 'strafe'],
@@ -552,10 +564,14 @@ export const PLAYER_ANIM_MATCH: Record<
   crouch_enter: { keys: ['crouch enter', 'standing to crouched'] },
   crouch_exit: { keys: ['crouch exit', 'crouched to standing'] },
   to_stop: { keys: ['to stop', 'running stop', 'braking'] },
+  fly: { keys: ['fly', 'flying'] },
+  fly_land: { keys: ['fly land', 'hard landing'] },
+  grapple: { keys: ['grapple', 'rope swing'] },
+  grapple_land: { keys: ['grapple land', 'swing to land'] },
   jump_attack: { keys: ['jump attack', 'slam', 'leap attack'] },
   inspect: { keys: ['inspect', 'inspecting'] },
   crouch_sprint: { keys: ['crouch to sprint', 'crouched to sprinting'] },
-  heavy_land: { keys: ['heavy impact', 'hard landing'] },
+  heavy_land: { keys: ['heavy impact'] },
   pistol_idle: { keys: ['pistol idle'] },
   pistol_walk: { keys: ['pistol run', 'pistol walk'] },
   pistol_run: { keys: ['pistol sprint', 'sprint'], exclude: ['crouch', 'rifle'] },
@@ -722,6 +738,10 @@ export const ONE_SHOT_SLOTS: PlayerAnimSlot[] = [
   'die',
   'land',
   'heavy_land',
+  'fly',
+  'fly_land',
+  'grapple',
+  'grapple_land',
   'jump',
   'flip',
   'crouch_enter',

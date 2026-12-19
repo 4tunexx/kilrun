@@ -130,6 +130,12 @@ const RECIPES = {
   'To Stop.fbx': [{ name: 'To Stop' }],
   // Slam power: leap, then the strike on the way down. Physics does the leap.
   'Inspecting.fbx': [{ name: 'Inspect', hipY: (y) => compress(y, 0.52, 0.25) }],
+  // Fly power: take-off into the glide (held while airborne), then a hard touchdown.
+  'Flying.fbx': [{ name: 'Fly', hipY: (y) => compress(y, 0.52, 0.25) }],
+  'Hard Landing.fbx': [{ name: 'Fly Land', trim: [0, 1.6], hipY: (y) => compress(y, 0.52, 0.25) }],
+  // Grapple Hook: the rope swing as the pull starts (held until touchdown), then the swing-to-land.
+  'Rope Swinging.fbx': [{ name: 'Grapple', trim: [0, 1.6], hipY: (y) => compress(y, 0.52, 0.25) }],
+  'Swing To Land.fbx': [{ name: 'Grapple Land', trim: [0, 1.5], hipY: (y) => compress(y, 0.52, 0.25) }],
   'Jump Attack.fbx': [{ name: 'Jump Attack', trim: [0.35, 2.1], hipY: (y) => compress(y, 0.52, 0.25) }],
 };
 

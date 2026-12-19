@@ -42,6 +42,7 @@ const CROUCH_TRANSITION_MS = 330;
 const CROUCH_LEAN_BASE = 0.3;
 const CROUCH_LEAN_CHEST = 0.15;
 const HIT_MS = 450;
+const GRAPPLE_HOLD_MS = 1800;
 /** Slowest travel speed (m/s) that still plays the stop take when released. */
 const STOP_MIN_SPEED = 1.2;
 /** Cap on the stop take so a quick re-press never waits on its tail. */
@@ -71,6 +72,10 @@ export interface PlayerAnimFrame {
   wallAction?: number;
   /** Shockwave Slam phase, from the synced ability state. */
   slam?: 'leap' | 'impact' | null;
+  /** Fly power active. */
+  flying?: boolean;
+  /** Grapple Hook pulling (from the synced ability state). */
+  grappling?: boolean;
   /** Power-up activation counter; a change plays the cast pose. */
   powerupFx?: number;
   /** Server-active custom move id ('' = none). */
@@ -160,7 +165,12 @@ export class PlayerAnimController {
   private airSince = 0;
   private wasGrounded = true;
   private landUntil = 0;
-  private landKind: 'soft' | 'heavy' = 'soft';
+  private landKind: 'soft' | 'heavy' | 'fly' | 'grapple' = 'soft';
+  /** Power moves used since leaving the ground; they pick the touchdown take. */
+  private flewInAir = false;
+  private grappledInAir = false;
+  /** The rope pose holds this long after the pull (the swing carries you on). */
+  private grappleHoldUntil = 0;
   private wasCrouch = false;
   private wasMoving = false;
   private peakSpeed = 0;
@@ -495,13 +505,32 @@ export class PlayerAnimController {
 
     // ── Air / landing ──
     if (!frame.grounded) {
-      if (this.wasGrounded || !this.airSince) this.airSince = now;
+      if (this.wasGrounded || !this.airSince) {
+        this.airSince = now;
+        this.flewInAir = false;
+        this.grappledInAir = false;
+      }
+      if (frame.flying) this.flewInAir = true;
+      if (frame.grappling) {
+        this.grappledInAir = true;
+        this.grappleHoldUntil = now + GRAPPLE_HOLD_MS;
+      }
     } else if (!this.wasGrounded) {
       const air = now - this.airSince;
       this.landKind = air >= HEAVY_LAND_AIR_MS && this.has('heavy_land') ? 'heavy' : 'soft';
+      if (this.grappledInAir && this.has('grapple_land')) this.landKind = 'grapple';
+      if (this.flewInAir && this.has('fly_land')) this.landKind = 'fly';
       const heavy = this.clipFor('heavy_land');
+      const power = this.clipFor(this.landKind === 'fly' ? 'fly_land' : 'grapple_land');
       this.landUntil =
-        now + (this.landKind === 'heavy' && heavy ? heavy.duration * 1000 : SOFT_LAND_MS);
+        now +
+        (this.landKind === 'fly' || this.landKind === 'grapple'
+          ? (power?.duration ?? 1) * 1000
+          : this.landKind === 'heavy' && heavy
+            ? heavy.duration * 1000
+            : SOFT_LAND_MS);
+      this.flewInAir = false;
+      this.grappledInAir = false;
     }
     this.wasGrounded = frame.grounded;
 
@@ -560,6 +589,8 @@ export class PlayerAnimController {
       crouchTransition: this.crouchEvent,
       stopping: now < this.stopUntil,
       slam: frame.alive ? frame.slam ?? null : null,
+      flying: frame.alive && !!frame.flying,
+      grappling: frame.alive && !frame.grounded && (!!frame.grappling || now < this.grappleHoldUntil),
       inspecting: now < this.inspectUntil,
     };
     const selection = selectPlayerAnim(input, this.has);

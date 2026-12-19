@@ -293,3 +293,25 @@ describe('stopping from a walk, run or sprint', () => {
     expect(select({}).base.slot).toBe('idle');
   });
 });
+
+describe('fly and grapple takes', () => {
+  it('binds each to its own take, and keeps heavy landing on Heavy Impact', () => {
+    expect(bindings.fly).toBe('Fly');
+    expect(bindings.fly_land).toBe('Fly Land');
+    expect(bindings.grapple).toBe('Grapple');
+    expect(bindings.grapple_land).toBe('Grapple Land');
+    expect(bindings.heavy_land).toBe('Heavy Impact');
+  });
+  it('holds the fly pose in the air and the rope pose while grappling', () => {
+    expect(select({ flying: true, grounded: false, airMs: 300 }).base).toMatchObject({ slot: 'fly', loop: false });
+    expect(select({ grappling: true, grounded: false, airMs: 300 }).base).toMatchObject({ slot: 'grapple', loop: false });
+  });
+  it('lands hard after flying and softly out of a swing, when standing still', () => {
+    expect(select({ landing: 'fly' }).base.slot).toBe('fly_land');
+    expect(select({ landing: 'grapple' }).base.slot).toBe('grapple_land');
+  });
+  it('does not freeze a runner on those touchdowns', () => {
+    expect(select({ landing: 'fly', moving: true, speed: 5 }).base.slot).not.toBe('fly_land');
+    expect(select({ landing: 'grapple', moving: true, speed: 5 }).base.slot).not.toBe('grapple_land');
+  });
+});

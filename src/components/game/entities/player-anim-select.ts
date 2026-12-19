@@ -40,10 +40,14 @@ export interface AnimSelectInput {
   charging?: boolean;
   reloading: boolean;
   equipping: boolean;
-  landing: 'soft' | 'heavy' | null;
+  landing: 'soft' | 'heavy' | 'fly' | 'grapple' | null;
   crouchTransition: 'enter' | 'exit' | 'sprint' | null;
   /** Shockwave Slam: 'leap' from take-off to touchdown, 'impact' just after. */
   slam?: 'leap' | 'impact' | null;
+  /** Fly power active: take-off pose held while airborne. */
+  flying?: boolean;
+  /** Grapple Hook pulling, or swinging until touchdown. */
+  grappling?: boolean;
   /** Looking the weapon over (F). */
   inspecting?: boolean;
   /** Just let go of the move keys while walking, running or sprinting. */
@@ -179,6 +183,11 @@ function selectBase(
   if (has('jump_attack') && (input.slam === 'leap' || (input.slam === 'impact' && !input.moving))) {
     return { slot: 'jump_attack', loop: false };
   }
+  // Power moves own the body in the air, and their touchdown beats a normal landing.
+  if (input.flying && has('fly')) return { slot: 'fly', loop: false };
+  if (input.grappling && has('grapple')) return { slot: 'grapple', loop: false };
+  if (input.landing === 'fly' && !input.moving && has('fly_land')) return { slot: 'fly_land', loop: false };
+  if (input.landing === 'grapple' && !input.moving && has('grapple_land')) return { slot: 'grapple_land', loop: false };
   if (input.landing === 'heavy' && !input.moving && has('heavy_land')) {
     return { slot: 'heavy_land', loop: false };
   }

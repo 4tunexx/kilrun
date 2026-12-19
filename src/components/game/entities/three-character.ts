@@ -995,6 +995,8 @@ export class ThreeCharacter {
         wallAction: player.customMoves?.wallAction ?? 0,
         powerupFx: player.customMoves?.powerupFx,
         slam: slamPhase(player.ability),
+        flying: (player.ability?.flyEndsAt ?? 0) > Date.now(),
+        grappling: (player.ability?.hookEndsAt ?? 0) > Date.now(),
         customMoveId: activeCustomMoveId,
       });
     }

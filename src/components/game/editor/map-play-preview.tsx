@@ -2804,6 +2804,8 @@ export function MapPlayPreview({
                 : abilityHost.ability.slamImpactAt > 0 && Date.now() - abilityHost.ability.slamImpactAt < 650
                   ? 'impact'
                   : null,
+            flying: abilityHost.ability.flyEndsAt > Date.now(),
+            grappling: abilityHost.ability.hookEndsAt > Date.now(),
             customMoveId: scratch.customMoveActiveId,
           });
           const holder = playGrip ? findWeaponHolder(playerRoot) : null;
