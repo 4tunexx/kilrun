@@ -13,6 +13,8 @@ deployment's HTTPS origin by setting `KILRUN_PLATFORM_URL` (or
 existing seller-provided executable points to the buyer's website. The web
 setup wizard does not build the Windows executable.
 
+> The player-facing fullscreen app is a separate project: see [`docs/DESKTOP_GAME_CLIENT.md`](../docs/DESKTOP_GAME_CLIENT.md). Current Engine version: **0.1.14** (keep `package.json`, `src/lib/engine/version.ts` and `src-tauri/Cargo.toml` in lockstep).
+
 ## What it does
 
 - **Map Editor** — place props, mark solids/jump pads/death zones/lights,

@@ -3,7 +3,7 @@ import { PlayerState, PlatformState, RoomState } from '../schema/RoomState.js';
 import { DeathrunHuntController, TRAPPER_POWERS, type TrapperPower } from './deathrun-hunt-controller.js';
 import type { CustomMoveDef } from '../../../shared/custom-moves.js';
 import { PadSpatialIndex } from '../../../shared/platform-spatial.js';
-import { WEAPON_PACK, findWeaponPackDef, weaponPackModelUrl, type WeaponPackDef, packShopItem, testShopPool } from '../../../shared/weapon-pack.js';
+import { WEAPON_PACK, findWeaponPackDef, weaponPackModelUrl, packShopItem, testShopPool } from '../../../shared/weapon-pack.js';
 import {
   createFromBlueprints,
   createObstaclesFromBlueprints,
@@ -1121,7 +1121,6 @@ export class DeathrunRoom extends Room<RoomState> {
   }
 
   private applySpawnPosition(player: PlayerState, laneIndex: number) {
-    const laneSpread = ((laneIndex % 5) - 2) * 0.55;
     if (player.role === 'trapper' && this.customTrapperSpawn) {
       player.x = this.customTrapperSpawn.x;
       player.y = this.customTrapperSpawn.y;

@@ -1,5 +1,8 @@
 # Phase 0 — CI + baseline
 
+> **Historical document.** Kept for context; current specs are indexed in [`docs/README.md`](./docs/README.md).
+
+
 > Historical baseline; the results below are not current test results. See
 > [docs/CI.md](./docs/CI.md) for the current checks.
 

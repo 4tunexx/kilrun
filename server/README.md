@@ -12,6 +12,13 @@ For independent KilrunP installations, see the [hosting and setup guide](../docs
 | `horde` | `HordeRoom` | Co-op waves |
 | `competitive` | `CompetitiveRoom` | Casual team elim |
 | `competitive_ranked` | `CompetitiveRoom` | Premium/ranked; filtered by `rankKey` |
+| `battleroyale`, `battleroyale_ranked` | `BattleRoyaleRoom` | 2v2v2 closing zone; ranked filtered by `rankKey` |
+| `deathrun_practice`, `horde_practice`, `competitive_practice`, `battleroyale_practice` | `*PracticeRoom` | Private single-player rooms for the editor's Play Test (Live); no rewards |
+| plugin rooms | `plugin-rooms.ts` | Registered from published `.kplugin` modes |
+
+Full rules and the message protocol: [`docs/GAME_MODES.md`](../docs/GAME_MODES.md). Layout: `src/rooms` (rooms), `src/sim` (movement, collision, powers, weapon combat, horde nav), `src/schema` (Colyseus state), `src/lib` (chat, admin actions, abandon penalties), `../shared` (code shared with the client).
+
+Build/verify: `npm run build`, `npm run typecheck`, and `npm run lint:server` from the repo root. Unregistered message types disconnect the sender (Colyseus default).
 
 ## Local development
 

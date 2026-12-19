@@ -1,5 +1,8 @@
 # KILRUN — Coding Agent Phase Prompts
 
+> **Historical document.** Kept for context; current specs are indexed in [`docs/README.md`](./docs/README.md).
+
+
 > Historical planning snapshot. Findings and commands below describe the
 > project at the time of writing, not necessarily its current state. For
 > current setup see [README.md](./README.md).

@@ -19,3 +19,5 @@ npm run lint:server
 
 `lint:server` uses `server/.eslintrc.json`. The root `next lint` intentionally skips `server/`.
 The isolated setup tests do not connect to MongoDB or validate a real hosted deployment.
+
+Current expectations and the manual/bot smoke checklist: [`QA_AND_RELEASE.md`](./QA_AND_RELEASE.md).

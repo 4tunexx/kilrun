@@ -35,6 +35,8 @@ recipes (names, trims, loops) live in `scripts/build-mixamo-anims.mjs`.
 
 ---
 
+> Current slot list, trigger table and the full baked-clip list: [`GAMEPLAY_AND_CONTROLS.md`](./GAMEPLAY_AND_CONTROLS.md#animation-system).
+
 ## How player animation works today
 
 ```

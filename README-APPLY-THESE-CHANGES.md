@@ -1,5 +1,8 @@
 # Kilrun — In-Game Leveling System + Carousel Fix
 
+> **Historical document.** Kept for context; current specs are indexed in [`docs/README.md`](./docs/README.md).
+
+
 > Historical change notes, not installation instructions. Use the current
 > [README](./README.md) and [KilrunP hosting guide](./docs/KILRUNP_INSTALL.md).
 
