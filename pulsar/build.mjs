@@ -13,5 +13,12 @@ const outDir = join(here, '..', 'public', 'downloads');
 mkdirSync(outDir, { recursive: true });
 const out = join(outDir, 'Kilrun-Pulsar.exe');
 copyFileSync(exe, out);
+// The zip is what players download: the exe plus a short how-to.
+if (process.platform === 'win32') {
+  const zip = join(outDir, 'Kilrun-Pulsar.zip');
+  const ps = spawnSync('powershell', ['-NoProfile', '-Command', `Compress-Archive -Force -Path '${out}','${join(here, 'README.txt')}' -DestinationPath '${zip}'`], { stdio: 'inherit' });
+  if (ps.status !== 0) process.exit(ps.status ?? 1);
+  console.log(`Zip ready: ${zip} (${(statSync(zip).size / 1024 / 1024).toFixed(1)} MB)`);
+}
 console.log(`Pulsar ready: ${out} (${(statSync(out).size / 1024 / 1024).toFixed(1)} MB)`);
 console.log('Deploy it with the site, or host it and set PULSAR_DOWNLOAD_URL.');

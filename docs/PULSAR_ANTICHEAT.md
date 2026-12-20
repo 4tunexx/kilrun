@@ -29,7 +29,7 @@ Does **not**: read game memory, take screenshots, scan files, or run a kernel dr
 
 ## Shipping it
 
-`npm run pulsar:build` builds the exe and copies it to `public/downloads/Kilrun-Pulsar.exe` (ignored by git, like the Engine installer); `npm run pulsar:test` runs its tests. Deploy it with the site, or host it elsewhere and set `PULSAR_DOWNLOAD_URL`. Point the client at another hub with `KILRUN_HUB_URL`; the default is `https://kilrun.vercel.app`. The exe is unsigned: Windows SmartScreen will warn until it is code-signed.
+`npm run pulsar:build` builds the exe and copies it to `public/downloads/Kilrun-Pulsar.exe` and packs `Kilrun-Pulsar.zip` (exe + how-to). The zip is committed so every deploy serves it at `/api/pulsar/download`; the exe is git-ignored; `npm run pulsar:test` runs its tests. Deploy it with the site, or host it elsewhere and set `PULSAR_DOWNLOAD_URL`. Point the client at another hub with `KILRUN_HUB_URL`; the default is `https://kilrun.vercel.app`. The exe is unsigned: Windows SmartScreen will warn until it is code-signed.
 
 ## Not verified
 
