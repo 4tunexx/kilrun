@@ -24,7 +24,7 @@ Start `cd server && npm run dev` (no secrets set = dev join mode). Use `colyseus
 2. Hub: queue each mode, party invite, shop purchase (VP), case open, mission claim, leaderboard tabs.
 3. Admin: Sync database schema, Load defaults, Restart Colyseus, set Active map for each mode.
 4. Engine: new map per mode, Play Test (F5) and Play Test Live (Shift+F5), Set as MAIN.
-5. Animations in Play Test: run/sprint, crouch strafe, slide, flip, wall run/climb/kick/jump, fly, grapple, power-up, inspect, stop, reload per stance.
+5. Animations in Play Test: run/sprint, crouch strafe, slide, flip, wall run/climb/kick/jump, fly, grapple, power-up, inspect (F) and flourish (F F, also while running) per weapon class, stop, reload per stance.
 
 ## Release
 

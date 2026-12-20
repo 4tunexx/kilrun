@@ -10,7 +10,7 @@ interface Tip {
   point: THREE.Vector3;
 }
 
-function measure(holder: THREE.Object3D): THREE.Vector3 | null {
+function measureBox(holder: THREE.Object3D): THREE.Box3 | null {
   holder.updateWorldMatrix(true, true);
   const toHolder = holder.matrixWorld.clone().invert();
   const box = new THREE.Box3();
@@ -22,7 +22,12 @@ function measure(holder: THREE.Object3D): THREE.Vector3 | null {
     part.copy(mesh.geometry.boundingBox!).applyMatrix4(toHolder.clone().multiply(mesh.matrixWorld));
     box.union(part);
   });
-  if (box.isEmpty()) return null;
+  return box.isEmpty() ? null : box;
+}
+
+function measure(holder: THREE.Object3D): THREE.Vector3 | null {
+  const box = measureBox(holder);
+  if (!box) return null;
   const centre = box.getCenter(new THREE.Vector3());
   // The barrel sits in the upper part of a gun; the grip hangs below it.
   const height = box.max.y - box.min.y;
@@ -47,4 +52,16 @@ export function weaponMuzzle(
   out.copy(tip.point).applyMatrix4(holder.matrixWorld);
   if (direction) direction.set(0, 0, 1).transformDirection(holder.matrixWorld);
   return true;
+}
+
+/** The weapon's size in its own frame (+Z along the barrel), measured once per model. */
+export function weaponBounds(holder: THREE.Object3D): { min: THREE.Vector3; max: THREE.Vector3 } | null {
+  const key = holder.children.map((c) => c.uuid).join();
+  const cached = holder.userData.bounds as { key: string; min: THREE.Vector3; max: THREE.Vector3 } | undefined;
+  if (cached && cached.key === key) return cached;
+  const box = measureBox(holder);
+  if (!box) return null;
+  const bounds = { key, min: box.min.clone(), max: box.max.clone() };
+  holder.userData.bounds = bounds;
+  return bounds;
 }

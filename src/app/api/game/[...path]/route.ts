@@ -12,6 +12,7 @@ import * as powerupDefinitions from '@/lib/api-routes/game/powerup-definitions';
 import * as powerupState from '@/lib/api-routes/game/powerup-state';
 import * as powerDefinitions from '@/lib/api-routes/game/power-definitions';
 import * as progression from '@/lib/api-routes/game/progression';
+import * as pulsarStatus from '@/lib/api-routes/game/pulsar-status';
 import * as weaponDefinitions from '@/lib/api-routes/game/weapon-definitions';
 
 export const runtime = 'nodejs';
@@ -24,6 +25,7 @@ const routes = {
   'chat-flag': { POST: chatFlag.POST },
   'match-result': { POST: matchResult.POST },
   'player-loadout': { GET: playerLoadout.GET },
+  'pulsar-status': { POST: pulsarStatus.POST },
   'plugin-modes': { GET: pluginModes.GET },
   plugins: { GET: gamePlugins.GET },
   'power-definitions': {

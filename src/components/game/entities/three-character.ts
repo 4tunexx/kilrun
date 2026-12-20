@@ -354,6 +354,10 @@ export class ThreeCharacter {
     return this.anim?.triggerFlourish() ?? 0;
   }
 
+  public isFlourishing(): boolean {
+    return this.anim?.isFlourishing() ?? false;
+  }
+
   public isInspecting(): boolean {
     return this.anim?.isInspecting() ?? false;
   }
@@ -885,12 +889,12 @@ export class ThreeCharacter {
 
     // Other players' inspections arrive as a synced flag (yours is started locally).
     if (!this.isLocal) {
-      const inspecting = !!player.customMoves?.inspecting;
-      const flourish = inspecting && !!player.customMoves?.flourish;
-      if (inspecting && (!this.seenInspecting || (flourish && !this.seenFlourish))) {
-        if (flourish) this.anim?.triggerFlourish();
-        else this.anim?.triggerInspect();
-      } else if (!inspecting && this.seenInspecting) this.anim?.cancelInspect();
+      const flourish = !!player.customMoves?.flourish;
+      const inspecting = !!player.customMoves?.inspecting && !flourish;
+      // A flourish starts on the flag's rising edge and runs its own length.
+      if (flourish && !this.seenFlourish) this.anim?.triggerFlourish();
+      if (inspecting && !this.seenInspecting) this.anim?.triggerInspect();
+      else if (!inspecting && this.seenInspecting) this.anim?.cancelInspect();
       this.seenInspecting = inspecting;
       this.seenFlourish = flourish;
     }

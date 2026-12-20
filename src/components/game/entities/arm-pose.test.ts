@@ -124,7 +124,7 @@ describe('weapon inspect and knife flourish', () => {
       anim.update(0.016, { alive: true, moving: false, speed: 0, grounded: true, crouch: false, sliding: false, flipping: false, aiming: false, sprint: false, walk: false } as never);
       root.updateMatrixWorld(true);
     };
-    return { anim, step, hand: () => hand.getWorldPosition(new THREE.Vector3()) };
+    return { anim, step, root, hand: () => hand.getWorldPosition(new THREE.Vector3()) };
   }
 
   it('lifts the arm for a gun inspect and settles back afterwards', () => {
@@ -143,29 +143,58 @@ describe('weapon inspect and knife flourish', () => {
     spy.mockRestore();
   });
 
-  it('only a blade can be flourished', () => {
-    expect(inspectRig('pistol').anim.triggerFlourish()).toBe(0);
+  it('every armed stance can be flourished, bare hands cannot', () => {
+    expect(inspectRig('pistol').anim.triggerFlourish()).toBeGreaterThan(0);
     const { anim } = inspectRig('melee');
     expect(anim.triggerFlourish()).toBeGreaterThan(0);
     expect(anim.isFlourishing()).toBe(true);
-    anim.cancelInspect();
+    anim.cancelFlourish();
     expect(anim.isFlourishing()).toBe(false);
   });
 
-  it('spins the knife about the grip during a flourish, and stops after', () => {
+  it('a flourish does not end the inspect cancel rules, and an inspect does not end a flourish', () => {
+    const { anim } = inspectRig('melee');
+    anim.triggerFlourish();
+    anim.cancelInspect();
+    expect(anim.isFlourishing()).toBe(true);
+  });
+
+  it('turns the weapon end over end during a flourish, and puts it back after', () => {
     const { anim, step } = inspectRig('melee');
     const holder = new THREE.Object3D();
     step();
+    anim.placeWeapon(holder, { drawn: true });
+    const rest = holder.quaternion.clone();
     anim.triggerFlourish();
     const start = performance.now();
-    const spy = vi.spyOn(performance, 'now').mockReturnValue(start + 1000);
+    const spy = vi.spyOn(performance, 'now').mockReturnValue(start + 400);
     step();
     anim.placeWeapon(holder, { drawn: true });
-    const mid = holder.quaternion.clone();
+    expect(holder.quaternion.angleTo(rest)).toBeGreaterThan(0.2);
     spy.mockReturnValue(start + 10000);
     step();
     anim.placeWeapon(holder, { drawn: true });
-    expect(holder.quaternion.angleTo(mid)).toBeGreaterThan(0.2);
+    expect(holder.quaternion.angleTo(rest)).toBeLessThan(1e-4);
     spy.mockRestore();
+  });
+
+  it('keeps flourishing while the player runs, but dying ends it', () => {
+    const { anim, root } = inspectRig('melee');
+    const run = { alive: true, moving: true, speed: 5, grounded: true, crouch: false, sliding: false, flipping: false, aiming: false, sprint: true, walk: false } as never;
+    anim.triggerFlourish();
+    anim.update(0.016, run);
+    root.updateMatrixWorld(true);
+    expect(anim.isFlourishing()).toBe(true);
+    anim.update(0.016, { ...(run as object), grounded: false } as never);
+    expect(anim.isFlourishing()).toBe(true);
+    anim.update(0.016, { ...(run as object), alive: false } as never);
+    expect(anim.isFlourishing()).toBe(false);
+  });
+
+  it('a plain inspect is still cancelled by movement', () => {
+    const { anim } = inspectRig('pistol');
+    anim.triggerInspect();
+    anim.update(0.016, { alive: true, moving: true, speed: 4, grounded: true, crouch: false, sliding: false, flipping: false, aiming: false, sprint: false, walk: false } as never);
+    expect(anim.isInspecting()).toBe(false);
   });
 });

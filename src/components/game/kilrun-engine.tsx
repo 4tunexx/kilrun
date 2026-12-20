@@ -1021,7 +1021,11 @@ export default function KilrunEngine({
     let handsChargeStart = 0;
     const inspectCam = new InspectCamera();
     let inspectingLocal = false;
-    let inspectFlourishLocal = false;
+    /** First F of a possible double tap; the look-over starts if no second one follows. */
+    let inspectPendingAt = 0;
+    /** Flourish (F F) end time: runs on its own and never touches the camera or movement. */
+    let flourishLocalUntil = 0;
+    const FLOURISH_TAP_MS = 280;
     let heavyPunchNext = false;
     let meleeUntil = 0;
     let interactPulse = false;
@@ -1334,25 +1338,36 @@ export default function KilrunEngine({
           aimHeld;
         if (inspectingLocal && (frozen || acting || !viewI || !viewI.isInspecting() || !inspectCam.isActive(nowI))) {
           inspectingLocal = false;
-          inspectFlourishLocal = false;
           inspectCam.cancel();
           viewI?.cancelInspect();
         }
-        if (inspectPulse && !frozen && !acting && viewI && (predictedBody?.isGrounded ?? true)) {
-          // A second F while the knife inspect is up spins the knife instead.
-          const second = inputManager.isDoubleInspect(450, nowI);
-          if (second && inspectingLocal && !inspectFlourishLocal) {
+        if (flourishLocalUntil && (frozen || !viewI || nowI >= flourishLocalUntil || !viewI.isFlourishing())) {
+          flourishLocalUntil = 0;
+        }
+        if (inspectPulse && !frozen && viewI) {
+          if (inspectingLocal) {
+            // F again while looking the weapon over puts it away.
+            inspectingLocal = false;
+            inspectCam.cancel();
+            viewI.cancelInspect();
+            inspectPendingAt = 0;
+          } else if (inspectPendingAt && nowI - inspectPendingAt <= FLOURISH_TAP_MS) {
+            // F F: spin it now. No camera move, and running, jumping and crouching carry on.
+            inspectPendingAt = 0;
             const ms = viewI.triggerFlourish();
-            if (ms > 0) {
-              inspectCam.start(ms, nowI);
-              inspectFlourishLocal = true;
-            }
-          } else if (!inspectingLocal) {
+            if (ms > 0) flourishLocalUntil = nowI + ms;
+          } else {
+            inspectPendingAt = nowI;
+          }
+        }
+        if (inspectPendingAt && nowI - inspectPendingAt > FLOURISH_TAP_MS) {
+          // One F: the full look-over (standing still, on the ground).
+          inspectPendingAt = 0;
+          if (!frozen && !acting && viewI && (predictedBody?.isGrounded ?? true) && !flourishLocalUntil) {
             const ms = viewI.triggerInspect();
             if (ms > 0) {
               inspectCam.start(ms, nowI);
               inspectingLocal = true;
-              inspectFlourishLocal = false;
             }
           }
         }
@@ -2377,8 +2392,8 @@ export default function KilrunEngine({
             shootPressed: shootHeld,
             heavyPunch: heavyPunchNext,
             aimHeld,
-            inspecting: inspectingLocal,
-            flourish: inspectingLocal && inspectFlourishLocal,
+            inspecting: inspectingLocal || flourishLocalUntil > 0,
+            flourish: flourishLocalUntil > 0,
             interactPressed: inputManager.isInteractPressed(),
             meleeActive: performance.now() < meleeUntil,
             flipPressed: inputManager.isFlipPressed(),

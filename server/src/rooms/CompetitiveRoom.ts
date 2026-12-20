@@ -107,6 +107,13 @@ import {
 } from '../lib/chat.js';
 import { reportAdminBan } from '../lib/admin-actions.js';
 import { reportMatchAbandon } from '../lib/match-abandon.js';
+import {
+  PULSAR_CHECK_MS,
+  PULSAR_CLOSE_CODE,
+  PulsarMissCounter,
+  fetchPulsarOnline,
+  pulsarWatchConfigured,
+} from '../lib/pulsar-watch.js';
 
 /** Reconnection window for an unexpected disconnect mid-match — long enough
  * to restart a crashed client, short enough the team isn't stuck shorthanded. */
@@ -400,6 +407,9 @@ export class CompetitiveRoom extends Room<RoomState> {
 
     if (this.isRankedRoom()) {
       this.setMetadata({ rankKey: this.rankKey });
+      if (pulsarWatchConfigured()) {
+        this.clock.setInterval(() => void this.checkPulsar(), PULSAR_CHECK_MS);
+      }
     }
 
     this.state.platforms.push(
@@ -1165,6 +1175,34 @@ export class CompetitiveRoom extends Room<RoomState> {
     }
     if (this.state.phase === 'playing' && this.matchStarted && !this.betweenRounds) {
       this.checkRoundEnd();
+    }
+  }
+
+  private readonly pulsarMisses = new PulsarMissCounter();
+  private pulsarChecking = false;
+
+  /** Ranked: remove players whose Pulsar anti-cheat has stayed offline (admins are exempt). */
+  private async checkPulsar() {
+    if (this.pulsarChecking) return;
+    this.pulsarChecking = true;
+    try {
+      const byUser = new Map<string, string>();
+      for (const client of this.clients) {
+        if (this.adminSessions.has(client.sessionId)) continue;
+        const userId = this.state.players.get(client.sessionId)?.userId;
+        if (userId) byUser.set(userId, client.sessionId);
+      }
+      const online = await fetchPulsarOnline([...byUser.keys()]);
+      if (!online) return; // website unreachable: nobody is punished for it
+      for (const userId of this.pulsarMisses.update(online)) {
+        const sessionId = byUser.get(userId);
+        if (!sessionId) continue;
+        this.pulsarMisses.forget(userId);
+        console.warn(`[CompetitiveRoom] removing ${userId}: Pulsar offline`);
+        this.clients.getById(sessionId)?.leave(PULSAR_CLOSE_CODE, 'pulsar_offline');
+      }
+    } finally {
+      this.pulsarChecking = false;
     }
   }
 

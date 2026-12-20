@@ -8,7 +8,7 @@
 | Run (tap, then hold = Sprint) | Shift | Crouch | C (Ctrl also supported) |
 | Slide (while running) | G | Back Flip (free move) | V |
 | Interact | E | Reload | R |
-| Inspect weapon (double press = knife flourish) | F | Aim / ADS | Right mouse |
+| Inspect weapon (F) / flourish (F F) | F | Aim / ADS | Right mouse |
 | Scoreboard | Tab | Free mouse | Alt |
 | Pause menu | Esc | Camera turn (keyboard fallback) | J |
 | Power: Grapple Hook | H | Power: Berserk | B |
@@ -45,9 +45,19 @@ Baked Mixamo clips: Kneel Rise, Crouch Strafe Left/Right, Crouch To Sprint, Crou
 | Wall climb / kick / jump | `wall_climb` / `wall_kick` / `wall_jump` |
 | Shop power-up cast | `powerup` (arms only while moving) |
 | Release move keys at speed | `to_stop` |
-| F | `inspect` (standing only) |
+| F | `inspect` (standing only). Double tap = flourish, any time |
 | Crouch enter/exit, crouch → sprint | `crouch_enter`, `crouch_exit`, `crouch_sprint` |
 | Aiming crouched and strafing | `crouch_left` / `crouch_right` |
 | Slam | `jump_attack`, then `heavy_land` |
 
 Rules: one-shot slots are listed in `ONE_SHOT_SLOTS`; a locomotion clip may not be reused in `slide`/`flip`/`land`/`crouch`. Adding a take: drop an FBX on the pack rig in `Animations/` and `public/game/weapons/Animes/`, add a recipe in `scripts/build-mixamo-anims.mjs`, run `npm run anims:build`, add keys to `PLAYER_ANIM_MATCH`, and add the slot to `OPTIONAL_ANIM_SLOTS`.
+
+## Weapon inspect and flourish
+
+- **F once** (after a short 0.28 s wait to see if a second tap follows): a full look-over while standing still. The camera comes in close and swings round. The weapon is raised, turned to show both flanks, then the free hand runs along it and taps it. It lasts 4-5 s and ends on any movement, jump, shot, reload or aim. F again puts it away.
+- **F F** (two taps within 0.28 s): a quick trick that does not move the camera and does not stop anything. You can run, jump, crouch or slide while it plays. A shot, a reload, a weapon swap or death ends it.
+  - **Knife:** three fast spins about the grip with a wrist flick.
+  - **Pistol:** Western twirl around the trigger finger (two turns, one back, into the palm).
+  - **Compact two-hand guns (SMG, sawed-off):** the gun spins end over end twice while the free hand rides it.
+  - **Big guns (rifles, shotguns, sniper):** a small throw, one turn about the gun's own length, and a two-hand catch.
+- The trick is picked from the weapon's measured length (rifle stance up to 0.72 m counts as compact; the pack SMG is 0.69 m). Other players see both, synced through the `inspecting` and `flourish` input flags.

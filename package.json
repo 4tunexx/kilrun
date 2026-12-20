@@ -28,6 +28,8 @@
     "engine:publish-installer": "node desktop/scripts/publish-engine-installer.mjs",
     "anims:build": "node scripts/build-mixamo-anims.mjs",
     "game:build": "node game-desktop/scripts/build-game.mjs",
+    "pulsar:build": "node pulsar/build.mjs",
+    "pulsar:test": "cargo test --manifest-path pulsar/Cargo.toml",
     "game:dev": "tauri dev --config game-desktop/src-tauri/tauri.conf.json"
   },
   "dependencies": {

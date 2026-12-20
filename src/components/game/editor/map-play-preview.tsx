@@ -1089,7 +1089,8 @@ export function MapPlayPreview({
     let playAnim: PlayerAnimController | null = null;
     const inspectCam = new InspectCamera();
     let inspectWasHeld = false;
-    let lastInspectPressAt = 0;
+    let inspectPendingAt = 0;
+    const FLOURISH_TAP_MS = 280;
     let playStance: WeaponStance = 'unarmed';
     let playGrip: WeaponGrip | null = null;
     let playAuthoredGrip: MapWeaponGrip | undefined;
@@ -1788,14 +1789,23 @@ export function MapPlayPreview({
           inspectCam.cancel();
           playAnim?.cancelInspect();
         }
-        if (pulse && !acting && body.isGrounded && hpLocal > 0) {
-          // A second F while the knife inspect is up spins the knife instead.
-          const second = nowI - lastInspectPressAt <= 450;
-          lastInspectPressAt = second ? 0 : nowI;
-          if (second && inspectCam.isActive(nowI) && !playAnim?.isFlourishing()) {
-            const ms = playAnim?.triggerFlourish() ?? 0;
-            if (ms > 0) inspectCam.start(ms, nowI);
-          } else if (!inspectCam.isActive(nowI)) {
+        if (pulse && hpLocal > 0) {
+          if (inspectCam.isActive(nowI)) {
+            // F again while looking the weapon over puts it away.
+            inspectCam.cancel();
+            playAnim?.cancelInspect();
+            inspectPendingAt = 0;
+          } else if (inspectPendingAt && nowI - inspectPendingAt <= FLOURISH_TAP_MS) {
+            // F F: spin it now; no camera move, and movement carries on.
+            inspectPendingAt = 0;
+            playAnim?.triggerFlourish();
+          } else {
+            inspectPendingAt = nowI;
+          }
+        }
+        if (inspectPendingAt && nowI - inspectPendingAt > FLOURISH_TAP_MS) {
+          inspectPendingAt = 0;
+          if (!acting && body.isGrounded && hpLocal > 0 && !playAnim?.isFlourishing()) {
             const ms = playAnim?.triggerInspect() ?? 0;
             if (ms > 0) inspectCam.start(ms, nowI);
           }

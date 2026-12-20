@@ -12,6 +12,7 @@ Pulsar is a small Windows program (`pulsar/`, Rust) that players download and ke
 6. A first flagged report writes a `pulsar_flagged` audit log entry.
 
 The token lives 120 s and the check happens at join time, so Pulsar is required to *enter* a ranked match.
+7. **During the match** the room asks the website every 20 s (`POST /api/game/pulsar-status`, shared-secret auth like `abandon-match`) which players still have Pulsar online. A player offline for 4 checks in a row (~80 s) is removed with close code `4003`; the client shows "Kilrun Pulsar anti-cheat went offline" and does not auto-reconnect. If the website is unreachable nobody is removed. Admins are exempt. The watch only runs when `WEB_APP_URL` and `GAME_SERVER_ADMIN_SECRET` are set on the game server.
 
 ## What it detects, and what it does not
 
@@ -23,13 +24,13 @@ Does **not**: read game memory, take screenshots, scan files, or run a kernel dr
 
 - `pulsar/` — client (`cargo build --release` → `pulsar/target/release/kilrun-pulsar.exe`, `cargo test` for the scan logic).
 - `src/lib/pulsar.ts` (+ test) — rules shared by the API and join token. `src/lib/pulsar-server.ts`, `src/lib/pulsar-actions.ts` — status and linking.
-- `src/lib/api-routes/pulsar/*` — `register`, `heartbeat`, `config`, `download`.
+- `src/lib/api-routes/pulsar/*` — `register`, `heartbeat`, `config`, `download`; `src/lib/api-routes/game/pulsar-status.ts` (game server only); `server/src/lib/pulsar-watch.ts` (in-match watch).
 - `src/components/pulsar-panel.tsx` — hub dialog. `prisma/schema.prisma` — `PulsarDevice`, `PulsarLinkCode` (run `prisma db push`).
 
 ## Shipping it
 
-Build the exe, host it, and set `PULSAR_DOWNLOAD_URL` (or place it at `public/downloads/Kilrun-Pulsar-Setup.exe`). Point the client at another hub with `KILRUN_HUB_URL`; the default is `https://kilrun.vercel.app`. The exe is unsigned: Windows SmartScreen will warn until it is code-signed.
+`npm run pulsar:build` builds the exe and copies it to `public/downloads/Kilrun-Pulsar.exe` (ignored by git, like the Engine installer); `npm run pulsar:test` runs its tests. Deploy it with the site, or host it elsewhere and set `PULSAR_DOWNLOAD_URL`. Point the client at another hub with `KILRUN_HUB_URL`; the default is `https://kilrun.vercel.app`. The exe is unsigned: Windows SmartScreen will warn until it is code-signed.
 
 ## Not verified
 
-Register/heartbeat against a live database were not run (they write to the real DB). Verified: scan unit tests, rule unit tests, the signed-token ranked gate on a local server (refused without `pulsar`, accepted with it, admin exempt).
+Collections `PulsarDevice` and `PulsarLinkCode` exist in the database (`prisma db push` ran). Register/heartbeat against the live site were not exercised end to end. Verified: scan unit tests, rule unit tests, the signed-token ranked gate on a local server (refused without `pulsar`, accepted with it, admin exempt).

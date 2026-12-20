@@ -154,6 +154,9 @@ const CONSENTED_CLOSE_CODE = 4000;
 /** Close code CompetitiveRoom sends for a deliberate @abandonMatch — never
  * worth auto-reconnecting or offering a manual rejoin for. */
 const ABANDONED_CLOSE_CODE = 4002;
+/** The server removed us from a ranked match because Pulsar went offline. */
+export const PULSAR_CLOSE_CODE = 4003;
+const PULSAR_HINT = 'Kilrun Pulsar anti-cheat went offline. Start Pulsar, then rejoin Ranked.';
 /** RFC 6455: Message Too Big. Retrying the same oversized join/map payload
  * cannot succeed — the server closed us with 1009. */
 const MESSAGE_TOO_BIG_CODE = 1009;
@@ -166,6 +169,7 @@ export function shouldAttemptReconnect(code: number): boolean {
   return (
     code !== CONSENTED_CLOSE_CODE &&
     code !== ABANDONED_CLOSE_CODE &&
+    code !== PULSAR_CLOSE_CODE &&
     code !== MESSAGE_TOO_BIG_CODE
   );
 }
@@ -358,7 +362,7 @@ export class GameConnection {
     if (!shouldAttemptReconnect(code)) {
       this.lastJoin.callbacks.onConnectionState?.(
         'lost',
-        code === MESSAGE_TOO_BIG_CODE ? MESSAGE_TOO_BIG_HINT : undefined
+        code === MESSAGE_TOO_BIG_CODE ? MESSAGE_TOO_BIG_HINT : code === PULSAR_CLOSE_CODE ? PULSAR_HINT : undefined
       );
       return;
     }
@@ -480,7 +484,7 @@ export class GameConnection {
     // close code) — reconnect automatically instead of leaving `sendInput`
     // hammering a closed socket every frame.
     this.room.onLeave((code: number) => {
-      if (code === CONSENTED_CLOSE_CODE || code === ABANDONED_CLOSE_CODE) {
+      if (code === CONSENTED_CLOSE_CODE || code === ABANDONED_CLOSE_CODE || code === PULSAR_CLOSE_CODE) {
         clearRejoinToken();
       }
       if (this.disposed) return;

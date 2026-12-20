@@ -11,6 +11,7 @@ describe('shouldAttemptReconnect', () => {
   it('does not retry consented leave, abandon, or oversized payloads', () => {
     expect(shouldAttemptReconnect(4000)).toBe(false); // consented
     expect(shouldAttemptReconnect(4002)).toBe(false); // abandon
+    expect(shouldAttemptReconnect(4003)).toBe(false); // Pulsar went offline
     expect(shouldAttemptReconnect(1009)).toBe(false); // message too big
   });
 });
