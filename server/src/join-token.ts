@@ -17,6 +17,8 @@ export type GameJoinClaims = {
   isStaff: boolean;
   isPremium: boolean;
   rankedAccess: boolean;
+  /** Kilrun Pulsar anti-cheat was online and clean when this token was minted. Ranked requires it. */
+  pulsar?: boolean;
   kp: number;
   /** unix seconds */
   exp: number;
@@ -32,6 +34,7 @@ export type JoinAuthOptions = {
   isStaff?: boolean;
   isPremium?: boolean;
   rankedAccess?: boolean;
+  pulsar?: boolean;
   kp?: number;
 };
 
@@ -93,6 +96,7 @@ export function verifyGameJoinToken(token: string): GameJoinClaims | null {
       isStaff: !!raw.isStaff || !!raw.isAdmin,
       isPremium: !!raw.isPremium,
       rankedAccess: !!raw.rankedAccess,
+      pulsar: !!raw.pulsar,
       kp: typeof raw.kp === 'number' && Number.isFinite(raw.kp) ? raw.kp : 1000,
       exp: raw.exp,
     };
@@ -140,6 +144,8 @@ export function authenticateJoin(
     isStaff: !!options.isStaff || !!options.isAdmin,
     isPremium: !!options.isPremium,
     rankedAccess: !!options.rankedAccess,
+    // Local dev without a join secret: don't block ranked testing on the Pulsar client.
+    pulsar: options.pulsar !== false,
     kp:
       typeof options.kp === 'number' && Number.isFinite(options.kp)
         ? options.kp
@@ -164,6 +170,7 @@ export function claimsFromAuth(
       isStaff: !!a.isStaff || !!a.isAdmin,
       isPremium: !!a.isPremium,
       rankedAccess: !!a.rankedAccess,
+      pulsar: !!a.pulsar,
       kp: typeof a.kp === 'number' && Number.isFinite(a.kp) ? a.kp : 1000,
     };
   }

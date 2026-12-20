@@ -57,7 +57,7 @@ import type { KilrunMode, CompetitiveQueue } from '@/components/views/play-view'
 import { canAccessAdmin, VIP_UNLOCK_VP_COST, isPremiumActive } from '@/lib/roles';
 import { purchaseVipWithVp } from '@/lib/social-actions';
 import { formatVipCountdown } from '@/lib/vip';
-import { isPulsarActive, setPulsarActive } from '@/lib/pulsar-anticheat';
+import { PulsarDialog, usePulsarStatus } from '@/components/pulsar-panel';
 import {
   getLivePlayerState,
   getSiteSettings,
@@ -241,7 +241,19 @@ export default function GameHubInterface({
   const [currentPage, setCurrentPage] = useState('home');
   const pageHistoryRef = useRef<string[]>([]);
   const [isVipDialogOpen, setIsVipDialogOpen] = useState(false);
-  const [pulsarOn, setPulsarOn] = useState(false);
+  const { status: pulsarStatus, refresh: refreshPulsar } = usePulsarStatus();
+  const pulsarOn = !!pulsarStatus?.online;
+  const [pulsarDialogOpen, setPulsarDialogOpen] = useState(false);
+  const wasPulsarOn = useRef(false);
+  useEffect(() => {
+    if (pulsarOn && !wasPulsarOn.current) {
+      setPulsarBanner(true);
+      const t = window.setTimeout(() => setPulsarBanner(false), 2200);
+      wasPulsarOn.current = true;
+      return () => window.clearTimeout(t);
+    }
+    wasPulsarOn.current = pulsarOn;
+  }, [pulsarOn]);
   const [pulsarBanner, setPulsarBanner] = useState(false);
   const [isFriendsSheetOpen, setIsFriendsSheetOpen] = useState(false);
   const [isInventoryOpen, setIsInventoryOpen] = useState(false);
@@ -398,10 +410,6 @@ export default function GameHubInterface({
       return next;
     });
   };
-
-  useEffect(() => {
-    setPulsarOn(isPulsarActive());
-  }, []);
 
   useEffect(() => {
     if (currentPage === 'public-profile' && !viewingProfileUserId) {
@@ -612,7 +620,7 @@ export default function GameHubInterface({
       if (!pulsarOn) {
         toast({
           title: 'Pulsar required',
-          description: 'Activate Pulsar anticheat in the right panel before Competitive.',
+          description: 'Download and start Pulsar (right panel) before Competitive.',
           variant: 'destructive',
         });
         setIsMenuOpen(true);
@@ -727,24 +735,7 @@ export default function GameHubInterface({
     });
   };
 
-  const handleTogglePulsar = () => {
-    const next = !pulsarOn;
-    setPulsarOn(next);
-    setPulsarActive(next);
-    if (next) {
-      setPulsarBanner(true);
-      window.setTimeout(() => setPulsarBanner(false), 2200);
-      toast({
-        title: 'Anticheat Online',
-        description: 'Pulsar is active on your session.',
-      });
-    } else {
-      toast({
-        title: 'Pulsar offline',
-        description: 'Anticheat deactivated.',
-      });
-    }
-  };
+  const handleTogglePulsar = () => setPulsarDialogOpen(true);
 
   const handleLogout = () => {
     signOut({ callbackUrl: '/landing' });
@@ -794,7 +785,7 @@ export default function GameHubInterface({
         props.freeRankedWeek = freeRankedWeek;
         props.pulsarOn = pulsarOn;
         props.onOpenPremium = () => navigate('premium');
-        props.onOpenPulsar = () => setIsMenuOpen(true);
+        props.onOpenPulsar = () => setPulsarDialogOpen(true);
       } else if (currentPage === 'premium') {
         props.vpBalance = vpBalance;
         props.isVip = isVip;
@@ -884,7 +875,7 @@ export default function GameHubInterface({
             freeRankedWeek={freeRankedWeek}
             pulsarOn={pulsarOn}
             onOpenPremium={() => navigate('premium')}
-            onOpenPulsar={() => setIsMenuOpen(true)}
+            onOpenPulsar={() => setPulsarDialogOpen(true)}
           />
         );
       }
@@ -1018,9 +1009,14 @@ export default function GameHubInterface({
       <HubFooter markLogoUrl={logoUrl} onNavigate={navigate} />
     ) : null;
 
+  const pulsarDialog = (
+    <PulsarDialog open={pulsarDialogOpen} onOpenChange={setPulsarDialogOpen} status={pulsarStatus} onRefresh={refreshPulsar} />
+  );
+
   return (
     <ProfileNavigationProvider value={{ openProfile: handleViewProfile }}>
     <TooltipProvider>
+      {pulsarDialog}
       <div className="h-[100dvh] max-h-[100dvh] text-white relative overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
         <div className="fixed inset-0 z-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1462,13 +1458,13 @@ export default function GameHubInterface({
                               pulsarOn ? 'text-emerald-300' : 'text-slate-500'
                             }`}
                           >
-                            {pulsarOn ? 'Online' : 'Offline'}
+                            {pulsarOn ? 'Online' : pulsarStatus?.status === 'flagged' ? 'Flagged' : 'Offline'}
                           </span>
                         </div>
                         <p className="text-[10px] text-slate-400 mt-0.5">
                           {pulsarOn
-                            ? 'Anticheat active — press to turn off'
-                            : 'Press to activate anticheat'}
+                            ? 'Anticheat running on your PC'
+                            : 'Download & link Pulsar to unlock Ranked'}
                         </p>
                       </button>
                       <button

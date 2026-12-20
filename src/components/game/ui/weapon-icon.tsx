@@ -14,16 +14,64 @@ const cache = new Map<string, Promise<string>>();
 /** Renders share the browser's few WebGL contexts, so they go one at a time. */
 let queue: Promise<unknown> = Promise.resolve();
 
+const STORE_PREFIX = 'kilrun.wicon.v1:';
+
+function readStored(key: string): string | null {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage.getItem(STORE_PREFIX + key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(key: string, src: string) {
+  try {
+    window.sessionStorage.setItem(STORE_PREFIX + key, src);
+  } catch {
+    // Storage full or blocked: icons just render again next time.
+  }
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function capture(modelUrl: string, textureUrl: string | undefined, key: string): Promise<string> {
+  let lastErr: unknown;
+  // The game's own WebGL context can be busy or lost for a moment (buy phase
+  // opens right as the round starts), so a failed capture is retried.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      // Side on, in a wide frame: every pack gun has its barrel along X.
+      const src = await captureModelThumbnail(modelUrl, {
+        size: 384,
+        aspect: 2.4,
+        view: [0, 0.08, 1],
+        textureUrl,
+      });
+      if (src) {
+        writeStored(key, src);
+        return src;
+      }
+      lastErr = new Error('empty thumbnail');
+    } catch (err) {
+      lastErr = err;
+    }
+    await wait(400 * (attempt + 1));
+  }
+  throw lastErr;
+}
+
 function renderIcon(modelUrl: string, textureUrl?: string): Promise<string> {
   const key = `${modelUrl}|${textureUrl ?? ''}`;
   let found = cache.get(key);
   if (!found) {
-    found = queue.then(() =>
-      // Side on, in a wide frame: every pack gun has its barrel along X.
-      captureModelThumbnail(modelUrl, { size: 384, aspect: 2.4, view: [0, 0.08, 1], textureUrl })
-    );
-    queue = found.catch(() => undefined);
-    found.catch(() => cache.delete(key));
+    const stored = readStored(key);
+    if (stored) {
+      found = Promise.resolve(stored);
+    } else {
+      found = queue.then(() => capture(modelUrl, textureUrl, key));
+      queue = found.catch(() => undefined);
+      found.catch(() => cache.delete(key));
+    }
     cache.set(key, found);
   }
   return found;

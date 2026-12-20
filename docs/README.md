@@ -14,3 +14,4 @@
 | [`ANIMATIONS_MIXAMO_AND_COMBAT.md`](./ANIMATIONS_MIXAMO_AND_COMBAT.md), [`MIXAMO_ANIMATIONS.md`](./MIXAMO_ANIMATIONS.md) | Animation pipeline |
 | [`KILRUNP_INSTALL.md`](./KILRUNP_INSTALL.md), [`CI.md`](./CI.md) | Self-hosting, CI |
 | [`AUDIT.md`](./AUDIT.md), [`../PHASE_NOTES.md`](../PHASE_NOTES.md), [`../KILRUN_AGENT_PHASES.md`](../KILRUN_AGENT_PHASES.md) | Historical snapshots |
+- [PULSAR_ANTICHEAT.md](PULSAR_ANTICHEAT.md) — the Ranked anti-cheat client, linking, heartbeat and limits.

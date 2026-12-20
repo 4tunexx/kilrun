@@ -1058,6 +1058,10 @@ export class CompetitiveRoom extends Room<RoomState> {
     if (ranked && !allowed) {
       throw new Error('Premium required for Ranked Competitive');
     }
+    // Ranked needs the Kilrun Pulsar anti-cheat online (admins are exempt for testing).
+    if (ranked && !claims.pulsar && !claims.isAdmin) {
+      throw new Error('Kilrun Pulsar anti-cheat must be running for Ranked');
+    }
 
     // The last seat (maxClients = maxPlayersPerTeam*2 + 1) is reserved for
     // staff — regular players cap out at maxPlayersPerTeam*2 even though

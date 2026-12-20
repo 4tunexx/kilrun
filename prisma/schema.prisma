@@ -1238,3 +1238,35 @@ model ActivePowerup {
   @@unique([userId, slug])
   @@index([userId])
 }
+
+/// A Kilrun Pulsar anti-cheat install linked to a player's account. The raw
+/// device token lives only on the player's PC; we keep its SHA-256.
+model PulsarDevice {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId       String
+  tokenHash    String   @unique
+  label        String   @default("")
+  os           String   @default("")
+  version      String   @default("")
+  createdAt    DateTime @default(now())
+  /// Last accepted heartbeat. Ranked needs this to be recent (see src/lib/pulsar.ts).
+  lastSeenAt   DateTime?
+  /// clean | flagged
+  lastStatus   String   @default("clean")
+  lastFindings String[]
+  /// Set when staff or the player revokes the install.
+  revoked      Boolean  @default(false)
+
+  @@index([userId])
+}
+
+/// One-time code the player types into Pulsar to link it to their account.
+model PulsarLinkCode {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  codeHash  String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}

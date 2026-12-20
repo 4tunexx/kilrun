@@ -1,0 +1,35 @@
+# Kilrun Pulsar anti-cheat
+
+Pulsar is a small Windows program (`pulsar/`, Rust) that players download and keep running while they play **Ranked** (`competitive_ranked`, `battleroyale_ranked`). Ranked rooms refuse anyone whose Pulsar is not online and clean.
+
+## How it works
+
+1. Player opens the hub → Pulsar panel → **Link this PC**. The hub creates an 8-character one-time code (`PulsarLinkCode`, 10 min, stored hashed).
+2. Player runs Pulsar and types the code. `POST /api/pulsar/register` swaps it for a random device token. Only its SHA-256 is stored (`PulsarDevice.tokenHash`); the raw token stays in `%APPDATA%\KilrunPulsar\device.json`. Max 3 PCs per account.
+3. Every 15 s Pulsar fetches rules (`GET /api/pulsar/config`: blocklist, interval, minimum version) and sends `POST /api/pulsar/heartbeat` with its version and any blocklisted process names it found.
+4. The hub marks the install **online** only when the newest heartbeat is clean and younger than 45 s (`HEARTBEAT_TTL_MS`). A flagged, paused or outdated report does not refresh the clock, so it lapses.
+5. `mintMyGameJoinToken` adds `pulsar: true/false` to the signed join token. `CompetitiveRoom.onJoin` throws "Kilrun Pulsar anti-cheat must be running for Ranked" in ranked rooms when it is false. Admins are exempt (testing). Without a join secret (local dev) the gate is open.
+6. A first flagged report writes a `pulsar_flagged` audit log entry.
+
+The token lives 120 s and the check happens at join time, so Pulsar is required to *enter* a ranked match.
+
+## What it detects, and what it does not
+
+Detects: running processes whose name is on the blocklist (Cheat Engine, x64dbg, IDA, Process Hacker, injectors, WeMod, …; list in `src/lib/pulsar.ts`, extendable with the `PULSAR_EXTRA_BLOCKLIST` env var, no new installer needed).
+
+Does **not**: read game memory, take screenshots, scan files, or run a kernel driver. A determined cheater can rename a tool, or run Pulsar next to a different PC. This is an honest "raise the bar" layer, not an unbreakable one. Real protection still comes from the server-authoritative simulation (`shared/sim-core.ts`) and bans. Ideas not built: kernel driver, signed-binary attestation, in-match heartbeat kicks, screenshot review.
+
+## Files
+
+- `pulsar/` — client (`cargo build --release` → `pulsar/target/release/kilrun-pulsar.exe`, `cargo test` for the scan logic).
+- `src/lib/pulsar.ts` (+ test) — rules shared by the API and join token. `src/lib/pulsar-server.ts`, `src/lib/pulsar-actions.ts` — status and linking.
+- `src/lib/api-routes/pulsar/*` — `register`, `heartbeat`, `config`, `download`.
+- `src/components/pulsar-panel.tsx` — hub dialog. `prisma/schema.prisma` — `PulsarDevice`, `PulsarLinkCode` (run `prisma db push`).
+
+## Shipping it
+
+Build the exe, host it, and set `PULSAR_DOWNLOAD_URL` (or place it at `public/downloads/Kilrun-Pulsar-Setup.exe`). Point the client at another hub with `KILRUN_HUB_URL`; the default is `https://kilrun.vercel.app`. The exe is unsigned: Windows SmartScreen will warn until it is code-signed.
+
+## Not verified
+
+Register/heartbeat against a live database were not run (they write to the real DB). Verified: scan unit tests, rule unit tests, the signed-token ranked gate on a local server (refused without `pulsar`, accepted with it, admin exempt).

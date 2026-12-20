@@ -725,6 +725,8 @@ export async function mintMyGameJoinToken(): Promise<string | null> {
     typeof (user as { kp?: number }).kp === 'number'
       ? (user as { kp: number }).kp
       : KP_DEFAULT;
+  const { userHasPulsarOnline } = await import('@/lib/pulsar-server');
+  const pulsar = await userHasPulsarOnline(user.id);
 
   try {
     return mintGameJoinToken({
@@ -739,6 +741,7 @@ export async function mintMyGameJoinToken(): Promise<string | null> {
       isStaff: canAccessAdmin(user.role),
       isPremium,
       rankedAccess,
+      pulsar,
       kp,
     });
   } catch {

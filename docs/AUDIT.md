@@ -60,7 +60,7 @@ Full checklist with env vars also lives in the root [`README.md`](../README.md).
 |------|--------|-------------|
 | **Stripe $2.99 checkout** | Deferred | Placeholder support-ticket flow; VP Premium path is real |
 | **Battle Royale** | Done | 2v2v2 room, closing zone, loot, contracts, ranked KP by placement — see GAME_MODES.md |
-| **Deep anti-cheat** | Deferred | Pulsar + Premium Ranked gate only for now |
+| **Deep anti-cheat** | Deferred | Pulsar client + server-verified Ranked gate (process blocklist only, see PULSAR_ANTICHEAT.md) |
 | **Party / party queue** | Done | Faceit-style party panel + shared room follow; Horde waits for 4 |
 | **Dedicated Ranked season resets** | Done | Admin → Ranks: season config + End season (keeps peak KP/rank) |
 | **Horde monster AI polish** | Improved | Separation + attack-range stop; further polish iterative |

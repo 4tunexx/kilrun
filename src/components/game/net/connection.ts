@@ -624,25 +624,50 @@ export class GameConnection {
       'adminMessage',
       'adminMessageSeq',
     ].forEach((field) => {
-      proxy.listen(field, emitRoomChange);
+      try {
+        proxy.listen(field, emitRoomChange);
+      } catch (err) {
+        console.warn('[net] skipped room listener', field, err);
+      }
     });
     // Nested hunt state (and its per-runner rows) don't bubble to the root listeners.
-    const huntProxy = (proxy as unknown as { hunt?: { listen?: unknown; stats?: unknown } }).hunt as
-      | {
+    // Every registration is guarded: a child that has no ref id yet makes the library
+    // throw ("Can't addCallback on 'REPLACE' (refId is undefined)"), which used to fail
+    // the whole join. Registering is retried whenever the hunt object is (re)assigned.
+    let huntBound: unknown = null;
+    const bindHunt = () => {
+      const live = (this.room?.state as { hunt?: unknown } | undefined)?.hunt;
+      if (!live || live === huntBound) return;
+      try {
+        const hp = $(live as never) as unknown as {
           onChange?: (cb: () => void) => void;
           stats?: {
             onAdd?: (cb: (row: unknown) => void) => void;
             onRemove?: (cb: () => void) => void;
           };
-        }
-      | undefined;
-    if (huntProxy) {
-      huntProxy.onChange?.(emitRoomChange);
-      huntProxy.stats?.onAdd?.((row) => {
+        };
+        hp.onChange?.(emitRoomChange);
+        hp.stats?.onAdd?.((row) => {
+          emitRoomChange();
+          watchChanges(
+            $(row as never) as unknown as { onChange: (cb: () => void) => void },
+            emitRoomChange
+          );
+        });
+        hp.stats?.onRemove?.(emitRoomChange);
+        huntBound = live;
+      } catch (err) {
+        console.warn('[net] hunt listeners skipped', err);
+      }
+    };
+    bindHunt();
+    try {
+      proxy.listen('hunt', () => {
+        bindHunt();
         emitRoomChange();
-        ($(row as never) as unknown as { onChange: (cb: () => void) => void }).onChange(emitRoomChange);
       });
-      huntProxy.stats?.onRemove?.(emitRoomChange);
+    } catch {
+      // Room without a hunt field.
     }
     emitRoomChange();
 

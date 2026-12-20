@@ -17,6 +17,8 @@ export type GameJoinClaims = {
   isStaff: boolean;
   isPremium: boolean;
   rankedAccess: boolean;
+  /** Kilrun Pulsar anti-cheat was online and clean when this token was minted. Ranked requires it. */
+  pulsar?: boolean;
   kp: number;
   /** unix seconds */
   exp: number;
