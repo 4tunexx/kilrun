@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { judgeHeartbeat, parseHeartbeat, sha256Hex, HEARTBEAT_INTERVAL_MS } from '@/lib/pulsar';
 import { writeSystemAuditLog } from '@/lib/system-audit';
+import { recordPulsarFlag } from '@/lib/pulsar-server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -38,6 +39,7 @@ export async function POST(req: NextRequest) {
       targetUserId: device.userId,
       detail: findings.join(', ').slice(0, 300),
     });
+    await recordPulsarFlag(device.userId, device.id, findings);
   }
   return NextResponse.json({ ok: true, verdict, nextInMs: HEARTBEAT_INTERVAL_MS });
 }

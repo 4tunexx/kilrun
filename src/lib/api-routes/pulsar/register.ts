@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   }
 
   const token = generateDeviceToken();
-  await prisma.pulsarDevice.create({
+  const created = await prisma.pulsarDevice.create({
     data: {
       userId: user.id,
       tokenHash: sha256Hex(token),
@@ -38,5 +38,8 @@ export async function POST(req: NextRequest) {
       version: typeof body.version === 'string' ? body.version.slice(0, 24) : '',
     },
   });
+  await prisma.pulsarEvent
+    .create({ data: { userId: user.id, deviceId: created.id, kind: 'linked', detail: `${created.label} ${created.os}`.trim() } })
+    .catch(() => undefined);
   return NextResponse.json({ ok: true, token, username: user.username });
 }

@@ -1270,3 +1270,17 @@ model PulsarLinkCode {
 
   @@index([userId])
 }
+
+/// What Pulsar saw or staff did, for the admin Pulsar panel. Never shown to other players.
+model PulsarEvent {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String
+  deviceId  String?
+  /// linked | flagged | revoked
+  kind      String
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([kind, createdAt])
+}

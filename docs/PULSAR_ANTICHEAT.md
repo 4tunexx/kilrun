@@ -20,6 +20,14 @@ The window shows the shield with the Kilrun K pulsing in the status colour (gree
 
 Design preview without Tauri: `npm run pulsar:preview`, then open `http://localhost:4177/?status=protected|flagged|unlinked|offline|outdated`.
 
+## Admin panel (Admin > Pulsar, admins and moderators)
+
+- Tiles: players linked, PCs linked, online now, flagged now, flags in 24 h, players flagged in 24 h. Refreshes every 15 s.
+- List of linked PCs with the player, PC name, Pulsar version, OS, last scan, state (online / flagged / offline / revoked) and the program names it found. Search by username, filter by state, **Revoke** a PC (audit-logged as `pulsar_revoke_device`; the player must link again).
+- Recent activity: `linked`, `flagged`, `revoked` events (`PulsarEvent`), with a repeat-flag count for the week.
+- On a new flag, every admin and moderator gets an in-hub notification (once per player per 30 min) and a `pulsar_flagged` audit entry.
+- Nothing is banned automatically. Ranked locks by itself while a player is flagged.
+
 ## What it detects, and what it does not
 
 Detects: running processes whose name is on the blocklist (Cheat Engine, x64dbg, IDA, Process Hacker, injectors, WeMod, …; list in `src/lib/pulsar.ts`, extendable with the `PULSAR_EXTRA_BLOCKLIST` env var, no new installer needed).

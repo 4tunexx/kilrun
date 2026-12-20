@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import {
+  ShieldCheck,
   Award,
   ClipboardList,
   FileText,
@@ -79,6 +80,7 @@ import { AdminGameBalancePanel } from '@/components/views/admin/admin-game-balan
 import { AdminLiveMatchesPanel } from '@/components/views/admin/admin-live-matches-panel';
 import { AdminSecretsVaultPanel } from '@/components/views/admin/admin-secrets-vault-panel';
 import { AdminClansPanel } from '@/components/views/admin/admin-clans-panel';
+import { AdminPulsarPanel } from '@/components/views/admin/admin-pulsar-panel';
 import { AdminCasesPanel } from '@/components/views/admin/admin-cases-panel';
 import { AdminEngineInvitesPanel } from '@/components/views/admin/admin-engine-invites-panel';
 import { AdminThemePalettePanel } from '@/components/views/admin/admin-theme-palette-panel';
@@ -164,10 +166,11 @@ const TAB_META: Record<string, { label: string; icon: ReactNode }> = {
   balance: { label: 'Game Balance', icon: <Flame className="h-3.5 w-3.5" /> },
   content: { label: 'Content', icon: <FileText className="h-3.5 w-3.5" /> },
   clans: { label: 'Clans', icon: <Flag className="h-3.5 w-3.5" /> },
+  pulsar: { label: 'Pulsar', icon: <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" /> },
   cases: { label: 'Cases', icon: <Gift className="h-3.5 w-3.5" /> },
 };
 
-const MODERATOR_TABS = ['dashboard', 'users', 'moderation', 'audit', 'support', 'clans'] as const;
+const MODERATOR_TABS = ['dashboard', 'users', 'moderation', 'audit', 'support', 'clans', 'pulsar'] as const;
 const ADMIN_TABS = [
   'dashboard',
   'live',
@@ -197,6 +200,7 @@ const ADMIN_TABS = [
   'balance',
   'content',
   'clans',
+  'pulsar',
   'cases',
 ] as const;
 
@@ -2444,6 +2448,10 @@ export default function AdminView({
 
         <TabsContent value="clans" className="mt-4">
           <AdminClansPanel isAdmin={isAdmin} />
+        </TabsContent>
+
+        <TabsContent value="pulsar" className="mt-4">
+          <AdminPulsarPanel />
         </TabsContent>
 
         {isAdmin && (
