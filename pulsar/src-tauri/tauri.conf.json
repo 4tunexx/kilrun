@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Kilrun Pulsar",
+  "version": "0.2.0",
+  "identifier": "com.kilrun.pulsar",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "security": { "csp": null },
+    "windows": [
+      {
+        "label": "main",
+        "title": "Kilrun Pulsar",
+        "width": 340,
+        "height": 520,
+        "resizable": false,
+        "maximizable": false,
+        "center": true,
+        "decorations": false,
+        "visible": false,
+        "devtools": false,
+        "backgroundColor": "#070a10"
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Kilrun",
+    "copyright": "Kilrun",
+    "category": "Game",
+    "shortDescription": "Kilrun Pulsar anti-cheat",
+    "icon": ["icons/32x32.png", "icons/64x64.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png", "icons/icon.ico"],
+    "windows": {
+      "webviewInstallMode": { "type": "embedBootstrapper" },
+      "nsis": { "installMode": "currentUser", "displayLanguageSelector": false, "installerIcon": "icons/icon.ico", "startMenuFolder": "Kilrun" }
+    }
+  }
+}

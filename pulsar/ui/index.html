@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kilrun Pulsar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #070a10;
+    --card: #0d121a;
+    --line: rgba(255, 255, 255, 0.07);
+    --text: #e8edf5;
+    --dim: #8a96a8;
+    --good: #34d399;
+    --warn: #fbbf24;
+    --bad: #f43f5e;
+    --accent: var(--good);
+    --accent-rgb: 52, 211, 153;
+  }
+  body[data-status="flagged"] { --accent: var(--bad); --accent-rgb: 244, 63, 94; }
+  body[data-status="offline"], body[data-status="outdated"], body[data-status="unlinked"], body[data-status="starting"] { --accent: var(--warn); --accent-rgb: 251, 191, 36; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Space Grotesk', system-ui, 'Segoe UI', sans-serif;
+    background: radial-gradient(120% 70% at 50% 0%, rgba(var(--accent-rgb), 0.14), transparent 60%), var(--bg);
+    color: var(--text);
+    display: flex; flex-direction: column; overflow: hidden;
+    border: 1px solid var(--line); border-radius: 14px;
+    transition: background 0.6s;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+
+  /* Title bar */
+  .bar { height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 16px; flex: none; }
+  .brand { display: flex; align-items: center; gap: 9px; pointer-events: none; }
+  .brand img { width: 20px; height: 20px; object-fit: contain; }
+  .brand b { font-size: 13px; letter-spacing: 0.22em; font-weight: 700; }
+  .brand span { font-size: 13px; letter-spacing: 0.22em; font-weight: 600; color: var(--accent); }
+  .win { display: flex; gap: 2px; }
+  .win button { width: 34px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--dim); }
+  .win button:hover { background: rgba(255, 255, 255, 0.07); color: var(--text); }
+  .win button.x:hover { background: rgba(244, 63, 94, 0.2); color: #fecdd3; }
+
+  main { flex: 1; display: flex; flex-direction: column; padding: 0 20px 14px; gap: 14px; min-height: 0; }
+
+  /* Pulsing shield */
+  .hero { position: relative; height: 196px; display: grid; place-items: center; flex: none; }
+  .ring { position: absolute; width: 150px; height: 150px; border-radius: 50%; border: 2px solid rgba(var(--accent-rgb), 0.55); opacity: 0; animation: pulse 3s cubic-bezier(0.2, 0.6, 0.3, 1) infinite; }
+  .ring:nth-child(2) { animation-delay: 1s; }
+  .ring:nth-child(3) { animation-delay: 2s; }
+  body[data-status="flagged"] .ring { animation-duration: 1.2s; }
+  @keyframes pulse { 0% { transform: scale(0.7); opacity: 0.7; } 100% { transform: scale(1.7); opacity: 0; } }
+  .glow { position: absolute; width: 190px; height: 190px; border-radius: 50%; background: radial-gradient(circle, rgba(var(--accent-rgb), 0.3), transparent 65%); animation: breathe 3s ease-in-out infinite; }
+  @keyframes breathe { 0%, 100% { opacity: 0.55; transform: scale(0.95); } 50% { opacity: 1; transform: scale(1.06); } }
+  .shield { position: relative; width: 124px; height: 148px; filter: drop-shadow(0 6px 22px rgba(var(--accent-rgb), 0.45)); animation: float 4s ease-in-out infinite; }
+  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  .shield svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .shield .k { position: absolute; left: 50%; top: 47%; width: 62px; height: 62px; transform: translate(-50%, -50%); object-fit: contain; }
+  .badge { position: absolute; right: -6px; bottom: 20px; width: 30px; height: 30px; border-radius: 50%; background: var(--bg); border: 2px solid var(--accent); display: grid; place-items: center; color: var(--accent); }
+
+  .state { text-align: center; margin-top: -6px; }
+  .state h1 { font-size: 21px; letter-spacing: 0.2em; font-weight: 700; color: var(--accent); }
+  .state p { margin-top: 5px; font-size: 13px; color: var(--dim); line-height: 1.4; padding: 0 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 8px; }
+  .chip { font-size: 11px; padding: 3px 9px; border-radius: 99px; background: rgba(244, 63, 94, 0.14); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.35); }
+
+  /* Profile */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+  .profile { display: flex; align-items: center; gap: 13px; padding: 12px 14px; }
+  .avatar { width: 50px; height: 50px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 700; font-size: 18px; background: #172033; overflow: hidden; border: 2px solid var(--rank, #94a3b8); box-shadow: 0 0 14px -2px var(--rank, transparent); }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .who { min-width: 0; flex: 1; }
+  .who .name { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who .meta { margin-top: 4px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dim); }
+  .rank { font-weight: 700; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 8px; border-radius: 6px; color: var(--rank); background: color-mix(in srgb, var(--rank) 16%, transparent); border: 1px solid color-mix(in srgb, var(--rank) 45%, transparent); }
+  .skeleton { height: 14px; border-radius: 6px; background: linear-gradient(90deg, #131b28, #1b2536, #131b28); background-size: 200% 100%; animation: sheen 1.4s linear infinite; }
+  @keyframes sheen { to { background-position: -200% 0; } }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .stat { padding: 11px 6px; text-align: center; border-right: 1px solid var(--line); }
+  .stat:last-child { border: 0; }
+  .stat b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .stat span { display: block; margin-top: 3px; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; font-size: 13px; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .switch { width: 38px; height: 22px; border-radius: 99px; background: #1b2536; position: relative; transition: background 0.2s; flex: none; }
+  .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #8a96a8; transition: 0.2s; }
+  .switch.on { background: rgba(52, 211, 153, 0.35); }
+  .switch.on::after { left: 19px; background: var(--good); }
+
+  .btns { display: flex; gap: 10px; }
+  .primary { flex: 1; padding: 12px; border-radius: 11px; font-weight: 700; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; background: linear-gradient(180deg, #ef2a4d, #c01535); color: #fff; box-shadow: 0 6px 20px -8px rgba(239, 42, 77, 0.7); }
+  .primary:hover { filter: brightness(1.1); }
+  .ghost { padding: 12px 14px; border-radius: 11px; background: var(--card); border: 1px solid var(--line); font-size: 13px; color: var(--dim); }
+  .ghost:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.16); }
+
+  /* Link screen */
+  .link { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .link ol { font-size: 12.5px; color: var(--dim); padding-left: 18px; line-height: 1.6; }
+  .link ol b { color: var(--text); font-weight: 600; }
+  .code { width: 100%; padding: 13px; border-radius: 11px; background: #080c13; border: 1px solid var(--line); color: var(--text); text-align: center; font: 700 24px 'Consolas', ui-monospace, monospace; letter-spacing: 0.4em; text-transform: uppercase; outline: none; user-select: text; -webkit-user-select: text; }
+  .code:focus { border-color: rgba(var(--accent-rgb), 0.7); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.15); }
+  .err { color: #fda4af; font-size: 12.5px; text-align: center; min-height: 16px; }
+
+  footer { display: flex; align-items: center; justify-content: space-between; padding: 0 20px 14px; font-size: 11px; color: #5d6a7d; flex: none; }
+  footer .links { display: flex; gap: 14px; }
+  footer button { color: #6f7d92; font-size: 11px; }
+  footer button:hover { color: var(--text); }
+  .hidden { display: none !important; }
+
+  /* Square, chamfered shapes like the website: top-left and bottom-right corners cut. */
+  :root { --cut: 12px; }
+  body { border-radius: 0; }
+  .card, .primary, .ghost, .code, .rank, .chip, .avatar, .win button, .switch, .skeleton {
+    border-radius: 0 !important;
+    clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  }
+  .card { --cut: 14px; }
+  .primary, .ghost { --cut: 12px; }
+  .code { --cut: 12px; }
+  .avatar { --cut: 13px; box-shadow: none; }
+  .avatar img { clip-path: none; }
+  .win button, .rank, .switch, .skeleton { --cut: 6px; }
+  .chip { --cut: 6px; padding: 4px 11px; }
+  .switch::after { border-radius: 0; clip-path: none; }
+  .badge { border-radius: 0; clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); border: 0; background: var(--accent); color: var(--bg); width: 28px; height: 28px; }
+  .primary { box-shadow: none; }
+
+  /* Compact window */
+  .bar { height: 38px; padding: 0 6px 0 12px; }
+  .brand b, .brand span { font-size: 12px; }
+  .brand img { width: 17px; height: 17px; }
+  main { padding: 0 14px 10px; gap: 8px; }
+  .hero { height: 132px; }
+  .ring { width: 96px; height: 96px; }
+  .glow { width: 130px; height: 130px; }
+  .shield { width: 86px; height: 103px; }
+  .shield .k { width: 42px; height: 42px; }
+  .badge { width: 22px; height: 22px; right: -6px; bottom: 14px; }
+  .badge svg { width: 15px; height: 15px; stroke-width: 3.5; }
+  .state { margin-top: -4px; }
+  .state h1 { font-size: 16px; }
+  .state p { font-size: 11.5px; margin-top: 3px; }
+  .chips { margin-top: 5px; }
+  .profile { padding: 9px 11px; gap: 10px; }
+  .avatar { width: 38px; height: 38px; font-size: 15px; }
+  .who .name { font-size: 14px; }
+  .who .meta { margin-top: 3px; font-size: 11px; }
+  .stat { padding: 7px 4px; }
+  .stat b { font-size: 13px; }
+  .stat span { font-size: 9px; margin-top: 2px; }
+  .row { padding: 9px 11px; font-size: 12px; }
+  .primary, .ghost { padding: 9px 11px; font-size: 12px; }
+  .link { padding: 12px; gap: 9px; }
+  .link ol { font-size: 11.5px; line-height: 1.5; }
+  .code { padding: 9px; font-size: 20px; }
+  footer { padding: 0 14px 9px; }
+  #linked { gap: 8px !important; }
+</style>
+</head>
+<body data-status="starting">
+  <div class="bar" data-tauri-drag-region>
+    <div class="brand"><img src="K2.png" alt="" /><b>KILRUN</b><span>PULSAR</span></div>
+    <div class="win">
+      <button title="Minimise to tray" id="min"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 8h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+      <button title="Close to tray (keeps scanning)" id="close" class="x"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    </div>
+  </div>
+
+  <main>
+    <section class="hero">
+      <div class="glow"></div><div class="ring"></div><div class="ring"></div><div class="ring"></div>
+      <div class="shield">
+        <svg viewBox="0 0 100 120">
+          <defs>
+            <linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a7f3d0"/><stop offset="1" stop-color="#059669"/></linearGradient>
+          </defs>
+          <path id="shieldFill" d="M50 4 L92 18 V58 C92 86 72 106 50 116 C28 106 8 86 8 58 V18 Z" fill="#0b1118" fill-opacity=".9"/>
+          <path id="shieldStroke" d="M50 4 L92 18 V58 C92 86 72 106 50 116 C28 106 8 86 8 58 V18 Z" fill="none" stroke="url(#sg)" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M50 11 L85 22.5 V58 C85 82 68 99 50 108 C32 99 15 82 15 58 V22.5 Z" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="1"/>
+        </svg>
+        <img class="k" src="K2.png" alt="Kilrun" />
+        <div class="badge" id="badge"></div>
+      </div>
+    </section>
+
+    <section class="state">
+      <h1 id="title">STARTING</h1>
+      <p id="sub">Checking your PC…</p>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <!-- Linked view -->
+    <section id="linked" class="hidden" style="display:flex;flex-direction:column;gap:12px">
+      <div class="card profile">
+        <div class="avatar" id="avatar"></div>
+        <div class="who">
+          <div class="name" id="name"><div class="skeleton" style="width:120px"></div></div>
+          <div class="meta" id="meta"><div class="skeleton" style="width:90px"></div></div>
+        </div>
+      </div>
+      <div class="card stats">
+        <div class="stat"><b id="last">–</b><span>Last scan</span></div>
+        <div class="stat"><b id="next">–</b><span>Next scan</span></div>
+        <div class="stat"><b id="scans">0</b><span>Scans</span></div>
+      </div>
+      <div class="card">
+        <div class="row"><span>Start with Windows</span><button class="switch" id="auto" aria-label="Start with Windows"></button></div>
+      </div>
+      <div class="btns">
+        <button class="primary" id="open">Open Kilrun</button>
+        <button class="ghost" id="scan" title="Scan now">Scan now</button>
+      </div>
+    </section>
+
+    <!-- Link view -->
+    <section id="unlinked" class="card link hidden">
+      <ol>
+        <li>In Kilrun open <b>Pulsar</b> and press <b>Link this PC</b>.</li>
+        <li>Type the 8-character code here.</li>
+      </ol>
+      <input id="code" class="code" maxlength="9" placeholder="········" autocomplete="off" spellcheck="false" />
+      <div class="err" id="err"></div>
+      <div class="btns">
+        <button class="primary" id="linkBtn">Link this PC</button>
+        <button class="ghost" id="open2">Open Kilrun</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span id="ver">v–</span>
+    <span class="links"><button id="unlink" class="hidden">Unlink this PC</button><button id="quit" title="Stops protection - Ranked locks">Quit Pulsar</button></span>
+  </footer>
+
+<script>
+(() => {
+  const { invoke } = window.__TAURI__.core;
+  const { listen } = window.__TAURI__.event;
+  const $ = (id) => document.getElementById(id);
+  const ICON_OK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const ICON_WARN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 6v8M12 18v.01"/></svg>';
+  const ICON_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const COPY = {
+    starting: ['STARTING', 'Checking your PC…', ICON_WARN],
+    unlinked: ['NOT LINKED', 'Link this PC to your Kilrun account to unlock Ranked.', ICON_WARN],
+    protected: ['PROTECTED', 'Ranked is unlocked. Keep Pulsar running while you play.', ICON_OK],
+    flagged: ['BLOCKED PROGRAM', 'Close these to unlock Ranked again:', ICON_X],
+    outdated: ['UPDATE REQUIRED', 'Download the newest Pulsar from Kilrun. Ranked is locked until you do.', ICON_WARN],
+    offline: ['CAN\u2019T REACH KILRUN', 'Check your internet. Ranked locks if this lasts about a minute.', ICON_WARN],
+  };
+  let state = null;
+
+  const ago = (ms) => {
+    if (!ms) return '–';
+    const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+    return s < 2 ? 'now' : s < 60 ? s + 's ago' : Math.floor(s / 60) + 'm ago';
+  };
+  const initials = (n) => (n || '?').trim().slice(0, 1).toUpperCase();
+
+  function render(s) {
+    state = s;
+    document.body.dataset.status = s.status;
+    const [title, sub, icon] = COPY[s.status] || COPY.starting;
+    $('title').textContent = title;
+    $('badge').innerHTML = icon;
+    let subText = sub;
+    if ((s.status === 'offline' || s.status === 'unlinked') && s.error) subText = s.error;
+    $('sub').textContent = subText;
+    $('chips').innerHTML = s.status === 'flagged' ? s.findings.map((f) => '<span class="chip">' + f.replace(/[<>&]/g, '') + '</span>').join('') : '';
+
+    const linked = s.status !== 'unlinked';
+    $('linked').classList.toggle('hidden', !linked);
+    $('unlinked').classList.toggle('hidden', linked);
+    $('unlink').classList.toggle('hidden', !linked);
+    $('ver').textContent = 'v' + s.version;
+    $('scans').textContent = s.scans;
+    $('auto').classList.toggle('on', !!s.autostart);
+
+    const p = s.profile;
+    if (p) {
+      document.querySelector('.avatar').style.setProperty('--rank', p.rankColor);
+      $('avatar').innerHTML = p.avatarUrl ? '<img alt="" referrerpolicy="no-referrer" src="' + p.avatarUrl.replace(/"/g, '') + '">' : initials(p.username);
+      const img = $('avatar').querySelector('img');
+      if (img) img.onerror = () => { $('avatar').textContent = initials(p.username); };
+      $('name').textContent = p.username;
+      $('meta').innerHTML = '<span class="rank" style="--rank:' + p.rankColor + '">' + p.rank.replace(/[<>&]/g, '') + '</span><span>' + p.kp.toLocaleString() + ' KP</span>';
+    }
+    tick();
+  }
+
+  function tick() {
+    if (!state) return;
+    $('last').textContent = ago(state.lastScanMs);
+    const left = state.lastScanMs ? Math.max(0, Math.ceil((state.lastScanMs + state.intervalMs - Date.now()) / 1000)) : 0;
+    $('next').textContent = state.lastScanMs ? left + 's' : '–';
+  }
+  setInterval(tick, 1000);
+
+  const hide = () => invoke('hide_window');
+  $('min').onclick = hide;
+  $('close').onclick = hide;
+  $('quit').onclick = () => invoke('quit_app');
+  $('open').onclick = $('open2').onclick = () => invoke('open_hub');
+  $('scan').onclick = () => invoke('rescan');
+  $('unlink').onclick = () => invoke('unlink');
+  $('auto').onclick = async () => {
+    const on = await invoke('set_start_with_windows', { on: !$('auto').classList.contains('on') });
+    $('auto').classList.toggle('on', !!on);
+  };
+
+  const code = $('code');
+  code.addEventListener('input', () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); $('err').textContent = ''; });
+  code.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('linkBtn').click(); });
+  $('linkBtn').onclick = async () => {
+    if (code.value.length !== 8) { $('err').textContent = 'The code has 8 characters.'; return; }
+    $('linkBtn').disabled = true; $('linkBtn').textContent = 'Linking…';
+    try { await invoke('link', { code: code.value }); code.value = ''; }
+    catch (e) { $('err').textContent = String(e); }
+    $('linkBtn').disabled = false; $('linkBtn').textContent = 'Link this PC';
+  };
+
+  listen('pulsar-state', (e) => render(e.payload));
+  invoke('get_state').then(render);
+})();
+</script>
+</body>
+</html>

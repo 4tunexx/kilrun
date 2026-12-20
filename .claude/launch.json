@@ -32,6 +32,14 @@
       "env": {
         "NEXT_PUBLIC_GAME_SERVER_URL": "ws://localhost:2567"
       }
+    },
+    {
+      "name": "pulsar-ui",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "pulsar/scripts/preview-server.mjs"
+      ],
+      "port": 4177
     }
   ]
 }

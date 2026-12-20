@@ -1,6 +1,6 @@
 # Kilrun Pulsar anti-cheat
 
-Pulsar is a small Windows program (`pulsar/`, Rust) that players download and keep running while they play **Ranked** (`competitive_ranked`, `battleroyale_ranked`). Ranked rooms refuse anyone whose Pulsar is not online and clean.
+Pulsar is a small Windows app (`pulsar/`, Tauri + Rust, 340x520 window) that players download and keep running while they play **Ranked** (`competitive_ranked`, `battleroyale_ranked`). Ranked rooms refuse anyone whose Pulsar is not online and clean.
 
 ## How it works
 
@@ -14,6 +14,12 @@ Pulsar is a small Windows program (`pulsar/`, Rust) that players download and ke
 The token lives 120 s and the check happens at join time, so Pulsar is required to *enter* a ranked match.
 7. **During the match** the room asks the website every 20 s (`POST /api/game/pulsar-status`, shared-secret auth like `abandon-match`) which players still have Pulsar online. A player offline for 4 checks in a row (~80 s) is removed with close code `4003`; the client shows "Kilrun Pulsar anti-cheat went offline" and does not auto-reconnect. If the website is unreachable nobody is removed. Admins are exempt. The watch only runs when `WEB_APP_URL` and `GAME_SERVER_ADMIN_SECRET` are set on the game server.
 
+## The app
+
+The window shows the shield with the Kilrun K pulsing in the status colour (green protected, red blocked program, amber offline / not linked), the player's real name, avatar and rank + KP (from `GET /api/pulsar/me`), last scan / next scan / scan count, a Start with Windows switch, Open Kilrun and Scan now. Styling matches the website: square panels with the top-left / bottom-right corners cut. Minimise and close both hide it to the tray icon (K in a shield); it keeps scanning. Quit from the tray menu or the footer. Started by Windows it opens straight to the tray (`--hidden`). A second launch just brings the first to the front.
+
+Design preview without Tauri: `npm run pulsar:preview`, then open `http://localhost:4177/?status=protected|flagged|unlinked|offline|outdated`.
+
 ## What it detects, and what it does not
 
 Detects: running processes whose name is on the blocklist (Cheat Engine, x64dbg, IDA, Process Hacker, injectors, WeMod, …; list in `src/lib/pulsar.ts`, extendable with the `PULSAR_EXTRA_BLOCKLIST` env var, no new installer needed).
@@ -22,7 +28,7 @@ Does **not**: read game memory, take screenshots, scan files, or run a kernel dr
 
 ## Files
 
-- `pulsar/` — client (`cargo build --release` → `pulsar/target/release/kilrun-pulsar.exe`, `cargo test` for the scan logic).
+- `pulsar/` — the app: `src-tauri/` (Rust: scan loop, tray, linking), `ui/index.html` (window), `scripts/make-icon.mjs` (K-in-shield icons from `public/K2.png`). Needs WebView2 (built into Windows 10/11 with Edge).
 - `src/lib/pulsar.ts` (+ test) — rules shared by the API and join token. `src/lib/pulsar-server.ts`, `src/lib/pulsar-actions.ts` — status and linking.
 - `src/lib/api-routes/pulsar/*` — `register`, `heartbeat`, `config`, `download`; `src/lib/api-routes/game/pulsar-status.ts` (game server only); `server/src/lib/pulsar-watch.ts` (in-match watch).
 - `src/components/pulsar-panel.tsx` — hub dialog. `prisma/schema.prisma` — `PulsarDevice`, `PulsarLinkCode` (run `prisma db push`).
