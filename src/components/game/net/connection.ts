@@ -856,6 +856,31 @@ export class GameConnection {
     this.safeSend('abandonMatch', {});
   }
 
+  /** Report a player (or call an admin when there is no target). Resolves with the server's answer. */
+  public sendReport(payload: {
+    targetSessionId?: string;
+    reason: 'cheating' | 'abuse' | 'griefing' | 'other' | 'call_admin';
+    note?: string;
+  }): Promise<{ ok: boolean; error?: string }> {
+    return new Promise((resolve) => {
+      if (!this.room || !this.isOpen) {
+        resolve({ ok: false, error: 'Not connected to the match' });
+        return;
+      }
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const off = this.room.onMessage('reportResult', (m: { ok?: boolean; error?: string }) => {
+        if (timer) clearTimeout(timer);
+        off();
+        resolve({ ok: !!m?.ok, error: m?.error });
+      });
+      timer = setTimeout(() => {
+        off();
+        resolve({ ok: false, error: 'No answer from the server' });
+      }, 10_000);
+      this.safeSend('reportPlayer', payload);
+    });
+  }
+
   /**
    * Attempts to resume a match using a rejoin token saved from a previous
    * session (crash/tab close). Returns false if there's no usable token or

@@ -107,6 +107,7 @@ import {
 } from '../lib/chat.js';
 import { reportAdminBan } from '../lib/admin-actions.js';
 import { reportMatchAbandon } from '../lib/match-abandon.js';
+import { MatchLogger, ReportLimiter, postToHub } from '../lib/match-log.js';
 import {
   PULSAR_CHECK_MS,
   PULSAR_CLOSE_CODE,
@@ -576,6 +577,35 @@ export class CompetitiveRoom extends Room<RoomState> {
         else if (command === 'surrender') this.handleSurrenderCommand(player);
         else if (command === 'vote_yes') this.handleVoteCommand(player, true);
         else if (command === 'vote_no') this.handleVoteCommand(player, false);
+      }
+    );
+
+    // Players: report someone, or call an admin. Staff are notified through the website.
+    this.onMessage(
+      'reportPlayer',
+      (client, payload: { targetSessionId?: string; reason?: string; note?: string } | undefined) => {
+        const reporter = this.state.players.get(client.sessionId);
+        if (!reporter) return;
+        if (!this.reportLimiter.allow(reporter.userId)) {
+          client.send('reportResult', { ok: false, error: 'Please wait a minute before sending another report.' });
+          return;
+        }
+        const target = payload?.targetSessionId ? this.state.players.get(payload.targetSessionId) : undefined;
+        if (target && target.sessionId === reporter.sessionId) return;
+        const allowed = ['cheating', 'abuse', 'griefing', 'other', 'call_admin'];
+        const reason = allowed.includes(String(payload?.reason)) ? String(payload?.reason) : 'other';
+        const note = String(payload?.note ?? '').slice(0, 300);
+        this.matchLog().note('report', `${reason}${note ? `: ${note}` : ''}`, reporter.userId, target?.userId);
+        void postToHub('report', {
+          reporterId: reporter.userId,
+          targetUserId: target?.userId ?? null,
+          reason,
+          note,
+          matchId: this.state.matchId || '',
+          roomId: this.roomId,
+          mode: this.isRankedRoom() ? 'competitive_ranked' : 'competitive',
+          phase: this.state.phase,
+        }).then((ok) => client.send('reportResult', ok ? { ok: true } : { ok: false, error: 'Could not reach staff right now.' }));
       }
     );
 
@@ -1092,6 +1122,7 @@ export class CompetitiveRoom extends Room<RoomState> {
       claims.username || `Player${client.sessionId.slice(0, 4)}`;
     player.avatarUrl = claims.avatarUrl || '';
     this.steamIdBySession.set(client.sessionId, claims.steamId || '');
+    this.matchLog().join(player.userId, player.username, player.role);
     player.kp = claims.kp;
     const trusted = await fetchTrustedLoadout(player.userId, options.loadoutToken);
     // Competitive disallows body-replacement cosmetics (body/fullbody slots)
@@ -1128,6 +1159,7 @@ export class CompetitiveRoom extends Room<RoomState> {
 
   async onLeave(client: Client, consented: boolean) {
     const player = this.state.players.get(client.sessionId);
+    if (player) this.matchLog().leave(player.userId, consented ? 'left' : 'disconnected');
     const midMatch = this.state.phase === 'countdown' || this.state.phase === 'playing';
     // Unexpected drop (crash, network blip, tab kill) mid-match — hold the
     // seat open so the player can rejoin instead of losing it immediately.
@@ -1179,6 +1211,24 @@ export class CompetitiveRoom extends Room<RoomState> {
   }
 
   private readonly pulsarMisses = new PulsarMissCounter();
+  private readonly reportLimiter = new ReportLimiter();
+  private matchLogger: MatchLogger | null = null;
+
+  protected matchLog(): MatchLogger {
+    if (!this.matchLogger) this.matchLogger = new MatchLogger(this.roomId, this.state.modeTag || (this.isRankedRoom() ? 'competitive_ranked' : 'competitive'), this.isRankedRoom());
+    return this.matchLogger;
+  }
+
+  /** Post the activity log to the website once. Safe to call from every end-of-match path. */
+  protected flushMatchLog(cancelled: boolean): void {
+    if (!this.matchLogger) return;
+    const payload = this.matchLogger.finish({ matchId: this.state.matchId || this.roomId, winnerRole: this.state.winnerRole || '', cancelled });
+    if (payload && payload.players.length) void postToHub('match-log', payload);
+  }
+
+  onDispose() {
+    this.flushMatchLog(this.state.wasCancelled || this.state.phase !== 'results');
+  }
   private pulsarChecking = false;
 
   /** Ranked: remove players whose Pulsar anti-cheat has stayed offline (admins are exempt). */
@@ -1587,10 +1637,12 @@ export class CompetitiveRoom extends Room<RoomState> {
    */
   public adminPause(): void {
     this.state.adminPaused = true;
+    this.matchLog().note('pause', 'Paused by staff');
   }
 
   public adminResume(): void {
     this.state.adminPaused = false;
+    this.matchLog().note('resume', 'Resumed by staff');
   }
 
   public adminCancelMatch(): void {
@@ -1599,6 +1651,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     this.state.phase = 'results';
     this.state.wasCancelled = true;
     this.matchStarted = false;
+    this.flushMatchLog(true);
     // No reportRewards() — admin-cancelled, not a real conclusion. Also
     // means no KP is touched — critical for Ranked, where a bogus loss
     // would otherwise cost players Elo they didn't actually lose.
@@ -1789,6 +1842,8 @@ export class CompetitiveRoom extends Room<RoomState> {
   protected async reportRewards(matchWinner: string) {
     const matchId = this.state.matchId || `${this.roomId}-${Date.now()}`;
     this.state.matchId = matchId;
+    this.state.winnerRole = this.state.winnerRole || matchWinner;
+    this.flushMatchLog(false);
     const ranked = this.isRankedRoom();
     const queue = ranked ? 'ranked' : 'casual';
     const mode = ranked ? 'competitive_ranked' : 'competitive';
@@ -2314,6 +2369,9 @@ private tickReactive(dtMs: number) {
       dmg -= absorbed;
     }
     if (dmg > 0) {
+      this.matchLog().seen(player.userId, player.username, player.role);
+      if (shooter) this.matchLog().seen(shooter.userId, shooter.username, shooter.role);
+      this.matchLog().damage(shooter?.userId, player.userId, Math.min(dmg, player.health));
       player.health = Math.max(0, player.health - dmg);
       afterPowerupDamage(player, dmg, shooter, strikeAt, (who, n) => this.damagePlayer(who, n));
     }
@@ -2321,6 +2379,7 @@ private tickReactive(dtMs: number) {
       if (wasAlive) {
         player.deaths = (player.deaths || 0) + 1;
         player.killStreak = 0;
+        this.matchLog().kill(shooter?.userId, player.userId, shooter?.weaponId || undefined);
       }
       if (this.respawnInRound) {
         // Respawn: send back to spawn point at full health after a brief moment.

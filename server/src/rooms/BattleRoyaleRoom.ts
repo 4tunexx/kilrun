@@ -501,6 +501,7 @@ export class BattleRoyaleRoom extends CompetitiveRoom {
   protected async reportRewards(matchWinner: string) {
     const matchId = this.state.matchId || `${this.roomId}-${Date.now()}`;
     this.state.matchId = matchId;
+    this.flushMatchLog(false);
     const ranked = this.state.modeTag === 'battleroyale_ranked';
     const players = Array.from(this.state.players.values()).map((p) => ({
       userId: p.userId,

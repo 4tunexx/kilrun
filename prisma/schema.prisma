@@ -1284,3 +1284,50 @@ model PulsarEvent {
   @@index([userId, createdAt])
   @@index([kind, createdAt])
 }
+
+/// Activity log of one match (kills, damage, joins, pauses, reports) for staff review.
+model MatchLog {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  matchId    String   @unique
+  roomId     String
+  mode       String
+  ranked     Boolean  @default(false)
+  startedAt  DateTime
+  endedAt    DateTime
+  cancelled  Boolean  @default(false)
+  winnerRole String   @default("")
+  truncated  Boolean  @default(false)
+  /// [{ userId, username, role, kills, deaths, damageDealt, damageTaken }]
+  players    Json
+  /// [{ t, kind, userId?, targetUserId?, weaponId?, detail? }]
+  events     Json
+  /// Player ids, for "all matches of this player" lookups.
+  userIds    String[]
+  createdAt  DateTime @default(now())
+
+  @@index([userIds, endedAt])
+  @@index([endedAt])
+}
+
+/// A player report or "call admin" request raised from inside a match.
+model PlayerReport {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  reporterId   String
+  targetUserId String?
+  /// cheating | abuse | griefing | other | call_admin
+  reason       String
+  note         String    @default("")
+  matchId      String    @default("")
+  roomId       String    @default("")
+  mode         String    @default("")
+  phase        String    @default("")
+  /// open | reviewing | closed
+  status       String    @default("open")
+  handledBy    String?
+  resolution   String    @default("")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([targetUserId, createdAt])
+}

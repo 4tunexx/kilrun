@@ -26,6 +26,9 @@ export class BattleRoyalePracticeRoom extends BattleRoyaleRoom {
     }
   }
 
+  /** Practice matches are never reviewed by staff. */
+  protected flushMatchLog(_cancelled: boolean): void {}
+
   protected async reportRewards(_matchWinner: string): Promise<void> {
     for (const player of this.state.players.values()) {
       player.xpEarned = 0;

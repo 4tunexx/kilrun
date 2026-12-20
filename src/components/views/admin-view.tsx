@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import {
+  ShieldAlert,
   ShieldCheck,
   Award,
   ClipboardList,
@@ -81,6 +82,7 @@ import { AdminLiveMatchesPanel } from '@/components/views/admin/admin-live-match
 import { AdminSecretsVaultPanel } from '@/components/views/admin/admin-secrets-vault-panel';
 import { AdminClansPanel } from '@/components/views/admin/admin-clans-panel';
 import { AdminPulsarPanel } from '@/components/views/admin/admin-pulsar-panel';
+import { AdminReportsPanel } from '@/components/views/admin/admin-reports-panel';
 import { AdminCasesPanel } from '@/components/views/admin/admin-cases-panel';
 import { AdminEngineInvitesPanel } from '@/components/views/admin/admin-engine-invites-panel';
 import { AdminThemePalettePanel } from '@/components/views/admin/admin-theme-palette-panel';
@@ -166,11 +168,12 @@ const TAB_META: Record<string, { label: string; icon: ReactNode }> = {
   balance: { label: 'Game Balance', icon: <Flame className="h-3.5 w-3.5" /> },
   content: { label: 'Content', icon: <FileText className="h-3.5 w-3.5" /> },
   clans: { label: 'Clans', icon: <Flag className="h-3.5 w-3.5" /> },
+  reports: { label: 'Reports', icon: <ShieldAlert className="h-3.5 w-3.5 text-amber-300" /> },
   pulsar: { label: 'Pulsar', icon: <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" /> },
   cases: { label: 'Cases', icon: <Gift className="h-3.5 w-3.5" /> },
 };
 
-const MODERATOR_TABS = ['dashboard', 'users', 'moderation', 'audit', 'support', 'clans', 'pulsar'] as const;
+const MODERATOR_TABS = ['dashboard', 'users', 'moderation', 'audit', 'support', 'clans', 'reports', 'pulsar'] as const;
 const ADMIN_TABS = [
   'dashboard',
   'live',
@@ -200,6 +203,7 @@ const ADMIN_TABS = [
   'balance',
   'content',
   'clans',
+  'reports',
   'pulsar',
   'cases',
 ] as const;
@@ -2448,6 +2452,10 @@ export default function AdminView({
 
         <TabsContent value="clans" className="mt-4">
           <AdminClansPanel isAdmin={isAdmin} />
+        </TabsContent>
+
+        <TabsContent value="reports" className="mt-4">
+          <AdminReportsPanel />
         </TabsContent>
 
         <TabsContent value="pulsar" className="mt-4">

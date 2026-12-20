@@ -28,6 +28,15 @@ Design preview without Tauri: `npm run pulsar:preview`, then open `http://localh
 - On a new flag, every admin and moderator gets an in-hub notification (once per player per 30 min) and a `pulsar_flagged` audit entry.
 - Nothing is banned automatically. Ranked locks by itself while a player is flagged.
 
+## Reports, match logs and pausing (Admin > Reports)
+
+Pulsar only knows which programs run on a PC. How someone *played* comes from the game server:
+
+- **Match log** (`MatchLog`): every Competitive / Battle Royale match (casual and ranked, not practice) records kills with weapon, damage dealt and taken, joins/leaves, pauses and reports. It is posted to `/api/game/match-log` when the match ends or is cancelled (and when the room is disposed). Capped at 1500 events. Admin > Reports > Match logs: search by username, open a match for the scoreboard and timeline.
+- **Report player / Call admin**: Pause menu (Esc) > "Report player / Call admin". Pick a player and a reason (cheating, abuse, griefing, other) or call an admin without a target. One report per player per minute. The room forwards it to `/api/game/report`, which saves a `PlayerReport` and notifies every admin and moderator.
+- **Admin > Reports** (admins and moderators): open / reviewing / closed lists, repeat count ("N reports in 30 days"), **Pause match** and **Resume** for the match the report came from (moderators can pause too), the match log, "Take it" and "Close" with a note (audit-logged as `player_report_update`).
+- Logs of a match that is still running are not visible until it ends.
+
 ## What it detects, and what it does not
 
 Detects: running processes whose name is on the blocklist (Cheat Engine, x64dbg, IDA, Process Hacker, injectors, WeMod, …; list in `src/lib/pulsar.ts`, extendable with the `PULSAR_EXTRA_BLOCKLIST` env var, no new installer needed).

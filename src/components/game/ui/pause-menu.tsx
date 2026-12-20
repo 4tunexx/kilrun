@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Map, Maximize, Play, LogOut, AlertTriangle, Settings, ChevronLeft } from 'lucide-react';
+import { Map, Maximize, Play, LogOut, AlertTriangle, Settings, ChevronLeft, Flag, BellRing } from 'lucide-react';
 import { MenuSfxRoot } from '../effects/menu-sfx';
 import { playSound } from '../effects/soundboard';
 import {
@@ -27,7 +27,21 @@ interface PauseMenuProps {
   onMatchSettingsChange?: (next: PlayerMatchSettings) => void;
   /** Bound pause key label (Controls panel). */
   pauseHint?: string;
+  /** Other players in the match that can be reported. Enables Report / Call admin when set. */
+  reportTargets?: { sessionId: string; username: string }[];
+  onReport?: (payload: {
+    targetSessionId?: string;
+    reason: 'cheating' | 'abuse' | 'griefing' | 'other' | 'call_admin';
+    note?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
 }
+
+const REPORT_REASONS: { id: 'cheating' | 'abuse' | 'griefing' | 'other'; label: string }[] = [
+  { id: 'cheating', label: 'Cheating' },
+  { id: 'abuse', label: 'Abuse / toxic chat' },
+  { id: 'griefing', label: 'Griefing' },
+  { id: 'other', label: 'Other' },
+];
 
 export function PauseMenu({
   open,
@@ -42,7 +56,32 @@ export function PauseMenu({
   matchSettings = DEFAULT_PLAYER_MATCH_SETTINGS,
   onMatchSettingsChange,
   pauseHint = 'Esc',
+  reportTargets,
+  onReport,
 }: PauseMenuProps) {
+  const [reporting, setReporting] = useState(false);
+  const [reportTarget, setReportTarget] = useState('');
+  const [reportReason, setReportReason] = useState<'cheating' | 'abuse' | 'griefing' | 'other'>('cheating');
+  const [reportNote, setReportNote] = useState('');
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportMsg, setReportMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const sendReport = async (callAdmin: boolean) => {
+    if (!onReport || reportBusy) return;
+    if (!callAdmin && !reportTarget) {
+      setReportMsg({ ok: false, text: 'Pick a player first.' });
+      return;
+    }
+    setReportBusy(true);
+    const r = await onReport(
+      callAdmin
+        ? { reason: 'call_admin', note: reportNote }
+        : { targetSessionId: reportTarget, reason: reportReason, note: reportNote }
+    );
+    setReportBusy(false);
+    setReportMsg(r.ok ? { ok: true, text: 'Sent. Staff have been notified.' } : { ok: false, text: r.error || 'Could not send.' });
+    if (r.ok) setReportNote('');
+  };
   const [confirmingAbandon, setConfirmingAbandon] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -50,6 +89,8 @@ export function PauseMenu({
     if (!open) {
       setConfirmingAbandon(false);
       setSettingsOpen(false);
+      setReporting(false);
+      setReportMsg(null);
     } else {
       playSound('ui_transition');
     }
@@ -93,6 +134,62 @@ export function PauseMenu({
               onClick={() => setConfirmingAbandon(false)}
             >
               Never mind — keep playing
+            </Button>
+          </div>
+        </div>
+      </MenuSfxRoot>
+    );
+  }
+
+  if (reporting) {
+    return (
+      <MenuSfxRoot className="absolute inset-0 z-[250] flex items-center justify-center bg-black/70 backdrop-blur-sm pointer-events-auto">
+        <div className="w-full max-w-sm mx-4 rounded-2xl border border-white/15 bg-[#0f1724]/95 p-6 shadow-2xl">
+          <h2 className="text-2xl font-black tracking-wide text-white mb-1">Report / Call admin</h2>
+          <p className="text-sm text-white/50 mb-4">Staff see the report together with the match log.</p>
+          <label className="block text-xs text-white/60 mb-1">Player</label>
+          <select
+            value={reportTarget}
+            onChange={(e) => setReportTarget(e.target.value)}
+            className="w-full mb-3 bg-black/40 border border-white/15 px-2 py-2 text-sm text-white"
+          >
+            <option value="">Choose a player…</option>
+            {(reportTargets ?? []).map((t) => (
+              <option key={t.sessionId} value={t.sessionId}>
+                {t.username}
+              </option>
+            ))}
+          </select>
+          <label className="block text-xs text-white/60 mb-1">Reason</label>
+          <div className="flex flex-wrap gap-1.5 mb-3">
+            {REPORT_REASONS.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => setReportReason(r.id)}
+                className={`px-2.5 py-1 text-xs border ${reportReason === r.id ? 'border-red-400 bg-red-500/20 text-white' : 'border-white/15 text-white/60'}`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+          <textarea
+            value={reportNote}
+            onChange={(e) => setReportNote(e.target.value.slice(0, 300))}
+            placeholder="What happened? (optional)"
+            rows={2}
+            className="w-full mb-3 bg-black/40 border border-white/15 px-2 py-2 text-sm text-white placeholder:text-white/30"
+          />
+          {reportMsg && <p className={`text-xs mb-3 ${reportMsg.ok ? 'text-emerald-300' : 'text-red-300'}`}>{reportMsg.text}</p>}
+          <div className="space-y-2">
+            <Button className="w-full justify-start" size="lg" variant="destructive" disabled={reportBusy} onClick={() => void sendReport(false)}>
+              <Flag className="w-4 h-4 mr-2" /> Report player
+            </Button>
+            <Button className="w-full justify-start" size="lg" variant="secondary" disabled={reportBusy} onClick={() => void sendReport(true)}>
+              <BellRing className="w-4 h-4 mr-2" /> Call an admin to this match
+            </Button>
+            <Button className="w-full justify-start" size="lg" variant="ghost" onClick={() => setReporting(false)}>
+              <ChevronLeft className="w-4 h-4 mr-2" /> Back
             </Button>
           </div>
         </div>
@@ -150,6 +247,11 @@ export function PauseMenu({
           {isAdmin && (
             <Button className="w-full justify-start" size="lg" variant="secondary" onClick={onOpenEditor}>
               <Map className="w-4 h-4 mr-2" /> Map Editor
+            </Button>
+          )}
+          {onReport && reportTargets && (
+            <Button className="w-full justify-start" size="lg" variant="secondary" onClick={() => setReporting(true)}>
+              <Flag className="w-4 h-4 mr-2" /> Report player / Call admin
             </Button>
           )}
           <Button className="w-full justify-start" size="lg" variant="destructive" onClick={onExit}>

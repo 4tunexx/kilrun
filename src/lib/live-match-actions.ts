@@ -85,6 +85,8 @@ async function callGameServer(
   }
 }
 
+/** Pause and Resume are open to moderators too (reports / Pulsar flags need a quick freeze). */
+
 /** Read-only — any staff (mod or admin) may view live matches. */
 export async function adminListLiveMatches(): Promise<{
   ok: boolean;
@@ -130,7 +132,7 @@ async function auditLiveMatchAction(
 export async function adminPauseLiveMatch(
   roomId: string
 ): Promise<{ ok: boolean; error?: string }> {
-  const actor = await requireAdminActor();
+  const actor = await requireStaff();
   const result = await callGameServer(`/admin/live-matches/${roomId}/pause`, 'POST');
   if (result.ok) void auditLiveMatchAction(actor.id, actor.username, 'live_match_pause', roomId);
   return result;
@@ -139,7 +141,7 @@ export async function adminPauseLiveMatch(
 export async function adminResumeLiveMatch(
   roomId: string
 ): Promise<{ ok: boolean; error?: string }> {
-  const actor = await requireAdminActor();
+  const actor = await requireStaff();
   const result = await callGameServer(`/admin/live-matches/${roomId}/resume`, 'POST');
   if (result.ok) void auditLiveMatchAction(actor.id, actor.username, 'live_match_resume', roomId);
   return result;

@@ -2900,6 +2900,16 @@ export default function KilrunEngine({
             connectionRef.current?.sendAbandonMatch();
             onExit();
           }}
+          reportTargets={
+            simMode === 'competitive'
+              ? Array.from(playersRef.current.entries())
+                  .filter(([id]) => id !== connectionRef.current?.sessionId)
+                  .map(([sessionId, p]) => ({ sessionId, username: p.username }))
+              : undefined
+          }
+          onReport={(payload) =>
+            connectionRef.current?.sendReport(payload) ?? Promise.resolve({ ok: false, error: 'Not connected' })
+          }
           matchSettings={matchSettings}
           onMatchSettingsChange={(next) => {
             const saved = savePlayerMatchSettings(next);
