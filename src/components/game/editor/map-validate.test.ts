@@ -75,3 +75,18 @@ describe('validateMapForPublish: total publish size (all modes)', () => {
     expect(issues.some((i) => /publish limit/.test(i.message) && i.level === 'error')).toBe(true);
   });
 });
+
+describe('validateMapForPublish: Team Deathmatch kill limit', () => {
+  const doc = (mode: Record<string, unknown>) =>
+    ({ ...baseDoc(), gameMode: 'competitive', modeSettings: { competitive: mode } }) as unknown as MapDocument;
+
+  it('warns when a kill limit is set without respawn', () => {
+    const issues = validateMapForPublish(doc({ killLimit: 25, respawnInRound: false }));
+    expect(issues.some((i) => /Kill limit is 25/.test(i.message))).toBe(true);
+  });
+
+  it('does not warn with respawn on, or with the limit off', () => {
+    expect(validateMapForPublish(doc({ killLimit: 25, respawnInRound: true })).some((i) => /Kill limit/.test(i.message))).toBe(false);
+    expect(validateMapForPublish(doc({ killLimit: 0 })).some((i) => /Kill limit/.test(i.message))).toBe(false);
+  });
+});

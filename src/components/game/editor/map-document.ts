@@ -1407,6 +1407,8 @@ export interface CompetitiveModeSettings {
   friendlyFire: boolean;
   /** Players respawn mid-round (false = elimination mode). */
   respawnInRound: boolean;
+  /** Team Deathmatch: first team to this many kills wins the round (0 = off, normal rounds). */
+  killLimit?: number;
 }
 
 /** Battle Royale 2v2v2 (Settings tab). */

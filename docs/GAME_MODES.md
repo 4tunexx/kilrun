@@ -51,6 +51,10 @@ Admins (and the staff seat) can `forceStart`, pause, cancel, kick, mute and ban 
 - **Queue fill**: with ≥ 2 players the room waits `queueFillSec` (default 20 s) to fill, then starts smaller; zone size, pacing and loot density scale with the seated player count.
 - Map needs Team A/B/C spawn markers; the editor's *Battle Royale* template provides a loot-free arena layout.
 
+## Team Deathmatch (Competitive rule)
+
+Competitive maps have a **Team Deathmatch kill limit** (Map Editor > Settings, 0 = off). With a limit set, the first team to that many kills wins the round; when the round timer runs out the team with more kills wins (a tie falls back to the usual overtime / alive-count rules). Kills on a teammate (friendly fire) do not count. For a classic deathmatch use: kill limit 25, **Respawn mid-round** on, rounds 1. The editor warns if a limit is set without respawn. Ranked and Battle Royale keep their own rules.
+
 ## Plugin modes
 
 `.kplugin` packs may register a mode id (`^[a-z][a-z0-9-]{1,31}$`, not reserved) with a `base` core mode. The server publishes them via `/api/game/plugin-modes`; plugins requesting the `server` permission are admin-published only and run in an isolated worker (`plugin-isolate-worker.mjs`).

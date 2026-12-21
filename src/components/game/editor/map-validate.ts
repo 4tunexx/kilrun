@@ -6,6 +6,7 @@ import { analyseReachability } from './map-reachability';
 import { mapDocToSimFinishes, mapDocToSimPlatforms, mapDocToSimTeleports } from './prefab-storage';
 import {
   entityExportsAsPlatform,
+  ensureCompetitiveSettings,
   ensureHordeSettings,
   getEntityWarnings,
   getMapGameMode,
@@ -261,6 +262,13 @@ function validateBattleRoyaleMap(doc: MapDocument): MapValidationIssue[] {
 
 function validateCompetitiveMap(doc: MapDocument): MapValidationIssue[] {
   const issues: MapValidationIssue[] = [];
+  const rules = ensureCompetitiveSettings(doc);
+  if ((rules.killLimit ?? 0) > 0 && !rules.respawnInRound) {
+    issues.push({
+      level: 'warn',
+      message: `Kill limit is ${rules.killLimit} but Respawn mid-round is off, so players stay dead and the match stalls. Turn respawn on (Team Deathmatch).`,
+    });
+  }
   const ents = doc.entities ?? [];
   const teamA = ents.filter((e) => e.kind === 'spawn_team_a');
   const teamB = ents.filter((e) => e.kind === 'spawn_team_b');

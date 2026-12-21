@@ -362,6 +362,11 @@ function SettingsPanel({ brains }: { brains: MapEditorBrains }) {
                     onChange={(e) => patch({ respawnInRound: e.target.checked })} />
                   Respawn mid-round (unchecked = elimination)
                 </label>
+                <label className="block text-xs text-white/60">
+                  Team Deathmatch kill limit ({s.killLimit ? s.killLimit : 'off'}) — first team to reach it wins the round; on timeout the team with more kills wins. Tip: turn on respawn and set rounds to 1.
+                  <input type="range" min={0} max={100} step={5} className="w-full accent-orange-400" value={s.killLimit ?? 0}
+                    onChange={(e) => patch({ killLimit: Number(e.target.value) })} />
+                </label>
                 <p className="text-[10px] text-white/45 leading-snug rounded-lg border border-white/10 bg-black/30 p-2 mt-1">
                   Entities: Team A Spawn ×{s.maxPlayersPerTeam}, Team B Spawn ×{s.maxPlayersPerTeam},
                   Push Rail, Push Block, Light, Door, Death Zone

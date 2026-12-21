@@ -108,6 +108,7 @@ import {
 import { reportAdminBan } from '../lib/admin-actions.js';
 import { reportMatchAbandon } from '../lib/match-abandon.js';
 import { MatchLogger, ReportLimiter, postToHub } from '../lib/match-log.js';
+import { killLeader, killLimitWinner, normalizeKillLimit, type TeamKills } from '../../../shared/kill-limit.js';
 import {
   PULSAR_CHECK_MS,
   PULSAR_CLOSE_CODE,
@@ -185,6 +186,8 @@ interface CompetitiveModeSettings {
   maxPlayersPerTeam?: number;
   friendlyFire?: boolean;
   respawnInRound?: boolean;
+  /** Team Deathmatch: first team to this many kills wins the round (0 = off). */
+  killLimit?: number;
 }
 
 interface PushPayloadSim {
@@ -343,6 +346,20 @@ export class CompetitiveRoom extends Room<RoomState> {
   private clanLobbyIdByTeam: { team_a?: string; team_b?: string } = {};
   protected friendlyFire = false;
   protected respawnInRound = false;
+  /** Team Deathmatch kill limit (0 = off) and this round's kills per team. */
+  protected killLimit = 0;
+  private roundKills: TeamKills = { team_a: 0, team_b: 0 };
+
+  /** Count a kill for the shooter's team and end the round when the limit is hit. */
+  private countTeamKill(shooter: PlayerState, victim: PlayerState): void {
+    if (this.killLimit <= 0 || this.state.phase !== 'playing') return;
+    // Killing a teammate (friendly fire) never scores for the team.
+    if (shooter.role === victim.role) return;
+    if (shooter.role !== 'team_a' && shooter.role !== 'team_b') return;
+    this.roundKills[shooter.role] += 1;
+    const winner = killLimitWinner(this.roundKills, this.killLimit);
+    if (winner) this.pushWinPending = winner;
+  }
   private combatPhysOpts: MovementPhysicsOpts = {};
   private shopItems: Array<{
     id: string;
@@ -815,6 +832,7 @@ export class CompetitiveRoom extends Room<RoomState> {
         if (typeof settings.respawnInRound === 'boolean') {
           this.respawnInRound = settings.respawnInRound;
         }
+        this.killLimit = normalizeKillLimit(settings.killLimit);
       }
 
       const shopRaw = data?.shopSettings as {
@@ -1488,6 +1506,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     }
     this.overtimeApplied = false;
     this.pushWinPending = null;
+    this.roundKills = { team_a: 0, team_b: 0 };
     this.state.phase = 'playing';
     this.state.matchTimeRemainingMs = this.roundTimeMs;
     this.matchElapsedMs = 0;
@@ -1537,6 +1556,13 @@ export class CompetitiveRoom extends Room<RoomState> {
         this.overtimeApplied = true;
         this.state.matchTimeRemainingMs = this.overtimeMs;
         return;
+      }
+      if (this.killLimit > 0) {
+        const leader = killLeader(this.roundKills);
+        if (leader) {
+          this.endRound(leader);
+          return;
+        }
       }
       // Prefer payload position when rails exist; otherwise alive-count.
       if (this.pushPayloads.length) {
@@ -2387,6 +2413,7 @@ private tickReactive(dtMs: number) {
         this.applyTeamSpawn(player);
         if (wasAlive && shooter && shooter.sessionId !== player.sessionId) {
           shooter.kills += 1;
+          this.countTeamKill(shooter, player);
           shooter.killStreak += 1;
           shooter.score = shooter.kills;
           shooter.credits = (shooter.credits || 0) + this.creditsPerKill;
@@ -2403,6 +2430,7 @@ private tickReactive(dtMs: number) {
         player.isAlive = false;
         if (wasAlive && shooter && shooter.sessionId !== player.sessionId) {
           shooter.kills += 1;
+          this.countTeamKill(shooter, player);
           shooter.killStreak += 1;
           shooter.score = shooter.kills;
           shooter.credits = (shooter.credits || 0) + this.creditsPerKill;
