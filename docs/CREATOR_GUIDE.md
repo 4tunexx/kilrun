@@ -21,6 +21,8 @@ Map Editor > **Settings** has the rules for the map's mode: timers, rounds, play
 
 **Capture the Flag**: place one CTF flag per team and set the *Flag capture limit* (see GAME_MODES.md).
 
+**Trigger zones** (any mode): heal, damage, shield, energy, speed or jump boost, or a message, in a box you size yourself (see GAME_MODES.md).
+
 ## 3. Ship a mode (plugin)
 
 A mode is a `.kplugin` pack (a `plugin.json` plus an entry script). It picks a core sim as its `base` (`deathrun`, `horde` or `competitive`), gets its own name and queue, and can ship **rule presets** that become the default Settings for every map of the mode (a map can still override them).

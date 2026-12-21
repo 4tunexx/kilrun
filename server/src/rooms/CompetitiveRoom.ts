@@ -110,6 +110,7 @@ import { reportMatchAbandon } from '../lib/match-abandon.js';
 import { mergeModeRules } from '../../../shared/mode-rules.js';
 import { pluginModeRules } from '../mode-rules-registry.js';
 import { MatchLogger, ReportLimiter, postToHub } from '../lib/match-log.js';
+import { TriggerZones } from '../sim/trigger-zones.js';
 import {
   buildCtfState,
   ctfWinner,
@@ -375,6 +376,7 @@ export class CompetitiveRoom extends Room<RoomState> {
   /** King of the Hill: zones from the map, their live state and this round's points. */
   protected hillScoreLimit = 0;
   protected flagCaptureLimit = 0;
+  private zones = new TriggerZones();
   private ctfFlags: CtfFlagState[] | null = null;
   private ctfDefs: CtfFlagDef[] = [];
   private roundCaps: TeamKills = { team_a: 0, team_b: 0 };
@@ -1024,6 +1026,7 @@ export class CompetitiveRoom extends Room<RoomState> {
       this.pushWinPending = null;
       this.loadControlPoints(data?.controlPoints);
       this.loadCtfFlags(data?.ctfFlags);
+      this.zones.load(data?.triggerZones);
 
       this.customButtons = Array.isArray(data?.buttons) ? (data.buttons as ButtonZone[]) : [];
       this.customActions = Array.isArray(data?.actions) ? (data.actions as ActionZone[]) : [];
@@ -1145,6 +1148,7 @@ export class CompetitiveRoom extends Room<RoomState> {
       this.pushWinPending = null;
       this.loadControlPoints(data.controlPoints);
       this.loadCtfFlags(data.ctfFlags);
+      this.zones.load(data.triggerZones);
       this.customButtons = Array.isArray(data.buttons) ? (data.buttons as ButtonZone[]) : [];
       this.customActions = Array.isArray(data.actions) ? (data.actions as ActionZone[]) : [];
       this.customTeleports = Array.isArray(data.teleports)
@@ -1624,6 +1628,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     this.roundKills = { team_a: 0, team_b: 0 };
     this.resetHill();
     this.resetCtf();
+    this.zones.reset();
     this.state.phase = 'playing';
     this.state.matchTimeRemainingMs = this.roundTimeMs;
     this.matchElapsedMs = 0;
@@ -1662,6 +1667,10 @@ export class CompetitiveRoom extends Room<RoomState> {
     this.tickPushPayloads(dtMs / 1000);
     this.tickControlPoints(dtMs);
     this.tickCtf(dtMs);
+    this.zones.tick(this.state.players.values(), Date.now(), {
+      damage: (p, a) => this.damagePlayer(p, a),
+      message: (id, text) => this.clients.find((c) => c.sessionId === id)?.send('zoneMessage', { text }),
+    });
 
     if (this.pushWinPending) {
       const winner = this.pushWinPending;

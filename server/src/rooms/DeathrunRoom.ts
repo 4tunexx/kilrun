@@ -1,3 +1,4 @@
+import { TriggerZones } from '../sim/trigger-zones.js';
 import { mergeModeRules } from '../../../shared/mode-rules.js';
 import { pluginModeRules } from '../mode-rules-registry.js';
 import { Client, Room } from 'colyseus';
@@ -721,6 +722,7 @@ export class DeathrunRoom extends Room<RoomState> {
           customMoves?: Record<string, unknown>[];
           pluginRuntime?: unknown;
           pluginEntities?: unknown;
+          triggerZones?: unknown;
         }
       ) => {
         if (this.state.phase !== 'lobby' && this.state.phase !== 'countdown') return;
@@ -784,6 +786,7 @@ export class DeathrunRoom extends Room<RoomState> {
       shopSettings?: Record<string, unknown>;
       pluginRuntime?: unknown;
       pluginEntities?: unknown;
+      triggerZones?: unknown;
     },
     source = 'client',
     force = false
@@ -924,6 +927,7 @@ export class DeathrunRoom extends Room<RoomState> {
 
     this.customFinishes = Array.isArray(data?.finishes) ? data.finishes : [];
     this.customButtons = Array.isArray(data?.buttons) ? data.buttons : [];
+    this.zones.load(data?.triggerZones);
     this.customActions = Array.isArray(data.actions) ? data.actions : [];
     this.customTeleports = Array.isArray(data?.teleports) ? data.teleports : [];
     if (Array.isArray(data.playerSpawns) && data.playerSpawns.length) {
@@ -1273,7 +1277,10 @@ export class DeathrunRoom extends Room<RoomState> {
     player.kpDelta = 0;
   }
 
+  private zones = new TriggerZones();
+
   private startRound() {
+    this.zones.reset();
     const sessionIds = Array.from(this.state.players.keys());
 
     this.state.matchId = `${this.roomId}-${Date.now()}`;
@@ -1362,6 +1369,10 @@ export class DeathrunRoom extends Room<RoomState> {
     this.tickReactive(dtMs);
     this.tickObstacles(dtMs);
     this.tickPlayers(dtMs, platformDeltas);
+    this.zones.tick(this.state.players.values(), Date.now(), {
+      damage: (p, a) => this.damagePlayer(p, a),
+      message: (id, text) => this.clients.find((c) => c.sessionId === id)?.send('zoneMessage', { text }),
+    });
 
     if (this.hunt.active) {
       this.hunt.tick(dtMs);

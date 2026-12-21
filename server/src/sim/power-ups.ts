@@ -34,6 +34,11 @@ function boost(player: PlayerState, stat: Stat, factor: number, ms: number, now:
   boosts.set(player, mine);
 }
 
+/** Timed speed / jump boost from outside the shop (trigger zones). Re-applying extends it, never stacks. */
+export function boostStat(player: PlayerState, stat: Stat, factor: number, ms: number, now: number): void {
+  boost(player, stat, factor, ms, now);
+}
+
 /** End boosts that have run out. */
 export function tickPowerUps(player: PlayerState, now: number): void {
   const mine = boosts.get(player);

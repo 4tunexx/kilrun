@@ -160,7 +160,9 @@ import {
   mapDocToWorldBounds,
   prepareDocForPlayTest,
   getActivePlayMapIdForMode,
+  mapDocTriggerZones,
 } from './prefab-storage';
+import { sanitizeTriggerZone, TriggerZoneState, type TriggerZoneDef } from '@shared/trigger-zone';
 import { loadMapPlayable } from './map-storage';
 import { loadPlayerAvatar, getMapPlayerAvatar, fitAvatarLikeEditor, avatarAuthoredScale } from './player-avatar';
 import { applyTeamTint } from '@/lib/premium-skin-config';
@@ -557,6 +559,7 @@ export function MapPlayPreview({
   const tpsRef = useRef<TpsViewSettings>(resolvedTps);
   const onCloseRef = useRef(onClose);
   const [hp, setHp] = useState(100);
+  const [zoneMsg, setZoneMsg] = useState<string | null>(null);
   const [hitMarker, setHitMarker] = useState<{ token: number; kind: 'player' | 'monster' }>({ token: 0, kind: 'player' });
   const [powerupNet, setPowerupNet] = useState<ReturnType<LocalPowerups['asNet']> | null>(null);
   // Power-up picker (P): five slots and a trail, free to swap while testing.
@@ -1001,6 +1004,13 @@ export function MapPlayPreview({
     const mouseButtons = new Set<number>();
     let aimHeldUi = false;
     let hpLocal = 100;
+    // Trigger zones: the same rules the game server runs, applied to the one local player.
+    const zoneDefs = mapDocTriggerZones(playDoc)
+      .map((z, i) => sanitizeTriggerZone(z, i))
+      .filter((z): z is TriggerZoneDef => !!z);
+    const zoneState = new TriggerZoneState();
+    const zoneBoost = { speed: 1, jump: 1, speedUntil: 0, jumpUntil: 0 };
+    let zoneMsgTimer = 0;
     // Set every frame inside the powers block below, read by the void-fall
     // check further down (out of that block's scope) so Fly's free-form
     // descent doesn't trip the "fell off the map" handler.
@@ -1969,7 +1979,13 @@ export function MapPlayPreview({
                 heldKind,
                 aimHeldUi
               ),
-              localPowerups.mods(Date.now())
+              (() => {
+                const m = { ...localPowerups.mods(Date.now()) };
+                const t = Date.now();
+                if (zoneBoost.speedUntil > t) m.speedMult *= zoneBoost.speed;
+                if (zoneBoost.jumpUntil > t) m.jumpMult *= zoneBoost.jump;
+                return m;
+              })()
             )
           );
           if (scratch.wallJumpLockoutMs > 0 && prevWallLock <= 0) playMoveSfx('wall_jump');
@@ -2017,6 +2033,23 @@ export function MapPlayPreview({
                 }
               }
               powerupWasDown[i] = down;
+            }
+          }
+
+          if (zoneDefs.length && hpLocal > 0 && !finishedLocal) {
+            const t = Date.now();
+            for (const a of zoneState.step(zoneDefs, [{ id: 'me', role: 'team_a', x: body.x, y: body.y, z: body.z, alive: true }], t)) {
+              if (a.effect === 'heal') hpLocal = Math.min(100, hpLocal + a.amount);
+              else if (a.effect === 'damage') hpLocal = Math.max(0, hpLocal - a.amount);
+              else if (a.effect === 'energy') body.energy = Math.min(100, body.energy + a.amount);
+              else if (a.effect === 'speed') { zoneBoost.speed = a.amount; zoneBoost.speedUntil = t + a.durationMs; }
+              else if (a.effect === 'jump') { zoneBoost.jump = a.amount; zoneBoost.jumpUntil = t + a.durationMs; }
+              else if (a.effect === 'message' && a.text) {
+                setZoneMsg(a.text);
+                window.clearTimeout(zoneMsgTimer);
+                zoneMsgTimer = window.setTimeout(() => setZoneMsg(null), 3500);
+              }
+              if (a.effect === 'heal' || a.effect === 'damage') setHp(Math.round(hpLocal));
             }
           }
 
@@ -3050,6 +3083,9 @@ export function MapPlayPreview({
       </div>
       <div className="flex-1 relative min-h-0">
         <div ref={hostRef} className="absolute inset-0 touch-none" />
+        {zoneMsg && (
+          <div className="pointer-events-none absolute left-1/2 top-24 z-[60] -translate-x-1/2 border border-white/15 bg-black/70 px-4 py-1.5 text-sm font-semibold text-white">{zoneMsg}</div>
+        )}
         <Crosshair visible={aimingHud && !scopeHud} style={tpsHud.crosshair} />
         <HitMarker token={hitMarker.token} kind={hitMarker.kind} />
         {scopeHud > 0 && <SniperScope level={scopeHud} />}

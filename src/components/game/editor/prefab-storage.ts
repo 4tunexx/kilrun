@@ -6,6 +6,7 @@ import {
   ensurePushBlock,
   ensureControlPoint,
   ensureCtfFlag,
+  ensureTriggerZone,
   ensurePushRail,
   ensureSpinHazard,
   ensurePlatformMotion,
@@ -1797,6 +1798,21 @@ export function mapDocWaveAnchors(doc: MapDocument): { waveNumber: number; diffi
       return {
         waveNumber: Math.max(1, Math.round(wa.waveNumber)),
         difficultyMultiplier: Math.max(0.1, wa.difficultyMultiplier),
+      };
+    });
+}
+
+/** Trigger zones in sim space: three (x, y, z) maps to sim (x = z, y = x, z = y); width runs along sim x. */
+export function mapDocTriggerZones(doc: MapDocument): Record<string, unknown>[] {
+  return doc.entities
+    .filter((e) => e.visible !== false && e.kind === 'trigger_zone')
+    .slice(0, 64)
+    .map((e) => {
+      const z = ensureTriggerZone(e);
+      return {
+        id: e.id, x: e.position[2], y: e.position[0], z: e.position[1],
+        width: z.depth, depth: z.width, height: z.height,
+        effect: z.effect, amount: z.amount, intervalMs: z.intervalMs, durationMs: z.durationMs, text: z.text, team: z.team,
       };
     });
 }

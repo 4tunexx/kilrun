@@ -262,6 +262,7 @@ export class GameConnection {
   private hitFxCallback: ((msg: HitFxMessage) => void) | null = null;
   private killFeedCallback: ((msg: KillFeedMessage) => void) | null = null;
   private hillCallback: ((msg: HillMessage) => void) | null = null;
+  private zoneMessageCallback: ((text: string) => void) | null = null;
   private ctfCallback: ((msg: CtfMessage) => void) | null = null;
   private ctfEventCallback: ((msg: CtfEventMessage) => void) | null = null;
   private reactiveCallback: ((msg: unknown) => void) | null = null;
@@ -504,6 +505,10 @@ export class GameConnection {
     if (this.killFeedCallback) this.room.onMessage('killFeed', this.killFeedCallback);
     if (this.hillCallback) this.room.onMessage('hill', this.hillCallback);
     if (this.ctfCallback) this.room.onMessage('ctf', this.ctfCallback);
+    if (this.zoneMessageCallback) {
+      const cb = this.zoneMessageCallback;
+      this.room.onMessage('zoneMessage', (m: { text?: string }) => m?.text && cb(String(m.text)));
+    }
     if (this.ctfEventCallback) this.room.onMessage('ctfEvent', this.ctfEventCallback);
     if (this.reactiveCallback) this.room.onMessage('reactive', this.reactiveCallback);
     const state = this.room.state as never;
@@ -845,6 +850,12 @@ export class GameConnection {
     this.killFeedCallback = null;
   }
 
+  /** Text from a Message trigger zone the player just walked into. */
+  public onZoneMessage(callback: (text: string) => void): void {
+    this.zoneMessageCallback = callback;
+    this.room?.onMessage('zoneMessage', (m: { text?: string }) => m?.text && callback(String(m.text)));
+  }
+
   /** Capture the Flag state and events (only on maps with one flag per team). */
   public onCtf(state: (msg: CtfMessage) => void, event: (msg: CtfEventMessage) => void): void {
     this.ctfCallback = state;
@@ -1077,6 +1088,7 @@ export class GameConnection {
     teamASpawns?: { x: number; y: number; z: number }[];
     teamCSpawns?: { x: number; y: number; z: number }[];
     teamBSpawns?: { x: number; y: number; z: number }[];
+    triggerZones?: Record<string, unknown>[];
     ctfFlags?: { id: string; team: 'team_a' | 'team_b'; x: number; y: number; z: number }[];
     controlPoints?: {
       id: string;

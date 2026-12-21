@@ -710,6 +710,12 @@ export function MapEditorToolstrip(p: MapEditorToolstripProps) {
                 >
                   <Flag className="w-4 h-4 text-pink-300" />
                 </ToolBtn>
+                <ToolBtn
+                  onClick={() => armPlaceEntity('trigger_zone')}
+                  title="Trigger zone (heal, damage, speed, jump, shield, energy or a message — any mode)"
+                >
+                  <Zap className="w-4 h-4 text-violet-300" />
+                </ToolBtn>
               </>
             )}
             <ToolBtn

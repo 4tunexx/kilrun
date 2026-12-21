@@ -61,7 +61,26 @@ export function validateMapForPublish(doc: MapDocument): MapValidationIssue[] {
       : base === 'competitive'
         ? validateCompetitiveMap(doc)
         : validateDeathrunMap(doc);
-  return [...modeIssues, ...checkTotalPublishSize(doc)];
+  return [...modeIssues, ...checkTriggerZones(doc), ...checkTotalPublishSize(doc)];
+}
+
+function checkTriggerZones(doc: MapDocument): MapValidationIssue[] {
+  const out: MapValidationIssue[] = [];
+  const zones = (doc.entities ?? []).filter((e) => e.kind === 'trigger_zone');
+  for (const e of zones) {
+    const z = e.triggerZone;
+    if (!z) continue;
+    if (z.effect === 'message' && !z.text?.trim()) {
+      out.push({ level: 'warn', message: `Trigger zone "${e.name}" shows a message but the text is empty.` });
+    } else if (z.effect !== 'message' && !(z.amount > 0)) {
+      out.push({ level: 'warn', message: `Trigger zone "${e.name}" has an amount of 0, so it does nothing.` });
+    }
+    if ((z.team === 'team_a' || z.team === 'team_b') && resolveModeBase(getMapGameMode(doc)) !== 'competitive') {
+      out.push({ level: 'warn', message: `Trigger zone "${e.name}" is limited to a team, but only Competitive and Battle Royale have teams.` });
+    }
+  }
+  if (zones.length > 64) out.push({ level: 'warn', message: 'Only the first 64 trigger zones are used.' });
+  return out;
 }
 
 function validateDeathrunMap(doc: MapDocument): MapValidationIssue[] {

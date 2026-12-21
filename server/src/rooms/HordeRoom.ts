@@ -1,3 +1,4 @@
+import { TriggerZones } from '../sim/trigger-zones.js';
 import { mergeModeRules } from '../../../shared/mode-rules.js';
 import { pluginModeRules } from '../mode-rules-registry.js';
 import { testShopPool } from '../../../shared/weapon-pack.js';
@@ -367,6 +368,7 @@ export class HordeRoom extends Room<RoomState> {
   private playerSpawns: SpawnPoint[] = [];
   private monsterSpawnPoints: MonsterSpawnBlueprint[] = [];
   private waveAnchors: { waveNumber: number; difficultyMultiplier: number }[] = [];
+  private zones = new TriggerZones();
   private healthFloors: PadZone[] = [];
   private redZones: PadZone[] = [];
   private revivePads: PadZone[] = [];
@@ -812,6 +814,7 @@ export class HordeRoom extends Room<RoomState> {
       this.redZones = Array.isArray(data?.redZones) ? (data.redZones as PadZone[]) : [];
       this.revivePads = Array.isArray(data?.revivePads) ? (data.revivePads as PadZone[]) : [];
       this.customButtons = Array.isArray(data?.buttons) ? (data.buttons as ButtonZone[]) : [];
+      this.zones.load(data?.triggerZones);
       this.customActions = Array.isArray(data?.actions) ? (data.actions as ActionZone[]) : [];
       this.customTeleports = Array.isArray(data?.teleports)
         ? (data.teleports as TeleportZone[])
@@ -999,6 +1002,7 @@ export class HordeRoom extends Room<RoomState> {
         ? (data.revivePads as PadZone[])
         : [];
       this.customButtons = Array.isArray(data.buttons) ? (data.buttons as ButtonZone[]) : [];
+      this.zones.load(data.triggerZones);
       this.customActions = Array.isArray(data.actions) ? (data.actions as ActionZone[]) : [];
       this.customTeleports = Array.isArray(data.teleports)
         ? (data.teleports as TeleportZone[])
@@ -1440,6 +1444,10 @@ export class HordeRoom extends Room<RoomState> {
     this.tickMonsters(dtMs / 1000);
     this.tickButtonArming(dtMs);
     this.tickPlayers(dtMs, platformDeltas);
+    this.zones.tick(this.state.players.values(), Date.now(), {
+      damage: (p, a) => this.damagePlayer(p, a),
+      message: (id, text) => this.clients.find((c) => c.sessionId === id)?.send('zoneMessage', { text }),
+    });
     this.tickPads();
 
     const alivePlayers = Array.from(this.state.players.values()).filter((p) => p.isAlive);

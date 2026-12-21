@@ -152,6 +152,7 @@ import {
   mapDocPushPayloads,
   mapDocControlPoints,
   mapDocCtfFlags,
+  mapDocTriggerZones,
   mapDocWaveAnchors,
   mapDocPluginEntities,
   prepareDocForPlayTest,
@@ -398,6 +399,7 @@ export default function KilrunEngine({
     kind: 'player',
   });
   const [hill, setHill] = useState<HillMessage | null>(null);
+  const [zoneMsg, setZoneMsg] = useState<string | null>(null);
   const [ctf, setCtf] = useState<CtfMessage | null>(null);
   const [ctfEvent, setCtfEvent] = useState<(CtfEventMessage & { token: number }) | null>(null);
   const [killFeedEvent, setKillFeedEvent] = useState<(KillFeedEvent & { token: number }) | null>(
@@ -630,6 +632,7 @@ export default function KilrunEngine({
       const pushPayloads = mapDocPushPayloads(doc);
       const controlPoints = mapDocControlPoints(doc);
       const ctfFlags = mapDocCtfFlags(doc);
+      const triggerZones = mapDocTriggerZones(doc);
       const worldBounds = mapDocToWorldBounds(doc, platforms, finishes);
       customDocRef.current = doc;
       customLoadedRef.current = true;
@@ -654,6 +657,7 @@ export default function KilrunEngine({
         pushPayloads,
         controlPoints,
         ctfFlags,
+        triggerZones,
         worldBounds,
         modeSettings: doc.modeSettings as Record<string, unknown> | undefined,
         combatSettings: doc.combatSettings as Record<string, unknown> | undefined,
@@ -962,6 +966,12 @@ export default function KilrunEngine({
       },
       (msg) => setCtfEvent((prev) => ({ ...msg, token: (prev?.token ?? 0) + 1 }))
     );
+    let zoneMsgTimer = 0;
+    hitFxConnection?.onZoneMessage((text) => {
+      setZoneMsg(text);
+      window.clearTimeout(zoneMsgTimer);
+      zoneMsgTimer = window.setTimeout(() => setZoneMsg(null), 3500);
+    });
     hitFxConnection?.onHill((msg) => {
       setHill(msg);
       for (const p of msg.points) {
@@ -2841,6 +2851,9 @@ export default function KilrunEngine({
             <HitMarker token={hitMarker.token} kind={hitMarker.kind} />
             <KillFeed event={killFeedEvent} />
             <HillHud hill={hill} />
+            {zoneMsg && (
+              <div className="pointer-events-none absolute left-1/2 top-28 z-[60] -translate-x-1/2 border border-white/15 bg-black/70 px-4 py-1.5 text-sm font-semibold text-white">{zoneMsg}</div>
+            )}
             <CtfHud ctf={ctf} event={ctfEvent} />
             {aiming && !scope && (localPlayer?.weaponAdsZoomFov ?? 0) > 0 && aimOverlayCfg.style !== 'none' && (
               <AimOverlay overlay={aimOverlayCfg} />

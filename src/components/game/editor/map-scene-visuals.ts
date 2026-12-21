@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { EditorEntity, MapEnvironment, EntityGlow } from './map-document';
-import { ensureCtfFlag, ensureControlPoint, ensureLight, ensurePushRail, ensureSpinHazard } from './map-document';
+import { ensureTriggerZone, ensureCtfFlag, ensureControlPoint, ensureLight, ensurePushRail, ensureSpinHazard } from './map-document';
 
 /** Sky preset hex colors — shared by editor, Play Test, and live match. */
 export const MAP_SKY_COLORS: Record<string, string> = {
@@ -757,6 +757,18 @@ export function makeGameplayFallback(ent: EditorEntity): THREE.Object3D | null {
     mesh.position.y = 0.04;
     return mesh;
   }
+  if (ent.kind === 'trigger_zone') {
+    const z = ensureTriggerZone(ent);
+    const color = ZONE_COLORS[z.effect];
+    const g = new THREE.Group();
+    const box = new THREE.BoxGeometry(z.width, z.height, z.depth);
+    const fill = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.12, depthWrite: false }));
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box), new THREE.LineBasicMaterial({ color }));
+    fill.position.y = z.height / 2;
+    edges.position.y = z.height / 2;
+    g.add(fill, edges);
+    return g;
+  }
   if (ent.kind === 'ctf_flag') {
     return makeCtfFlagMesh(ensureCtfFlag(ent).team);
   }
@@ -796,7 +808,7 @@ export function shouldUseGameplayFallback(
   if (ent.kind === 'red_zone' || ent.kind === 'revive_pad' || ent.kind === 'health_floor') {
     return true;
   }
-  if (ent.kind === 'door' || ent.kind === 'spinner' || ent.kind === 'push_rail' || ent.kind === 'push_block' || ent.kind === 'control_point' || ent.kind === 'ctf_flag') {
+  if (ent.kind === 'door' || ent.kind === 'spinner' || ent.kind === 'push_rail' || ent.kind === 'push_block' || ent.kind === 'control_point' || ent.kind === 'ctf_flag' || ent.kind === 'trigger_zone') {
     return true;
   }
   // An entity authored as solid collision must NEVER end up invisible,
@@ -842,3 +854,13 @@ export function makeCtfFlagMesh(team: 'team_a' | 'team_b'): THREE.Group {
   g.add(pole, cloth, ring);
   return g;
 }
+
+const ZONE_COLORS: Record<string, number> = {
+  heal: 0x34d399,
+  damage: 0xef4444,
+  shield: 0x60a5fa,
+  energy: 0xfacc15,
+  speed: 0x22d3ee,
+  jump: 0xa3e635,
+  message: 0xa78bfa,
+};

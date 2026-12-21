@@ -73,7 +73,9 @@ export type EditorEntityKind =
   /** King of the Hill capture zone (Competitive). */
   | 'control_point'
   /** Capture the Flag flag + home base (Competitive). */
-  | 'ctf_flag';
+  | 'ctf_flag'
+  /** Box that heals / hurts / boosts / messages whoever stands in it (every mode). */
+  | 'trigger_zone';
 
 /** Built-in Hammer++ solid (no GLB) — resize with Scale, paint textures. */
 export const HAMMER_SOLID_MODEL = 'hammer-solid';
@@ -1078,6 +1080,28 @@ export interface EntityControlPoint {
   pointsPerSec: number;
 }
 
+/** Trigger zone settings; the box sits on the entity position (its floor) and is sized in metres. */
+export interface EntityTriggerZone {
+  effect: 'heal' | 'damage' | 'shield' | 'energy' | 'speed' | 'jump' | 'message';
+  /** HP / shield / energy per tick, or the speed / jump multiplier (1.1 to 3). */
+  amount: number;
+  intervalMs: number;
+  durationMs: number;
+  text: string;
+  team: 'any' | 'team_a' | 'team_b';
+  width: number;
+  depth: number;
+  height: number;
+}
+
+export function defaultTriggerZone(): EntityTriggerZone {
+  return { effect: 'heal', amount: 5, intervalMs: 500, durationMs: 4000, text: '', team: 'any', width: 4, depth: 4, height: 3 };
+}
+
+export function ensureTriggerZone(ent: EditorEntity): EntityTriggerZone {
+  return { ...defaultTriggerZone(), ...ent.triggerZone };
+}
+
 /** Capture the Flag: which team owns this flag (its position is also that team's home base). */
 export interface EntityCtfFlag {
   team: 'team_a' | 'team_b';
@@ -1287,6 +1311,7 @@ export interface EditorEntity {
   pushBlock?: EntityPushBlock;
   controlPoint?: EntityControlPoint;
   ctfFlag?: EntityCtfFlag;
+  triggerZone?: EntityTriggerZone;
   /**
    * Explicit standable collider for match export.
    * When true, entity becomes a server platform pad (top-plane AABB).
@@ -2854,7 +2879,8 @@ export function entityExportsAsPlatform(ent: EditorEntity): boolean {
     ent.kind === 'push_rail' ||
     ent.kind === 'push_block' ||
     ent.kind === 'control_point' ||
-    ent.kind === 'ctf_flag'
+    ent.kind === 'ctf_flag' ||
+    ent.kind === 'trigger_zone'
   ) {
     return false;
   }
@@ -2992,6 +3018,8 @@ export function entityKindLabel(kind: EditorEntityKind): string {
       return 'Control point';
     case 'ctf_flag':
       return 'CTF flag';
+    case 'trigger_zone':
+      return 'Trigger zone';
     default:
       return kind;
   }
@@ -3045,6 +3073,8 @@ export function entityKindHint(kind: EditorEntityKind): string | null {
       return 'King of the Hill zone — a team alone inside captures it, then scores points while it holds it. Set a Hill score limit in Settings.';
     case 'ctf_flag':
       return 'Capture the Flag — one flag per team. Enemies carry it away; bring it to your own flag (while it is home) to score. Set a Flag capture limit in Settings.';
+    case 'trigger_zone':
+      return 'Box that heals, hurts, gives shield or energy, boosts speed or jump, or shows a message to whoever stands in it. Works in every mode.';
     default:
       return null;
   }
@@ -3067,6 +3097,7 @@ export function entityKindsForMode(mode: KilrunMode): EditorEntityKind[] {
       'red_zone',
       'revive_pad',
       'health_floor',
+      'trigger_zone',
       'player',
     ];
   }
@@ -3080,6 +3111,7 @@ export function entityKindsForMode(mode: KilrunMode): EditorEntityKind[] {
       'light',
       'door',
       'jump_pad',
+      'trigger_zone',
       'player',
     ];
   }
@@ -3096,6 +3128,7 @@ export function entityKindsForMode(mode: KilrunMode): EditorEntityKind[] {
       'spinner',
       'light',
       'door',
+      'trigger_zone',
       'player',
     ];
   }
@@ -3112,6 +3145,7 @@ export function entityKindsForMode(mode: KilrunMode): EditorEntityKind[] {
     'action',
     'light',
     'checkpoint',
+    'trigger_zone',
     'player',
   ];
 }

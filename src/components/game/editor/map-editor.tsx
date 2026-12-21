@@ -70,6 +70,7 @@ import {
   ensurePushBlock,
   ensureControlPoint,
   ensureCtfFlag,
+  ensureTriggerZone,
   ensurePushRail,
   ensureRedZone,
   ensureRevive,
@@ -5611,6 +5612,58 @@ export function MapEditor({
                       }
                     />
                   </label>
+                </div>
+              )}
+
+              {selected.kind === 'trigger_zone' && (
+                <div className="space-y-2 border-t border-white/10 pt-2">
+                  <p className="text-[10px] tracking-widest text-violet-300/80 uppercase">Trigger zone</p>
+                  {(() => {
+                    const z = ensureTriggerZone(selected);
+                    const set = (partial: Partial<typeof z>) => patchSelected({ triggerZone: { ...z, ...partial } });
+                    const mult = z.effect === 'speed' || z.effect === 'jump';
+                    const num = (label: string, key: 'width' | 'depth' | 'height' | 'amount' | 'intervalMs' | 'durationMs', min: number, max: number, step: number) => (
+                      <label key={key} className="block text-xs text-white/60">
+                        {label}
+                        <input type="number" min={min} max={max} step={step} className="mt-0.5 w-full bg-black/40 border border-white/10 rounded px-2 py-1" value={z[key]}
+                          onChange={(e) => set({ [key]: Math.min(max, Math.max(min, Number(e.target.value) || min)) })} />
+                      </label>
+                    );
+                    return (
+                      <>
+                        <label className="block text-xs text-white/60">
+                          Effect
+                          <select className="mt-0.5 w-full bg-black/40 border border-white/10 rounded px-2 py-1" value={z.effect}
+                            onChange={(e) => set({ effect: e.target.value as typeof z.effect, amount: e.target.value === 'speed' || e.target.value === 'jump' ? 1.5 : 5 })}>
+                            {['heal', 'damage', 'shield', 'energy', 'speed', 'jump', 'message'].map((k) => <option key={k} value={k}>{k}</option>)}
+                          </select>
+                        </label>
+                        {z.effect === 'message' ? (
+                          <label className="block text-xs text-white/60">
+                            Message (shown once on entry)
+                            <input maxLength={120} className="mt-0.5 w-full bg-black/40 border border-white/10 rounded px-2 py-1" value={z.text} onChange={(e) => set({ text: e.target.value })} />
+                          </label>
+                        ) : (
+                          <>
+                            {num(mult ? 'Multiplier (1.1 to 3)' : 'Amount per tick', 'amount', mult ? 1.1 : 0, mult ? 3 : 200, mult ? 0.1 : 1)}
+                            {mult ? num('Boost length (ms)', 'durationMs', 500, 60000, 500) : num('Tick every (ms)', 'intervalMs', 100, 10000, 100)}
+                          </>
+                        )}
+                        <label className="block text-xs text-white/60">
+                          Affects
+                          <select className="mt-0.5 w-full bg-black/40 border border-white/10 rounded px-2 py-1" value={z.team} onChange={(e) => set({ team: e.target.value as typeof z.team })}>
+                            <option value="any">Everyone</option>
+                            <option value="team_a">Team A only</option>
+                            <option value="team_b">Team B only</option>
+                          </select>
+                        </label>
+                        {num('Width (m)', 'width', 0.5, 200, 0.5)}
+                        {num('Depth (m)', 'depth', 0.5, 200, 0.5)}
+                        {num('Height (m)', 'height', 0.5, 100, 0.5)}
+                      </>
+                    );
+                  })()}
+                  <p className="text-[10px] text-white/45 leading-snug">The box sits on the entity's position (its floor). Team filters match Competitive teams.</p>
                 </div>
               )}
 

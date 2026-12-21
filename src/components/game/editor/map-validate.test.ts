@@ -125,3 +125,21 @@ describe('validateMapForPublish: Capture the Flag', () => {
     expect(validateMapForPublish(doc([flag('a', 'team_a'), flag('b', 'team_b')], 3)).some((i) => /flag/i.test(i.message))).toBe(false);
   });
 });
+
+describe('validateMapForPublish: trigger zones', () => {
+  const zone = (triggerZone: Record<string, unknown>) =>
+    ({ id: 'tz', name: 'Heal pad', kind: 'trigger_zone', layerId: 'l1', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], triggerZone }) as unknown as EditorEntity;
+  const check = (z: EditorEntity, mode = 'deathrun') => validateMapForPublish({ ...baseDoc([z]), gameMode: mode } as unknown as MapDocument).map((i) => i.message);
+
+  it('flags an empty message and a zero amount', () => {
+    expect(check(zone({ effect: 'message', text: ' ' })).some((m) => /text is empty/.test(m))).toBe(true);
+    expect(check(zone({ effect: 'heal', amount: 0, team: 'any' })).some((m) => /does nothing/.test(m))).toBe(true);
+  });
+  it('flags a team filter in a mode without teams, not in Competitive', () => {
+    expect(check(zone({ effect: 'heal', amount: 5, team: 'team_a' })).some((m) => /only Competitive/.test(m))).toBe(true);
+    expect(check(zone({ effect: 'heal', amount: 5, team: 'team_a' }), 'competitive').some((m) => /only Competitive/.test(m))).toBe(false);
+  });
+  it('is quiet for a sane zone', () => {
+    expect(check(zone({ effect: 'speed', amount: 1.5, team: 'any' })).some((m) => /Trigger zone/.test(m))).toBe(false);
+  });
+});
