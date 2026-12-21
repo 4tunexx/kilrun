@@ -86,7 +86,7 @@ Editor Save (localStorage and/or Documents/Kilrun/Projects)
 
 ## Remaining pain points (still true)
 
-1. **Collision is pads, not raw triangles.** Voxel bake + AABB/OBB. Amber COL gizmos + BAKE flag solids that still need a mesh bake; physics never walks GLB triangles. A tilted baked box uses a world-aligned approximation, so it can still cover empty space around diagonal surfaces. Check collision with Play Test and the COL gizmos before publishing.
+1. **Collision is pads, not raw triangles** (flat walkable slopes in a baked mesh are now smooth ramp pads: `mesh-ramps.ts`, surface exact to the mesh instead of up to 0.25 m off; curved surfaces and tilted instances still use boxes). Voxel bake + AABB/OBB. Amber COL gizmos + BAKE flag solids that still need a mesh bake; physics never walks GLB triangles. A tilted baked box uses a world-aligned approximation, so it can still cover empty space around diagonal surfaces. Check collision with Play Test and the COL gizmos before publishing.
 2. **Two map truths if you skip publish.** Local can be newer than cloud; other machines miss overlay meshes.
 3. **Combat / ability prediction is feel-only.** Hitscan uses `shared/hitscan.ts`; ability cues use `canActivateAbility` (same deny rules as the server). Damage, traps, and the actual buff still stay server-authoritative.
 4. **Horde AI is pad-graph A\*, not a navmesh.** Authored solids become walkable pads; no recast/detour mesh.
@@ -140,3 +140,7 @@ Older saved maps pick up voxelizer fixes when re-baked and saved; published maps
 must then be published again to update live matches.
 
 *Re-run this smoke list after sim-core, publish, or plugin-runtime changes.*
+
+## 2026-12-21: smooth slopes in baked mesh collision
+
+"Bake mesh collision" now also detects flat, walkable (6° to 50°), roughly rectangular slopes in a model and stores each as a ramp pad (up to 8 per model, `src/components/game/editor/mesh-ramps.ts`). At export the voxel boxes under a ramp are trimmed to its surface and the ramp becomes an analytic sloped pad (`slopeGradX`), so the walking surface equals the mesh instead of a staircase. Measured on wedges (2 to 4 m rise): surface error went from up to 0.25 m to 0.00 m, checked through the real sim code at several yaws and scales (`mesh-ramps.test.ts`). Limits: only flat planar slopes (domes, spirals and bumpy terrain stay boxes), instances tilted by pitch or roll keep plain boxes, strongly non-uniform scale is approximated, and the sim already stepped up small voxel steps so walkability itself barely changed (this fixes feel and exactness, not blocked paths). `VOXELIZER_VERSION` is 5, so existing baked props re-bake on their next Play Test. Triangle-mesh physics is still not implemented.

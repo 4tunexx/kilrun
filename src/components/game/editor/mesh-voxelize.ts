@@ -17,6 +17,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { COLLISION_SEAM_SKIN } from '@shared/sim-constants';
 import type { CsgLocalPad, EditorEntity } from './map-document';
+import { detectRamps } from './mesh-ramps';
 import { resolveModelSrc } from './model-scan';
 import { loadGltf } from '../renderer/asset-loader';
 import { isFbxUrl, loadFbxModel } from '../renderer/asset-loader-fbx';
@@ -41,7 +42,7 @@ export const MAX_MESH_COLLISION_PADS = 64;
  * `EditorEntity.meshCollisionBakeKey` stops matching, so existing maps quietly
  * re-bake at the current accuracy on their next Play Test.
  */
-export const VOXELIZER_VERSION = 4;
+export const VOXELIZER_VERSION = 5;
 
 /** Clamp exactly as voxelizeGeometryToPads does, so the key records the
  * options the bake actually ran with rather than what was requested. */
@@ -384,7 +385,8 @@ export function voxelizeGeometryToPads(
     resolution = Math.max(6, Math.floor(resolution * 0.8));
     pads = voxelizeAtResolution(geometry, resolution);
   }
-  return compactCollisionPads(pads, maxPads);
+  // Flat walkable slopes are baked as smooth ramp pads alongside the boxes (trimmed to them at export).
+  return [...compactCollisionPads(pads, maxPads), ...detectRamps(geometry)];
 }
 
 export function isObjectVisibleInHierarchy(object: THREE.Object3D): boolean {

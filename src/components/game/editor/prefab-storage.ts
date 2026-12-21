@@ -1,3 +1,4 @@
+import { clipBoxesUnderRamps, isRampPad } from './mesh-ramps';
 import type { CsgLocalPad, EditorEntity, MapDocument } from './map-document';
 import {
   ensureDeathrunSettings,
@@ -1117,8 +1118,8 @@ export function rampEntityToSimPads(e: EditorEntity, _steps = 24): SimPlatformBl
  * `EditorEntity.csgPads`), not re-derived from the mesh at runtime (this
  * project has no general triangle-mesh collision solver).
  */
-function localPadsToSimPads(e: EditorEntity, pads: CsgLocalPad[]): SimPlatformBlueprint[] {
-  if (!pads.length) return [];
+function localPadsToSimPads(e: EditorEntity, allPads: CsgLocalPad[]): SimPlatformBlueprint[] {
+  if (!allPads.length) return [];
   const [ex, ey, ez] = e.position;
   const rotDeg = entityEulerDeg(e);
   const baseYaw = (rotDeg[1] * Math.PI) / 180;
@@ -1132,7 +1133,31 @@ function localPadsToSimPads(e: EditorEntity, pads: CsgLocalPad[]): SimPlatformBl
   const cos = Math.cos(baseYaw);
   const sin = Math.sin(baseYaw);
   const SEAM_SKIN = solidPadKind(e) === 'solid' ? COLLISION_SEAM_SKIN : 0;
-  return pads.map((p) => {
+  // Baked slopes (mesh-ramps.ts) only make sense on a model that stays upright; a tilted one keeps its boxes.
+  const ramps = yawOnly ? allPads.filter(isRampPad) : [];
+  const boxes0 = allPads.filter((p) => !isRampPad(p));
+  const pads = ramps.length ? clipBoxesUnderRamps(boxes0, ramps) : boxes0;
+  const sxz = (sx + sz) / 2;
+  const rampPads: SimPlatformBlueprint[] = ramps.map((p) => {
+    const wx = ex + (p.cx * sx * cos + p.cz * sz * sin);
+    const wz = ez + (-p.cx * sx * sin + p.cz * sz * cos);
+    const hy = (p.hy * sy);
+    return {
+      x: wz,
+      y: wx,
+      z: ey + p.cy * sy + hy,
+      width: p.hz * sxz * 2,
+      depth: p.hx * sxz * 2,
+      height: hy * 2,
+      topOnly: true,
+      slopeGradX: ((p.slopeGradX ?? 0) * sy) / sxz,
+      slopeGradY: 0,
+      ...traits,
+      rotYaw: baseYaw + (p.yaw ?? 0),
+      entityId: e.id,
+    };
+  });
+  const boxPads = pads.map((p) => {
     const lcx = p.cx * sx;
     const lcy = p.cy * sy;
     const lcz = p.cz * sz;
@@ -1192,6 +1217,7 @@ function localPadsToSimPads(e: EditorEntity, pads: CsgLocalPad[]): SimPlatformBl
       entityId: e.id,
     };
   });
+  return [...boxPads, ...rampPads];
 }
 
 function hammerEntityShapePads(e: EditorEntity): CsgLocalPad[] | undefined {

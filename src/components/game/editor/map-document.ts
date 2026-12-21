@@ -1188,6 +1188,12 @@ export interface CsgLocalPad {
   hy: number;
   hz: number;
   yaw?: number;
+  /**
+   * A baked walkable slope (see mesh-ramps.ts): the pad's top surface rises `slopeGradX` metres per metre
+   * along its local z axis. The box fields give the footprint; cy is the slab's centre, its top is the
+   * surface height at the footprint centre.
+   */
+  slopeGradX?: number;
 }
 
 export interface EditorEntity {

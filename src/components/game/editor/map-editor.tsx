@@ -4432,8 +4432,12 @@ export function MapEditor({
                           curved wall segment). Bake fits collision to the real mesh shape
                           instead, so openings stay walkable.
                           {selected.meshCollisionPads?.length
-                            ? ` Currently baked: ${selected.meshCollisionPads.length} box${
-                                selected.meshCollisionPads.length === 1 ? '' : 'es'
+                            ? ` Currently baked: ${selected.meshCollisionPads.filter((p) => !p.slopeGradX).length} box${
+                                selected.meshCollisionPads.filter((p) => !p.slopeGradX).length === 1 ? '' : 'es'
+                              }${
+                                selected.meshCollisionPads.some((p) => p.slopeGradX)
+                                  ? ` + ${selected.meshCollisionPads.filter((p) => p.slopeGradX).length} smooth ramp${selected.meshCollisionPads.filter((p) => p.slopeGradX).length === 1 ? '' : 's'}`
+                                  : ''
                               }.`
                             : ''}
                           {selected.meshCollisionPads &&
@@ -5663,7 +5667,7 @@ export function MapEditor({
                       </>
                     );
                   })()}
-                  <p className="text-[10px] text-white/45 leading-snug">The box sits on the entity's position (its floor). Team filters match Competitive teams.</p>
+                  <p className="text-[10px] text-white/45 leading-snug">The box sits on the entity position (its floor). Team filters match Competitive teams.</p>
                 </div>
               )}
 
@@ -5681,7 +5685,7 @@ export function MapEditor({
                       <option value="team_b">Team B (red)</option>
                     </select>
                   </label>
-                  <p className="text-[10px] text-white/45 leading-snug">One flag per team. It is also that team's home base. Set a Flag capture limit in Settings.</p>
+                  <p className="text-[10px] text-white/45 leading-snug">One flag per team. It is also the home base of that team. Set a Flag capture limit in Settings.</p>
                 </div>
               )}
 
