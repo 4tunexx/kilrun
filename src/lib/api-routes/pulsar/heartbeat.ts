@@ -15,7 +15,14 @@ export async function POST(req: NextRequest) {
   const device = await prisma.pulsarDevice.findUnique({ where: { tokenHash: sha256Hex(token) } });
   if (!device || device.revoked) return NextResponse.json({ ok: false, error: 'Revoked' }, { status: 401 });
 
-  const report = parseHeartbeat(await req.json().catch(() => null));
+  const body = await req.json().catch(() => null);
+  // Pulsar is quitting: go offline right away instead of waiting for the heartbeat to expire.
+  if (body && typeof body === 'object' && (body as { goodbye?: unknown }).goodbye === true) {
+    await prisma.pulsarDevice.update({ where: { id: device.id }, data: { lastSeenAt: null } });
+    return NextResponse.json({ ok: true, verdict: 'offline' });
+  }
+
+  const report = parseHeartbeat(body);
   if (!report) return NextResponse.json({ ok: false, error: 'Bad report' }, { status: 400 });
 
   const verdict = judgeHeartbeat(report);

@@ -366,8 +366,19 @@ fn hide_window(app: AppHandle) {
     }
 }
 
+/// Tell the hub we are leaving so the website shows Pulsar offline immediately.
+fn send_goodbye() {
+    if let Some(saved) = load_saved() {
+        let _ = ureq::post(&format!("{}/api/pulsar/heartbeat", saved.hub))
+            .set("Authorization", &format!("Bearer {}", saved.token))
+            .timeout(Duration::from_secs(3))
+            .send_json(serde_json::json!({ "goodbye": true }));
+    }
+}
+
 #[tauri::command]
 fn quit_app(app: AppHandle) {
+    send_goodbye();
     app.exit(0);
 }
 
@@ -423,7 +434,10 @@ pub fn run() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open" => show_main(app),
-                    "quit" => app.exit(0),
+                    "quit" => {
+                        send_goodbye();
+                        app.exit(0);
+                    }
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
