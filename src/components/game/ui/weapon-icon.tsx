@@ -34,6 +34,16 @@ function writeStored(key: string, src: string) {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Lets the game draw its frames between icon renders: resolves when the browser is idle, then a short gap. */
+function breathe(): Promise<void> {
+  return new Promise((resolve) => {
+    const go = () => setTimeout(resolve, 120);
+    const ric = (globalThis as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) ric(go, { timeout: 1500 });
+    else go();
+  });
+}
+
 async function capture(modelUrl: string, textureUrl: string | undefined, key: string): Promise<string> {
   let lastErr: unknown;
   // The game's own WebGL context can be busy or lost for a moment (buy phase
@@ -68,7 +78,10 @@ function renderIcon(modelUrl: string, textureUrl?: string): Promise<string> {
     if (stored) {
       found = Promise.resolve(stored);
     } else {
-      found = queue.then(() => capture(modelUrl, textureUrl, key));
+      found = queue.then(async () => {
+        await breathe();
+        return capture(modelUrl, textureUrl, key);
+      });
       queue = found.catch(() => undefined);
       found.catch(() => cache.delete(key));
     }
