@@ -7,6 +7,8 @@ import { CompetitiveRoom } from './rooms/CompetitiveRoom.js';
 import { CompetitivePracticeRoom } from './rooms/CompetitivePracticeRoom.js';
 import { publishedMapModeKey } from '../../shared/plugin-source.js';
 import { refreshPluginCatalog } from './plugin-catalog.js';
+import { sanitizeModeRules } from '../../shared/mode-rules.js';
+import { setPluginModeRules } from './mode-rules-registry.js';
 
 export { publishedMapModeKey };
 
@@ -34,7 +36,9 @@ function resolveWebAppUrl(): string | null {
 type PluginModeRow = {
   id: string;
   base?: string;
+  rules?: unknown;
 };
+
 
 function roomForBase(base: string) {
   if (base === 'horde') return { live: HordeRoom, practice: HordePracticeRoom };
@@ -45,6 +49,8 @@ function roomForBase(base: string) {
 export function definePluginModeRooms(gameServer: Server, modes: PluginModeRow[]) {
   for (const spec of modes) {
     const id = String(spec.id || '').trim().toLowerCase();
+    const rules = sanitizeModeRules(spec.rules);
+    if (id && rules) setPluginModeRules(id, rules);
     if (!id || CORE.has(id) || defined.has(id)) continue;
     const { live, practice } = roomForBase(spec.base || 'deathrun');
     gameServer.define(id, live);

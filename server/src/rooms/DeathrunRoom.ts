@@ -1,3 +1,5 @@
+import { mergeModeRules } from '../../../shared/mode-rules.js';
+import { pluginModeRules } from '../mode-rules-registry.js';
 import { Client, Room } from 'colyseus';
 import { PlayerState, PlatformState, RoomState } from '../schema/RoomState.js';
 import { DeathrunHuntController, TRAPPER_POWERS, type TrapperPower } from './deathrun-hunt-controller.js';
@@ -815,9 +817,11 @@ export class DeathrunRoom extends Room<RoomState> {
     this.platformMotion.clear();
     this.matchElapsedMs = 0;
 
-    const settings = (data.modeSettings?.deathrun ?? data.modeSettings) as
-      | Record<string, unknown>
-      | undefined;
+    const settings = mergeModeRules(
+      pluginModeRules(this.roomName),
+      'deathrun',
+      (data.modeSettings?.deathrun ?? data.modeSettings) as Record<string, unknown> | undefined
+    );
     if (settings && typeof settings === 'object') {
       if (typeof settings.warmupSec === 'number') {
         this.lobbyCountdownMs = Math.max(0, settings.warmupSec) * 1000;

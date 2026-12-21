@@ -1,3 +1,4 @@
+import { sanitizeModeRules, type ModeRules } from '@shared/mode-rules';
 /**
  * Shared Kilrun game-mode catalog used by Play hub, Map Editor, and progression.
  * Core modes ship in the app. Plugins may register extra mode ids (slugs) that
@@ -36,6 +37,8 @@ export interface KilrunModeInfo {
   badgeClass: string;
   /** Sim this custom mode reuses. Core modes equal their own id. */
   base: CoreKilrunMode;
+  /** Rule preset a plugin mode ships (default Settings for its maps). */
+  rules?: ModeRules;
 }
 
 export type PluginModeSpec = {
@@ -46,6 +49,7 @@ export type PluginModeSpec = {
   players?: string;
   editorBlurb?: string;
   base?: string;
+  rules?: ModeRules;
 };
 
 export const KILRUN_MODE_INFO: Record<CoreKilrunMode, KilrunModeInfo> = {
@@ -153,6 +157,7 @@ export function parsePluginModeSpec(raw: unknown): PluginModeSpec | null {
     players: row.players ? String(row.players) : KILRUN_MODE_INFO[base].players,
     editorBlurb: row.editorBlurb ? String(row.editorBlurb) : KILRUN_MODE_INFO[base].editorBlurb,
     base,
+    rules: sanitizeModeRules(row.rules),
   };
 }
 
@@ -168,6 +173,7 @@ function specToInfo(spec: PluginModeSpec): KilrunModeInfo {
     accentClass: 'from-red-500/20 to-fuchsia-500/20 border-red-500/40',
     badgeClass: 'bg-red-600/80',
     base,
+    rules: spec.rules,
   };
 }
 

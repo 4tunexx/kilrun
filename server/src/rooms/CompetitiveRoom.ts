@@ -107,6 +107,8 @@ import {
 } from '../lib/chat.js';
 import { reportAdminBan } from '../lib/admin-actions.js';
 import { reportMatchAbandon } from '../lib/match-abandon.js';
+import { mergeModeRules } from '../../../shared/mode-rules.js';
+import { pluginModeRules } from '../mode-rules-registry.js';
 import { MatchLogger, ReportLimiter, postToHub } from '../lib/match-log.js';
 import { killLeader, killLimitWinner, normalizeKillLimit, type TeamKills } from '../../../shared/kill-limit.js';
 import {
@@ -792,9 +794,11 @@ export class CompetitiveRoom extends Room<RoomState> {
       if (!Array.isArray(platforms) || platforms.length === 0) return;
       this.customMapLoaded = true;
 
-      const settings = (
-        data?.modeSettings as Record<string, CompetitiveModeSettings | undefined> | undefined
-      )?.[this.modeSettingsKey];
+      const settings = mergeModeRules(
+        pluginModeRules(this.roomName),
+        'competitive',
+        (data?.modeSettings as Record<string, CompetitiveModeSettings | undefined> | undefined)?.[this.modeSettingsKey]
+      );
       if (settings) {
         this.applyExtraModeSettings(settings as unknown as Record<string, unknown>);
         if (typeof settings.warmupSec === 'number' && Number.isFinite(settings.warmupSec)) {

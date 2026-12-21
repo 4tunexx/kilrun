@@ -22,6 +22,7 @@ export type PluginModePublic = {
   accentClass: string;
   badgeClass: string;
   base: string;
+  rules?: unknown;
   hasMain: boolean;
 };
 
@@ -110,6 +111,7 @@ export function collectPluginModesFromSources(input: {
     accentClass: info.accentClass,
     badgeClass: info.badgeClass,
     base: info.base,
+    rules: info.rules,
     hasMain: mains.has(info.id),
   }));
 }

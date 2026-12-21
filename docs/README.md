@@ -15,3 +15,5 @@
 | [`KILRUNP_INSTALL.md`](./KILRUNP_INSTALL.md), [`CI.md`](./CI.md) | Self-hosting, CI |
 | [`AUDIT.md`](./AUDIT.md), [`../PHASE_NOTES.md`](../PHASE_NOTES.md), [`../KILRUN_AGENT_PHASES.md`](../KILRUN_AGENT_PHASES.md) | Historical snapshots |
 - [PULSAR_ANTICHEAT.md](PULSAR_ANTICHEAT.md) — the Ranked anti-cheat client, linking, heartbeat and limits.
+
+- [Creator guide](./CREATOR_GUIDE.md) — make maps, change rules, ship a mode plugin.

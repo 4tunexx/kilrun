@@ -9,7 +9,7 @@ import {
 } from '@shared/weapon-pack';
 import type { SkinAttachment } from '@/lib/player-skins';
 import type { KilrunMode } from '@/lib/game-modes';
-import { normalizeKilrunMode, resolveModeBase } from '@/lib/game-modes';
+import { getKilrunModeInfo, isCoreKilrunMode, normalizeKilrunMode, resolveModeBase } from '@/lib/game-modes';
 import type { MapPluginBundle } from '@/lib/engine/plugin-runtime-store';
 import { CATALOG_WEAPONS, resolveCatalogCombat } from '@/lib/weapon-catalog';
 import { defaultCombatForKind, type AimOverlayConfig } from '@/lib/weapons';
@@ -1494,16 +1494,23 @@ export function ensureBattleRoyaleSettings(doc: MapDocument): BattleRoyaleModeSe
   return { ...DEFAULT_BATTLEROYALE_SETTINGS, ...doc.modeSettings?.battleroyale };
 }
 
+/** A plugin mode's shipped rule preset for this map's mode (empty for core modes). */
+function presetFor(doc: MapDocument, base: 'deathrun' | 'horde' | 'competitive'): Record<string, number | boolean> {
+  const mode = doc.gameMode;
+  if (!mode || isCoreKilrunMode(mode)) return {};
+  return getKilrunModeInfo(mode).rules?.[base] ?? {};
+}
+
 export function ensureDeathrunSettings(doc: MapDocument): DeathrunModeSettings {
-  return { ...DEFAULT_DEATHRUN_SETTINGS, ...doc.modeSettings?.deathrun };
+  return { ...DEFAULT_DEATHRUN_SETTINGS, ...presetFor(doc, 'deathrun'), ...doc.modeSettings?.deathrun };
 }
 
 export function ensureHordeSettings(doc: MapDocument): HordeModeSettings {
-  return { ...DEFAULT_HORDE_SETTINGS, ...doc.modeSettings?.horde };
+  return { ...DEFAULT_HORDE_SETTINGS, ...presetFor(doc, 'horde'), ...doc.modeSettings?.horde };
 }
 
 export function ensureCompetitiveSettings(doc: MapDocument): CompetitiveModeSettings {
-  return { ...DEFAULT_COMPETITIVE_SETTINGS, ...doc.modeSettings?.competitive };
+  return { ...DEFAULT_COMPETITIVE_SETTINGS, ...presetFor(doc, 'competitive'), ...doc.modeSettings?.competitive };
 }
 
 export function defaultInteract(): EntityInteract {

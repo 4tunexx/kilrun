@@ -1,3 +1,5 @@
+import { mergeModeRules } from '../../../shared/mode-rules.js';
+import { pluginModeRules } from '../mode-rules-registry.js';
 import { testShopPool } from '../../../shared/weapon-pack.js';
 import { Client, Room } from 'colyseus';
 import { ObstacleState, PlayerState, PlatformState, RoomState } from '../schema/RoomState.js';
@@ -854,7 +856,11 @@ export class HordeRoom extends Room<RoomState> {
   }
 
   private applyModeSettings(data: Record<string, unknown>) {
-    const settings = (data?.modeSettings as { horde?: HordeModeSettings } | undefined)?.horde;
+    const settings = mergeModeRules(
+      pluginModeRules(this.roomName),
+      'horde',
+      (data?.modeSettings as { horde?: HordeModeSettings } | undefined)?.horde
+    );
     if (settings) {
       if (typeof settings.warmupSec === 'number' && Number.isFinite(settings.warmupSec)) {
         this.lobbyCountdownMs = Math.max(0, settings.warmupSec) * 1000;
