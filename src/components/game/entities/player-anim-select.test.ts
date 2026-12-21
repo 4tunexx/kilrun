@@ -323,3 +323,11 @@ describe('power poses are full body', () => {
     expect(r.upper).toBeNull();
   });
 });
+
+describe('whole-body clips ignore the weapon layer', () => {
+  it('slam leap, fly landing and grapple landing with a weapon drawn', () => {
+    expect(select({ slam: 'leap', grounded: false, airMs: 300, stance: 'melee' }).upper).toBeNull();
+    expect(select({ landing: 'fly', grounded: true, stance: 'melee' }).upper).toBeNull();
+    expect(select({ landing: 'grapple', grounded: true, stance: 'melee' }).upper).toBeNull();
+  });
+});

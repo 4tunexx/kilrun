@@ -149,7 +149,9 @@ export function selectPlayerAnim(input: AnimSelectInput, has: Has): AnimSelectio
           : null;
     return { base, upper };
   }
-  if (base.slot === 'heavy_land') return full(base);
+  // Whole-body clips (a heavy landing, the slam leap, a power touchdown) must not have the
+  // held weapon's arm layer stand the torso back up over them.
+  if (['heavy_land', 'jump_attack', 'fly_land', 'grapple_land'].includes(base.slot)) return full(base);
 
   let upper: AnimLayer | null;
   const onFoot = input.moving && input.grounded && !input.crouch;
