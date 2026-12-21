@@ -2,6 +2,8 @@ import { resolveModeBase } from '@/lib/game-modes';
 import { MAP_PUBLISH_MAX_BYTES } from '@/lib/map-publish-limits';
 import type { MapDocument } from './map-document';
 import type { PublishFix } from './publish-fixes';
+import { analyseReachability } from './map-reachability';
+import { mapDocToSimFinishes, mapDocToSimPlatforms, mapDocToSimTeleports } from './prefab-storage';
 import {
   entityExportsAsPlatform,
   ensureHordeSettings,
@@ -116,8 +118,38 @@ function validateDeathrunMap(doc: MapDocument): MapValidationIssue[] {
   }
 
   pushOrphanWarnings(ents, issues);
+  pushReachabilityWarnings(doc, starts, issues);
   pushCreatorEngineChecks(doc, issues);
   return issues;
+}
+
+/** Warn (never block) when Finish looks out of reach for normal jumping. */
+function pushReachabilityWarnings(doc: MapDocument, starts: MapDocument['entities'], issues: MapValidationIssue[]): void {
+  const start = starts[0];
+  if (!start) return;
+  try {
+    const [tx, ty, tz] = start.position;
+    const result = analyseReachability({
+      pads: mapDocToSimPlatforms(doc),
+      start: { x: tz, y: tx, z: ty },
+      finishes: mapDocToSimFinishes(doc),
+      teleports: mapDocToSimTeleports(doc),
+    });
+    if (!result.analysed) return;
+    if (!result.finishReachable) {
+      issues.push({
+        level: 'warn',
+        message: 'Finish looks unreachable from Start with normal running and jumping (gap too wide or wall too tall). Wall-run, grapple and fly are not counted, so test it in Play Test.',
+      });
+    } else if (result.unreachablePads > 0 && result.unreachablePads >= Math.max(3, result.totalPads * 0.3)) {
+      issues.push({
+        level: 'warn',
+        message: `${result.unreachablePads} of ${result.totalPads} platforms cannot be reached from Start by jumping. They may be decoration, or a gap is too wide.`,
+      });
+    }
+  } catch {
+    // A weird document must never break publishing; the check is advisory.
+  }
 }
 
 function validateHordeMap(doc: MapDocument): MapValidationIssue[] {

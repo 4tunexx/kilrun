@@ -64,6 +64,7 @@ export function MapEditorTopBar({
   onPlayTest,
   onLiveTest,
   isLiveHere,
+  cloudSyncFailed,
   cloudActive,
   liveMismatch,
   onPublish,
@@ -97,6 +98,8 @@ export function MapEditorTopBar({
   onPlayTest: () => void;
   onLiveTest: () => void;
   isLiveHere: boolean;
+  /** Last cloud upload failed: this device has a newer copy than the cloud. */
+  cloudSyncFailed?: boolean;
   cloudActive: boolean;
   liveMismatch: string;
   onPublish: () => void;
@@ -339,6 +342,14 @@ export function MapEditorTopBar({
           }`}
         >
           {isLiveHere ? 'MAIN' : dirty ? 'Unsaved' : 'Draft'}
+        </span>
+      )}
+      {cloudSyncFailed && (
+        <span
+          className="ml-1.5 shrink-0 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 border border-amber-400/60 text-amber-200 bg-amber-500/15"
+          title="The last cloud upload failed. Other devices and live matches still have an older copy. Save again when you are online."
+        >
+          Not on cloud
         </span>
       )}
 

@@ -416,6 +416,8 @@ export function MapEditor({
   }, []);
   const [activePlayId, setActivePlayId] = useState<string | null>(null);
   const [cloudActive, setCloudActive] = useState<CloudActiveMapMeta | null>(null);
+  /** The last cloud upload failed, so other devices would still get an older copy. */
+  const [cloudSyncFailed, setCloudSyncFailed] = useState(false);
   const cloudActiveRef = useRef<CloudActiveMapMeta | null>(null);
   useEffect(() => {
     cloudActiveRef.current = cloudActive;
@@ -1064,6 +1066,7 @@ export function MapEditor({
         thumbnailDataUrl: liveThumb ?? getMapThumbnail(mapId),
         setActive: false,
       }).then((row) => {
+        setCloudSyncFailed(false);
         if (row.isActive) {
           setCloudActive({
             id: row.id,
@@ -1088,6 +1091,7 @@ export function MapEditor({
         }
       }).catch((err) => {
         console.warn('[map persist cloud]', err);
+        setCloudSyncFailed(true);
         const msg = err instanceof Error ? err.message : String(err);
         const isSize = msg.includes('too large');
         if (!opts?.quiet) {
@@ -3281,6 +3285,7 @@ export function MapEditor({
           onPlayTest={() => requestPlayTest('preview')}
           onLiveTest={() => requestPlayTest('live')}
           isLiveHere={isLiveHere}
+          cloudSyncFailed={cloudSyncFailed}
           cloudActive={Boolean(cloudActive)}
           liveMismatch={cloudActive ? liveCloudMismatchMessage(doc.name, cloudActive) : ''}
           onPublish={() => setPublishOpen(true)}

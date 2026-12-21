@@ -77,6 +77,12 @@ Editor Save (localStorage and/or Documents/Kilrun/Projects)
 
 ---
 
+## Added 2026-12-21
+
+- **Reachability check** (`map-reachability.ts`, wired into publish validation for Deathrun-style maps): searches the walkable pads from Start and warns (never blocks) when Finish looks out of reach, or when 30%+ of platforms cannot be reached. Limits are calibrated against the real sim by `map-reachability-sim.test.ts`: the sim clears about 11 m of gap and 4 m of rise with sprint + jump + double jump; the check allows 10.9 m / 4.7 m. Jump pads, teleporters and moving platforms count. Wall-run, grapple and fly are NOT modelled, so a warning means "test it in Play Test", not "broken".
+- **"Not on cloud" badge** in the top bar when the last cloud upload failed (autosave included), so a silent local-only save no longer looks like "Saved".
+- Already present (not missing): mirror, linear / radial arrays, align, distribute, randomize, grid snap and magnet snap, measure tool, prefabs, layers, outliner, collision mismatch gizmos, publish validation.
+
 ## Remaining pain points (still true)
 
 1. **Collision is pads, not raw triangles.** Voxel bake + AABB/OBB. Amber COL gizmos + BAKE flag solids that still need a mesh bake; physics never walks GLB triangles. A tilted baked box uses a world-aligned approximation, so it can still cover empty space around diagonal surfaces. Check collision with Play Test and the COL gizmos before publishing.
