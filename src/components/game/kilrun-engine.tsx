@@ -1009,6 +1009,13 @@ export default function KilrunEngine({
       });
       // Match editor cavern default lights a bit warmer when map uses authored env.
       world.ambient.color.set(0xffffff);
+      // Same light rig as Play Test (map-play-preview.tsx): sun angle, shadow bias and hemisphere
+      // ground colour, so a map looks identical live and in the editor test.
+      world.sun.position.set(10, 22, 8);
+      world.sun.shadow.bias = -0.0009;
+      world.sun.shadow.normalBias = 0.045;
+      world.hemi.color.set(0x88aacc);
+      if (!env.horizonColor) world.hemi.groundColor.set(0x1a2740);
       void overlay
         .load(playDoc)
         .then(() => {
