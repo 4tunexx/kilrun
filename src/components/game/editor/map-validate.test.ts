@@ -106,3 +106,22 @@ describe('validateMapForPublish: King of the Hill', () => {
     expect(validateMapForPublish(doc([zone], 100)).some((i) => /Hill|Control point/.test(i.message))).toBe(false);
   });
 });
+
+describe('validateMapForPublish: Capture the Flag', () => {
+  const flag = (id: string, team: 'team_a' | 'team_b') =>
+    ({ id, name: id, kind: 'ctf_flag', layerId: 'l1', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], ctfFlag: { team } }) as unknown as EditorEntity;
+  const doc = (entities: EditorEntity[], flagCaptureLimit?: number) =>
+    ({ ...baseDoc(entities), gameMode: 'competitive', modeSettings: { competitive: { flagCaptureLimit } } }) as unknown as MapDocument;
+
+  it('warns when a team has no flag or two', () => {
+    expect(validateMapForPublish(doc([flag('a', 'team_a')], 3)).some((i) => /exactly one flag per team/.test(i.message))).toBe(true);
+    expect(validateMapForPublish(doc([flag('a', 'team_a'), flag('a2', 'team_a'), flag('b', 'team_b')], 3)).some((i) => /exactly one flag per team/.test(i.message))).toBe(true);
+  });
+  it('warns when flags exist without a limit, and a limit without flags', () => {
+    expect(validateMapForPublish(doc([flag('a', 'team_a'), flag('b', 'team_b')], 0)).some((i) => /capture limit is off/.test(i.message))).toBe(true);
+    expect(validateMapForPublish(doc([], 3)).some((i) => /no CTF flags/.test(i.message))).toBe(true);
+  });
+  it('is quiet for a proper pair with a limit', () => {
+    expect(validateMapForPublish(doc([flag('a', 'team_a'), flag('b', 'team_b')], 3)).some((i) => /flag/i.test(i.message))).toBe(false);
+  });
+});

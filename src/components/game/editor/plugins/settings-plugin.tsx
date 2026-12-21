@@ -363,6 +363,11 @@ function SettingsPanel({ brains }: { brains: MapEditorBrains }) {
                   Respawn mid-round (unchecked = elimination)
                 </label>
                 <label className="block text-xs text-white/60">
+                  Capture the Flag capture limit ({s.flagCaptureLimit ? s.flagCaptureLimit : 'off'}) — needs one CTF flag per team; first team to this many captures wins the round (timeout: more captures wins).
+                  <input type="range" min={0} max={10} step={1} className="w-full accent-pink-400" value={s.flagCaptureLimit ?? 0}
+                    onChange={(e) => patch({ flagCaptureLimit: Number(e.target.value) })} />
+                </label>
+                <label className="block text-xs text-white/60">
                   King of the Hill score limit ({s.hillScoreLimit ? s.hillScoreLimit : 'off'}) — needs Control point entities; the owning team earns points per second, first to the limit wins the round (timeout: higher score wins).
                   <input type="range" min={0} max={500} step={10} className="w-full accent-yellow-400" value={s.hillScoreLimit ?? 0}
                     onChange={(e) => patch({ hillScoreLimit: Number(e.target.value) })} />

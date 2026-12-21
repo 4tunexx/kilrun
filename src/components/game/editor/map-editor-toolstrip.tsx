@@ -704,6 +704,12 @@ export function MapEditorToolstrip(p: MapEditorToolstripProps) {
                 >
                   <Flag className="w-4 h-4 text-yellow-300" />
                 </ToolBtn>
+                <ToolBtn
+                  onClick={() => armPlaceEntity('ctf_flag')}
+                  title="CTF flag (Capture the Flag: one per team, also the team's home base)"
+                >
+                  <Flag className="w-4 h-4 text-pink-300" />
+                </ToolBtn>
               </>
             )}
             <ToolBtn

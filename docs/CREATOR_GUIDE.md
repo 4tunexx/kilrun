@@ -19,6 +19,8 @@ Map Editor > **Settings** has the rules for the map's mode: timers, rounds, play
 
 **King of the Hill**: place Control point entities and set the *King of the Hill score limit* (see GAME_MODES.md). The editor warns if zones and the limit don't agree.
 
+**Capture the Flag**: place one CTF flag per team and set the *Flag capture limit* (see GAME_MODES.md).
+
 ## 3. Ship a mode (plugin)
 
 A mode is a `.kplugin` pack (a `plugin.json` plus an entry script). It picks a core sim as its `base` (`deathrun`, `horde` or `competitive`), gets its own name and queue, and can ship **rule presets** that become the default Settings for every map of the mode (a map can still override them).
@@ -47,13 +49,13 @@ A mode is a `.kplugin` pack (a `plugin.json` plus an entry script). It picks a c
 ```
 
 - Mode ids are lowercase letters, digits and `-`, 2 to 32 characters, and cannot reuse a core id.
-- `rules` accepts only known keys, clamped to safe ranges (see `shared/mode-rules.ts`): competitive (`warmupSec buyTimeSec roundTimeSec roundCount overtimeSec maxPlayersPerTeam friendlyFire respawnInRound killLimit`), horde (`warmupSec waveTimeSec intermissionSec maxPlayers startingWave totalWaves waveBuyTimeSec respawnOnWaveClear difficultyScale bossEvery`), deathrun (`warmupSec roundTimeSec maxRunners trapperEnabled livesPerRunner trapCooldownSec checkpointRespawn allowFly`).
+- `rules` accepts only known keys, clamped to safe ranges (see `shared/mode-rules.ts`): competitive (`warmupSec buyTimeSec roundTimeSec roundCount overtimeSec maxPlayersPerTeam friendlyFire respawnInRound killLimit hillScoreLimit flagCaptureLimit`), horde (`warmupSec waveTimeSec intermissionSec maxPlayers startingWave totalWaves waveBuyTimeSec respawnOnWaveClear difficultyScale bossEvery`), deathrun (`warmupSec roundTimeSec maxRunners trapperEnabled livesPerRunner trapCooldownSec checkpointRespawn allowFly`).
 - Other plugin powers (permissions in `plugin.json`): editor panels and tools, weapons, shop items, theme, textures, entity scripts (`onTouch`, `onTick`) and Play Test events. `server` is admin-published only and runs in an isolated worker.
 - After publishing, restart the game server (Admin > Dashboard > Restart Colyseus) so the new room is defined.
 
 ## 4. Limits today
 
-- A mode reuses a core sim: it can change rules and combine the built-in objectives (kills, push payload, King of the Hill), not invent new ones (capture the flag) yet.
+- A mode reuses a core sim: it can change rules and combine the built-in objectives (kills, push payload, King of the Hill, Capture the Flag), not invent new ones yet.
 - Collision uses boxes and voxels, not raw mesh triangles; check the COL gizmos.
 - Horde monsters walk (climb up to 1 m, drop up to 3 m); give them a route to every player area.
 - Wall-run, grapple and fly routes are not checked by the reachability warning; always Play Test.

@@ -71,7 +71,9 @@ export type EditorEntityKind =
   | 'push_rail'
   | 'push_block'
   /** King of the Hill capture zone (Competitive). */
-  | 'control_point';
+  | 'control_point'
+  /** Capture the Flag flag + home base (Competitive). */
+  | 'ctf_flag';
 
 /** Built-in Hammer++ solid (no GLB) — resize with Scale, paint textures. */
 export const HAMMER_SOLID_MODEL = 'hammer-solid';
@@ -1076,6 +1078,19 @@ export interface EntityControlPoint {
   pointsPerSec: number;
 }
 
+/** Capture the Flag: which team owns this flag (its position is also that team's home base). */
+export interface EntityCtfFlag {
+  team: 'team_a' | 'team_b';
+}
+
+export function defaultCtfFlag(): EntityCtfFlag {
+  return { team: 'team_a' };
+}
+
+export function ensureCtfFlag(ent: EditorEntity): EntityCtfFlag {
+  return { ...defaultCtfFlag(), ...ent.ctfFlag };
+}
+
 export function defaultControlPoint(): EntityControlPoint {
   return { radius: 4, captureSec: 8, pointsPerSec: 1 };
 }
@@ -1271,6 +1286,7 @@ export interface EditorEntity {
   /** Competitive push block. */
   pushBlock?: EntityPushBlock;
   controlPoint?: EntityControlPoint;
+  ctfFlag?: EntityCtfFlag;
   /**
    * Explicit standable collider for match export.
    * When true, entity becomes a server platform pad (top-plane AABB).
@@ -1432,6 +1448,8 @@ export interface CompetitiveModeSettings {
   killLimit?: number;
   /** King of the Hill: first team to this many hill points wins the round (0 = off). */
   hillScoreLimit?: number;
+  /** Capture the Flag: first team to this many captures wins the round (0 = off). */
+  flagCaptureLimit?: number;
 }
 
 /** Battle Royale 2v2v2 (Settings tab). */
@@ -2835,7 +2853,8 @@ export function entityExportsAsPlatform(ent: EditorEntity): boolean {
     ent.kind === 'spinner' ||
     ent.kind === 'push_rail' ||
     ent.kind === 'push_block' ||
-    ent.kind === 'control_point'
+    ent.kind === 'control_point' ||
+    ent.kind === 'ctf_flag'
   ) {
     return false;
   }
@@ -2971,6 +2990,8 @@ export function entityKindLabel(kind: EditorEntityKind): string {
       return 'Push block';
     case 'control_point':
       return 'Control point';
+    case 'ctf_flag':
+      return 'CTF flag';
     default:
       return kind;
   }
@@ -3022,6 +3043,8 @@ export function entityKindHint(kind: EditorEntityKind): string | null {
       return 'Pushable payload — teams shove it toward their end of the rail to win the round.';
     case 'control_point':
       return 'King of the Hill zone — a team alone inside captures it, then scores points while it holds it. Set a Hill score limit in Settings.';
+    case 'ctf_flag':
+      return 'Capture the Flag — one flag per team. Enemies carry it away; bring it to your own flag (while it is home) to score. Set a Flag capture limit in Settings.';
     default:
       return null;
   }
@@ -3068,6 +3091,7 @@ export function entityKindsForMode(mode: KilrunMode): EditorEntityKind[] {
       'push_rail',
       'push_block',
       'control_point',
+      'ctf_flag',
       'hazard',
       'spinner',
       'light',

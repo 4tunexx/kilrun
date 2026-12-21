@@ -111,6 +111,14 @@ import { mergeModeRules } from '../../../shared/mode-rules.js';
 import { pluginModeRules } from '../mode-rules-registry.js';
 import { MatchLogger, ReportLimiter, postToHub } from '../lib/match-log.js';
 import {
+  buildCtfState,
+  ctfWinner,
+  sanitizeCtfFlag,
+  stepCtf,
+  type CtfFlagDef,
+  type CtfFlagState,
+} from '../../../shared/ctf.js';
+import {
   hillScoreWinner,
   newControlPointState,
   sanitizeControlPoint,
@@ -200,6 +208,8 @@ interface CompetitiveModeSettings {
   killLimit?: number;
   /** King of the Hill: first team to this many hill points wins the round (0 = off). */
   hillScoreLimit?: number;
+  /** Capture the Flag: first team to this many captures wins the round (0 = off). */
+  flagCaptureLimit?: number;
 }
 
 interface PushPayloadSim {
@@ -364,6 +374,46 @@ export class CompetitiveRoom extends Room<RoomState> {
 
   /** King of the Hill: zones from the map, their live state and this round's points. */
   protected hillScoreLimit = 0;
+  protected flagCaptureLimit = 0;
+  private ctfFlags: CtfFlagState[] | null = null;
+  private ctfDefs: CtfFlagDef[] = [];
+  private roundCaps: TeamKills = { team_a: 0, team_b: 0 };
+  private ctfBroadcastMs = 0;
+
+  private loadCtfFlags(raw: unknown): void {
+    this.ctfDefs = Array.isArray(raw)
+      ? raw.map((r, i) => sanitizeCtfFlag(r, i)).filter((f): f is CtfFlagDef => !!f)
+      : [];
+    this.resetCtf();
+  }
+
+  private resetCtf(): void {
+    this.ctfFlags = buildCtfState(this.ctfDefs);
+    this.roundCaps = { team_a: 0, team_b: 0 };
+    this.ctfBroadcastMs = 0;
+  }
+
+  private tickCtf(dtMs: number): void {
+    if (!this.ctfFlags) return;
+    const players = Array.from(this.state.players.values()).map((p) => ({ id: p.sessionId, team: p.role, x: p.x, y: p.y, z: p.z, alive: p.isAlive }));
+    const events = stepCtf(this.ctfFlags, players, this.roundCaps, dtMs);
+    for (const e of events) {
+      const name = e.by ? this.state.players.get(e.by)?.username ?? '' : '';
+      this.broadcast('ctfEvent', { ...e, name });
+    }
+    const winner = ctfWinner(this.roundCaps, this.flagCaptureLimit);
+    if (winner) this.pushWinPending = winner;
+    this.ctfBroadcastMs -= dtMs;
+    if (events.length || this.ctfBroadcastMs <= 0) {
+      this.ctfBroadcastMs = 100;
+      this.broadcast('ctf', {
+        limit: this.flagCaptureLimit,
+        score: this.roundCaps,
+        flags: this.ctfFlags.map((f) => ({ id: f.id, team: f.team, status: f.status, x: f.x, y: f.y, z: f.z, carrier: f.carrier })),
+      });
+    }
+  }
+
   private controlPoints: ControlPointDef[] = [];
   private pointStates: ControlPointState[] = [];
   private roundHill: TeamKills = { team_a: 0, team_b: 0 };
@@ -893,6 +943,7 @@ export class CompetitiveRoom extends Room<RoomState> {
         }
         this.killLimit = normalizeKillLimit(settings.killLimit);
         this.hillScoreLimit = normalizeKillLimit(settings.hillScoreLimit);
+        this.flagCaptureLimit = normalizeKillLimit(settings.flagCaptureLimit);
       }
 
       const shopRaw = data?.shopSettings as {
@@ -972,6 +1023,7 @@ export class CompetitiveRoom extends Room<RoomState> {
         : [];
       this.pushWinPending = null;
       this.loadControlPoints(data?.controlPoints);
+      this.loadCtfFlags(data?.ctfFlags);
 
       this.customButtons = Array.isArray(data?.buttons) ? (data.buttons as ButtonZone[]) : [];
       this.customActions = Array.isArray(data?.actions) ? (data.actions as ActionZone[]) : [];
@@ -1092,6 +1144,7 @@ export class CompetitiveRoom extends Room<RoomState> {
         : [];
       this.pushWinPending = null;
       this.loadControlPoints(data.controlPoints);
+      this.loadCtfFlags(data.ctfFlags);
       this.customButtons = Array.isArray(data.buttons) ? (data.buttons as ButtonZone[]) : [];
       this.customActions = Array.isArray(data.actions) ? (data.actions as ActionZone[]) : [];
       this.customTeleports = Array.isArray(data.teleports)
@@ -1570,6 +1623,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     this.pushWinPending = null;
     this.roundKills = { team_a: 0, team_b: 0 };
     this.resetHill();
+    this.resetCtf();
     this.state.phase = 'playing';
     this.state.matchTimeRemainingMs = this.roundTimeMs;
     this.matchElapsedMs = 0;
@@ -1607,6 +1661,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     this.tickPlayers(dtMs, platformDeltas);
     this.tickPushPayloads(dtMs / 1000);
     this.tickControlPoints(dtMs);
+    this.tickCtf(dtMs);
 
     if (this.pushWinPending) {
       const winner = this.pushWinPending;
@@ -1620,6 +1675,13 @@ export class CompetitiveRoom extends Room<RoomState> {
         this.overtimeApplied = true;
         this.state.matchTimeRemainingMs = this.overtimeMs;
         return;
+      }
+      if (this.ctfFlags && this.flagCaptureLimit > 0) {
+        const leader = killLeader(this.roundCaps);
+        if (leader) {
+          this.endRound(leader);
+          return;
+        }
       }
       if (this.controlPoints.length && this.hillScoreLimit > 0) {
         const leader = killLeader(this.roundHill);

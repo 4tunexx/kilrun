@@ -1,4 +1,5 @@
 import type { HillMessage } from '../ui/hill-hud';
+import type { CtfEventMessage, CtfMessage } from '../ui/ctf-hud';
 import { Client, Room, getStateCallbacks } from 'colyseus.js';
 import type {
   ChatMessage,
@@ -261,6 +262,8 @@ export class GameConnection {
   private hitFxCallback: ((msg: HitFxMessage) => void) | null = null;
   private killFeedCallback: ((msg: KillFeedMessage) => void) | null = null;
   private hillCallback: ((msg: HillMessage) => void) | null = null;
+  private ctfCallback: ((msg: CtfMessage) => void) | null = null;
+  private ctfEventCallback: ((msg: CtfEventMessage) => void) | null = null;
   private reactiveCallback: ((msg: unknown) => void) | null = null;
 
   constructor(endpoint: string = resolveGameServerUrl()) {
@@ -500,6 +503,8 @@ export class GameConnection {
     if (this.hitFxCallback) this.room.onMessage('hitFx', this.hitFxCallback);
     if (this.killFeedCallback) this.room.onMessage('killFeed', this.killFeedCallback);
     if (this.hillCallback) this.room.onMessage('hill', this.hillCallback);
+    if (this.ctfCallback) this.room.onMessage('ctf', this.ctfCallback);
+    if (this.ctfEventCallback) this.room.onMessage('ctfEvent', this.ctfEventCallback);
     if (this.reactiveCallback) this.room.onMessage('reactive', this.reactiveCallback);
     const state = this.room.state as never;
     const $ = getStateCallbacks(this.room) as <T>(instance: T) => never;
@@ -840,6 +845,14 @@ export class GameConnection {
     this.killFeedCallback = null;
   }
 
+  /** Capture the Flag state and events (only on maps with one flag per team). */
+  public onCtf(state: (msg: CtfMessage) => void, event: (msg: CtfEventMessage) => void): void {
+    this.ctfCallback = state;
+    this.ctfEventCallback = event;
+    this.room?.onMessage('ctf', state);
+    this.room?.onMessage('ctfEvent', event);
+  }
+
   /** King of the Hill zone state (about 4 times a second, only on maps with control points). */
   public onHill(callback: (msg: HillMessage) => void): void {
     this.hillCallback = callback;
@@ -1064,6 +1077,7 @@ export class GameConnection {
     teamASpawns?: { x: number; y: number; z: number }[];
     teamCSpawns?: { x: number; y: number; z: number }[];
     teamBSpawns?: { x: number; y: number; z: number }[];
+    ctfFlags?: { id: string; team: 'team_a' | 'team_b'; x: number; y: number; z: number }[];
     controlPoints?: {
       id: string;
       x: number;

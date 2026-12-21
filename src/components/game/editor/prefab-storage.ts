@@ -5,6 +5,7 @@ import {
   ensureHazard,
   ensurePushBlock,
   ensureControlPoint,
+  ensureCtfFlag,
   ensurePushRail,
   ensureSpinHazard,
   ensurePlatformMotion,
@@ -1798,6 +1799,13 @@ export function mapDocWaveAnchors(doc: MapDocument): { waveNumber: number; diffi
         difficultyMultiplier: Math.max(0.1, wa.difficultyMultiplier),
       };
     });
+}
+
+/** Capture the Flag flags in sim space; the position is the team's home base. */
+export function mapDocCtfFlags(doc: MapDocument): Array<{ id: string; team: 'team_a' | 'team_b'; x: number; y: number; z: number }> {
+  return doc.entities
+    .filter((e) => e.visible !== false && e.kind === 'ctf_flag')
+    .map((e) => ({ id: e.id, team: ensureCtfFlag(e).team, x: e.position[2], y: e.position[0], z: e.position[1] }));
 }
 
 /** King of the Hill zones, in sim space (x forward, y lateral, z height). */

@@ -339,6 +339,14 @@ export class CustomMapOverlay {
    * above), so no separate bookkeeping is needed here.
    */
   /** The scene root a map entity was planted as. */
+  /** Recolour a control-point ring (King of the Hill) to its owner. */
+  tintZone(id: string, hex: number): void {
+    this.entityRoots.get(id)?.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
+      if (m && 'color' in m && m.color) m.color.setHex(hex);
+    });
+  }
+
   getRoot(id: string): THREE.Object3D | undefined {
     return this.entityRoots.get(id);
   }

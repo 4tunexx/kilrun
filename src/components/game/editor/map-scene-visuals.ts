@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { EditorEntity, MapEnvironment, EntityGlow } from './map-document';
-import { ensureControlPoint, ensureLight, ensurePushRail, ensureSpinHazard } from './map-document';
+import { ensureCtfFlag, ensureControlPoint, ensureLight, ensurePushRail, ensureSpinHazard } from './map-document';
 
 /** Sky preset hex colors — shared by editor, Play Test, and live match. */
 export const MAP_SKY_COLORS: Record<string, string> = {
@@ -757,6 +757,9 @@ export function makeGameplayFallback(ent: EditorEntity): THREE.Object3D | null {
     mesh.position.y = 0.04;
     return mesh;
   }
+  if (ent.kind === 'ctf_flag') {
+    return makeCtfFlagMesh(ensureCtfFlag(ent).team);
+  }
   if (ent.kind === 'control_point') {
     const radius = ensureControlPoint(ent).radius;
     const group = new THREE.Group();
@@ -793,7 +796,7 @@ export function shouldUseGameplayFallback(
   if (ent.kind === 'red_zone' || ent.kind === 'revive_pad' || ent.kind === 'health_floor') {
     return true;
   }
-  if (ent.kind === 'door' || ent.kind === 'spinner' || ent.kind === 'push_rail' || ent.kind === 'push_block' || ent.kind === 'control_point') {
+  if (ent.kind === 'door' || ent.kind === 'spinner' || ent.kind === 'push_rail' || ent.kind === 'push_block' || ent.kind === 'control_point' || ent.kind === 'ctf_flag') {
     return true;
   }
   // An entity authored as solid collision must NEVER end up invisible,
@@ -823,4 +826,19 @@ export function tickSpinHazardVisual(root: THREE.Object3D, ent: EditorEntity, dt
   if (spin.axis === 'x') obj.rotateX(rad);
   else if (spin.axis === 'z') obj.rotateZ(rad);
   else obj.rotateY(rad);
+}
+
+/** A team-coloured flag on a pole over a ring marking the home base. Shared by the editor and the live game. */
+export function makeCtfFlagMesh(team: 'team_a' | 'team_b'): THREE.Group {
+  const color = team === 'team_a' ? 0x38bdf8 : 0xfb7185;
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 8), new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.4, roughness: 0.4 }));
+  pole.position.y = 1.3;
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.7), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, side: THREE.DoubleSide }));
+  cloth.position.set(0.58, 2.2, 0);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.8, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.05;
+  g.add(pole, cloth, ring);
+  return g;
 }

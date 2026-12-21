@@ -69,6 +69,7 @@ import {
   ensurePlatformMotion,
   ensurePushBlock,
   ensureControlPoint,
+  ensureCtfFlag,
   ensurePushRail,
   ensureRedZone,
   ensureRevive,
@@ -5610,6 +5611,24 @@ export function MapEditor({
                       }
                     />
                   </label>
+                </div>
+              )}
+
+              {selected.kind === 'ctf_flag' && (
+                <div className="space-y-2 border-t border-white/10 pt-2">
+                  <p className="text-[10px] tracking-widest text-pink-300/80 uppercase">CTF flag</p>
+                  <label className="block text-xs text-white/60">
+                    Team
+                    <select
+                      className="mt-0.5 w-full bg-black/40 border border-white/10 rounded px-2 py-1"
+                      value={ensureCtfFlag(selected).team}
+                      onChange={(e) => patchSelected({ ctfFlag: { team: e.target.value === 'team_b' ? 'team_b' : 'team_a' } })}
+                    >
+                      <option value="team_a">Team A (blue)</option>
+                      <option value="team_b">Team B (red)</option>
+                    </select>
+                  </label>
+                  <p className="text-[10px] text-white/45 leading-snug">One flag per team. It is also that team's home base. Set a Flag capture limit in Settings.</p>
                 </div>
               )}
 

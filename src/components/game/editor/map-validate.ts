@@ -263,6 +263,18 @@ function validateBattleRoyaleMap(doc: MapDocument): MapValidationIssue[] {
 function validateCompetitiveMap(doc: MapDocument): MapValidationIssue[] {
   const issues: MapValidationIssue[] = [];
   const rules = ensureCompetitiveSettings(doc);
+  const flags = (doc.entities ?? []).filter((e) => e.kind === 'ctf_flag');
+  const flagsA = flags.filter((e) => e.ctfFlag?.team !== 'team_b').length;
+  const flagsB = flags.length - flagsA;
+  if (flags.length > 0 && (flagsA !== 1 || flagsB !== 1)) {
+    issues.push({ level: 'warn', message: `Capture the Flag needs exactly one flag per team (found ${flagsA} for Team A, ${flagsB} for Team B); otherwise it is ignored.` });
+  }
+  if (flags.length > 0 && !((rules.flagCaptureLimit ?? 0) > 0)) {
+    issues.push({ level: 'warn', message: 'CTF flags are placed but the Flag capture limit is off, so captures win nothing. Set it in Settings.' });
+  }
+  if ((rules.flagCaptureLimit ?? 0) > 0 && flags.length === 0) {
+    issues.push({ level: 'warn', message: 'A Flag capture limit is set but the map has no CTF flags.' });
+  }
   const zones = (doc.entities ?? []).filter((e) => e.kind === 'control_point').length;
   if (zones > 0 && !(rules.hillScoreLimit && rules.hillScoreLimit > 0)) {
     issues.push({

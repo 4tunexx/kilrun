@@ -21,6 +21,7 @@ const SPEC: Record<RuleBase, Record<string, Spec>> = {
     respawnInRound: 'bool',
     killLimit: { min: 0, max: 500 },
     hillScoreLimit: { min: 0, max: 5000 },
+    flagCaptureLimit: { min: 0, max: 50 },
   },
   horde: {
     warmupSec: { min: 0, max: 120 },

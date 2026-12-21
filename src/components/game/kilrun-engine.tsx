@@ -87,6 +87,8 @@ import { InspectCamera, inspectCameraOpts } from './tps/inspect-camera';
 import { HitMarker } from './ui/hit-marker';
 import { KillFeed } from './ui/kill-feed';
 import { HillHud, type HillMessage } from './ui/hill-hud';
+import { CtfHud, type CtfEventMessage, type CtfMessage } from './ui/ctf-hud';
+import { CtfFlagLayer } from './entities/ctf-flags';
 import { LiveChatOverlay } from './ui/live-chat-overlay';
 import { AdminInGamePanel } from './ui/admin-in-game-panel';
 import { canActivateAbility, defaultAbilityHostState } from '@shared/active-abilities';
@@ -149,6 +151,7 @@ import {
   mapDocToWorldBounds,
   mapDocPushPayloads,
   mapDocControlPoints,
+  mapDocCtfFlags,
   mapDocWaveAnchors,
   mapDocPluginEntities,
   prepareDocForPlayTest,
@@ -395,6 +398,8 @@ export default function KilrunEngine({
     kind: 'player',
   });
   const [hill, setHill] = useState<HillMessage | null>(null);
+  const [ctf, setCtf] = useState<CtfMessage | null>(null);
+  const [ctfEvent, setCtfEvent] = useState<(CtfEventMessage & { token: number }) | null>(null);
   const [killFeedEvent, setKillFeedEvent] = useState<(KillFeedEvent & { token: number }) | null>(
     null
   );
@@ -624,6 +629,7 @@ export default function KilrunEngine({
       const revivePads = mapDocRevivePads(doc);
       const pushPayloads = mapDocPushPayloads(doc);
       const controlPoints = mapDocControlPoints(doc);
+      const ctfFlags = mapDocCtfFlags(doc);
       const worldBounds = mapDocToWorldBounds(doc, platforms, finishes);
       customDocRef.current = doc;
       customLoadedRef.current = true;
@@ -647,6 +653,7 @@ export default function KilrunEngine({
         revivePads,
         pushPayloads,
         controlPoints,
+        ctfFlags,
         worldBounds,
         modeSettings: doc.modeSettings as Record<string, unknown> | undefined,
         combatSettings: doc.combatSettings as Record<string, unknown> | undefined,
@@ -947,7 +954,20 @@ export default function KilrunEngine({
         setHitMarker((h) => ({ token: h.token + 1, kind: msg.kind }));
       }
     });
-    hitFxConnection?.onHill((msg) => setHill(msg));
+    const ctfLayer = new CtfFlagLayer(world.scene);
+    hitFxConnection?.onCtf(
+      (msg) => {
+        setCtf(msg);
+        ctfLayer.update(msg);
+      },
+      (msg) => setCtfEvent((prev) => ({ ...msg, token: (prev?.token ?? 0) + 1 }))
+    );
+    hitFxConnection?.onHill((msg) => {
+      setHill(msg);
+      for (const p of msg.points) {
+        overlay.tintZone(p.id, p.owner === 'team_a' ? 0x38bdf8 : p.owner === 'team_b' ? 0xfb7185 : 0xfacc15);
+      }
+    });
     hitFxConnection?.onKillFeed((msg) => {
       setKillFeedEvent((prev) => ({ ...msg, token: (prev?.token ?? 0) + 1 }));
     });
@@ -2437,6 +2457,7 @@ export default function KilrunEngine({
       sprintParticles.dispose();
       damageNumbers.dispose();
       overlay.destroy();
+      ctfLayer.dispose();
       map.destroy();
       monsterLayer.destroy();
       envHandle?.dispose();
@@ -2820,6 +2841,7 @@ export default function KilrunEngine({
             <HitMarker token={hitMarker.token} kind={hitMarker.kind} />
             <KillFeed event={killFeedEvent} />
             <HillHud hill={hill} />
+            <CtfHud ctf={ctf} event={ctfEvent} />
             {aiming && !scope && (localPlayer?.weaponAdsZoomFov ?? 0) > 0 && aimOverlayCfg.style !== 'none' && (
               <AimOverlay overlay={aimOverlayCfg} />
             )}
