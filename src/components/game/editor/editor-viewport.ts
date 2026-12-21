@@ -18,6 +18,7 @@ import {
   defaultLight,
   defaultMonsterSpawn,
   defaultPushBlock,
+  defaultControlPoint,
   defaultPushRail,
   defaultRedZone,
   defaultRevive,
@@ -2105,7 +2106,8 @@ export function createEditorViewport(
       } else if (
         ent.kind === 'spinner' ||
         ent.kind === 'push_rail' ||
-        ent.kind === 'push_block'
+        ent.kind === 'push_block' ||
+        ent.kind === 'control_point'
       ) {
         root = makeGameplayFallback(ent) ?? new THREE.Group();
         root.userData.isEditorMarker = true;
@@ -2595,7 +2597,9 @@ export function createEditorViewport(
                               ? '#38bdf8'
                               : kind === 'push_block'
                                 ? '#fbbf24'
-                                : undefined;
+                                : kind === 'control_point'
+                                  ? '#facc15'
+                                  : undefined;
 
     // Invisible markers / gameplay entities: no GLB by default (editor shows flag/cone only).
     // Doors always get a real door model so they aren't invisible markers.
@@ -2647,7 +2651,9 @@ export function createEditorViewport(
                 ? 'Push rail'
                 : kind === 'push_block'
                   ? 'Push block'
-                  : entityKindLabel(kind),
+                  : kind === 'control_point'
+                    ? 'Control point'
+                    : entityKindLabel(kind),
       kind,
       model: isHammer ? HAMMER_SOLID_MODEL : defaultModel,
       primitive: isHammer ? shape : undefined,
@@ -2695,6 +2701,7 @@ export function createEditorViewport(
       spinHazard: kind === 'spinner' ? defaultSpinHazard() : undefined,
       pushRail: kind === 'push_rail' ? defaultPushRail() : undefined,
       pushBlock: kind === 'push_block' ? defaultPushBlock() : undefined,
+      controlPoint: kind === 'control_point' ? defaultControlPoint() : undefined,
     };
     doc = { ...doc, entities: [...doc.entities, ent] };
     // Sync React state immediately so a concurrent setDoc cannot wipe the new entity.
@@ -4706,6 +4713,7 @@ export function createEditorViewport(
           if (patch.kind === 'spinner' && !next.spinHazard) next.spinHazard = defaultSpinHazard();
           if (patch.kind === 'push_rail' && !next.pushRail) next.pushRail = defaultPushRail();
           if (patch.kind === 'push_block' && !next.pushBlock) next.pushBlock = defaultPushBlock();
+          if (patch.kind === 'control_point' && !next.controlPoint) next.controlPoint = defaultControlPoint();
           if (hammerGeomChanged) {
             const shape = ((next.primitive as HammerPrimitive) || 'box') as HammerPrimitive;
             const size =

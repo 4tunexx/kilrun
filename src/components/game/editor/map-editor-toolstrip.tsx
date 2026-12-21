@@ -698,6 +698,12 @@ export function MapEditorToolstrip(p: MapEditorToolstripProps) {
                 >
                   <Package className="w-4 h-4 text-amber-300" />
                 </ToolBtn>
+                <ToolBtn
+                  onClick={() => armPlaceEntity('control_point')}
+                  title="Control point (King of the Hill zone)"
+                >
+                  <Flag className="w-4 h-4 text-yellow-300" />
+                </ToolBtn>
               </>
             )}
             <ToolBtn

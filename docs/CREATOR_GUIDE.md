@@ -17,6 +17,8 @@ Map Editor > **Settings** has the rules for the map's mode: timers, rounds, play
 
 **Team Deathmatch**: in Competitive settings, set *Team Deathmatch kill limit* (e.g. 25), turn on *Respawn mid-round* and set rounds to 1. The first team to the limit wins; at the timer the team with more kills wins. Friendly-fire kills do not count.
 
+**King of the Hill**: place Control point entities and set the *King of the Hill score limit* (see GAME_MODES.md). The editor warns if zones and the limit don't agree.
+
 ## 3. Ship a mode (plugin)
 
 A mode is a `.kplugin` pack (a `plugin.json` plus an entry script). It picks a core sim as its `base` (`deathrun`, `horde` or `competitive`), gets its own name and queue, and can ship **rule presets** that become the default Settings for every map of the mode (a map can still override them).
@@ -51,7 +53,7 @@ A mode is a `.kplugin` pack (a `plugin.json` plus an entry script). It picks a c
 
 ## 4. Limits today
 
-- A mode reuses a core sim: it can change rules, not invent new objectives (capture the flag, king of the hill) yet.
+- A mode reuses a core sim: it can change rules and combine the built-in objectives (kills, push payload, King of the Hill), not invent new ones (capture the flag) yet.
 - Collision uses boxes and voxels, not raw mesh triangles; check the COL gizmos.
 - Horde monsters walk (climb up to 1 m, drop up to 3 m); give them a route to every player area.
 - Wall-run, grapple and fly routes are not checked by the reachability warning; always Play Test.

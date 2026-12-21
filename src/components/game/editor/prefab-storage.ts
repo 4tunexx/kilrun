@@ -4,6 +4,7 @@ import {
   entityExportsAsPlatform,
   ensureHazard,
   ensurePushBlock,
+  ensureControlPoint,
   ensurePushRail,
   ensureSpinHazard,
   ensurePlatformMotion,
@@ -1796,6 +1797,24 @@ export function mapDocWaveAnchors(doc: MapDocument): { waveNumber: number; diffi
         waveNumber: Math.max(1, Math.round(wa.waveNumber)),
         difficultyMultiplier: Math.max(0.1, wa.difficultyMultiplier),
       };
+    });
+}
+
+/** King of the Hill zones, in sim space (x forward, y lateral, z height). */
+export function mapDocControlPoints(doc: MapDocument): Array<{
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  captureSec: number;
+  pointsPerSec: number;
+}> {
+  return doc.entities
+    .filter((e) => e.visible !== false && e.kind === 'control_point')
+    .map((e) => {
+      const cp = ensureControlPoint(e);
+      return { id: e.id, x: e.position[2], y: e.position[0], z: e.position[1], radius: cp.radius, captureSec: cp.captureSec, pointsPerSec: cp.pointsPerSec };
     });
 }
 

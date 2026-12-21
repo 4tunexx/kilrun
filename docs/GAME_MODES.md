@@ -55,6 +55,10 @@ Admins (and the staff seat) can `forceStart`, pause, cancel, kick, mute and ban 
 
 Competitive maps have a **Team Deathmatch kill limit** (Map Editor > Settings, 0 = off). With a limit set, the first team to that many kills wins the round; when the round timer runs out the team with more kills wins (a tie falls back to the usual overtime / alive-count rules). Kills on a teammate (friendly fire) do not count. For a classic deathmatch use: kill limit 25, **Respawn mid-round** on, rounds 1. The editor warns if a limit is set without respawn. Ranked and Battle Royale keep their own rules.
 
+## King of the Hill (Competitive objective)
+
+Place **Control point** entities (toolstrip flag button; radius, capture time and points per second in Properties). A team standing alone inside a zone drags it towards them over *capture time*; both teams inside = contested, nothing moves; the owner keeps it until it is pulled back through neutral and earns points per second while holding it. Set **King of the Hill score limit** in Settings: first team to the limit wins the round, at the timer the higher score wins (a tie falls back to the usual rules). Up to 8 zones. The server broadcasts `hill` about 4 times a second and the client shows a top-centre HUD with both scores and each zone's capture bar. Combine with *Respawn mid-round* and rounds = 1 for a classic hill match. The zone is drawn as a yellow ring (it does not change colour with the owner yet).
+
 ## Plugin modes
 
 `.kplugin` packs may register a mode id (`^[a-z][a-z0-9-]{1,31}$`, not reserved) with a `base` core mode. The server publishes them via `/api/game/plugin-modes`; plugins requesting the `server` permission are admin-published only and run in an isolated worker (`plugin-isolate-worker.mjs`).

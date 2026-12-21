@@ -263,6 +263,16 @@ function validateBattleRoyaleMap(doc: MapDocument): MapValidationIssue[] {
 function validateCompetitiveMap(doc: MapDocument): MapValidationIssue[] {
   const issues: MapValidationIssue[] = [];
   const rules = ensureCompetitiveSettings(doc);
+  const zones = (doc.entities ?? []).filter((e) => e.kind === 'control_point').length;
+  if (zones > 0 && !(rules.hillScoreLimit && rules.hillScoreLimit > 0)) {
+    issues.push({
+      level: 'warn',
+      message: `${zones} control point(s) placed but the Hill score limit is off, so holding them wins nothing. Set a King of the Hill score limit in Settings.`,
+    });
+  }
+  if ((rules.hillScoreLimit ?? 0) > 0 && zones === 0) {
+    issues.push({ level: 'warn', message: 'A Hill score limit is set but the map has no Control point. Place one, or turn the limit off.' });
+  }
   if ((rules.killLimit ?? 0) > 0 && !rules.respawnInRound) {
     issues.push({
       level: 'warn',

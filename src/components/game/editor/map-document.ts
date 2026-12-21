@@ -69,7 +69,9 @@ export type EditorEntityKind =
   | 'spawn_team_b'
   | 'spawn_team_c'
   | 'push_rail'
-  | 'push_block';
+  | 'push_block'
+  /** King of the Hill capture zone (Competitive). */
+  | 'control_point';
 
 /** Built-in Hammer++ solid (no GLB) — resize with Scale, paint textures. */
 export const HAMMER_SOLID_MODEL = 'hammer-solid';
@@ -1064,6 +1066,24 @@ export function ensurePushRail(ent: EditorEntity): EntityPushRail {
   return { ...defaultPushRail(), ...ent.pushRail };
 }
 
+/** King of the Hill capture zone settings. */
+export interface EntityControlPoint {
+  /** Capture radius (metres). */
+  radius: number;
+  /** Seconds for one team standing alone to capture it. */
+  captureSec: number;
+  /** Points per second the owning team scores. */
+  pointsPerSec: number;
+}
+
+export function defaultControlPoint(): EntityControlPoint {
+  return { radius: 4, captureSec: 8, pointsPerSec: 1 };
+}
+
+export function ensureControlPoint(ent: EditorEntity): EntityControlPoint {
+  return { ...defaultControlPoint(), ...ent.controlPoint };
+}
+
 export function defaultPushBlock(): EntityPushBlock {
   return {
     pushStrength: 3.2,
@@ -1250,6 +1270,7 @@ export interface EditorEntity {
   pushRail?: EntityPushRail;
   /** Competitive push block. */
   pushBlock?: EntityPushBlock;
+  controlPoint?: EntityControlPoint;
   /**
    * Explicit standable collider for match export.
    * When true, entity becomes a server platform pad (top-plane AABB).
@@ -1409,6 +1430,8 @@ export interface CompetitiveModeSettings {
   respawnInRound: boolean;
   /** Team Deathmatch: first team to this many kills wins the round (0 = off, normal rounds). */
   killLimit?: number;
+  /** King of the Hill: first team to this many hill points wins the round (0 = off). */
+  hillScoreLimit?: number;
 }
 
 /** Battle Royale 2v2v2 (Settings tab). */
@@ -2811,7 +2834,8 @@ export function entityExportsAsPlatform(ent: EditorEntity): boolean {
     ent.kind === 'red_zone' ||
     ent.kind === 'spinner' ||
     ent.kind === 'push_rail' ||
-    ent.kind === 'push_block'
+    ent.kind === 'push_block' ||
+    ent.kind === 'control_point'
   ) {
     return false;
   }
@@ -2945,6 +2969,8 @@ export function entityKindLabel(kind: EditorEntityKind): string {
       return 'Push rail';
     case 'push_block':
       return 'Push block';
+    case 'control_point':
+      return 'Control point';
     default:
       return kind;
   }
@@ -2994,6 +3020,8 @@ export function entityKindHint(kind: EditorEntityKind): string | null {
       return 'Competitive payload rail from Team A end → Team B end. Place a Push Block on it.';
     case 'push_block':
       return 'Pushable payload — teams shove it toward their end of the rail to win the round.';
+    case 'control_point':
+      return 'King of the Hill zone — a team alone inside captures it, then scores points while it holds it. Set a Hill score limit in Settings.';
     default:
       return null;
   }
@@ -3039,6 +3067,7 @@ export function entityKindsForMode(mode: KilrunMode): EditorEntityKind[] {
       'spawn_team_c',
       'push_rail',
       'push_block',
+      'control_point',
       'hazard',
       'spinner',
       'light',

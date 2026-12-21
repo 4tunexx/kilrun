@@ -68,6 +68,7 @@ import {
   ensureMonsterSpawn,
   ensurePlatformMotion,
   ensurePushBlock,
+  ensureControlPoint,
   ensurePushRail,
   ensureRedZone,
   ensureRevive,
@@ -5609,6 +5610,42 @@ export function MapEditor({
                       }
                     />
                   </label>
+                </div>
+              )}
+
+              {selected.kind === 'control_point' && (
+                <div className="space-y-2 border-t border-white/10 pt-2">
+                  <p className="text-[10px] tracking-widest text-yellow-300/80 uppercase">Control point</p>
+                  {(
+                    [
+                      ['radius', 'Radius (m)', 1, 30, 0.5],
+                      ['captureSec', 'Capture time (s)', 1, 120, 1],
+                      ['pointsPerSec', 'Points per second', 0.1, 20, 0.1],
+                    ] as const
+                  ).map(([key, label, min, max, step]) => (
+                    <label key={key} className="block text-xs text-white/60">
+                      {label}
+                      <input
+                        type="number"
+                        min={min}
+                        max={max}
+                        step={step}
+                        className="mt-0.5 w-full bg-black/40 border border-white/10 rounded px-2 py-1"
+                        value={ensureControlPoint(selected)[key]}
+                        onChange={(e) =>
+                          patchSelected({
+                            controlPoint: {
+                              ...ensureControlPoint(selected),
+                              [key]: Math.min(max, Math.max(min, Number(e.target.value) || min)),
+                            },
+                          })
+                        }
+                      />
+                    </label>
+                  ))}
+                  <p className="text-[10px] text-white/45 leading-snug">
+                    Set a Hill score limit in Settings so the match has a winner. A team alone inside captures it; both teams inside = contested.
+                  </p>
                 </div>
               )}
 

@@ -86,6 +86,7 @@ import { PowerupFx } from './effects/powerup-fx';
 import { InspectCamera, inspectCameraOpts } from './tps/inspect-camera';
 import { HitMarker } from './ui/hit-marker';
 import { KillFeed } from './ui/kill-feed';
+import { HillHud, type HillMessage } from './ui/hill-hud';
 import { LiveChatOverlay } from './ui/live-chat-overlay';
 import { AdminInGamePanel } from './ui/admin-in-game-panel';
 import { canActivateAbility, defaultAbilityHostState } from '@shared/active-abilities';
@@ -147,6 +148,7 @@ import {
   mapDocToSimTeleports,
   mapDocToWorldBounds,
   mapDocPushPayloads,
+  mapDocControlPoints,
   mapDocWaveAnchors,
   mapDocPluginEntities,
   prepareDocForPlayTest,
@@ -392,6 +394,7 @@ export default function KilrunEngine({
     token: 0,
     kind: 'player',
   });
+  const [hill, setHill] = useState<HillMessage | null>(null);
   const [killFeedEvent, setKillFeedEvent] = useState<(KillFeedEvent & { token: number }) | null>(
     null
   );
@@ -620,6 +623,7 @@ export default function KilrunEngine({
       const redZones = mapDocRedZones(doc);
       const revivePads = mapDocRevivePads(doc);
       const pushPayloads = mapDocPushPayloads(doc);
+      const controlPoints = mapDocControlPoints(doc);
       const worldBounds = mapDocToWorldBounds(doc, platforms, finishes);
       customDocRef.current = doc;
       customLoadedRef.current = true;
@@ -642,6 +646,7 @@ export default function KilrunEngine({
         redZones,
         revivePads,
         pushPayloads,
+        controlPoints,
         worldBounds,
         modeSettings: doc.modeSettings as Record<string, unknown> | undefined,
         combatSettings: doc.combatSettings as Record<string, unknown> | undefined,
@@ -942,6 +947,7 @@ export default function KilrunEngine({
         setHitMarker((h) => ({ token: h.token + 1, kind: msg.kind }));
       }
     });
+    hitFxConnection?.onHill((msg) => setHill(msg));
     hitFxConnection?.onKillFeed((msg) => {
       setKillFeedEvent((prev) => ({ ...msg, token: (prev?.token ?? 0) + 1 }));
     });
@@ -2813,6 +2819,7 @@ export default function KilrunEngine({
             {scope > 0 && <SniperScope level={scope} />}
             <HitMarker token={hitMarker.token} kind={hitMarker.kind} />
             <KillFeed event={killFeedEvent} />
+            <HillHud hill={hill} />
             {aiming && !scope && (localPlayer?.weaponAdsZoomFov ?? 0) > 0 && aimOverlayCfg.style !== 'none' && (
               <AimOverlay overlay={aimOverlayCfg} />
             )}

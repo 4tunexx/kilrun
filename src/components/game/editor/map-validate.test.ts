@@ -90,3 +90,19 @@ describe('validateMapForPublish: Team Deathmatch kill limit', () => {
     expect(validateMapForPublish(doc({ killLimit: 0 })).some((i) => /Kill limit/.test(i.message))).toBe(false);
   });
 });
+
+describe('validateMapForPublish: King of the Hill', () => {
+  const zone = { id: 'z1', name: 'Zone', kind: 'control_point', layerId: 'l1', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] } as unknown as EditorEntity;
+  const doc = (entities: EditorEntity[], hillScoreLimit?: number) =>
+    ({ ...baseDoc(entities), gameMode: 'competitive', modeSettings: { competitive: { hillScoreLimit } } }) as unknown as MapDocument;
+
+  it('warns when zones exist but no score limit is set', () => {
+    expect(validateMapForPublish(doc([zone], 0)).some((i) => /Hill score limit is off/.test(i.message))).toBe(true);
+  });
+  it('warns when a limit is set with no zone', () => {
+    expect(validateMapForPublish(doc([], 100)).some((i) => /no Control point/.test(i.message))).toBe(true);
+  });
+  it('is quiet when zones and a limit agree', () => {
+    expect(validateMapForPublish(doc([zone], 100)).some((i) => /Hill|Control point/.test(i.message))).toBe(false);
+  });
+});

@@ -110,6 +110,14 @@ import { reportMatchAbandon } from '../lib/match-abandon.js';
 import { mergeModeRules } from '../../../shared/mode-rules.js';
 import { pluginModeRules } from '../mode-rules-registry.js';
 import { MatchLogger, ReportLimiter, postToHub } from '../lib/match-log.js';
+import {
+  hillScoreWinner,
+  newControlPointState,
+  sanitizeControlPoint,
+  stepControlPoint,
+  type ControlPointDef,
+  type ControlPointState,
+} from '../../../shared/control-point.js';
 import { killLeader, killLimitWinner, normalizeKillLimit, type TeamKills } from '../../../shared/kill-limit.js';
 import {
   PULSAR_CHECK_MS,
@@ -190,6 +198,8 @@ interface CompetitiveModeSettings {
   respawnInRound?: boolean;
   /** Team Deathmatch: first team to this many kills wins the round (0 = off). */
   killLimit?: number;
+  /** King of the Hill: first team to this many hill points wins the round (0 = off). */
+  hillScoreLimit?: number;
 }
 
 interface PushPayloadSim {
@@ -351,6 +361,51 @@ export class CompetitiveRoom extends Room<RoomState> {
   /** Team Deathmatch kill limit (0 = off) and this round's kills per team. */
   protected killLimit = 0;
   private roundKills: TeamKills = { team_a: 0, team_b: 0 };
+
+  /** King of the Hill: zones from the map, their live state and this round's points. */
+  protected hillScoreLimit = 0;
+  private controlPoints: ControlPointDef[] = [];
+  private pointStates: ControlPointState[] = [];
+  private roundHill: TeamKills = { team_a: 0, team_b: 0 };
+  private hillBroadcastMs = 0;
+
+  private loadControlPoints(raw: unknown): void {
+    this.controlPoints = Array.isArray(raw)
+      ? raw.map((r, i) => sanitizeControlPoint(r, i)).filter((p): p is ControlPointDef => !!p).slice(0, 8)
+      : [];
+    this.resetHill();
+  }
+
+  private resetHill(): void {
+    this.pointStates = this.controlPoints.map(() => newControlPointState());
+    this.roundHill = { team_a: 0, team_b: 0 };
+    this.hillBroadcastMs = 0;
+  }
+
+  private tickControlPoints(dtMs: number): void {
+    if (!this.controlPoints.length) return;
+    const alive = Array.from(this.state.players.values()).filter((p) => p.isAlive);
+    this.controlPoints.forEach((def, i) => {
+      const on = { team_a: 0, team_b: 0 };
+      for (const p of alive) {
+        if (p.role !== 'team_a' && p.role !== 'team_b') continue;
+        if (Math.hypot(p.x - def.x, p.y - def.y) <= def.radius && Math.abs(p.z - def.z) <= 4) on[p.role] += 1;
+      }
+      const gained = stepControlPoint(this.pointStates[i]!, def, on, dtMs / 1000);
+      if (gained) this.roundHill[gained.team] += gained.points;
+    });
+    const winner = hillScoreWinner(this.roundHill, this.hillScoreLimit);
+    if (winner) this.pushWinPending = winner;
+    this.hillBroadcastMs -= dtMs;
+    if (this.hillBroadcastMs <= 0) {
+      this.hillBroadcastMs = 250;
+      this.broadcast('hill', {
+        limit: this.hillScoreLimit,
+        score: this.roundHill,
+        points: this.controlPoints.map((d, i) => ({ id: d.id, owner: this.pointStates[i]!.owner, v: Math.round(this.pointStates[i]!.v * 100) / 100 })),
+      });
+    }
+  }
 
   /** Count a kill for the shooter's team and end the round when the limit is hit. */
   private countTeamKill(shooter: PlayerState, victim: PlayerState): void {
@@ -837,6 +892,7 @@ export class CompetitiveRoom extends Room<RoomState> {
           this.respawnInRound = settings.respawnInRound;
         }
         this.killLimit = normalizeKillLimit(settings.killLimit);
+        this.hillScoreLimit = normalizeKillLimit(settings.hillScoreLimit);
       }
 
       const shopRaw = data?.shopSettings as {
@@ -915,6 +971,7 @@ export class CompetitiveRoom extends Room<RoomState> {
           }))
         : [];
       this.pushWinPending = null;
+      this.loadControlPoints(data?.controlPoints);
 
       this.customButtons = Array.isArray(data?.buttons) ? (data.buttons as ButtonZone[]) : [];
       this.customActions = Array.isArray(data?.actions) ? (data.actions as ActionZone[]) : [];
@@ -1034,6 +1091,7 @@ export class CompetitiveRoom extends Room<RoomState> {
           }))
         : [];
       this.pushWinPending = null;
+      this.loadControlPoints(data.controlPoints);
       this.customButtons = Array.isArray(data.buttons) ? (data.buttons as ButtonZone[]) : [];
       this.customActions = Array.isArray(data.actions) ? (data.actions as ActionZone[]) : [];
       this.customTeleports = Array.isArray(data.teleports)
@@ -1511,6 +1569,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     this.overtimeApplied = false;
     this.pushWinPending = null;
     this.roundKills = { team_a: 0, team_b: 0 };
+    this.resetHill();
     this.state.phase = 'playing';
     this.state.matchTimeRemainingMs = this.roundTimeMs;
     this.matchElapsedMs = 0;
@@ -1547,6 +1606,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     this.tickTestBots(dtMs);
     this.tickPlayers(dtMs, platformDeltas);
     this.tickPushPayloads(dtMs / 1000);
+    this.tickControlPoints(dtMs);
 
     if (this.pushWinPending) {
       const winner = this.pushWinPending;
@@ -1560,6 +1620,13 @@ export class CompetitiveRoom extends Room<RoomState> {
         this.overtimeApplied = true;
         this.state.matchTimeRemainingMs = this.overtimeMs;
         return;
+      }
+      if (this.controlPoints.length && this.hillScoreLimit > 0) {
+        const leader = killLeader(this.roundHill);
+        if (leader) {
+          this.endRound(leader);
+          return;
+        }
       }
       if (this.killLimit > 0) {
         const leader = killLeader(this.roundKills);

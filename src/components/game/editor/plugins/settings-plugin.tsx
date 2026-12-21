@@ -363,6 +363,11 @@ function SettingsPanel({ brains }: { brains: MapEditorBrains }) {
                   Respawn mid-round (unchecked = elimination)
                 </label>
                 <label className="block text-xs text-white/60">
+                  King of the Hill score limit ({s.hillScoreLimit ? s.hillScoreLimit : 'off'}) — needs Control point entities; the owning team earns points per second, first to the limit wins the round (timeout: higher score wins).
+                  <input type="range" min={0} max={500} step={10} className="w-full accent-yellow-400" value={s.hillScoreLimit ?? 0}
+                    onChange={(e) => patch({ hillScoreLimit: Number(e.target.value) })} />
+                </label>
+                <label className="block text-xs text-white/60">
                   Team Deathmatch kill limit ({s.killLimit ? s.killLimit : 'off'}) — first team to reach it wins the round; on timeout the team with more kills wins. Tip: turn on respawn and set rounds to 1.
                   <input type="range" min={0} max={100} step={5} className="w-full accent-orange-400" value={s.killLimit ?? 0}
                     onChange={(e) => patch({ killLimit: Number(e.target.value) })} />

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { EditorEntity, MapEnvironment, EntityGlow } from './map-document';
-import { ensureLight, ensurePushRail, ensureSpinHazard } from './map-document';
+import { ensureControlPoint, ensureLight, ensurePushRail, ensureSpinHazard } from './map-document';
 
 /** Sky preset hex colors — shared by editor, Play Test, and live match. */
 export const MAP_SKY_COLORS: Record<string, string> = {
@@ -757,6 +757,24 @@ export function makeGameplayFallback(ent: EditorEntity): THREE.Object3D | null {
     mesh.position.y = 0.04;
     return mesh;
   }
+  if (ent.kind === 'control_point') {
+    const radius = ensureControlPoint(ent).radius;
+    const group = new THREE.Group();
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(radius * 0.94, radius, 48),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.05;
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(radius * 0.94, 48),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
+    );
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = 0.04;
+    group.add(ring, disc);
+    return group;
+  }
   if (ent.kind === 'push_block') {
     return new THREE.Mesh(
       new THREE.BoxGeometry(1.4, 1.4, 1.4),
@@ -775,7 +793,7 @@ export function shouldUseGameplayFallback(
   if (ent.kind === 'red_zone' || ent.kind === 'revive_pad' || ent.kind === 'health_floor') {
     return true;
   }
-  if (ent.kind === 'door' || ent.kind === 'spinner' || ent.kind === 'push_rail' || ent.kind === 'push_block') {
+  if (ent.kind === 'door' || ent.kind === 'spinner' || ent.kind === 'push_rail' || ent.kind === 'push_block' || ent.kind === 'control_point') {
     return true;
   }
   // An entity authored as solid collision must NEVER end up invisible,
