@@ -315,3 +315,11 @@ describe('fly and grapple takes', () => {
     expect(select({ landing: 'grapple', moving: true, speed: 5 }).base.slot).not.toBe('grapple_land');
   });
 });
+
+describe('power poses are full body', () => {
+  it('flying with a weapon drawn has no upper layer', () => {
+    const r = select({ flying: true, grounded: false, airMs: 300, stance: 'melee' });
+    expect(r.base).toMatchObject({ slot: 'fly' });
+    expect(r.upper).toBeNull();
+  });
+});

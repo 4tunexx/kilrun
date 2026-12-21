@@ -106,6 +106,11 @@ export function selectPlayerAnim(input: AnimSelectInput, has: Has): AnimSelectio
     if (has(side)) return full({ slot: side, loop: true });
   }
 
+  // Flying lays the whole body flat: a held-weapon upper layer would stand the torso back up
+  // while the legs stay folded behind, so these power poses own every bone.
+  if (input.flying && has('fly')) return full({ slot: 'fly', loop: false });
+  if (input.grappling && !input.grounded && has('grapple')) return full({ slot: 'grapple', loop: false });
+
   const standing = input.grounded && !input.moving && !input.crouch && !input.sliding;
   // Casting a power-up: the whole body standing still, the arms alone on the move.
   if (input.powerupCast && has('powerup')) {
