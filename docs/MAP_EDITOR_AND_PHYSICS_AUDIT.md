@@ -81,6 +81,7 @@ Editor Save (localStorage and/or Documents/Kilrun/Projects)
 
 - **Reachability check** (`map-reachability.ts`, wired into publish validation for Deathrun-style maps): searches the walkable pads from Start and warns (never blocks) when Finish looks out of reach, or when 30%+ of platforms cannot be reached. Limits are calibrated against the real sim by `map-reachability-sim.test.ts`: the sim clears about 11 m of gap and 4 m of rise with sprint + jump + double jump; the check allows 10.9 m / 4.7 m. Jump pads, teleporters and moving platforms count. Wall-run, grapple and fly are NOT modelled, so a warning means "test it in Play Test", not "broken".
 - **"Not on cloud" badge** in the top bar when the last cloud upload failed (autosave included), so a silent local-only save no longer looks like "Saved".
+- **Horde monsters walk, they do not jump** (`server/src/sim/horde-nav.ts`): the A* and `moveMonster` now respect height. A monster climbs at most 1 m per move and steps down at most 3 m, so it no longer "teleports" up a cliff or a tall platform; a player on a platform with no walkable route leaves monsters waiting at its foot. Covered by `src/lib/horde-nav.test.ts`. Ghost world-record replay already exists in Play Test (the Ghost toggle), so it is not missing.
 - Already present (not missing): mirror, linear / radial arrays, align, distribute, randomize, grid snap and magnet snap, measure tool, prefabs, layers, outliner, collision mismatch gizmos, publish validation.
 
 ## Remaining pain points (still true)

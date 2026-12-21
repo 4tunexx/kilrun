@@ -33,6 +33,17 @@ const WALL_MARGIN = 0.45;
 const TALL = 1.2;
 /** A top this far below another is a stair step up to it. */
 const STEP = 0.7;
+/** Monsters cannot jump: the most they climb in one move (a stair or kerb) ... */
+export const MAX_MONSTER_CLIMB = 1.0;
+/** ... and the longest drop they will step off. */
+export const MAX_MONSTER_DROP = 3;
+
+/** Can a monster step from one cell height to the next? Unknown heights are allowed. */
+export function canStepBetween(from: number | undefined, to: number | undefined): boolean {
+  if (from === undefined || to === undefined) return true;
+  const dz = to - from;
+  return dz <= MAX_MONSTER_CLIMB && -dz <= MAX_MONSTER_DROP;
+}
 
 function cellKey(ix: number, iy: number): string {
   return `${ix}:${iy}`;
@@ -161,7 +172,12 @@ const NEIGHBOURS: [number, number][] = [
   [-1, 1],
 ];
 
-export function astarPadPath(walkable: Set<string>, from: NavPoint, to: NavPoint): NavPoint[] {
+export function astarPadPath(
+  walkable: Set<string>,
+  from: NavPoint,
+  to: NavPoint,
+  heightAt?: Map<string, number>
+): NavPoint[] {
   const start = nearestWalkableCell(walkable, from.x, from.y);
   const goal = nearestWalkableCell(walkable, to.x, to.y);
   if (!start || !goal) return [];
@@ -184,6 +200,7 @@ export function astarPadPath(walkable: Set<string>, from: NavPoint, to: NavPoint
       const iy = cur.iy + dy;
       const key = cellKey(ix, iy);
       if (!walkable.has(key)) continue;
+      if (heightAt && !canStepBetween(heightAt.get(cur.key), heightAt.get(key))) continue;
       // No squeezing diagonally past the corner of a wall.
       if (dx && dy && (!walkable.has(cellKey(ix, cur.iy)) || !walkable.has(cellKey(cur.ix, iy)))) {
         continue;

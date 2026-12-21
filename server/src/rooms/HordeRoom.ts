@@ -6,6 +6,7 @@ import { PadSpatialIndex } from '../../../shared/platform-spatial.js';
 import {
   astarPadPath,
   buildPadNavGraph,
+  canStepBetween,
   navCellKey,
   nextNavWaypoint,
   NAV_CELL,
@@ -1674,7 +1675,7 @@ private tickReactive(dtMs: number) {
           const nav = this.monsterNav;
           if (nav && nav.walkable.size > 0) {
             if (clock >= mon.nextPathAt) {
-              mon.path = astarPadPath(nav.walkable, mon, target);
+              mon.path = astarPadPath(nav.walkable, mon, target, nav.heightAt);
               mon.nextPathAt = clock + 300 + Math.random() * 150;
             }
             // Close in a straight line over the last stretch.
@@ -1726,9 +1727,14 @@ private tickReactive(dtMs: number) {
   private moveMonster(mon: MonsterSim, dx: number, dy: number) {
     const blocked = this.monsterNav?.blocked;
     // One already inside a wall cell may walk out of it.
+    const heights = this.monsterNav?.heightAt;
     const free = !blocked || !blocked.has(navCellKey(mon.x, mon.y));
-    if (!free || !blocked?.has(navCellKey(mon.x + dx, mon.y))) mon.x += dx;
-    if (!free || !blocked?.has(navCellKey(mon.x, mon.y + dy))) mon.y += dy;
+    // They walk, they do not jump: a wall of floor above a kerb's height stops them.
+    const here = heights?.get(navCellKey(mon.x, mon.y));
+    const canEnter = (x: number, y: number) => canStepBetween(here, heights?.get(navCellKey(x, y)));
+    if ((!free || !blocked?.has(navCellKey(mon.x + dx, mon.y))) && canEnter(mon.x + dx, mon.y)) mon.x += dx;
+    const hereY = heights?.get(navCellKey(mon.x, mon.y));
+    if ((!free || !blocked?.has(navCellKey(mon.x, mon.y + dy))) && canStepBetween(hereY, heights?.get(navCellKey(mon.x, mon.y + dy)))) mon.y += dy;
   }
 
   /** What shop power-ups need from the room: pads for blinking, enemies for novas. */
