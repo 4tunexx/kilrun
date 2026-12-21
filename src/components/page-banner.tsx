@@ -18,8 +18,8 @@ export function PageBanner({
 }) {
   return (
     <div className={`${PANEL} shrink-0 relative z-20 overflow-visible`}>
-      <div className="px-3 sm:px-8 py-2 sm:py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 sm:gap-4 overflow-visible">
-        <div className="flex min-w-0 items-center gap-3">
+      <div className="px-3 sm:px-8 py-2 sm:py-4 flex flex-wrap items-center justify-between gap-2 sm:gap-4 overflow-visible">
+        <div className="flex min-w-0 flex-1 basis-72 items-center gap-3">
           {navigation}
           <div className="min-w-0">
             <h1 className="text-lg sm:text-4xl font-black tracking-tight truncate">
@@ -33,7 +33,7 @@ export function PageBanner({
           </div>
         </div>
         {toolbar ? (
-          <div className="shrink-0 w-full lg:w-auto relative z-30 overflow-visible">
+          <div className="relative z-30 ml-auto w-full max-w-full overflow-visible sm:w-auto">
             {toolbar}
           </div>
         ) : null}

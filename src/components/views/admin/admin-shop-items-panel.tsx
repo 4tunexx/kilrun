@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useMemo, useState } from 'react';
 import {
   CalendarClock,
@@ -129,7 +130,7 @@ function QuickEdit({
   };
 
   const remove = async () => {
-    if (!confirm(`Delete “${item.itemName}” from the shop? Owned copies stay in inventories.`)) {
+    if (!await confirmDialog(`Delete “${item.itemName}” from the shop? Owned copies stay in inventories.`)) {
       return;
     }
     setBusy('delete');

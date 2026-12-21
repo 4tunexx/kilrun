@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -150,7 +151,7 @@ export function AdminBundlesPanel() {
   };
 
   const remove = async (b: BundleDto) => {
-    if (!window.confirm(`Delete the bundle "${b.name}"? Players keep what they already bought.`)) return;
+    if (!await confirmDialog(`Delete the bundle "${b.name}"? Players keep what they already bought.`)) return;
     await adminDeleteBundle(b.id);
     await reload();
   };

@@ -187,7 +187,7 @@ export async function getPublicProfile(userId: string): Promise<PublicProfile | 
     });
   }
 
-  const { getRankForKp, KP_DEFAULT } = await import('@/lib/kp');
+  const { getRankForKp, resolvePeakRank, KP_DEFAULT } = await import('@/lib/kp');
   const { isPremiumActive } = await import('@/lib/premium');
   const { parseRankConfig, findRankTierDef } = await import('@/lib/rank-config');
   const { getSiteSettings } = await import('@/lib/progression-actions');
@@ -205,15 +205,18 @@ export async function getPublicProfile(userId: string): Promise<PublicProfile | 
       : kp,
     kp
   );
-  const peakRank =
-    (target as { peakRank?: string }).peakRank || getRankForKp(peakKp, rankCfg.tiers);
+  const peakRank = resolvePeakRank(
+    (target as { peakRank?: string }).peakRank,
+    peakKp,
+    rankCfg.tiers
+  );
   const peakDef = findRankTierDef(peakRank, rankCfg.tiers);
   const premium = isPremiumActive({
     isVip: target.isVip,
     premiumExpiresAt: (target as { premiumExpiresAt?: Date | null }).premiumExpiresAt,
   });
-  // Public showcase: always show highest Ranked tier reached (peak).
-  const displayRank = peakRank && peakRank !== 'Unranked' ? peakRank : getRankForKp(kp, rankCfg.tiers);
+  // Premium players show their live rank; others show the highest tier reached.
+  const displayRank = premium ? getRankForKp(kp, rankCfg.tiers) : peakRank;
   const displayDef = findRankTierDef(displayRank, rankCfg.tiers);
 
   const totalRuns = matchStats.length;
@@ -352,7 +355,7 @@ export async function getPublicProfileSummary(userId: string) {
     }),
   ]);
   const reputation = repVotes.reduce((sum, v) => sum + v.value, 0);
-  const { getRankForKp, KP_DEFAULT } = await import('@/lib/kp');
+  const { getRankForKp, resolvePeakRank, KP_DEFAULT } = await import('@/lib/kp');
   const { isPremiumActive } = await import('@/lib/premium');
   const { parseRankConfig, findRankTierDef } = await import('@/lib/rank-config');
   const { getSiteSettings } = await import('@/lib/progression-actions');
@@ -370,10 +373,16 @@ export async function getPublicProfileSummary(userId: string) {
       : kp,
     kp
   );
-  const peakRank =
-    (target as { peakRank?: string }).peakRank || getRankForKp(peakKp, rankCfg.tiers);
-  const displayRank =
-    peakRank && peakRank !== 'Unranked' ? peakRank : getRankForKp(kp, rankCfg.tiers);
+  const peakRank = resolvePeakRank(
+    (target as { peakRank?: string }).peakRank,
+    peakKp,
+    rankCfg.tiers
+  );
+  const premium = isPremiumActive({
+    isVip: target.isVip,
+    premiumExpiresAt: (target as { premiumExpiresAt?: Date | null }).premiumExpiresAt,
+  });
+  const displayRank = premium ? getRankForKp(kp, rankCfg.tiers) : peakRank;
   const rankDef = findRankTierDef(displayRank, rankCfg.tiers);
   return {
     id: target.id,
@@ -382,10 +391,7 @@ export async function getPublicProfileSummary(userId: string) {
     statusMessage: target.statusMessage ?? '',
     role: target.role,
     isVip: isVipActive(target),
-    isPremium: isPremiumActive({
-      isVip: target.isVip,
-      premiumExpiresAt: (target as { premiumExpiresAt?: Date | null }).premiumExpiresAt,
-    }),
+    isPremium: premium,
     currentRank: displayRank,
     peakRank,
     rankImage: rankDef?.imageUrl || null,

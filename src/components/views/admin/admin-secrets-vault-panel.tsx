@@ -9,6 +9,7 @@
  * game server host still needs its own matching value set the normal way.
  */
 
+import { confirmDialog, promptDialog } from '@/components/ui/ask-dialog';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Fingerprint,
@@ -135,7 +136,7 @@ export function AdminSecretsVaultPanel() {
   };
 
   const handleRegisterPasskey = async () => {
-    const label = window.prompt('Name this passkey (e.g. "iPhone Face ID", "Work PC")', '') ?? '';
+    const label = await promptDialog('Name this passkey (e.g. "iPhone Face ID", "Work PC")', '') ?? '';
     setBusy(true);
     try {
       const options = await startPasskeyRegistration();
@@ -321,7 +322,7 @@ function UnlockedVault({
   };
 
   const handleDelete = async (key: string) => {
-    if (!window.confirm(`Remove ${key} from the vault? The app will fall back to process.env if set.`)) return;
+    if (!await confirmDialog(`Remove ${key} from the vault? The app will fall back to process.env if set.`)) return;
     setBusyKey(key);
     try {
       const result = await deleteSecret(key);
@@ -363,7 +364,7 @@ function UnlockedVault({
   };
 
   const handleRemovePasskey = async (credentialId: string, label: string) => {
-    if (!window.confirm(`Remove passkey "${label || 'Unnamed'}"?`)) return;
+    if (!await confirmDialog(`Remove passkey "${label || 'Unnamed'}"?`)) return;
     const result = await removePasskey(credentialId);
     if (!result.ok) {
       toast({ title: result.error || 'Failed to remove', variant: 'destructive' });

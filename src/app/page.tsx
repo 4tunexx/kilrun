@@ -8,6 +8,7 @@ import { HubBootLoading } from '@/components/hub-boot-loading';
 import { isPremiumActive } from '@/lib/premium';
 import { isVipActive } from '@/lib/vip';
 import { getRankForKp, KP_DEFAULT } from '@/lib/kp';
+import { loadRankTiers } from '@/lib/rank-tiers-server';
 import { getSiteSettings } from '@/lib/progression-actions';
 
 export default async function Page() {
@@ -59,7 +60,7 @@ async function Hub({ steamId }: { steamId: string }) {
     isVip: user.isVip,
     premiumExpiresAt,
   });
-  const kpRank = getRankForKp(kp);
+  const kpRank = getRankForKp(kp, await loadRankTiers());
 
   let siteSettings: Awaited<ReturnType<typeof getSiteSettings>> | null = null;
   try {

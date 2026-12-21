@@ -23,6 +23,18 @@ export function getRankForKp(kp: number, tiers: RankTierDef[] = KP_RANK_TIERS): 
   return getRankForKpWithTiers(kp, tiers.length ? tiers : KP_RANK_TIERS);
 }
 
+/**
+ * Peak rank to display. New accounts store peakRank "Unranked" (column default)
+ * even though their peak KP already earns a tier, so treat that as "not set".
+ */
+export function resolvePeakRank(
+  stored: string | null | undefined,
+  peakKp: number,
+  tiers: RankTierDef[] = KP_RANK_TIERS
+): string {
+  return stored && stored !== 'Unranked' ? stored : getRankForKp(peakKp, tiers);
+}
+
 /** Progress toward the next KP rank (for UI bars). */
 export function getKpRankProgress(
   kp: number,

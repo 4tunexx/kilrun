@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -1091,7 +1092,7 @@ export function AdminAssetBrowser() {
                       disabled={busy}
                       onClick={() =>
                         void (async () => {
-                          if (!confirm(`Delete asset “${selected.displayName}” from the registry?`)) return;
+                          if (!await confirmDialog(`Delete asset “${selected.displayName}” from the registry?`)) return;
                           setBusy(true);
                           try {
                             await adminDeleteAsset(selected.assetId);

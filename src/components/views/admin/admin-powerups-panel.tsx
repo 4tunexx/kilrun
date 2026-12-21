@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, Award, Copy, Crown, Loader2, Pencil, Plus, Save, Search, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -307,7 +308,7 @@ export function AdminPowerupsPanel() {
   };
 
   const remove = async (def: PowerupDef) => {
-    if (!window.confirm(`Delete "${def.name}"? This cannot be undone.`)) return;
+    if (!await confirmDialog(`Delete "${def.name}"? This cannot be undone.`)) return;
     const res = await adminDeletePowerup(def.slug);
     if (!res.ok) toast({ title: res.error ?? 'Could not delete', variant: 'destructive' });
     else {
@@ -325,7 +326,7 @@ export function AdminPowerupsPanel() {
     }
     if (
       target === 'allVips' &&
-      !window.confirm(`Give "${draft.name}" to every active VIP? This cannot be undone.`)
+      !await confirmDialog(`Give "${draft.name}" to every active VIP? This cannot be undone.`)
     ) {
       return;
     }

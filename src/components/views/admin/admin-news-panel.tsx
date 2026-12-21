@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useCallback, useEffect, useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { Eye, Loader2, Newspaper, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -111,7 +112,7 @@ export function AdminNewsPanel() {
   };
 
   const remove = async (id: string) => {
-    if (!confirm('Delete this news post permanently?')) return;
+    if (!await confirmDialog('Delete this news post permanently?')) return;
     setBusy(`delete-${id}`);
     try {
       await adminDeleteNews(id);

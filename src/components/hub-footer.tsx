@@ -27,7 +27,27 @@ export function HubFooter({
           <p className="truncate">&copy; {new Date().getFullYear()} Kilrun. All Rights Reserved.</p>
         </div>
         <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-          <span className="text-slate-500">Deathrun hub · Community · Store</span>
+          {(
+            [
+              ['community', 'Community'],
+              ['store', 'Store'],
+            ] as const
+          ).map(([page, label]) => (
+            <button
+              key={page}
+              type="button"
+              onClick={() => onNavigate?.(page)}
+              className="hover:text-primary transition"
+            >
+              {label}
+            </button>
+          ))}
+          <a href="/privacy" className="hover:text-primary transition">
+            Privacy
+          </a>
+          <a href="/terms" className="hover:text-primary transition">
+            Terms
+          </a>
           {onNavigate ? (
             <button
               type="button"

@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { formatDistanceToNow } from 'date-fns';
@@ -493,7 +494,7 @@ export function AdminMapEditorPanel() {
                           size="sm"
                           variant="secondary"
                           className="h-7 text-xs"
-                          onClick={() => {
+                          onClick={async () => {
                             // Same checks as publishing from inside the editor.
                             const checked = loadMapPlayable(m.id);
                             const issues = checked ? validateMapForPublish(checked) : [];
@@ -509,7 +510,7 @@ export function AdminMapEditorPanel() {
                               ? `\n\n${formatValidationSummary(issues)}`
                               : '';
                             if (
-                              !confirm(
+                              !await confirmDialog(
                                 `Set “${m.name}” as the Active ${modeInfo.shortTitle} map?\n\nPlayers will load into it immediately — this replaces whatever map is currently live.${warnings}`
                               )
                             ) {
@@ -640,7 +641,7 @@ export function AdminMapEditorPanel() {
                           className="h-7 text-xs text-red-400 hover:text-red-300"
                           onClick={async () => {
                             if (
-                              !confirm(
+                              !await confirmDialog(
                                 `Delete “${m.name}” from this browser and from cloud? If it is the Active map, matches will have no map until you activate another.`
                               )
                             )

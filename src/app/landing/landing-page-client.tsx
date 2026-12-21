@@ -2,6 +2,8 @@
 
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useSession } from 'next-auth/react';
+import { LandingModes, LandingSteps } from './landing-sections';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -65,7 +67,7 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   steam_auth_invalid: 'Steam could not verify this login. Please try again.',
   steam_id_missing: 'Steam did not return a valid account id. Please try again.',
   db_unavailable:
-    'Could not reach the player database. Check that MongoDB Atlas Network Access allows 0.0.0.0/0 (required for Vercel) and that the cluster is not paused, then try again.',
+    'Kilrun could not reach its servers. Please try again in a minute.',
   steam_db_error: 'Login succeeded with Steam, but saving your profile failed. Please try again.',
   banned: 'This account has been banned. Contact support if you believe this is a mistake.',
 };
@@ -165,6 +167,8 @@ export default function LandingPageClient({
   const [popularItems, setPopularItems] = useState<LandingStoreItem[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
   const [dataError, setDataError] = useState(false);
+  const { data: session } = useSession();
+  const signedIn = !!session?.user;
 
   const applyBranding = (s: LandingInitialSettings) => {
     if (s.headerTitle) setHeaderTitle(s.headerTitle);
@@ -217,6 +221,10 @@ export default function LandingPageClient({
   const wordmarkSrc = resolveHeaderLogo(headerLogoUrl);
 
   const handleNavigation = () => {
+    if (signedIn) {
+      window.location.href = '/';
+      return;
+    }
     const next = new URLSearchParams(window.location.search).get('next');
     window.location.href = next === '/engine' ? '/api/auth/steam?next=/engine' : '/api/auth/steam';
   };
@@ -224,26 +232,18 @@ export default function LandingPageClient({
   const renderAuthCard = () => (
     <Card className="bg-slate-900/60 backdrop-blur-md border-slate-700/50 w-full max-w-sm animate-in fade-in duration-1000 delay-400">
       <CardHeader className="text-center">
-        <CardTitle className="text-2xl">Ready to Play?</CardTitle>
+        <CardTitle className="text-2xl">
+          {signedIn ? 'Welcome back' : 'Ready to Play?'}
+        </CardTitle>
         <CardDescription>
-          Login or create an account to get started.
+          {signedIn
+            ? `Signed in as ${session?.user?.name ?? 'Player'}.`
+            : 'Sign in with Steam. Your account is created on first login.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col space-y-4">
-        <Button
-          onClick={handleNavigation}
-          size="lg"
-          className="w-full text-lg font-bold"
-        >
-          Login
-        </Button>
-        <Button
-          onClick={handleNavigation}
-          size="lg"
-          variant="outline"
-          className="w-full text-lg font-bold"
-        >
-          Register
+        <Button onClick={handleNavigation} size="lg" className="w-full text-lg font-bold">
+          {signedIn ? 'Enter the hub' : 'Sign in with Steam'}
         </Button>
       </CardContent>
     </Card>
@@ -409,6 +409,9 @@ export default function LandingPageClient({
             </Card>
           </div>
 
+          <LandingModes />
+          <LandingSteps />
+
           {/* Popular Items — live store catalog / purchase rankings */}
           <div className="w-full mb-24 animate-in fade-in-0 slide-in-from-bottom-10 duration-1000 delay-700">
             <div className="flex items-center justify-center mb-8">
@@ -464,7 +467,7 @@ export default function LandingPageClient({
                                   {item.vpPrice} VP
                                 </p>
                                 <Button size="sm" onClick={handleNavigation}>
-                                  Login to Buy
+                                  {signedIn ? 'Open store' : 'Sign in to buy'}
                                 </Button>
                               </div>
                             </div>
@@ -576,9 +579,11 @@ export default function LandingPageClient({
                 &copy; {new Date().getFullYear()} Kilrun. All Rights Reserved.
               </p>
             </div>
-            <p className="text-slate-500">
-              Login to reach Support from the hub.
-            </p>
+            <nav className="flex flex-wrap items-center gap-4">
+              <a href="/privacy" className="hover:text-primary">Privacy</a>
+              <a href="/terms" className="hover:text-primary">Terms</a>
+              <span className="text-slate-500">Sign in to reach Support.</span>
+            </nav>
           </div>
         </footer>
       </div>

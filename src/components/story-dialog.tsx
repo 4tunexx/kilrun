@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { LORE_ENTRIES, STORY_INTRO, STORY_SEEN_KEY } from '@/lib/story';
+import { LORE_ENTRIES, STORY_INTRO, STORY_SEEN_EVENT, STORY_SEEN_KEY } from '@/lib/story';
 
 /** Opens the intro once per browser, then lives behind a small "Lore" button. */
 export function StoryButton() {
@@ -31,6 +31,8 @@ export function StoryButton() {
     } catch {
       /* ignore */
     }
+    // Lets prompts that waited behind the intro (email confirm) open now.
+    window.dispatchEvent(new Event(STORY_SEEN_EVENT));
   };
   const entry = LORE_ENTRIES.find((e) => e.id === entryId) ?? LORE_ENTRIES[0]!;
 

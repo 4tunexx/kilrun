@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useCallback, useEffect, useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { BookOpen, Eye, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -122,7 +123,7 @@ export function AdminGuidesPanel() {
   };
 
   const remove = async (id: string) => {
-    if (!confirm('Delete this guide permanently?')) return;
+    if (!await confirmDialog('Delete this guide permanently?')) return;
     setBusy(`delete-${id}`);
     try {
       await adminDeleteGuide(id);

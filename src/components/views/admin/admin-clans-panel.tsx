@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Copy,
@@ -196,9 +197,9 @@ export function AdminClansPanel({ isAdmin }: { isAdmin: boolean }) {
                               size="sm"
                               variant="destructive"
                               disabled={!!busy}
-                              onClick={() => {
+                              onClick={async () => {
                                 if (
-                                  !confirm(
+                                  !await confirmDialog(
                                     `Disband ${detail.name} [${detail.tag}] permanently? This cannot be undone.`
                                   )
                                 )

@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useEffect, useState } from 'react';
 import { Loader2, Medal, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -80,7 +81,7 @@ export function AdminRanksPanel() {
 
   const endSeason = async () => {
     if (
-      !window.confirm(
+      !await confirmDialog(
         `End ${cfg.seasonName} and reset all players to KP ${cfg.seasonKpResetTo}? Peak KP / peak ranks are kept.`
       )
     ) {

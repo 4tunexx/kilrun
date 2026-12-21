@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog, promptDialog } from '@/components/ui/ask-dialog';
 import { useEffect, useState } from 'react';
 import { Loader2, Package, ShoppingBag, Trophy, Target, Sparkles, Gift } from 'lucide-react';
 import {
@@ -511,8 +512,8 @@ export function AdminUserDetailSheet({
                         size="sm"
                         variant="outline"
                         disabled={busyKey === 'grant-xp'}
-                        onClick={() => {
-                          const raw = window.prompt('Grant in-game XP (negative to remove):', '500');
+                        onClick={async () => {
+                          const raw = await promptDialog('Grant in-game XP (negative to remove):', '500');
                           const amount = Number(raw);
                           if (!raw || !Number.isFinite(amount) || amount === 0) return;
                           void runGameAction('grant-xp', () =>
@@ -531,8 +532,8 @@ export function AdminUserDetailSheet({
                         size="sm"
                         variant="outline"
                         disabled={busyKey === 'grant-sp'}
-                        onClick={() => {
-                          const raw = window.prompt(
+                        onClick={async () => {
+                          const raw = await promptDialog(
                             'Grant Skill Points (negative to remove):',
                             '1'
                           );
@@ -554,9 +555,9 @@ export function AdminUserDetailSheet({
                         size="sm"
                         variant="destructive"
                         disabled={busyKey === 'reset-abilities'}
-                        onClick={() => {
+                        onClick={async () => {
                           if (
-                            !window.confirm(
+                            !await confirmDialog(
                               'Reset every power/ability level for this player and refund their full Skill Point pool?'
                             )
                           ) {

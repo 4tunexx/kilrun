@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Copy,
@@ -781,8 +782,8 @@ export default function ClansView({
                   size="sm"
                   variant="destructive"
                   disabled={busy}
-                  onClick={() => {
-                    if (!confirm('Delete this clan permanently? This cannot be undone.')) return;
+                  onClick={async () => {
+                    if (!await confirmDialog('Delete this clan permanently? This cannot be undone.')) return;
                     void run(() => deleteClan(), 'Clan deleted');
                   }}
                 >

@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import {
@@ -151,7 +152,7 @@ export function AdminDashboardPanel({
 
   const handleRestartColyseus = async () => {
     if (
-      !window.confirm(
+      !await confirmDialog(
         'Restart the Colyseus game server now? Active matches will disconnect. The host should bring it back in a few seconds.'
       )
     ) {
@@ -185,7 +186,7 @@ export function AdminDashboardPanel({
 
   const handleSeedDefaults = async () => {
     if (
-      !window.confirm(
+      !await confirmDialog(
         'Upsert built-in Kilrun missions, achievements, badges, and shop items into MongoDB?'
       )
     ) {
@@ -211,7 +212,7 @@ export function AdminDashboardPanel({
 
   const handleSchemaSync = async () => {
     if (
-      !window.confirm(
+      !await confirmDialog(
         'Sync Prisma schema to MongoDB now? This runs prisma db push and verifies KP, peak ranks, Premium expiry, premiumConfigJson, MatchResult fields, and skins. Safe for Mongo — does not wipe player data.'
       )
     ) {

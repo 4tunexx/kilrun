@@ -46,16 +46,6 @@ export async function writeAuditLog(input: {
   }
 }
 
-/** Convenience: log using the current staff session as actor. */
-export async function auditStaffAction(input: {
-  action: string;
-  targetUserId?: string | null;
-  targetUsername?: string | null;
-  detail?: string;
-}) {
-  await writeAuditLog(input);
-}
-
 export async function adminListAuditLogs(take = 200) {
   await requireStaffActor();
   return prisma.auditLog.findMany({

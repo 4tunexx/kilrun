@@ -18,6 +18,7 @@ export function UserFlair({
 }) {
   const [flair, setFlair] = useState<Flair | null>(null);
   useEffect(() => {
+    setFlair(null);
     if (!userId) return;
     let alive = true;
     getUserFlair(userId)

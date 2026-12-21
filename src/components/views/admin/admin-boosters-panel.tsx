@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useCallback, useEffect, useState } from 'react';
 import { Gift, Loader2, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -264,7 +265,7 @@ export function AdminBoostersPanel() {
                             className="h-7 w-7 text-red-400"
                             onClick={() =>
                               void run(async () => {
-                                if (!window.confirm(`Delete ${r.name}? Players keep copies they already own.`)) return;
+                                if (!await confirmDialog(`Delete ${r.name}? Players keep copies they already own.`)) return;
                                 await adminDeleteBoosterEmoteItem(r.id);
                                 await reload();
                               })

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Send, Trash2 } from 'lucide-react';
 import { PlayerAvatar } from '@/components/ui/player-avatar';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
@@ -83,14 +83,18 @@ export default function MessagesView({ userId }: { userId: string }) {
     reloadConversations().catch(() => setLoading(false));
   }, []);
 
+  const openPeerRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!activePeerId) {
-      setThread([]);
-      return;
-    }
+    openPeerRef.current = activePeerId;
+    // Never carry a half-typed message or the old thread over to another player.
+    setThread([]);
+    setDraft('');
+    if (!activePeerId) return;
     getThreadWith(activePeerId)
-      .then((msgs) => setThread(msgs as ThreadMessage[]))
-      .catch(() => setThread([]));
+      .then((msgs) => {
+        if (openPeerRef.current === activePeerId) setThread(msgs as ThreadMessage[]);
+      })
+      .catch(() => {});
   }, [activePeerId]);
 
   const activePeer =
@@ -103,7 +107,7 @@ export default function MessagesView({ userId }: { userId: string }) {
       await sendDirectMessage(activePeerId, draft);
       setDraft('');
       const msgs = await getThreadWith(activePeerId);
-      setThread(msgs as ThreadMessage[]);
+      if (openPeerRef.current === activePeerId) setThread(msgs as ThreadMessage[]);
       await reloadConversations();
     } catch {
       toast({ title: 'Failed to send', variant: 'destructive' });

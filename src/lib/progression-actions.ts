@@ -10,7 +10,8 @@ import {
   startOfLocalDay,
 } from '@/lib/daily-missions';
 import { getLevelFromXp, getLevelProgress } from '@/lib/progression';
-import { getRankForKp, KP_DEFAULT, clampKp } from '@/lib/kp';
+import { getRankForKp, resolvePeakRank, KP_DEFAULT, clampKp } from '@/lib/kp';
+import { loadRankTiers } from '@/lib/rank-tiers-server';
 import { canAccessAdmin, isAdminRole } from '@/lib/roles';
 import { isVipActive } from '@/lib/vip';
 import { isTrustedServerContext } from '@/lib/trusted-server';
@@ -155,7 +156,7 @@ async function grantRewardCaseIfAny(
 ) {
   if (!rewardCaseId) return;
   try {
-    const { grantCrateToInventory } = await import('@/lib/case-actions');
+    const { grantCrateToInventory } = await import('@/lib/case-grants');
     await grantCrateToInventory(userId, rewardCaseId, source);
   } catch {
     /* best-effort — don't block the XP reward / completion on this */
@@ -166,16 +167,6 @@ async function grantRewardCaseIfAny(
  * Apply a KP delta, sync `currentRank` from the new KP, and optionally notify
  * on rank-up / rank-down.
  */
-const KP_RANK_ORDER = [
-  'Unranked',
-  'Bronze',
-  'Silver',
-  'Gold',
-  'Platinum',
-  'Diamond',
-  'Immortal',
-];
-
 export async function applyKpDelta(
   userId: string,
   delta: number,
@@ -188,15 +179,16 @@ export async function applyKpDelta(
 
   const prevKp = typeof (before as { kp?: number }).kp === 'number' ? (before as { kp: number }).kp : KP_DEFAULT;
   const nextKp = clampKp(prevKp + delta);
-  const prevRank = before.currentRank || getRankForKp(prevKp);
-  const nextRank = getRankForKp(nextKp);
+  const tiers = await loadRankTiers();
+  const prevRank = before.currentRank || getRankForKp(prevKp, tiers);
+  const nextRank = getRankForKp(nextKp, tiers);
 
   const prevPeakKp =
     typeof (before as { peakKp?: number }).peakKp === 'number'
       ? (before as { peakKp: number }).peakKp
       : prevKp;
   const peakKp = Math.max(prevPeakKp, nextKp);
-  const peakRank = getRankForKp(peakKp);
+  const peakRank = getRankForKp(peakKp, tiers);
 
   await prisma.user.update({
     where: { id: userId },
@@ -209,7 +201,8 @@ export async function applyKpDelta(
   });
 
   if (nextRank !== prevRank) {
-    const up = KP_RANK_ORDER.indexOf(nextRank) > KP_RANK_ORDER.indexOf(prevRank);
+    const order = tiers.map((t) => t.name);
+    const up = order.indexOf(nextRank) > order.indexOf(prevRank);
     await notify(
       userId,
       up ? `Rank up — ${nextRank}` : `Rank dropped — ${nextRank}`,
@@ -232,13 +225,14 @@ export async function syncRankFromKp(userId: string) {
     typeof (user as { kp?: number }).kp === 'number'
       ? (user as { kp: number }).kp
       : KP_DEFAULT;
-  const rank = getRankForKp(kp);
+  const tiers = await loadRankTiers();
+  const rank = getRankForKp(kp, tiers);
   const prevPeak =
     typeof (user as { peakKp?: number }).peakKp === 'number'
       ? (user as { peakKp: number }).peakKp
       : kp;
   const peakKp = Math.max(prevPeak, kp);
-  const peakRank = getRankForKp(peakKp);
+  const peakRank = getRankForKp(peakKp, tiers);
   if (
     user.currentRank !== rank ||
     (user as { kp?: number }).kp == null ||
@@ -1020,7 +1014,7 @@ export async function processMatchProgression(input: {
   // (runs/wins/kp/etc.) — these don't flow through processWebsiteAction,
   // so check them here too. Best-effort, mirrors grantRewardCaseIfAny.
   try {
-    const { tryAutoGrantCases } = await import('@/lib/case-actions');
+    const { tryAutoGrantCases } = await import('@/lib/case-grants');
     const gameMetrics = [
       'runs', 'wins', 'distance', 'score', 'level', 'trapper_wins', 'runner_survives',
       'losses', 'eliminated', 'horde_runs', 'horde_wins', 'horde_waves', 'horde_kills',
@@ -1112,7 +1106,7 @@ export async function processWebsiteAction(
   // metric threshold. Dynamic import avoids a circular dependency since
   // case-actions.ts imports grantXp/processWebsiteAction from this file.
   try {
-    const { tryAutoGrantCases } = await import('@/lib/case-actions');
+    const { tryAutoGrantCases } = await import('@/lib/case-grants');
     await tryAutoGrantCases(userId, metric);
   } catch {
     /* best-effort */
@@ -1214,21 +1208,24 @@ export async function getLivePlayerState(userId?: string) {
       ? (user as { kp: number }).kp
       : KP_DEFAULT;
   // Keep profile rank aligned with KP (ranks are competitive, not XP level).
-  const kpRank = getRankForKp(userKp);
+  const tiers = await loadRankTiers();
+  const kpRank = getRankForKp(userKp, tiers);
   const prevPeakKp =
     typeof (user as { peakKp?: number }).peakKp === 'number'
       ? (user as { peakKp: number }).peakKp
       : userKp;
   const peakKp = Math.max(prevPeakKp, userKp);
-  const peakRank =
-    (user as { peakRank?: string }).peakRank &&
-    prevPeakKp >= userKp
-      ? (user as { peakRank: string }).peakRank
-      : getRankForKp(peakKp);
+  const storedPeakRank = (user as { peakRank?: string }).peakRank;
+  const peakRank = resolvePeakRank(
+    prevPeakKp >= userKp ? storedPeakRank : null,
+    peakKp,
+    tiers
+  );
   if (
     user.currentRank !== kpRank ||
     (user as { kp?: number }).kp == null ||
-    (user as { peakKp?: number }).peakKp !== peakKp
+    (user as { peakKp?: number }).peakKp !== peakKp ||
+    storedPeakRank !== peakRank
   ) {
     await prisma.user
       .update({

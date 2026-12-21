@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog, promptDialog } from '@/components/ui/ask-dialog';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import {
@@ -884,8 +885,8 @@ export default function AdminView({
                         className="h-8 w-8 text-emerald-400 border-emerald-700/50"
                         title="Give VP"
                         disabled={busyKey === `vp-plus-${u.id}`}
-                        onClick={() => {
-                          const raw = window.prompt(
+                        onClick={async () => {
+                          const raw = await promptDialog(
                             `Give VP to ${u.username}`,
                             '100'
                           );
@@ -910,8 +911,8 @@ export default function AdminView({
                         className="h-8 w-8 text-red-400 border-red-700/50"
                         title="Take VP"
                         disabled={busyKey === `vp-minus-${u.id}`}
-                        onClick={() => {
-                          const raw = window.prompt(
+                        onClick={async () => {
+                          const raw = await promptDialog(
                             `Remove VP from ${u.username}`,
                             '100'
                           );
@@ -975,10 +976,10 @@ export default function AdminView({
                     variant={u.isBanned ? 'default' : 'destructive'}
                     size="sm"
                     disabled={busyKey === `ban-${u.id}`}
-                    onClick={() => {
+                    onClick={async () => {
                       if (
                         !u.isBanned &&
-                        !window.confirm(
+                        !await confirmDialog(
                           `Ban ${u.username}? They will lose access until unbanned.`
                         )
                       ) {
@@ -1030,9 +1031,9 @@ export default function AdminView({
               <Button
                 variant="destructive"
                 disabled={busyKey === 'clear-chat'}
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    !window.confirm(
+                    !await confirmDialog(
                       'Clear every message in global live chat? This cannot be undone.'
                     )
                   ) {

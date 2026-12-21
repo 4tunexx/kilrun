@@ -1,5 +1,6 @@
 'use client';
 
+import { promptDialog } from '@/components/ui/ask-dialog';
 import { useCallback, useEffect, useState } from 'react';
 import { FileText, Pause, Play, RefreshCcw, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -236,8 +237,8 @@ export function AdminReportsPanel() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => {
-                          const note = window.prompt('Resolution note (optional)') ?? '';
+                        onClick={async () => {
+                          const note = await promptDialog('Resolution note (optional)') ?? '';
                           void guard(`c${r.id}`, () => adminSetReportStatus(r.id, 'closed', note), 'Report closed');
                         }}
                       >

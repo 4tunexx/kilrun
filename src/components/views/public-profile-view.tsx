@@ -584,7 +584,7 @@ export default function PublicProfileView({
                 </p>
                 <p className="text-lg font-bold flex items-center justify-center gap-1.5">
                   <RankLabel
-                    rank={profile.peakRank || profile.currentRank}
+                    rank={profile.currentRank}
                     imageUrl={profile.rankImage || profile.peakRankImage}
                     color={profile.rankColor}
                     size={22}

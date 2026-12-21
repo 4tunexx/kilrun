@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  resolvePeakRank,
   clampKp,
   computeCompetitiveKpDelta,
   expectedScore,
@@ -65,5 +66,16 @@ describe('KP ranking', () => {
     expect(clampKp(-50)).toBe(0);
     expect(clampKp(99999)).toBe(5000);
     expect(clampKp(1234.6)).toBe(1235);
+  });
+});
+
+describe('resolvePeakRank', () => {
+  it('derives the tier when the stored value is the "Unranked" column default', () => {
+    expect(resolvePeakRank('Unranked', 1000)).toBe('Silver');
+    expect(resolvePeakRank(undefined, 1200)).toBe('Gold');
+  });
+
+  it('keeps a rank that was actually earned', () => {
+    expect(resolvePeakRank('Diamond', 1000)).toBe('Diamond');
   });
 });

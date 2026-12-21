@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshCcw, Search, ShieldAlert, ShieldCheck, ShieldOff, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -85,7 +86,7 @@ export function AdminPulsarPanel() {
   }, [refresh]);
 
   const revoke = async (row: PulsarDeviceRow) => {
-    if (!window.confirm(`Revoke ${row.username}'s PC "${row.label}"? Pulsar there stops working until they link it again.`)) return;
+    if (!await confirmDialog(`Revoke ${row.username}'s PC "${row.label}"? Pulsar there stops working until they link it again.`)) return;
     setBusy(row.id);
     try {
       await adminRevokePulsarDevice(row.id);

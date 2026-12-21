@@ -692,6 +692,8 @@ export async function getLeaderboard(opts?: {
 
   const { isPremiumActive } = await import('@/lib/premium');
   const { getRankForKp, KP_DEFAULT } = await import('@/lib/kp');
+  const { loadRankTiers } = await import('@/lib/rank-tiers-server');
+  const tiers = await loadRankTiers();
 
   let rows: LeaderboardRow[] = users.map((u) => {
     const s = statsByUser.get(u.id) ?? { wins: 0, losses: 0, kills: 0, deaths: 0 };
@@ -711,7 +713,7 @@ export async function getLeaderboard(opts?: {
       avatarUrl: u.avatarUrl || '',
       xpProgress: u.xpProgress ?? 0,
       vpCurrency: u.vpCurrency ?? 0,
-      currentRank: premium ? getRankForKp(kp) : 'Go Premium',
+      currentRank: premium ? getRankForKp(kp, tiers) : 'Go Premium',
       isVip: isVipActive(u),
       isPremium: premium,
       kp,

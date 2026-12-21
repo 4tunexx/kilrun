@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useEffect, useState } from 'react';
 import { Loader2, Package, PackagePlus, Save, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -98,7 +99,7 @@ function SlotPacksEditor() {
   };
 
   const remove = async (pack: SlotPackRow) => {
-    if (!confirm(`Delete "${pack.itemName}"? Players who already bought it keep their slots.`)) {
+    if (!await confirmDialog(`Delete "${pack.itemName}"? Players who already bought it keep their slots.`)) {
       return;
     }
     setBusyId(pack.id);

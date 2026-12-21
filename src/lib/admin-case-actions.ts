@@ -276,7 +276,7 @@ export async function adminGrantCaseToUser(userId: string, caseId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new Error('User not found');
 
-  const { grantCrateToInventory } = await import('@/lib/case-actions');
+  const { grantCrateToInventory } = await import('@/lib/case-grants');
   const invItem = await grantCrateToInventory(userId, caseId, 'admin_grant');
 
   await writeAuditLog({

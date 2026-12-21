@@ -229,6 +229,7 @@ export async function getLandingPageData(): Promise<{
           avatarUrl: true,
           xpProgress: true,
           currentRank: true,
+          kp: true,
           isVip: true,
           vipExpiresAt: true,
           role: true,
@@ -242,6 +243,7 @@ export async function getLandingPageData(): Promise<{
           avatarUrl: string;
           xpProgress: number;
           currentRank: string;
+          kp: number;
           isVip: boolean;
           vipExpiresAt: Date | null;
           role: string;
@@ -311,6 +313,10 @@ export async function getLandingPageData(): Promise<{
     cosmeticConfig: item.cosmeticConfig ?? null,
   });
 
+  const { getRankForKp, KP_DEFAULT } = await import('@/lib/kp');
+  const { loadRankTiers } = await import('@/lib/rank-tiers-server');
+  const rankTiers = await loadRankTiers();
+
   let popularItems: LandingStoreItem[] = catalogFallback.map(toLandingItem);
   if (purchaseGroups.length > 0) {
     try {
@@ -353,7 +359,7 @@ export async function getLandingPageData(): Promise<{
       username: p.username || 'Player',
       avatarUrl: p.avatarUrl || '',
       xpProgress: p.xpProgress ?? 0,
-      currentRank: p.currentRank || 'Unranked',
+      currentRank: getRankForKp(typeof p.kp === 'number' ? p.kp : KP_DEFAULT, rankTiers),
     })),
     popularItems,
   };
@@ -594,7 +600,7 @@ export async function getMyMetricCounts(
 export async function getMyRankedStats(userId: string): Promise<RankedStatsSummary> {
   await requireSelfOrStaffUserId(userId);
   const { isPremiumActive } = await import('@/lib/premium');
-  const { KP_DEFAULT, getRankForKp } = await import('@/lib/kp');
+  const { KP_DEFAULT, getRankForKp, resolvePeakRank } = await import('@/lib/kp');
   const { parseRankConfig, findRankTierDef } = await import('@/lib/rank-config');
   const { getSiteSettings } = await import('@/lib/progression-actions');
 
@@ -641,8 +647,11 @@ export async function getMyRankedStats(userId: string): Promise<RankedStatsSumma
     kp
   );
   const currentRank = getRankForKp(kp, rankCfg.tiers);
-  const peakRank =
-    (user as { peakRank?: string }).peakRank || getRankForKp(peakKp, rankCfg.tiers);
+  const peakRank = resolvePeakRank(
+    (user as { peakRank?: string }).peakRank,
+    peakKp,
+    rankCfg.tiers
+  );
   const curDef = findRankTierDef(currentRank, rankCfg.tiers);
   const peakDef = findRankTierDef(peakRank, rankCfg.tiers);
 

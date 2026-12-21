@@ -43,8 +43,10 @@ model User {
   isMuted     Boolean  @default(false)
   createdAt   DateTime @default(now())
 
-  clerkId       String?  @unique
-  email         String?  @unique
+  // clerkId and email are unique only when set. Prisma cannot express that on
+  // MongoDB, so scripts/fix-user-indexes.mjs owns both indexes.
+  clerkId       String?
+  email         String?
   emailVerified Boolean  @default(false)
 
   /// Net community reputation (+rep / -rep from other players).

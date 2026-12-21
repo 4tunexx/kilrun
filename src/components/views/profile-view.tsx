@@ -1,3 +1,4 @@
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
@@ -1210,9 +1211,9 @@ export default function ProfileView({ userId }: { userId: string }) {
                           variant="destructive"
                           className="w-full sm:w-auto"
                           disabled={deactivatingEmail}
-                          onClick={() => {
+                          onClick={async () => {
                             if (
-                              !window.confirm(
+                              !await confirmDialog(
                                 'Deactivate email on this account? You can verify the same address again (admin testing).'
                               )
                             ) {

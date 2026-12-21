@@ -130,7 +130,9 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { hasRankedQueue } from '@/lib/game-modes';
+import { useHubUrl } from '@/hooks/use-hub-url';
 import { EmailVerificationForm } from '@/components/email-verification-form';
+import { STORY_SEEN_EVENT, STORY_SEEN_KEY } from '@/lib/story';
 
 export interface SessionPlayer {
   id: string;
@@ -356,6 +358,21 @@ export default function GameHubInterface({
     }
   };
 
+  useHubUrl(
+    currentPage,
+    viewingProfileUserId,
+    (page) => page in pageComponents,
+    (route) => {
+      setViewingProfileUserId(route.profileId);
+      setCurrentPage(route.page);
+    }
+  );
+
+  useEffect(() => {
+    const title = currentPage === 'home' ? null : PAGE_META[currentPage]?.title;
+    document.title = title ? `${title} · Kilrun` : 'Kilrun';
+  }, [currentPage]);
+
   const handleGoBack = () => {
     let previous = 'home';
     while (pageHistoryRef.current.length > 0) {
@@ -456,9 +473,21 @@ export default function GameHubInterface({
     const dismissed =
       typeof window !== 'undefined' &&
       sessionStorage.getItem('kilrun.emailPromptDismissed') === '1';
-    if (!dismissed) {
-      setIsEmailPromptOpen(true);
+    if (dismissed) return;
+    // One popup at a time: a first visit shows the story intro first.
+    let introPending = false;
+    try {
+      introPending = !window.localStorage.getItem(STORY_SEEN_KEY);
+    } catch {
+      /* storage blocked: the intro never auto-opens */
     }
+    if (!introPending) {
+      setIsEmailPromptOpen(true);
+      return;
+    }
+    const open = () => setIsEmailPromptOpen(true);
+    window.addEventListener(STORY_SEEN_EVENT, open, { once: true });
+    return () => window.removeEventListener(STORY_SEEN_EVENT, open);
   }, [user.emailVerified]);
 
   // Bootstrap once; poll rail state slowly and only while the tab is visible.
@@ -880,7 +909,8 @@ export default function GameHubInterface({
         );
       }
 
-      return <PageComponent {...props} />;
+      // A different player is a different profile page: drop the previous one's state.
+      return <PageComponent key={viewingProfileUserId ?? currentPage} {...props} />;
     }
     return (
       <HomeView
@@ -909,6 +939,8 @@ export default function GameHubInterface({
     <Tooltip>
       <TooltipTrigger asChild>
         <button
+          type="button"
+          aria-label={label}
           onClick={() => navigate(page)}
           className={`w-12 h-12 rounded-lg transition-all duration-300 flex items-center justify-center hover:scale-110 hover:-translate-y-1 hover:bg-primary/20 shrink-0 group ${
             currentPage === page || (page === 'play' && currentPage === 'lobby')
@@ -1161,6 +1193,7 @@ export default function GameHubInterface({
                   <button
                     type="button"
                     onClick={() => navigate('premium')}
+                    aria-label={isPremium ? 'Premium Active' : 'Go Premium'}
                     className={`w-12 h-12 rounded-lg transition-all duration-300 flex items-center justify-center hover:scale-110 hover:-translate-y-1 shrink-0 group relative ${
                       isPremium
                         ? 'bg-amber-500/20 text-amber-300 border border-amber-400/50 shadow-[0_0_12px_rgba(245,158,11,0.25)]'
@@ -1183,6 +1216,7 @@ export default function GameHubInterface({
                 <TooltipTrigger asChild>
                   <button
                     onClick={() => setIsInventoryOpen(true)}
+                    aria-label="Inventory"
                     className={`w-12 h-12 rounded-lg transition-all duration-300 flex items-center justify-center hover:scale-110 hover:-translate-y-1 hover:bg-primary/20 shrink-0 group ${
                       isInventoryOpen
                         ? 'bg-primary/20 text-primary'

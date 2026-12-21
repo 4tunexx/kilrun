@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useCallback, useEffect, useState } from 'react';
 import { Plus, Search, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -344,8 +345,8 @@ export function AdminCasesPanel() {
                       size="sm"
                       variant="destructive"
                       disabled={busy}
-                      onClick={() => {
-                        if (!confirm(`Delete case "${c.name}"? This cannot be undone.`)) return;
+                      onClick={async () => {
+                        if (!await confirmDialog(`Delete case "${c.name}"? This cannot be undone.`)) return;
                         void run(() => adminDeleteCase(c.id), 'Case deleted');
                       }}
                     >

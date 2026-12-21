@@ -59,10 +59,18 @@ export type MiniProfileSummary = {
   showcaseLayout?: ShowcaseLayout;
 };
 
+type UserHoverCardProps = Parameters<typeof HoverCardForUser>[0];
+
 /**
  * Wraps a username anywhere in the hub. Desktop hover → mini card; click navigates.
  */
-export function UserHoverCard({
+export function UserHoverCard(props: UserHoverCardProps) {
+  // Keyed by player: React reuses this element when the name under it changes (e.g.
+  // switching conversations), which kept showing the previous player's card.
+  return <HoverCardForUser key={props.userId} {...props} />;
+}
+
+function HoverCardForUser({
   userId,
   role,
   isVip,

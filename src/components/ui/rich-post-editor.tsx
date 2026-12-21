@@ -1,5 +1,6 @@
 'use client';
 
+import { promptDialog } from '@/components/ui/ask-dialog';
 import { useRef } from 'react';
 import {
   Bold,
@@ -63,9 +64,8 @@ export function RichPostEditor({
     onBodyChange(next);
   };
 
-  const askUrl = (label: string) => {
-    if (typeof window === 'undefined') return null;
-    const url = window.prompt(label);
+  const askUrl = async (label: string) => {
+    const url = await promptDialog(label);
     return url?.trim() || null;
   };
 
@@ -138,8 +138,8 @@ export function RichPostEditor({
           variant="ghost"
           className="h-8 px-2"
           title="Link"
-          onClick={() => {
-            const url = askUrl('Link URL');
+          onClick={async () => {
+            const url = await askUrl('Link URL');
             if (url) wrap('[', `](${url})`);
           }}
         >
@@ -151,8 +151,8 @@ export function RichPostEditor({
           variant="ghost"
           className="h-8 px-2"
           title="Image"
-          onClick={() => {
-            const url = askUrl('Image URL');
+          onClick={async () => {
+            const url = await askUrl('Image URL');
             if (url) insertBlock(`![image](${url})`);
           }}
         >
@@ -164,8 +164,8 @@ export function RichPostEditor({
           variant="ghost"
           className="h-8 px-2"
           title="Video"
-          onClick={() => {
-            const url = askUrl('Video URL (YouTube / direct mp4)');
+          onClick={async () => {
+            const url = await askUrl('Video URL (YouTube / direct mp4)');
             if (url) insertBlock(`[video](${url})`);
           }}
         >

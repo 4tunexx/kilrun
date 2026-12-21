@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -308,8 +309,8 @@ export function AdminRequirementTypesPanel() {
                           size="sm"
                           variant="ghost"
                           className="text-red-400 h-8 w-8 p-0"
-                          onClick={() => {
-                            if (!confirm(`Delete custom metric “${m.value}”?`)) return;
+                          onClick={async () => {
+                            if (!await confirmDialog(`Delete custom metric “${m.value}”?`)) return;
                             setSaving(true);
                             void adminDeleteRequirementMetric(m.value)
                               .then((cat) => {

@@ -118,7 +118,7 @@ export function EmailVerificationForm({
       <div>
         <p className="font-black text-lg tracking-tight text-white">Kilrun</p>
         <p className="text-[11px] text-slate-500 leading-snug max-w-[16rem]">
-          Kilrun sends a branded code email (Resend + Clerk webhook).
+          We email you a one-time code to confirm the address is yours.
         </p>
       </div>
     </div>

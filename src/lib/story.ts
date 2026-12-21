@@ -109,3 +109,4 @@ export const LORE_ENTRIES: LoreEntry[] = [
 ];
 
 export const STORY_SEEN_KEY = 'kilrun:story:v1';
+export const STORY_SEEN_EVENT = 'kilrun:story-seen';
