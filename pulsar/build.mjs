@@ -1,7 +1,8 @@
 // Builds the Pulsar app and packs the zip players download (public/downloads).
 //   npm run pulsar:build            (needs Rust + MSVC build tools, same as the game client)
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, statSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,6 +21,13 @@ const outDir = join(here, '..', 'public', 'downloads');
 mkdirSync(outDir, { recursive: true });
 const out = join(outDir, 'Kilrun-Pulsar.exe');
 copyFileSync(exe, out);
+// Signs only when a certificate is configured (see scripts/sign-windows.mjs); otherwise leaves it unsigned.
+run('node', [join(here, '..', 'scripts', 'sign-windows.mjs'), `"${out}"`]);
+
+// A published checksum lets anyone verify the download wasn't swapped (useful even before the exe is signed).
+const sha = createHash('sha256').update(readFileSync(out)).digest('hex');
+writeFileSync(`${out}.sha256`, `${sha}  Kilrun-Pulsar.exe\n`);
+console.log(`SHA-256: ${sha}`);
 
 if (process.platform === 'win32') {
   const zip = join(outDir, 'Kilrun-Pulsar.zip');

@@ -577,6 +577,41 @@ export async function requestPremiumCardCheckout() {
   return { ok: true as const, pending: true as const };
 }
 
+/**
+ * Card checkout. With Stripe configured this returns a hosted Checkout URL (Premium is granted by the
+ * signed webhook once paid, never by this call). Without it, it falls back to the billing-interest ticket.
+ */
+export async function startPremiumCardCheckout(offerId?: string) {
+  const { isStripeConfigured, createPremiumCheckoutSession } = await import('@/lib/stripe');
+  if (!isStripeConfigured()) {
+    await requestPremiumCardCheckout();
+    return { ok: true as const, pending: true as const, url: null as string | null };
+  }
+  const { parsePremiumConfig } = await import('@/lib/premium-config');
+  const { getSiteSettings } = await import('@/lib/progression-actions');
+  const user = await requireSessionUser();
+  const settings = await getSiteSettings();
+  const cfg = parsePremiumConfig((settings as { premiumConfigJson?: string }).premiumConfigJson ?? '{}');
+  let usd = cfg.monthlyUsd;
+  let days = cfg.durationDays;
+  let label = `${days} days`;
+  let id = 'monthly';
+  if (offerId) {
+    const offer = cfg.offers.find((o) => o.id === offerId && o.enabled && o.usd != null && o.usd > 0);
+    if (!offer) return { ok: false as const, error: 'Offer not available for card' };
+    usd = offer.usd as number;
+    days = offer.durationDays;
+    label = offer.label;
+    id = offer.id;
+  }
+  if (!(usd > 0) || !(days > 0)) return { ok: false as const, error: 'Card price is not set up' };
+  const baseUrl = (process.env.NEXTAUTH_URL ?? '').replace(/\/$/, '');
+  if (!baseUrl) return { ok: false as const, error: 'Site URL is not configured' };
+  const email = (user as { email?: string | null }).email ?? null;
+  const session = await createPremiumCheckoutSession({ userId: user.id, email, offerId: id, label, usd, durationDays: days, baseUrl });
+  return { ok: true as const, pending: false as const, url: session.url };
+}
+
 /** Mongo: missing isBanned must still count as not banned (false filter skips unset). */
 const NOT_BANNED = { NOT: { isBanned: true } } as const;
 

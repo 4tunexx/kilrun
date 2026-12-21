@@ -17,3 +17,4 @@
 - [PULSAR_ANTICHEAT.md](PULSAR_ANTICHEAT.md) — the Ranked anti-cheat client, linking, heartbeat and limits.
 
 - [Creator guide](./CREATOR_GUIDE.md) — make maps, change rules, ship a mode plugin.
+- [Releasing](./RELEASING.md) — Stripe card payments, code signing, Pulsar versions.

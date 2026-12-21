@@ -15,7 +15,7 @@ The July 2026 version of this file listed moving platforms, client prediction, c
 | Can I **easily create** maps and ship them into play? | **Yes, including a second machine if you publish** | Place solids / jump pads / hazards / lights / Start / Finish, Play Test, Save, Set MAIN (local + cloud publish). Other clients see overlay meshes after cloud hydrate. |
 | Is **game physics** operational like a mid-core platformer? | **Yes for authored pads** | Shared `stepSim`: gravity, coyote, jump cut, sprint, slide, flip, double jump, fall damage, wall-jump/slide, analytic slopes, rotated OBB, moving-platform carry, ice / conveyor / teleporters / doors / Solid FX. Collision is pads (voxel-baked), not raw GLB triangles. |
 
-**Bottom line:** Editor → Play Test → Set MAIN → live match is the real loop. Physics is one core (`shared/sim-core.ts`) used by the server, Play Test, and client prediction. Remaining holes that need something outside this repo: triangle-mesh collision (still pads), a purchased code-signing cert, Playwright/Tauri E2E infra, and a live join on a second PC.
+**Bottom line:** Editor → Play Test → Set MAIN → live match is the real loop. Physics is one core (`shared/sim-core.ts`) used by the server, Play Test, and client prediction. Remaining holes that need something outside this repo: triangle-mesh collision (still pads; see RELEASING.md for the rest), a purchased code-signing cert (script ready), Playwright/Tauri E2E infra, and a live join on a second PC.
 
 ---
 

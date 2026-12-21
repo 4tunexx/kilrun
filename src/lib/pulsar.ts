@@ -15,7 +15,7 @@ export const HEARTBEAT_TTL_MS = 45_000;
 export const LINK_CODE_TTL_MS = 10 * 60_000;
 export const MAX_DEVICES_PER_USER = 3;
 /** Pulsar builds older than this are refused (bump when the scan rules change). */
-export const MIN_PULSAR_VERSION = '0.1.0';
+export const MIN_PULSAR_VERSION = '0.2.0';
 
 /**
  * Process names (lowercase, no .exe) that mark a PC as unfit for ranked. Served to

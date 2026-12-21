@@ -1331,3 +1331,16 @@ model PlayerReport {
   @@index([status, createdAt])
   @@index([targetUserId, createdAt])
 }
+
+/// One paid Stripe Checkout Session. The unique sessionId makes webhook retries grant Premium exactly once.
+model StripePayment {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  sessionId   String   @unique
+  userId      String
+  offerId     String   @default("")
+  days        Int
+  amountCents Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+}

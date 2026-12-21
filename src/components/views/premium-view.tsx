@@ -17,7 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   purchasePremiumWithVp,
-  requestPremiumCardCheckout,
+  startPremiumCardCheckout,
 } from '@/lib/social-actions';
 import {
   PREMIUM_DURATION_DAYS,
@@ -159,11 +159,18 @@ export default function PremiumView({
   const buyCard = async () => {
     setBusy('card');
     try {
-      await requestPremiumCardCheckout();
-      toast({
-        title: 'Card checkout requested',
-        description: `Stripe billing is finishing setup. Use ${vpCost} VP to start now, or check Support for billing help.`,
-      });
+      const r = await startPremiumCardCheckout();
+      if (!r.ok) {
+        toast({ title: 'Card checkout unavailable', description: r.error });
+      } else if (r.url) {
+        window.location.href = r.url;
+        return;
+      } else {
+        toast({
+          title: 'Card checkout requested',
+          description: `Card billing is not switched on yet. Use ${vpCost} VP to start now, or check Support for billing help.`,
+        });
+      }
     } finally {
       setBusy(null);
     }
@@ -338,7 +345,7 @@ export default function PremiumView({
               ) : (
                 <CreditCard className="h-4 w-4 mr-2" />
               )}
-              Request ${usd.toFixed(2)} checkout
+              Pay ${usd.toFixed(2)} by card
             </Button>
           </CardContent>
         </Card>

@@ -25,7 +25,7 @@ describe('pulsar', () => {
     expect(parseHeartbeat(null)).toBeNull();
     expect(parseHeartbeat({ version: 5 })).toBeNull();
     const r = parseHeartbeat({
-      version: '0.1.0',
+      version: '0.2.0',
       scanning: true,
       findings: Array.from({ length: 50 }, () => ({ kind: 'weird', detail: 'x'.repeat(500) })),
     })!;
@@ -35,11 +35,12 @@ describe('pulsar', () => {
   });
 
   it('judges reports', () => {
-    const base = { version: '0.1.0', os: 'windows', findings: [], scanning: true };
+    const base = { version: '0.2.0', os: 'windows', findings: [], scanning: true };
     expect(judgeHeartbeat(base)).toBe('clean');
     expect(judgeHeartbeat({ ...base, findings: [{ kind: 'process', detail: 'x64dbg' }] })).toBe('flagged');
     expect(judgeHeartbeat({ ...base, scanning: false })).toBe('paused');
     expect(judgeHeartbeat({ ...base, version: '0.0.1' })).toBe('outdated');
+    expect(judgeHeartbeat({ ...base, version: '0.1.9' })).toBe('outdated');
   });
 
   it('is online only while fresh and clean', () => {
