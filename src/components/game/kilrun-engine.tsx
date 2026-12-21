@@ -186,6 +186,7 @@ import { loadMapPlayable, loadDeathrunReferenceMap } from './editor/map-storage'
 import type { MapDocument } from './editor/map-document';
 import { inheritDeathrunDefaults, ensureDeathrunSettings, ensureEnvironment, shopItemsForMode, shopPowerUpsForMode, shopSkinsForMode, ensureShopSettings, ensureCombatSettings, resolveWeaponHoldPose, weaponIsGunOriented } from './editor/map-document';
 import { applyAuthoredEnvironment } from './editor/map-scene-visuals';
+import { registerParity } from './renderer/parity-snapshot';
 import type { KilrunMode } from '@/lib/game-modes';
 import { isCoreKilrunMode, queueRoomName, registerModesFromPluginRuntime, resolveModeBase } from '@/lib/game-modes';
 import { loadMapEmbeddedPlugins } from '@/lib/engine/plugin-loader';
@@ -876,6 +877,7 @@ export default function KilrunEngine({
     world.setBloomEnabled(matchSettingsRef.current.bloom);
     applyPlayerMatchAudio(matchSettingsRef.current);
     worldApiRef.current = world;
+    const unregisterParity = registerParity({ label: 'live', renderer: world.renderer, scene: world.scene, camera: world.camera, ambient: world.ambient, sun: world.sun, hemi: world.hemi, tps: () => tpsRef.current });
     const activeId = getActivePlayMapIdForMode(mode);
     const localDoc = activeId ? loadMapPlayable(activeId) : null;
     const rawDocBase = cloudDocRef.current ?? localDoc;
@@ -2457,6 +2459,7 @@ export default function KilrunEngine({
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
+      unregisterParity();
       window.clearInterval(syncTimer);
       stopCtrlGuard();
       hitFxConnection?.offHitFx();

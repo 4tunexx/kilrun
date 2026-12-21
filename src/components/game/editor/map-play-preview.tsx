@@ -169,6 +169,7 @@ import { applyTeamTint } from '@/lib/premium-skin-config';
 import { BODY_COLOR_RED, BODY_COLOR_BLUE } from '@/lib/body-colors';
 import { updateFollowCamera } from '../renderer/three-world';
 import { createBloomComposer } from '../renderer/bloom-composer';
+import { registerParity } from '../renderer/parity-snapshot';
 import { applySkinAttachments, tickSkinAttachments, weaponSwayAngles } from './skin-attachments';
 import { PlayerAnimController } from '../entities/player-anim-controller';
 import { ThreeCharacter } from '../entities/three-character';
@@ -899,6 +900,7 @@ export function MapPlayPreview({
       maxFogDensity: env.floor === 'void' ? undefined : 0.014,
     });
 
+    const unregisterParity = registerParity({ label: 'play-test', renderer, scene, camera, ambient, sun, hemi, tps: () => tpsRef.current });
     // Collision pads are sim-only; enable this when debugging exported platform volumes.
     if (SHOW_COLLISION_DEBUG) addCollisionPadMeshes(scene, pads);
     // Wireframes are built once (cheap) and toggled with F9 or the saved
@@ -2913,6 +2915,7 @@ export function MapPlayPreview({
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
+      unregisterParity();
       damageFx.dispose();
       movementSounds.stop();
       stopIngameMusic();
