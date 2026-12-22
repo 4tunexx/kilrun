@@ -470,8 +470,9 @@ export function MapEditor({
   const [allAnimStopped, setAllAnimStopped] = useState(false);
   /** Mobile/desktop properties inspector visibility when something is selected. */
   const [propsOpen, setPropsOpen] = useState(!mobileFirst);
-  /** Dismissed Solid FX inspector — resets when the selection changes. */
-  const [inspectorDismissed, setInspectorDismissed] = useState(false);
+  const draggedRef = useRef(false);
+  /** Solid FX / Reaction panel. Closed until asked for: open it covers the object being edited. */
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   /** Bottom transform/place toolbar — persisted so Settings can toggle visibility. */
   const [toolsOpen, setToolsOpen] = useState(() => {
     if (typeof window === 'undefined') return true;
@@ -727,10 +728,6 @@ export function MapEditor({
     if (selectedId && !uiCollapsed && !isStudioSidebarTab(tab)) setPropsOpen(true);
   }, [selectedId, uiCollapsed, tab]);
 
-  useEffect(() => {
-    setInspectorDismissed(false);
-  }, [selectedId]);
-
   const collapseAllMenus = () => {
     setTab((prev) => (isStudioSidebarTab(prev) ? 'assets' : prev));
     setUiCollapsed(true);
@@ -776,7 +773,11 @@ export function MapEditor({
         // the live document. Do not dirty the map or open a history window
         // for that — it was the dummy undo step and the yellow-hover partner
         // bug. Mid-drag is always a real mutation, so skip the stringify.
-        const changed = Boolean(opts?.transient) || isUsefulUndoSnapshot(docRef.current, merged);
+        // A drag edits the entities in place, so its settled call looks identical to
+        // the last mid-drag one: remember the drag, or the panels never refresh.
+        const changed =
+          Boolean(opts?.transient) || draggedRef.current || isUsefulUndoSnapshot(docRef.current, merged);
+        draggedRef.current = Boolean(opts?.transient);
         if (changed) scheduleHistory();
         docRef.current = merged;
         if (!changed) return;
@@ -3189,7 +3190,7 @@ export function MapEditor({
       )}
 
       {/* Mobile quick access while chrome is visible */}
-      {!uiCollapsed && isMobile && !sidebarOpen && !(selected && !anyStudioOpen && (propsOpen || !inspectorDismissed)) && (
+      {!uiCollapsed && isMobile && !sidebarOpen && !(selected && !anyStudioOpen && (propsOpen || inspectorOpen)) && (
         <div className="fixed top-14 left-3 z-[140] flex flex-col gap-2 pointer-events-auto max-h-[50dvh] overflow-y-auto">
           {!sidebarOpen && (
             <button
@@ -3850,11 +3851,22 @@ export function MapEditor({
           {!uiCollapsed &&
             selected &&
             !anyStudioOpen &&
-            !inspectorDismissed &&
             // Placing selects every new piece; effect panels would cover the map while painting.
             // Every click-to-place or click-to-paint tool; they are for the select tool.
             editTool === 'select' &&
-            getInspectorPlugins().some((p) => !p.showWhen || p.showWhen(selected)) && (
+            getInspectorPlugins().some((p) => !p.showWhen || p.showWhen(selected)) &&
+            (!inspectorOpen ? (
+              <button
+                type="button"
+                className={`absolute top-3 z-[80] rounded-lg border border-white/15 bg-black/80 px-3 py-1.5 text-[10px] uppercase tracking-widest text-white/70 hover:bg-white/10 ${
+                  isMobile ? 'left-3' : propsOpen ? 'right-[19.5rem]' : 'right-3'
+                }`}
+                title="Solid FX and reaction materials for this object"
+                onClick={() => setInspectorOpen(true)}
+              >
+                Effects
+              </button>
+            ) : (
             <div
               className={`absolute z-[80] bg-black/80 border border-white/15 rounded-xl p-3 backdrop-blur space-y-2 text-sm overflow-y-auto ${
                 isMobile
@@ -3877,7 +3889,7 @@ export function MapEditor({
                           type="button"
                           className="flex h-7 w-7 items-center justify-center rounded-lg text-white/70 hover:bg-white/10"
                           title={`Close ${plugin.label}`}
-                          onClick={() => setInspectorDismissed(true)}
+                          onClick={() => setInspectorOpen(false)}
                         >
                           <X className="h-4 w-4" />
                         </button>
@@ -3887,7 +3899,7 @@ export function MapEditor({
                   );
                 })}
             </div>
-          )}
+          ))}
 
           {!uiCollapsed && selected && propsOpen && !anyStudioOpen && (
             <div
