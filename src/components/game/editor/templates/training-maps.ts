@@ -2,6 +2,7 @@
  * One training course per mode: a construction-yard setting in concrete, brick
  * and steel, with every mechanic of the mode laid out to try.
  */
+import { createRankedCompetitiveMap, RANKED_COMPETITIVE_NAME } from './ranked-map';
 import {
   defaultAnimation,
   type EditorEntity,
@@ -611,6 +612,7 @@ export const TRAINING_MAPS = [
   { command: 'tpl-train-deathrun', label: TRAINING_DEATHRUN_NAME, create: createTrainingDeathrunMap },
   { command: 'tpl-train-horde', label: TRAINING_HORDE_NAME, create: createTrainingHordeMap },
   { command: 'tpl-train-competitive', label: TRAINING_COMPETITIVE_NAME, create: createTrainingCompetitiveMap },
+  { command: 'tpl-ranked-competitive', label: RANKED_COMPETITIVE_NAME, create: createRankedCompetitiveMap },
   { command: 'tpl-train-battleroyale', label: TRAINING_ROYALE_NAME, create: createTrainingRoyaleMap },
 ] as const;
 

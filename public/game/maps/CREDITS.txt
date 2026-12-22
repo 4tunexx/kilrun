@@ -1,0 +1,5 @@
+resoforge-tdm.glb
+"LOWPOLY | FPS | TDM | GAME | MAP by ResoForge" by Space_One (https://sketchfab.com/aslbekburonbey)
+License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Source: https://sketchfab.com/3d-models/lowpoly-fps-tdm-game-map-by-resoforge-d41a19f699ea421a9aa32b407cb7537b
+Changes: scaled up in game, collision boxes added.

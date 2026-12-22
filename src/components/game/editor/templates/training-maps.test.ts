@@ -4,6 +4,9 @@ import { mapDocToSimPlatforms, mapDocToSimTeleports } from '../prefab-storage';
 import { validateMapForPublish } from '../map-validate';
 import { TRAINING_MAPS } from './training-maps';
 
+// The four training maps each have a sky of their own; maps added after them may share one.
+const TRAINING = TRAINING_MAPS.filter((t) => t.command.startsWith('tpl-train-'));
+
 describe.each(TRAINING_MAPS)('$label', ({ create }) => {
   const doc = create();
 
@@ -31,7 +34,8 @@ describe.each(TRAINING_MAPS)('$label', ({ create }) => {
   });
 
   it('uses prop models that exist, at the size their collision claims', () => {
-    for (const e of doc.entities.filter((e) => e.customModelUrl)) {
+    // Single-mesh training props only: an imported whole map is many meshes.
+    for (const e of doc.entities.filter((e) => e.model?.startsWith('map-prop-'))) {
       expect(existsSync(`public${e.customModelUrl}`), e.customModelUrl).toBe(true);
       const glb = readFileSync(`public${e.customModelUrl}`);
       const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
@@ -46,7 +50,7 @@ describe.each(TRAINING_MAPS)('$label', ({ create }) => {
   it('has its own sky, from a file that exists', () => {
     const sky = doc.environment!.skyTextureUrl!;
     expect(existsSync(`public${sky}`), sky).toBe(true);
-    expect(new Set(TRAINING_MAPS.map((t) => t.create().environment!.skyTextureUrl)).size).toBe(TRAINING_MAPS.length);
+    expect(new Set(TRAINING.map((t) => t.create().environment!.skyTextureUrl)).size).toBe(TRAINING.length);
   });
 
   it('links every teleporter and button to something real', () => {
