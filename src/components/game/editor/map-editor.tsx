@@ -90,7 +90,7 @@ import {
   findPlayerEntity,
   generateId,
   getMapGameMode,
-  inheritDeathrunDefaults,
+  applyDeathrunFeel,
   isHammerSolidEntity,
   isInvisibleMarkerKind,
   isPlatformPlayerKind,
@@ -541,10 +541,10 @@ export function MapEditor({
   const playDoc = useMemo(() => {
     if (!playTest && !playTestLive) return doc;
     const current = apiRef.current?.getDoc() ?? doc;
-    // Live matches lend the Deathrun map's feel to other modes; Play Test must too.
-    return resolveModeBase(getMapGameMode(current)) === 'deathrun'
+    // Every map but the MAIN Deathrun one itself plays with that map's feel, as matches do.
+    return mapId === getActivePlayMapIdForMode('deathrun')
       ? current
-      : inheritDeathrunDefaults(current, loadDeathrunReferenceMap());
+      : applyDeathrunFeel(current, loadDeathrunReferenceMap());
   }, [playTest, playTestLive, doc]);
   playTestRef.current = playTest;
   playTestLiveRef.current = playTestLive;
@@ -1259,6 +1259,14 @@ export function MapEditor({
   // confused with "whatever this browser last edited".
   useEffect(() => {
     let cancelled = false;
+    // Play Test borrows the MAIN Deathrun map's feel, so this browser needs a copy of it.
+    if (resolveModeBase(gameMode) !== 'deathrun') {
+      void listCloudMapDocuments('deathrun')
+        .then((rows) => {
+          if (!cancelled) hydrateCloudMapsIntoLocal(rows, 'deathrun', setActivePlayMapIdForMode);
+        })
+        .catch(() => {});
+    }
     void listCloudMapDocuments(gameMode)
       .then((rows) => {
         if (cancelled) return;

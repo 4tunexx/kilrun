@@ -184,7 +184,7 @@ import {
 } from '@/lib/client-prediction';
 import { loadMapPlayable, loadDeathrunReferenceMap } from './editor/map-storage';
 import type { MapDocument } from './editor/map-document';
-import { inheritDeathrunDefaults, ensureDeathrunSettings, ensureEnvironment, shopItemsForMode, shopPowerUpsForMode, shopSkinsForMode, ensureShopSettings, ensureCombatSettings, resolveWeaponHoldPose, weaponIsGunOriented } from './editor/map-document';
+import { applyDeathrunFeel, ensureDeathrunSettings, ensureEnvironment, shopItemsForMode, shopPowerUpsForMode, shopSkinsForMode, ensureShopSettings, ensureCombatSettings, resolveWeaponHoldPose, weaponIsGunOriented } from './editor/map-document';
 import { applyAuthoredEnvironment } from './editor/map-scene-visuals';
 import { registerParity } from './renderer/parity-snapshot';
 import type { KilrunMode } from '@/lib/game-modes';
@@ -513,7 +513,8 @@ export default function KilrunEngine({
         }
 
         const applied = resolvePlatformTpsView({
-          modeMapOverride: cloud?.document?.tpsView ?? null,
+          // Another mode's own camera only counts when there is no Deathrun one to use.
+          modeMapOverride: deathrunTpsRef.current ? null : cloud?.document?.tpsView ?? null,
           deathrunMapOverride: deathrunTpsRef.current,
         });
         tpsRef.current = applied;
@@ -619,7 +620,7 @@ export default function KilrunEngine({
       // Same settings prediction uses (see the inherit step in the scene setup).
       const feelDoc =
         simMode !== 'deathrun'
-          ? inheritDeathrunDefaults(doc, deathrunDocRef.current ?? loadDeathrunReferenceMap())
+          ? applyDeathrunFeel(doc, deathrunDocRef.current ?? loadDeathrunReferenceMap())
           : doc;
 
       const obstacles = mapDocToSimHazards(doc);
@@ -886,10 +887,10 @@ export default function KilrunEngine({
     const activeId = getActivePlayMapIdForMode(mode);
     const localDoc = activeId ? loadMapPlayable(activeId) : null;
     const rawDocBase = cloudDocRef.current ?? localDoc;
-    // Every mode inherits the Deathrun map's camera / HUD / combat feel / environment unless it authored its own.
+    // Every other mode plays with the Deathrun map's camera, avatar, weapons and movement settings.
     const rawDoc =
       rawDocBase && simMode !== 'deathrun'
-        ? inheritDeathrunDefaults(rawDocBase, deathrunDocRef.current ?? loadDeathrunReferenceMap())
+        ? applyDeathrunFeel(rawDocBase, deathrunDocRef.current ?? loadDeathrunReferenceMap())
         : rawDocBase;
     // Same spawn / play prep as Deathrun editor Play Test so live movement matches.
     const playDoc = rawDoc ? prepareDocForPlayTest(rawDoc).doc : null;

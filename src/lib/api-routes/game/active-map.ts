@@ -5,7 +5,7 @@ import type { MapDocument } from '@/components/game/editor/map-document';
 import {
   ensureCombatSettings,
   ensureShopSettings,
-  inheritDeathrunDefaults,
+  applyDeathrunFeel,
 } from '@/components/game/editor/map-document';
 import { overlayCatalogOnRuntime } from '@/lib/engine/plugin-catalog';
 import {
@@ -68,15 +68,15 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'Corrupt map document' }, { status: 500 });
     }
 
-    // Players' screens borrow the Deathrun map's movement settings for modes without
-    // their own, so the match server has to simulate with the same ones.
+    // Players' screens use the Deathrun map's movement settings in every mode, so the
+    // match server has to simulate with the same ones.
     if (resolveModeBase(mode) !== 'deathrun') {
       const base = await prisma.gameMap.findFirst({
         where: { mode: 'deathrun', isActive: true },
         orderBy: { updatedAt: 'desc' },
       });
       try {
-        if (base) document = inheritDeathrunDefaults(document, JSON.parse(base.documentJson) as MapDocument);
+        if (base) document = applyDeathrunFeel(document, JSON.parse(base.documentJson) as MapDocument);
       } catch {
         // A corrupt Deathrun map must not take the other modes down with it.
       }

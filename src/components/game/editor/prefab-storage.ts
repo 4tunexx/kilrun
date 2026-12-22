@@ -1717,9 +1717,7 @@ export function prepareDocForPlayTest(doc: MapDocument): {
   );
   if (hasStart) return { doc, autoStart: false };
 
-  const player =
-    doc.entities.find((e) => e.kind === 'player' && e.visible !== false) ??
-    doc.entities.find((e) => e.kind === 'player');
+  const player = doc.entities.find((e) => e.kind === 'player' && e.visible !== false);
 
   const floor =
     doc.entities.find(

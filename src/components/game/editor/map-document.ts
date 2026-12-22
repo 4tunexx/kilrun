@@ -2550,6 +2550,34 @@ export function getMapGameMode(doc: MapDocument | null | undefined): KilrunMode 
  * those from it unless its own map authored its own. Mode rules (modeSettings) are never inherited.
  * `force` = overwrite what the doc has (used for brand-new maps); default only fills what is missing.
  */
+/** What a player sees and handles. Every other map takes these from the Deathrun map. */
+const DEATHRUN_FEEL_FIELDS = ['tpsView', 'hudSettings', 'combatSettings', 'weaponDef', 'weaponGrips', 'customMoves'] as const;
+
+/**
+ * Make a map look and handle exactly like the Deathrun map: camera, HUD, movement settings,
+ * default weapon, grips, moves and avatar all come from it, replacing whatever the map had
+ * (a setting the Deathrun map leaves unset is unset here too). Mode rules stay the map's own;
+ * shop and environment are only filled in when missing.
+ */
+export function applyDeathrunFeel(doc: MapDocument, base: MapDocument | null | undefined): MapDocument {
+  if (!base) return doc;
+  const out = inheritDeathrunDefaults(doc, base);
+  const fields = out as unknown as Record<string, unknown>;
+  for (const k of DEATHRUN_FEEL_FIELDS) {
+    if (base[k] === undefined) delete fields[k];
+    else fields[k] = JSON.parse(JSON.stringify(base[k]));
+  }
+  const avatar = base.entities?.find((e) => e.kind === 'player');
+  if (avatar) {
+    const layerId = out.layers?.[0]?.id ?? avatar.layerId;
+    out.entities = [
+      ...out.entities.filter((e) => e.kind !== 'player'),
+      { ...(JSON.parse(JSON.stringify(avatar)) as typeof avatar), layerId },
+    ];
+  }
+  return out;
+}
+
 export function inheritDeathrunDefaults(
   doc: MapDocument,
   base: MapDocument | null | undefined,
