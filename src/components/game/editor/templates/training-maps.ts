@@ -2,6 +2,7 @@
  * One training course per mode: a construction-yard setting in concrete, brick
  * and steel, with every mechanic of the mode laid out to try.
  */
+import { COMPOUND_ROYALE_NAME, createCompoundRoyaleMap } from './compound-map';
 import { createRankedCompetitiveMap, RANKED_COMPETITIVE_NAME } from './ranked-map';
 import {
   defaultAnimation,
@@ -614,6 +615,7 @@ export const TRAINING_MAPS = [
   { command: 'tpl-train-competitive', label: TRAINING_COMPETITIVE_NAME, create: createTrainingCompetitiveMap },
   { command: 'tpl-ranked-competitive', label: RANKED_COMPETITIVE_NAME, create: createRankedCompetitiveMap },
   { command: 'tpl-train-battleroyale', label: TRAINING_ROYALE_NAME, create: createTrainingRoyaleMap },
+  { command: 'tpl-compound-royale', label: COMPOUND_ROYALE_NAME, create: createCompoundRoyaleMap },
 ] as const;
 
 export { gridTexture };

@@ -2852,7 +2852,7 @@ export function MapEditor({
     else if (type === 'upload-draft') uploadDraftToLive();
     else if (type === 'export') doExport();
     else if (type === 'import') fileRef.current?.click();
-    else if (type === 'tpl-hunt' || type === 'tpl-isle' || type.startsWith('tpl-train-')) {
+    else if (type === 'tpl-hunt' || type === 'tpl-isle' || TRAINING_MAPS.some((t) => t.command === type)) {
       const create =
         TRAINING_MAPS.find((t) => t.command === type)?.create ??
         (type === 'tpl-hunt' ? createDeathrunHuntMap : createDustfallOutpostMap);
