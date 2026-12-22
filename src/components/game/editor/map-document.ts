@@ -2545,8 +2545,9 @@ export function getMapGameMode(doc: MapDocument | null | undefined): KilrunMode 
 }
 
 /**
- * The Deathrun map is the studio's reference for look & feel: camera (tpsView), HUD, combat feel and
- * environment. Every other mode inherits those from it unless its own map authored its own.
+ * The Deathrun map is the studio's reference for look & feel: camera (tpsView), HUD, combat feel,
+ * character avatar, default weapon, weapon grips, shop and environment. Every other mode inherits
+ * those from it unless its own map authored its own. Mode rules (modeSettings) are never inherited.
  * `force` = overwrite what the doc has (used for brand-new maps); default only fills what is missing.
  */
 export function inheritDeathrunDefaults(
@@ -2557,12 +2558,18 @@ export function inheritDeathrunDefaults(
   if (!base) return doc;
   const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
   const out: MapDocument = { ...doc };
-  const fields = ['tpsView', 'hudSettings', 'combatSettings'] as const;
+  const fields = ['tpsView', 'hudSettings', 'combatSettings', 'weaponDef', 'shopSettings', 'weaponGrips'] as const;
   for (const k of fields) {
     if (base[k] !== undefined && (opts.force || out[k] === undefined)) (out as unknown as Record<string, unknown>)[k] = clone(base[k]);
   }
   if (!opts.skipEnvironment && base.environment && (opts.force || out.environment === undefined)) {
     out.environment = clone(base.environment);
+  }
+  const avatar = base.entities?.find((e) => e.kind === 'player');
+  if (avatar && (opts.force || !out.entities.some((e) => e.kind === 'player'))) {
+    // The avatar lives in an entity; file it under one of this map's own layers.
+    const layerId = out.layers?.[0]?.id ?? avatar.layerId;
+    out.entities = [...out.entities.filter((e) => e.kind !== 'player'), { ...clone(avatar), layerId }];
   }
   return out;
 }
