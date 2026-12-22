@@ -2536,9 +2536,9 @@ export function MapEditor({
     toast({
       title: '3rd View saved to map',
       description:
-        gameMode === 'deathrun'
-          ? 'Deathrun MAIN 3rd View is used as the fallback camera for any mode that has not saved its own.'
-          : 'Saved on this map — this camera now wins for this mode in live matches. Remember to press Save (top toolbar) to publish it, or it stays a local draft.',
+        mapId === getActivePlayMapIdForMode('deathrun')
+          ? 'This is the MAIN Deathrun map, so every map uses this camera. Press Save (top toolbar) to publish it.'
+          : 'Saved on this map, but matches use the MAIN Deathrun map\'s camera. Change it there to affect play.',
     });
   };
 
@@ -3506,6 +3506,12 @@ export function MapEditor({
               : `relative ${panelResizing ? 'select-none' : ''}`
           }`}
         >
+          {(tpsViewOpen || playerStudioOpen) && mapId !== getActivePlayMapIdForMode('deathrun') && (
+            <p role="note" className="shrink-0 border-b border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[11px] leading-snug text-amber-200">
+              Matches take camera, character, weapon grips and movement from your MAIN Deathrun map. Change them there: edits here do not change play on this map.
+            </p>
+          )}
+
           {/* Edge arrow to collapse the model / library panel */}
           <button
             type="button"

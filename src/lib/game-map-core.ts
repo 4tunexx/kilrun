@@ -59,6 +59,20 @@ export function throwIfInlineAssetsStripped(strippedKeys: string[]): void {
   );
 }
 
+/**
+ * The row an editor's local id refers to. A row saved without a local id is pulled into
+ * the browser under its database id, so saving it again has to match on that too.
+ */
+export async function findCloudMap(
+  db: Pick<typeof prisma, 'gameMap'>,
+  localId: string,
+  mode: string
+) {
+  const byLocal = await db.gameMap.findFirst({ where: { localId, mode } });
+  if (byLocal || !/^[a-f0-9]{24}$/i.test(localId)) return byLocal;
+  return db.gameMap.findFirst({ where: { id: localId, mode } });
+}
+
 export async function publishCloudMapAsStaff(
   staff: { id: string },
   input: {
@@ -98,9 +112,7 @@ export async function publishCloudMapAsStaff(
   // order, so the draft-sync's stale, non-transactional write could land
   // last and silently flip a just-published MAIN map back to inactive.
   const row = await prisma.$transaction(async (tx) => {
-    const existing = input.localId
-      ? await tx.gameMap.findFirst({ where: { localId: input.localId, mode } })
-      : null;
+    const existing = input.localId ? await findCloudMap(tx, input.localId, mode) : null;
     const resolvedIsActive = input.setActive === true ? true : Boolean(existing?.isActive);
     const data = {
       name: input.name.trim() || 'Untitled map',
