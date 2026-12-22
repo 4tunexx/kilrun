@@ -221,6 +221,9 @@ import { DualJoystick } from '../input/dual-joystick';
 import { JoystickOverlay } from '../ui/joystick-overlay';
 import { detectTouchDevice } from '../utils/constants';
 
+/** Studios whose settings every other map takes from the MAIN Deathrun map (see applyDeathrunFeel). */
+const MAP1_STUDIOS = ['tps', 'player', 'skins', 'weapon', 'combat', 'hud'];
+
 /**
  * Any registered sidebar plugin id. Host: undo/history, viewport and play test
  * stay here — every panel, built-in or add-on, comes from engine/registry.
@@ -3507,9 +3510,9 @@ export function MapEditor({
               : `relative ${panelResizing ? 'select-none' : ''}`
           }`}
         >
-          {(tpsViewOpen || playerStudioOpen) && mapId !== getActivePlayMapIdForMode('deathrun') && (
+          {MAP1_STUDIOS.includes(tab) && mapId !== getActivePlayMapIdForMode('deathrun') && (
             <p role="note" className="shrink-0 border-b border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[11px] leading-snug text-amber-200">
-              Matches take camera, character, weapon grips and movement from your MAIN Deathrun map. Change them there: edits here do not change play on this map.
+              Matches take camera, character, weapons, combat and HUD from your MAIN Deathrun map. Change them there: edits here do not change play on this map.
             </p>
           )}
 

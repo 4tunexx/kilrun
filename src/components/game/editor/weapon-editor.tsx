@@ -959,6 +959,10 @@ function CombatTab({
       {def.kind !== 'cosmetic' && (
         <>
           <Section title="Damage & Range" accent="rose">
+            <p className="text-[11px] leading-snug text-white/50">
+              Play Test uses these numbers. In live matches, damage, range and fire rate come from the
+              weapon a player has equipped or buys from the Buy Menu.
+            </p>
             <Slider
               label="Damage"
               value={def.damage}
