@@ -143,3 +143,13 @@ describe('validateMapForPublish: trigger zones', () => {
     expect(check(zone({ effect: 'speed', amount: 1.5, team: 'any' })).some((m) => /Trigger zone/.test(m))).toBe(false);
   });
 });
+
+describe('validateMapForPublish: far-from-origin warning', () => {
+  const far = (kind: string) => ({ ...padEntity(1), model: 'crate', kind, position: [0, -1000, 0] }) as unknown as EditorEntity;
+  const warned = (kind: string) => validateMapForPublish(baseDoc([far(kind)])).some((i) => /far from origin/.test(i.message));
+
+  it('ignores the hidden player avatar, but not a stray prop', () => {
+    expect(warned('player')).toBe(false);
+    expect(warned('prop')).toBe(true);
+  });
+});

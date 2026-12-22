@@ -381,6 +381,8 @@ function pushOrphanWarnings(
   // Arenas and courses run well past 100 m; only flag what is clearly a slip.
   const ORPHAN_DISTANCE = 300;
   const orphans = ents.filter((e) => {
+    // The player avatar is a settings holder, parked far under the map on purpose.
+    if (e.kind === 'player') return false;
     if (e.kind === 'prop' && e.model?.includes('floor')) return false;
     const [x, y, z] = e.position;
     return (

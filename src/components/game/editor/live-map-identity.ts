@@ -23,5 +23,8 @@ export function liveCloudMismatchMessage(
   editorName: string,
   cloud: CloudActiveMapMeta
 ): string {
+  if (cloud.name === editorName) {
+    return `Live matches use a different saved copy of “${editorName}”. Set as MAIN to replace it with this one.`;
+  }
   return `Live matches still use “${cloud.name}”, not “${editorName}”. Set as MAIN to publish this map.`;
 }

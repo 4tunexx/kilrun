@@ -471,7 +471,13 @@ function ProjectCard({
         <div className="h-32 bg-[#070a10] overflow-hidden relative">
           {thumb ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={thumb} alt="" className="w-full h-full object-cover" />
+            <img
+              src={thumb}
+              alt=""
+              className="w-full h-full object-cover"
+              // A missing picture leaves the plain card, not a broken-image icon.
+              onError={(e) => (e.currentTarget.style.display = 'none')}
+            />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-slate-600">
               <Monitor className="h-8 w-8" />
