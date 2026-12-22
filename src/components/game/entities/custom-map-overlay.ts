@@ -31,10 +31,11 @@ import { makeHammerSolidObject, defaultSizeForHammer, type HammerPrimitive } fro
 import { ensurePlatformMotion, ensureSolidFx } from '../editor/map-document';
 import { tickAmbientMotion } from '../editor/ambient-fx';
 import { SolidFxDirector } from '../editor/solid-fx-director';
+import { batchStaticScenery, isStaticScenery, mentionedStrings, type StaticBatch } from '../renderer/static-batch';
 import { movingPlatformU } from '../../../../shared/moving-platform';
 
 function applyEntTexture(obj: THREE.Object3D, ent: EditorEntity, doc: MapDocument) {
-  applyTextureToObject(obj, ent.textureUrl || doc.environment?.defaultTextureUrl, {
+  return applyTextureToObject(obj, ent.textureUrl || doc.environment?.defaultTextureUrl, {
     repeat: resolveEntityTextureRepeat(ent),
     offset: ent.textureOffset,
     rotation: ent.textureRotation,
@@ -108,6 +109,7 @@ export class CustomMapOverlay {
   // Reused every update() call instead of allocating a fresh Set per frame.
   private collidingSet = new Set<string>();
   private disposed = false;
+  private batch: StaticBatch | null = null;
   // Bumped on every load() call so a still-in-flight `await loadAnimatedPrefab`
   // from a superseded call (rapid map switch / re-invoked load) can detect
   // it's stale and bail instead of adding entities into a scene that a newer
@@ -137,6 +139,7 @@ export class CustomMapOverlay {
       'start',
     ]);
 
+    const textured: Promise<void>[] = [];
     for (const ent of doc.entities) {
       if (this.disposed || token !== this.loadToken) return;
       if (ent.visible === false) continue;
@@ -153,7 +156,7 @@ export class CustomMapOverlay {
           // makeAuthoredLight already sets position; still apply rotation/scale below.
         } else if (isHammerSolidEntity(ent) || ent.model === HAMMER_SOLID_MODEL) {
           obj = makeHammerSolid(ent);
-          applyEntTexture(obj, ent, doc);
+          textured.push(applyEntTexture(obj, ent, doc));
         } else if (src) {
           const loaded = await loadAnimatedPrefab(src);
           // A newer load() call (rapid map switch) may have already cleared
@@ -166,7 +169,7 @@ export class CustomMapOverlay {
           wrap.add(loaded.root);
           obj = wrap;
           clips = loaded.clips;
-          applyEntTexture(obj, ent, doc);
+          textured.push(applyEntTexture(obj, ent, doc));
         } else {
           // Even with no model assigned, an entity authored as solid collision
           // (mapDocToSimPlatforms / entityExportsAsPlatform don't require a
@@ -176,11 +179,11 @@ export class CustomMapOverlay {
           if (!fallback) {
             if (!shouldUseGameplayFallback(ent, 'missing-model')) continue;
             obj = makeGenericBoxPlaceholder(ent);
-            applyEntTexture(obj, ent, doc);
+            textured.push(applyEntTexture(obj, ent, doc));
           } else {
             obj = fallback;
             markOwnsGpuResources(obj);
-            applyEntTexture(obj, ent, doc);
+            textured.push(applyEntTexture(obj, ent, doc));
           }
         }
 
@@ -222,7 +225,7 @@ export class CustomMapOverlay {
         try {
           const placeholder = makeGameplayFallback(ent) ?? makeGenericBoxPlaceholder(ent);
           markOwnsGpuResources(placeholder);
-          applyEntTexture(placeholder, ent, doc);
+          textured.push(applyEntTexture(placeholder, ent, doc));
           placeholder.position.set(...ent.position);
           placeholder.rotation.set(
             THREE.MathUtils.degToRad(ent.rotation[0]),
@@ -262,6 +265,16 @@ export class CustomMapOverlay {
       this.entityRoots.set(ent.id, ghost);
       this.director.register(ent.id, ghost, []);
     }
+
+    // Once every texture is on, draw the still scenery in batches.
+    void Promise.all(textured).then(() => {
+      if (this.disposed || token !== this.loadToken) return;
+      const mentioned = mentionedStrings(doc.entities);
+      const scenery = doc.entities
+        .filter((e) => isStaticScenery(e, mentioned))
+        .flatMap((e) => this.entityRoots.get(e.id) ?? []);
+      this.batch = batchStaticScenery(this.root, scenery);
+    });
   }
 
   update(
@@ -366,6 +379,8 @@ export class CustomMapOverlay {
 
   clear() {
     this.loadToken++;
+    this.batch?.dispose();
+    this.batch = null;
     this.director.clear();
     this.solidFxDirector.clear();
     for (const obj of this.entityRoots.values()) {

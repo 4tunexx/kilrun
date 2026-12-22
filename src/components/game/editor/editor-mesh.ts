@@ -212,8 +212,10 @@ export function applyTextureToObject(
   root: THREE.Object3D,
   url: string | undefined | null,
   opts?: TextureApplyOpts
-) {
-  if (!url) return;
+): Promise<void> {
+  if (!url) return Promise.resolve();
+  let settle = () => {};
+  const done = new Promise<void>((resolve) => (settle = resolve));
   new THREE.TextureLoader().load(url, (tex) => {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -259,7 +261,9 @@ export function applyTextureToObject(
       }
     });
     opts?.onApplied?.();
-  });
+    settle();
+  }, undefined, () => settle());
+  return done;
 }
 
 /** Marker entities that should never appear in playtest / live match. */

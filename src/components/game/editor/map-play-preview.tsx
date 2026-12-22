@@ -109,6 +109,7 @@ import {
   shouldUseGameplayFallback,
 } from './map-scene-visuals';
 import { tickAmbientMotion } from './ambient-fx';
+import { batchStaticScenery, isStaticScenery, mentionedStrings, type StaticBatch } from '../renderer/static-batch';
 import { makeHammerSolidObject, defaultSizeForHammer, type HammerPrimitive } from './hammer-shapes';
 import { DualJoystick } from '../input/dual-joystick';
 import { JoystickOverlay } from '../ui/joystick-overlay';
@@ -982,6 +983,7 @@ export function MapPlayPreview({
     // `collidables` option) — built once after entity placement finishes
     // below, filtered to genuinely solid entities only.
     let cameraCollidables: THREE.Object3D[] = [];
+    let sceneryBatch: StaticBatch | null = null;
     const motionVisual = new Map<
       string,
       {
@@ -1358,6 +1360,7 @@ export function MapPlayPreview({
         playerId = '__play_avatar_fallback__';
       }
 
+      const textured: Promise<void>[] = [];
       for (const ent of playDoc.entities) {
         if (disposed) return;
         if (shouldHideEntityInPlay(ent) || isInvisibleMarkerKind(ent.kind)) continue;
@@ -1368,7 +1371,7 @@ export function MapPlayPreview({
         const placeVisual = (visual: THREE.Object3D, clips: THREE.AnimationClip[] = []) => {
           const planted = new THREE.Group();
           planted.add(visual);
-          applyTextureToObject(
+          textured.push(applyTextureToObject(
             planted,
             ent.textureUrl || playDoc.environment?.defaultTextureUrl,
             {
@@ -1380,7 +1383,7 @@ export function MapPlayPreview({
                 applyEntitySurfaceStyle(planted, ent);
               },
             }
-          );
+          ));
           applyEntityOpacity(planted, ent.opacity);
           applyEntityColor(planted, ent.color, ent.flatColor);
           applyEntityGlow(planted, ent.glow, ent.color);
@@ -1472,6 +1475,16 @@ export function MapPlayPreview({
         roots.set(ent.id, ghost);
         director.register(ent.id, ghost, []);
       }
+
+      // Once every texture is on, draw the still scenery in batches.
+      void Promise.all(textured).then(() => {
+        if (disposed) return;
+        const mentioned = mentionedStrings(playDoc.entities);
+        const scenery = playDoc.entities
+          .filter((e) => isStaticScenery(e, mentioned))
+          .flatMap((e) => roots.get(e.id) ?? []);
+        sceneryBatch = batchStaticScenery(scene, scenery);
+      });
 
       cameraCollidables = [];
       roots.forEach((root) => {
@@ -2971,6 +2984,7 @@ export function MapPlayPreview({
       disposeOwnedGeometry(ghostMesh);
       disposeClonedMaterials(floor);
       disposeOwnedGeometry(floor);
+      sceneryBatch?.dispose();
       roots.forEach((root) => {
         disposeClonedMaterials(root);
         disposeOwnedGeometry(root);
