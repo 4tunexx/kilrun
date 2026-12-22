@@ -1,6 +1,7 @@
 'use client';
 
 /** HUD editor: build the in-game screen by dragging widgets on a preview. */
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import React, { useCallback, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -410,8 +411,8 @@ export function HudEditor({
             size="sm"
             variant="ghost"
             aria-label="Close HUD editor"
-            onClick={() => {
-              if (!dirty || window.confirm('Close without saving the HUD?')) onClose();
+            onClick={async () => {
+              if (!dirty || (await confirmDialog('Close without saving the HUD?'))) onClose();
             }}
           >
             <X className="h-4 w-4" />

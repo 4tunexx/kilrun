@@ -77,7 +77,8 @@ import {
   markOwnsGpuResources,
   MAX_GIZMO_DIMENSION,
 } from './editor-mesh';
-import { applyEntityOpacity, applyEntityColor, applyEntityGlow, applyEntitySurfaceStyle, tickEntityGlow, tickSpinHazardVisual, MAP_SKY_COLORS, makeGameplayFallback } from './map-scene-visuals';
+import { createAmbientParticles } from './ambient-fx';
+import { applyEntityOpacity, applyEntityColor, applyEntityGlow, applyEntitySurfaceStyle, tickEntityGlow, tickSpinHazardVisual, MAP_SKY_COLORS, makeGameplayFallback, createVoidAbyss } from './map-scene-visuals';
 import {
   defaultSizeForHammer,
   hollowHammerCollisionPads,
@@ -842,7 +843,22 @@ export function createEditorViewport(
   const measureGroup = new THREE.Group();
   scene.add(measureGroup);
 
+  let voidAbyss: ReturnType<typeof createVoidAbyss> = null;
+  let particles: ReturnType<typeof createAmbientParticles> = null;
+
   function applyEnvironment(env: MapEnvironment) {
+    if (voidAbyss) {
+      scene.remove(voidAbyss.group);
+      voidAbyss.dispose();
+    }
+    voidAbyss = createVoidAbyss(env);
+    if (voidAbyss) scene.add(voidAbyss.group);
+    if (particles) {
+      scene.remove(particles.points);
+      particles.dispose();
+    }
+    particles = createAmbientParticles(env);
+    if (particles) scene.add(particles.points);
     const skyHex = env.sky === 'custom' ? env.skyColor : SKY_COLORS[env.sky] ?? env.skyColor;
     const isVoid = env.floor === 'void';
     const perf = editorPerf;
@@ -3752,6 +3768,14 @@ export function createEditorViewport(
   const api: EditorViewportApi = {
     setDoc: (next) => {
       docGeneration++;
+      // Gizmo drags and paint strokes edit `doc` in place without touching the
+      // sync cache. Unless those entries are dropped now, an undo back to the
+      // cached values looks "unchanged" and the object stays where it was dragged.
+      const oldTextureKey = doc.environment?.defaultTextureUrl ?? '';
+      for (const ent of doc.entities) {
+        const cached = syncedKeys.get(ent.id);
+        if (cached && cached.key !== entitySyncKey(ent, oldTextureKey)) cached.key = '';
+      }
       doc = structuredClone(next);
       if (!doc.environment) doc.environment = { ...DEFAULT_ENVIRONMENT };
       gridSize = doc.gridSize || 1;
@@ -5033,6 +5057,8 @@ export function createEditorViewport(
       voidShadowInner.geometry.dispose();
       voidShadowInnerMat.dispose();
       voidShadowTex.dispose();
+      voidAbyss?.dispose();
+      particles?.dispose();
       transform.dispose();
       orbit.dispose();
       try {

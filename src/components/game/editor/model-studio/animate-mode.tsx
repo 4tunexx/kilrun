@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import {
   useEffect,
   useLayoutEffect,
@@ -217,11 +218,11 @@ export function AnimateMode({
     setPlaying(!isNew);
   };
 
-  const confirmDiscard = () =>
-    !dirty || window.confirm(`Discard unsaved changes to “${clip?.name}”?`);
+  // Callers test `dirty` first so a clean editor never yields to the event loop.
+  const confirmDiscard = () => confirmDialog(`Discard unsaved changes to “${clip?.name}”?`);
 
-  const open = (name: string) => {
-    if (!confirmDiscard()) return;
+  const open = async (name: string) => {
+    if (dirty && !(await confirmDiscard())) return;
     const next = editableOf(name);
     if (next) show(next);
   };
@@ -233,14 +234,14 @@ export function AnimateMode({
   };
 
   /** Open the take a slot plays, ready for posing the arms. */
-  const openSlot = (slot: PlayerAnimSlot) => {
+  const openSlot = async (slot: PlayerAnimSlot) => {
     const name = bindings[slot];
     if (!name) {
       ctx.notify('No animation for that yet', 'Press + New, pose it, then “Save & use for…”.');
       return;
     }
     if (live.current.clip?.name !== name) {
-      if (!confirmDiscard()) return;
+      if (dirty && !(await confirmDiscard())) return;
       const next = editableOf(name);
       if (!next) return;
       show(next);
@@ -331,13 +332,13 @@ export function AnimateMode({
     );
   };
 
-  const remove = () => {
+  const remove = async () => {
     if (!clip || !authored.some((c) => c.name === clip.name)) return;
     const hasBase = baseClips.some((c) => c.name === clip.name);
     const question = hasBase
       ? `Throw away your edit of “${clip.name}” and go back to the original?`
       : `Delete the animation “${clip.name}”?`;
-    if (!window.confirm(question)) return;
+    if (!(await confirmDialog(question))) return;
     ctx.saveEntity({
       playerAuthoredClips: authored.filter((c) => c.name !== clip.name),
       animation: {
@@ -353,8 +354,8 @@ export function AnimateMode({
     }
   };
 
-  const createNew = () => {
-    if (!confirmDiscard()) return;
+  const createNew = async () => {
+    if (dirty && !(await confirmDiscard())) return;
     const next = newClip(freeName('New animation'), 1, vp.currentPose());
     show(next, true);
   };
@@ -375,7 +376,7 @@ export function AnimateMode({
   };
 
   const importFile = async (file: File) => {
-    if (!confirmDiscard()) return;
+    if (dirty && !(await confirmDiscard())) return;
     try {
       if (/\.json$/i.test(file.name)) {
         const raw = JSON.parse(await file.text()) as unknown;

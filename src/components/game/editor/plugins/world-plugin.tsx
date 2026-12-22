@@ -2,7 +2,7 @@
 
 import { CloudSun, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { FloorPreset, SkyPreset } from '../map-document';
+import type { AmbientParticles, FloorPreset, SkyPreset } from '../map-document';
 import { MOOD_PRESETS } from '../map-storage';
 import { DEFAULT_EDITOR_PERF_MODE } from '../editor-viewport';
 import type { MapEditorBrains, MapEditorPlugin } from '../engine/types';
@@ -40,6 +40,19 @@ function WorldPanel({ brains }: { brains: MapEditorBrains }) {
                   <option value="bright">Bright</option>
                   <option value="void">Void</option>
                   <option value="custom">Custom color</option>
+                </select>
+              </label>
+              <label className="block text-xs text-white/60">
+                Ambient particles
+                <select
+                  className="mt-1 w-full bg-black/40 border border-white/10 rounded px-2 py-1.5"
+                  value={env.particles ?? 'none'}
+                  onChange={(e) => patchEnv({ particles: e.target.value as AmbientParticles })}
+                >
+                  <option value="none">None</option>
+                  <option value="motes">Floating motes</option>
+                  <option value="embers">Rising embers</option>
+                  <option value="dust">Blowing dust</option>
                 </select>
               </label>
               <label className="block text-xs text-white/60">

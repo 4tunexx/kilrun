@@ -378,7 +378,8 @@ function pushOrphanWarnings(
   // (but at ground level) needs the same warning as one floating high up.
   // Also don't limit this to `kind === 'prop'`: hazards, doors, spinners,
   // and other placeable entities can be misplaced the same way.
-  const ORPHAN_DISTANCE = 40;
+  // Arenas and courses run well past 100 m; only flag what is clearly a slip.
+  const ORPHAN_DISTANCE = 300;
   const orphans = ents.filter((e) => {
     if (e.kind === 'prop' && e.model?.includes('floor')) return false;
     const [x, y, z] = e.position;

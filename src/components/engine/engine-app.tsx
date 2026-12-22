@@ -16,9 +16,11 @@ import {
   loadMap,
   saveMap,
   setMapThumbnail,
+  withDeathrunDefaults,
   type MapListItem,
 } from '@/components/game/editor/map-storage';
 import { getMapGameMode } from '@/components/game/editor/map-document';
+import { TRAINING_MAPS } from '@/components/game/editor/templates/training-maps';
 import type { EditorRenderStats, EditorViewportApi } from '@/components/game/editor/editor-viewport';
 import { setActivePlayMapIdForMode } from '@/components/game/editor/prefab-storage';
 import { getKilrunModeInfo, listKilrunModes, type KilrunMode } from '@/lib/game-modes';
@@ -551,6 +553,14 @@ export function EngineApp({
     setEditorMapId(id);
   };
 
+  const createTrainingMap = (training: (typeof TRAINING_MAPS)[number]) => {
+    const doc = withDeathrunDefaults(training.create(), { keepEnvironment: true });
+    const created = createNewMap(doc.name, getMapGameMode(doc));
+    saveMap(created.id, { ...doc, name: created.doc.name });
+    refresh();
+    setEditorMapId(created.id);
+  };
+
   const runCommand = (type: string) => {
     window.dispatchEvent(new CustomEvent('kilrun-engine-command', { detail: { type } }));
   };
@@ -564,6 +574,11 @@ export function EngineApp({
       void disconnectLiveGame();
       return;
     }
+    const training = TRAINING_MAPS.find((t) => t.command === type);
+    if (training) {
+      createTrainingMap(training);
+      return;
+    }
     if (type === 'new-deathrun') {
       createMap('deathrun');
       return;
@@ -574,6 +589,10 @@ export function EngineApp({
     }
     if (type === 'new-competitive') {
       createMap('competitive');
+      return;
+    }
+    if (type === 'new-battleroyale') {
+      createMap('battleroyale');
       return;
     }
     if (type === 'import') {
@@ -754,6 +773,7 @@ export function EngineApp({
           livePingMs={livePingMs}
           desktop={desktop}
           onCreateMap={createMap}
+          onCreateTraining={createTrainingMap}
           onImport={() => importRef.current?.click()}
           onPull={(mode) => void syncCloud(mode)}
           onOpenProjects={() => void openDesktopProjectsFolder()}
@@ -787,7 +807,8 @@ export function EngineApp({
               doc.name || file.name.replace(/\.json$/i, ''),
               getMapGameMode(doc)
             );
-            saveMap(created.id, doc);
+            // Keep the de-duplicated name so two maps never read as one.
+            saveMap(created.id, { ...doc, name: created.doc.name });
             refresh();
             setEditorMapId(created.id);
           } catch (err) {
@@ -907,6 +928,9 @@ function EngineMenuBar({
               { label: 'New Deathrun', onSelect: () => run('new-deathrun') },
               { label: 'New Horde', onSelect: () => run('new-horde') },
               { label: 'New Competitive', onSelect: () => run('new-competitive') },
+              { label: 'New Battle Royale', onSelect: () => run('new-battleroyale') },
+              { separator: true },
+              ...TRAINING_MAPS.map((t) => ({ label: t.label, onSelect: () => run(t.command) })),
               { separator: true },
               { label: 'Open maps', onSelect: () => { setOpenMenu(null); onBack(); } },
               ...(desktop ? [{ label: 'Open Projects folder', onSelect: () => run('open-folder') }] : []),

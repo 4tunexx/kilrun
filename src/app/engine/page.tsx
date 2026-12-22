@@ -11,7 +11,7 @@ import { ENGINE_INVITE_COOKIE } from '@/lib/engine/engine-invite';
 import { findActiveStoredInvite } from '@/lib/engine/engine-invite-actions';
 
 export const metadata = {
-  title: 'Kilrun Engine — Invite only',
+  title: 'Kilrun Engine',
   description: 'Kilrun Engine Studio is available only with an admin invite link.',
 };
 

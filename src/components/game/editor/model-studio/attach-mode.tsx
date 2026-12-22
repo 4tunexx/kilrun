@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_WEAPON_DEF,
@@ -204,9 +205,9 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drawn, poseId]);
 
-  const choose = (next: string) => {
+  const choose = async (next: string) => {
     if (next === weapon?.url) return;
-    if (dirty && !window.confirm(`Discard the unsaved placement of “${weapon?.label}”?`)) return;
+    if (dirty && !(await confirmDialog(`Discard the unsaved placement of “${weapon?.label}”?`))) return;
     setDraft(null);
     setUrl(next);
   };
@@ -229,10 +230,10 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
     ctx.notify('Placement saved', `${weapon.label} now sits like this in Play Test and matches.`);
   };
 
-  const copyToType = () => {
+  const copyToType = async () => {
     if (!weapon) return;
     const same = weapons.filter((w) => w.stance === weapon.stance);
-    if (!window.confirm(`Use this placement on all ${same.length} ${weapon.stance} weapons?`)) return;
+    if (!(await confirmDialog(`Use this placement on all ${same.length} ${weapon.stance} weapons?`))) return;
     store(
       same.map((w) => w.url),
       gripRef.current
@@ -241,17 +242,17 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
     ctx.notify('Placement copied', `${same.length} weapons updated.`);
   };
 
-  const reset = () => {
+  const reset = async () => {
     if (!weapon) return;
-    if (saved && !window.confirm('Remove the saved placement and use the automatic grip?')) return;
+    if (saved && !(await confirmDialog('Remove the saved placement and use the automatic grip?'))) return;
     if (saved) store([weapon.url], null);
     setDraft(null);
     setReseat((n) => n + 1);
   };
 
-  const poseArms = () => {
+  const poseArms = async () => {
     if (!weapon) return;
-    if (dirty && !window.confirm('Save this placement first? Cancel keeps you here.')) return;
+    if (dirty && !(await confirmDialog('Save this placement first? Cancel keeps you here.'))) return;
     if (dirty) save();
     ctx.poseWeapon({ weapon, slot: weaponPoseSlot(stance, poseId === 'holstered' ? 'idle' : poseId) });
   };

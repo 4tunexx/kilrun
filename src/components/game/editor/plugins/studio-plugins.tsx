@@ -177,6 +177,7 @@ export const studioPlugins: MapEditorPlugin[] = [
   {
     id: 'tps',
     slot: 'sidebar',
+    minWidth: 420,
     label: '3rd View',
     icon: Eye,
     order: 70,
@@ -186,6 +187,7 @@ export const studioPlugins: MapEditorPlugin[] = [
   {
     id: 'player',
     slot: 'sidebar',
+    minWidth: 400,
     label: 'Player Model',
     icon: PersonStanding,
     order: 80,
@@ -204,6 +206,7 @@ export const studioPlugins: MapEditorPlugin[] = [
   {
     id: 'skins',
     slot: 'sidebar',
+    minWidth: 460,
     label: 'Skin Editor',
     icon: Shirt,
     order: 90,
@@ -213,6 +216,7 @@ export const studioPlugins: MapEditorPlugin[] = [
   {
     id: 'weapon',
     slot: 'sidebar',
+    minWidth: 440,
     label: 'Weapon Editor',
     icon: Sword,
     order: 100,
@@ -232,6 +236,7 @@ export const studioPlugins: MapEditorPlugin[] = [
   {
     id: 'weaponSkins',
     slot: 'sidebar',
+    minWidth: 440,
     label: 'Skin Maker',
     icon: Paintbrush,
     order: 105,
@@ -279,6 +284,7 @@ export const studioPlugins: MapEditorPlugin[] = [
   {
     id: 'combat',
     slot: 'sidebar',
+    minWidth: 420,
     label: 'Combat Editor',
     icon: Swords,
     order: 110,
@@ -298,6 +304,7 @@ export const studioPlugins: MapEditorPlugin[] = [
   {
     id: 'powers',
     slot: 'sidebar',
+    minWidth: 1000,
     label: 'Power Editor',
     icon: Sparkles,
     order: 120,
@@ -307,6 +314,7 @@ export const studioPlugins: MapEditorPlugin[] = [
   {
     id: 'sound',
     slot: 'sidebar',
+    minWidth: 960,
     label: 'Sound Studio',
     icon: Volume2,
     order: 130,
@@ -324,6 +332,7 @@ export const studioPlugins: MapEditorPlugin[] = [
   {
     id: 'hud',
     slot: 'sidebar',
+    minWidth: 960,
     label: 'HUD Editor',
     icon: LayoutDashboard,
     order: 145,
@@ -342,6 +351,7 @@ export const studioPlugins: MapEditorPlugin[] = [
   {
     id: 'controls',
     slot: 'sidebar',
+    minWidth: 460,
     label: 'Controls',
     icon: Keyboard,
     order: 150,
@@ -358,6 +368,7 @@ export const studioPlugins: MapEditorPlugin[] = [
   {
     id: 'shop',
     slot: 'sidebar',
+    minWidth: 460,
     label: 'Buy Menu',
     icon: ShoppingCart,
     order: 140,

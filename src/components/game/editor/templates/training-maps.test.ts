@@ -1,0 +1,57 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { mapDocToSimPlatforms, mapDocToSimTeleports } from '../prefab-storage';
+import { validateMapForPublish } from '../map-validate';
+import { TRAINING_MAPS } from './training-maps';
+
+describe.each(TRAINING_MAPS)('$label', ({ create }) => {
+  const doc = create();
+
+  it('publishes without errors or warnings', () => {
+    expect(validateMapForPublish(doc).map((i) => i.message)).toEqual([]);
+  });
+
+  it('has a floor under every spawn', () => {
+    const pads = mapDocToSimPlatforms(doc);
+    const spawns = doc.entities.filter((e) => e.kind === 'start' || e.kind.startsWith('spawn_'));
+    expect(spawns.length).toBeGreaterThan(0);
+    for (const s of spawns) {
+      const [x, y, z] = s.position;
+      // Sim space: x = editor z, y = editor x, z = editor y.
+      const under = pads.some(
+        (p) => Math.abs(p.x - z) <= p.width / 2 && Math.abs(p.y - x) <= p.depth / 2 && Math.abs(p.z + (p.height ?? 0) / 2 - y) < 0.6
+      );
+      expect(under, s.name).toBe(true);
+    }
+  });
+
+  it('uses textures that exist and ids that are unique', () => {
+    for (const e of doc.entities) if (e.textureUrl) expect(existsSync(`public${e.textureUrl}`), e.textureUrl).toBe(true);
+    expect(new Set(doc.entities.map((e) => e.id)).size).toBe(doc.entities.length);
+  });
+
+  it('uses prop models that exist, at the size their collision claims', () => {
+    for (const e of doc.entities.filter((e) => e.customModelUrl)) {
+      expect(existsSync(`public${e.customModelUrl}`), e.customModelUrl).toBe(true);
+      const glb = readFileSync(`public${e.customModelUrl}`);
+      const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
+      const bounds = json.meshes[0].primitives.map((p: { attributes: { POSITION: number } }) => json.accessors[p.attributes.POSITION]);
+      [0, 1, 2].forEach((axis) => {
+        const size = Math.max(...bounds.map((b: { max: number[] }) => b.max[axis])) - Math.min(...bounds.map((b: { min: number[] }) => b.min[axis]));
+        expect(size, `${e.customModelUrl} axis ${axis}`).toBeCloseTo(e.collisionSize![axis], 1);
+      });
+    }
+  });
+
+  it('has its own sky, from a file that exists', () => {
+    const sky = doc.environment!.skyTextureUrl!;
+    expect(existsSync(`public${sky}`), sky).toBe(true);
+    expect(new Set(TRAINING_MAPS.map((t) => t.create().environment!.skyTextureUrl)).size).toBe(TRAINING_MAPS.length);
+  });
+
+  it('links every teleporter and button to something real', () => {
+    const ids = new Set(doc.entities.map((e) => e.id));
+    for (const e of doc.entities) for (const id of e.animation?.activatesEntityIds ?? []) expect(ids.has(id)).toBe(true);
+    expect(mapDocToSimTeleports(doc).length).toBe(doc.entities.filter((e) => e.teleport?.enabled).length);
+  });
+});

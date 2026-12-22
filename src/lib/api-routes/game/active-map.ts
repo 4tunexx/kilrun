@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { normalizeKilrunMode, registerModesFromPluginRuntime } from '@/lib/game-modes';
+import { normalizeKilrunMode, registerModesFromPluginRuntime, resolveModeBase } from '@/lib/game-modes';
 import type { MapDocument } from '@/components/game/editor/map-document';
-import { ensureShopSettings } from '@/components/game/editor/map-document';
+import {
+  ensureCombatSettings,
+  ensureShopSettings,
+  inheritDeathrunDefaults,
+} from '@/components/game/editor/map-document';
 import { overlayCatalogOnRuntime } from '@/lib/engine/plugin-catalog';
 import {
   mergeShopItemsById,
@@ -64,6 +68,20 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'Corrupt map document' }, { status: 500 });
     }
 
+    // Players' screens borrow the Deathrun map's movement settings for modes without
+    // their own, so the match server has to simulate with the same ones.
+    if (resolveModeBase(mode) !== 'deathrun') {
+      const base = await prisma.gameMap.findFirst({
+        where: { mode: 'deathrun', isActive: true },
+        orderBy: { updatedAt: 'desc' },
+      });
+      try {
+        if (base) document = inheritDeathrunDefaults(document, JSON.parse(base.documentJson) as MapDocument);
+      } catch {
+        // A corrupt Deathrun map must not take the other modes down with it.
+      }
+    }
+
     const prepared = prepareDocForPlayTest(document).doc;
     const catalog = await prisma.gamePlugin
       .findMany({ select: { pluginId: true, version: true, source: true, manifestJson: true } })
@@ -100,7 +118,8 @@ export async function GET(req: NextRequest) {
       triggerZones: mapDocTriggerZones(prepared),
       worldBounds: mapDocToWorldBounds(prepared, platforms, finishes),
       modeSettings: prepared.modeSettings as Record<string, unknown> | undefined,
-      combatSettings: prepared.combatSettings as Record<string, unknown> | undefined,
+      // Always complete: the server only applies custom moves when settings are present.
+      combatSettings: ensureCombatSettings(prepared) as unknown as Record<string, unknown>,
       shopSettings: (() => {
         const shop = ensureShopSettings(prepared);
         const extras = pluginShopItemsFromBundles(pluginRuntime);

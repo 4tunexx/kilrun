@@ -63,7 +63,12 @@ export function AskDialogHost() {
 
   return (
     <AlertDialog open={!!current} onOpenChange={(open) => !open && done(null)}>
-      <AlertDialogContent>
+      {/* Above the map editor's layers, and keys typed here never reach its shortcuts. */}
+      <AlertDialogContent
+        className="z-[11001]"
+        overlayClassName="z-[11000]"
+        onKeyDown={(e) => e.stopPropagation()}
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();

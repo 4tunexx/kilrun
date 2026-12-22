@@ -1,3 +1,4 @@
+import { fixedStep } from '../sim/fixed-step';
 import { testShopPool } from '../../../shared/weapon-pack.js';
 import { Client, Room } from 'colyseus';
 import { PlayerState, PlatformState, RoomState, type PlayerRole } from '../schema/RoomState.js';
@@ -1091,13 +1092,13 @@ export class CompetitiveRoom extends Room<RoomState> {
     // uncaughtException handler either — an uncaught throw in this callback
     // would otherwise crash the whole Node process, killing every room/match
     // on this server instance, not just this one. Skip the tick instead.
-    this.setSimulationInterval(() => {
+    this.setSimulationInterval(fixedStep(TICK_DT_MS, () => {
       try {
         this.update(TICK_DT_MS);
       } catch (err) {
         console.error('[CompetitiveRoom] tick error — skipping frame', err);
       }
-    }, TICK_DT_MS);
+    }), TICK_DT_MS / 4);
   }
 
   /**

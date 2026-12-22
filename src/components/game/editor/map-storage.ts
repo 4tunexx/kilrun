@@ -456,12 +456,20 @@ export function duplicateMap(id: string, newName?: string): string | null {
   return newId;
 }
 
+/** Two maps with one name make "live still uses X, not X" and the map picker unreadable. */
+export function uniqueMapName(name: string): string {
+  const taken = new Set(readIndex().map((m) => m.name));
+  let unique = name;
+  for (let n = 2; taken.has(unique); n += 1) unique = `${name} ${n}`;
+  return unique;
+}
+
 export function createNewMap(
   name = 'Untitled Map',
   gameMode: KilrunMode = 'deathrun'
 ): { id: string; doc: MapDocument } {
   const id = generateId('map');
-  const doc = withDeathrunDefaults(createEmptyMap(name, gameMode));
+  const doc = withDeathrunDefaults(createEmptyMap(uniqueMapName(name), gameMode));
   saveMap(id, doc);
   return { id, doc };
 }

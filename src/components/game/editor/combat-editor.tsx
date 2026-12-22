@@ -313,7 +313,7 @@ export function CombatEditor({
             <>
               <InfoBox>
                 Walk, sprint, and crouch speed. These values match the server simulation — changes
-                are applied immediately in Play Test and loaded into match rooms via loadCustomMap.
+                reach Play Test and matches once you press Save to Map. Leaving this panel first discards them.
               </InfoBox>
               <Section title="Walk Speed" accent="sky" icon={<PersonStanding className="w-3.5 h-3.5" />}>
                 <Slider label="Walk speed" hint="Base movement speed" value={settings.walkSpeed} min={1} max={12} step={0.25} unit="u/s" defaultValue={D.walkSpeed} onChange={(v) => patch({ walkSpeed: v })} />

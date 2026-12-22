@@ -6,6 +6,7 @@
  *  - Test Play: drive the avatar with the game's controller and assign slots,
  *  - Weapon Attach: inspect and place weapon models in the hand / on the back.
  */
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as THREE from 'three';
@@ -123,8 +124,8 @@ export function ModelStudio({
   }, [notice]);
   const notify = useCallback((title: string, description?: string) => setNotice({ title, description }), []);
 
-  const close = () => {
-    if (keep.current?.dirty && !window.confirm('Close and lose the unsaved animation changes?')) return;
+  const close = async () => {
+    if (keep.current?.dirty && !(await confirmDialog('Close and lose the unsaved animation changes?'))) return;
     onClose();
   };
 

@@ -17,6 +17,7 @@
  *                 hook (range+pull) — fully wired.
  */
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X, Save, Trash2, Plus, Sparkles, Lock, RefreshCw, Upload, Image as ImageIcon, Eraser } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -371,7 +372,7 @@ export function PowerEditor({ onClose, embedded }: { onClose: () => void; embedd
 
   const remove = async (p: PowerDefinitionRecord) => {
     if (p.isCore) return;
-    if (!confirm(`Delete "${p.name}"? This cannot be undone.`)) return;
+    if (!(await confirmDialog(`Delete "${p.name}"? This cannot be undone.`))) return;
     try {
       const res = await siteOrEngineFetch(
         `/api/game/power-definitions?key=${encodeURIComponent(p.key)}`,

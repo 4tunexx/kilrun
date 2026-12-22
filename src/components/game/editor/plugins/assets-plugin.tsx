@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useEffect, useState } from 'react';
 import { Box, MousePointer2, PaintBucket, Package, Paintbrush, Trash2, Upload } from 'lucide-react';
 import { HAMMER_SOLID_MODEL } from '../map-document';
@@ -210,7 +211,7 @@ function AssetsPanel({ brains }: { brains: MapEditorBrains }) {
                       tabIndex={0}
                       onClick={async (e) => {
                         e.stopPropagation();
-                        if (!confirm(`Delete "${p.name}" from the library?`)) return;
+                        if (!(await confirmDialog(`Delete "${p.name}" from the library?`))) return;
                         try {
                           await adminDeletePrefabModel(p.id);
                           reloadPrefabLibrary();

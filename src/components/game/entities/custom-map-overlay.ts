@@ -29,6 +29,7 @@ import {
 } from '../editor/map-scene-visuals';
 import { makeHammerSolidObject, defaultSizeForHammer, type HammerPrimitive } from '../editor/hammer-shapes';
 import { ensurePlatformMotion, ensureSolidFx } from '../editor/map-document';
+import { tickAmbientMotion } from '../editor/ambient-fx';
 import { SolidFxDirector } from '../editor/solid-fx-director';
 import { movingPlatformU } from '../../../../shared/moving-platform';
 
@@ -276,7 +277,10 @@ export class CustomMapOverlay {
         if (root) tickEntityGlow(root, ent.glow, nowMs);
       }
       const spinRoot = this.entityRoots.get(ent.id);
-      if (spinRoot) tickSpinHazardVisual(spinRoot, ent, dt);
+      if (spinRoot) {
+        tickSpinHazardVisual(spinRoot, ent, dt);
+        tickAmbientMotion(spinRoot, ent, nowMs);
+      }
     }
     if (!playerThreePos) {
       this.director.update(dt);

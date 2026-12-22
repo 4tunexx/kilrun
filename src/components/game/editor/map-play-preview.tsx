@@ -108,6 +108,7 @@ import {
   makeGameplayFallback,
   shouldUseGameplayFallback,
 } from './map-scene-visuals';
+import { tickAmbientMotion } from './ambient-fx';
 import { makeHammerSolidObject, defaultSizeForHammer, type HammerPrimitive } from './hammer-shapes';
 import { DualJoystick } from '../input/dual-joystick';
 import { JoystickOverlay } from '../ui/joystick-overlay';
@@ -1669,7 +1670,10 @@ export function MapPlayPreview({
           if (r) tickEntityGlow(r, ent.glow, now);
         }
         const spinRoot = roots.get(ent.id);
-        if (spinRoot) tickSpinHazardVisual(spinRoot, ent, frameDt);
+        if (spinRoot) {
+          tickSpinHazardVisual(spinRoot, ent, frameDt);
+          tickAmbientMotion(spinRoot, ent, now);
+        }
       }
 
       const moveStick = joy?.getMoveVector() ?? { x: 0, y: 0 };
@@ -1975,7 +1979,10 @@ export function MapPlayPreview({
             bounds,
             applyPowerupPhys(
               weighted(
-                physOptsRef.current,
+                // Same 92% of walk speed the server gives the trapper.
+                playTestRole === 'trapper' && physOptsRef.current?.walkSpeed
+                  ? { ...physOptsRef.current, walkSpeed: physOptsRef.current.walkSpeed * 0.92 }
+                  : physOptsRef.current,
                 ensureCombatSettings(playDoc).weaponWeight,
                 playWeaponModel,
                 heldKind,

@@ -254,7 +254,8 @@ export function applyMovement(
     physOpts?.weaponWeight === false ? null : weaponWeight(player.weaponId, player.weaponKind);
   const walkSpeed =
     player.role === 'trapper'
-      ? TRAPPER_MOVE_SPEED
+      ? // Scales with the map's walk speed, so a slow map does not leave the trapper at full pace.
+        TRAPPER_MOVE_SPEED * ((physOpts?.walkSpeed ?? MAX_GROUND_SPEED) / MAX_GROUND_SPEED)
       : (physOpts?.walkSpeed ?? MAX_GROUND_SPEED) *
         speedMult *
         (weight?.speed ?? 1) *

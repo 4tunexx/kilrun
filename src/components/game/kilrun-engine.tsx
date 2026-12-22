@@ -616,6 +616,11 @@ export default function KilrunEngine({
       if (cancelled || customLoadedRef.current || !connectionRef.current?.sessionId) return;
       const platforms = mapDocToSimPlatforms(doc);
       if (!platforms.length) return;
+      // Same settings prediction uses (see the inherit step in the scene setup).
+      const feelDoc =
+        simMode !== 'deathrun'
+          ? inheritDeathrunDefaults(doc, deathrunDocRef.current ?? loadDeathrunReferenceMap())
+          : doc;
 
       const obstacles = mapDocToSimHazards(doc);
       const finishes = mapDocToSimFinishes(doc);
@@ -661,7 +666,7 @@ export default function KilrunEngine({
         triggerZones,
         worldBounds,
         modeSettings: doc.modeSettings as Record<string, unknown> | undefined,
-        combatSettings: doc.combatSettings as Record<string, unknown> | undefined,
+        combatSettings: ensureCombatSettings(feelDoc) as unknown as Record<string, unknown>,
         customMoves: doc.customMoves as unknown as Record<string, unknown>[] | undefined,
         shopSettings: ensureShopSettings(doc) as unknown as Record<string, unknown>,
         pluginRuntime: doc.pluginRuntime,
@@ -1552,7 +1557,10 @@ export default function KilrunEngine({
                 // timers, through the same shared maths the server runs.
                 applyPowerupPhys(
                   weighted(
-                    predictedPhysOpts,
+                    // The server moves the trapper at 92% of the map's walk speed.
+                    localState?.role === 'trapper' && predictedPhysOpts.walkSpeed
+                      ? { ...predictedPhysOpts, walkSpeed: predictedPhysOpts.walkSpeed * 0.92 }
+                      : predictedPhysOpts,
                     ensureCombatSettings(customDocRef.current ?? ({} as MapDocument)).weaponWeight,
                     localState?.weaponId,
                     localState?.weaponKind,

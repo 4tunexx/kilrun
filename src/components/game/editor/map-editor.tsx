@@ -1,6 +1,8 @@
 'use client';
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { createDeathrunHuntMap } from './templates/deathrun-hunt-map';
 import { createDustfallOutpostMap } from './templates/dustfall-outpost-map';
+import { TRAINING_MAPS } from './templates/training-maps';
 
 import { copyToClipboard, nudgeOffset, prepareForPaste, readClipboard, selectableIds } from './editor-clipboard';
 import type { MonsterSpawnType } from '@shared/horde-waves';
@@ -88,6 +90,7 @@ import {
   findPlayerEntity,
   generateId,
   getMapGameMode,
+  inheritDeathrunDefaults,
   isHammerSolidEntity,
   isInvisibleMarkerKind,
   isPlatformPlayerKind,
@@ -130,7 +133,7 @@ import { TextureAtlasPicker } from './texture-atlas-picker';
 import { PLAY_TEST_MESH_BAKE_OPTS } from './play-test-bake';
 import { worldScaleToUvRepeat } from './editor-mesh';
 import { ModifyPanel } from './modify-panel';
-import { getKilrunModeInfo } from '@/lib/game-modes';
+import { getKilrunModeInfo, resolveModeBase } from '@/lib/game-modes';
 import { PROTOTYPE_MODELS } from './prototype-catalog';
 import {
   getPrefabLibrary,
@@ -145,11 +148,13 @@ import {
   getMapThumbnail,
   hydrateCloudMapsIntoLocal,
   importJson,
+  uniqueMapName,
   withDeathrunDefaults,
   listMaps,
   loadMapDetailed,
   saveMap,
   shouldAdoptCloudMapDocument,
+  loadDeathrunReferenceMap,
 } from './map-storage';
 import {
   createEditorViewport,
@@ -392,7 +397,13 @@ export function MapEditor({
   const mobileFirst =
     typeof window !== 'undefined' &&
     (window.innerWidth < 768 || detectTouchDevice());
-  const [showHelp, setShowHelp] = useState(!mobileFirst);
+  /** Quick tips stay closed once dismissed, instead of covering the viewport every visit. */
+  const [showHelp, setShowHelp] = useState(
+    () =>
+      !mobileFirst &&
+      typeof window !== 'undefined' &&
+      window.localStorage.getItem('kilrun.editorTips') !== '0'
+  );
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -527,10 +538,14 @@ export function MapEditor({
   );
   docRef.current = doc;
   // getDoc() copies on every call; play test must not restart on each re-render.
-  const playDoc = useMemo(
-    () => (playTest || playTestLive ? (apiRef.current?.getDoc() ?? doc) : doc),
-    [playTest, playTestLive, doc]
-  );
+  const playDoc = useMemo(() => {
+    if (!playTest && !playTestLive) return doc;
+    const current = apiRef.current?.getDoc() ?? doc;
+    // Live matches lend the Deathrun map's feel to other modes; Play Test must too.
+    return resolveModeBase(getMapGameMode(current)) === 'deathrun'
+      ? current
+      : inheritDeathrunDefaults(current, loadDeathrunReferenceMap());
+  }, [playTest, playTestLive, doc]);
   playTestRef.current = playTest;
   playTestLiveRef.current = playTestLive;
   freeFlyRef.current = freeFly;
@@ -699,6 +714,10 @@ export function MapEditor({
     setPropsOpen(false);
     setShowHelp(false);
   }, [isMobile]);
+
+  useEffect(() => {
+    if (!isMobile) window.localStorage.setItem('kilrun.editorTips', showHelp ? '1' : '0');
+  }, [showHelp, isMobile]);
 
   // Keep ref in sync so viewport callbacks can read current value without stale closure.
   uiCollapsedRef.current = uiCollapsed;
@@ -1131,16 +1150,16 @@ export function MapEditor({
 
   const isEditingLiveMap = () => isEditorMapTheLiveCloudMap(mapId, cloudActiveRef.current);
 
-  const confirmLiveWrite = () => {
+  const confirmLiveWrite = async () => {
     if (!isEditingLiveMap() || liveSaveConfirmedRef.current) return true;
-    const ok = confirm(
+    const ok = await confirmDialog(
       `“${docRef.current.name}” is the Active ${modeInfo.shortTitle} map — live matches load this document.\n\nSave will publish your changes to new matches immediately. Continue?`
     );
     if (ok) liveSaveConfirmedRef.current = true;
     return ok;
   };
 
-  const handleManualSave = () => (confirmLiveWrite() ? persist() : false);
+  const handleManualSave = async () => ((await confirmLiveWrite()) ? persist() : false);
 
   /** Last document written to the local slot without being saved properly. */
   const lastLocalWriteRef = useRef('');
@@ -1169,8 +1188,8 @@ export function MapEditor({
   const autosaveRef = useRef(saveWithoutGoingLive);
   autosaveRef.current = saveWithoutGoingLive;
 
-  const uploadDraftToLive = () => {
-    if (!confirmLiveWrite()) return;
+  const uploadDraftToLive = async () => {
+    if (!(await confirmLiveWrite())) return;
     try {
       const next = workingDoc();
       const liveThumb = apiRef.current?.captureThumbnail() ?? null;
@@ -1221,17 +1240,17 @@ export function MapEditor({
     }
   };
 
-  const requestClose = () => {
+  const requestClose = async () => {
     if (!isDirty()) {
       onClose();
       return;
     }
-    // Browser confirm only has 2 buttons — approximate Save / Don't save / Cancel.
-    if (confirm('You have unsaved changes.\n\nOK = Save and exit\nCancel = don’t save yet')) {
-      if (handleManualSave()) onClose();
+    // The dialog has two buttons, so Save / Don't save / Stay takes two questions.
+    if (await confirmDialog('You have unsaved changes.\n\nConfirm saves and exits.\nCancel shows the option to leave without saving.')) {
+      if (await handleManualSave()) onClose();
       return;
     }
-    if (confirm('Discard unsaved changes and exit the Map Editor?')) {
+    if (await confirmDialog('Leave without saving? Your unsaved changes will be lost.')) {
       onClose();
     }
   };
@@ -1912,6 +1931,7 @@ export function MapEditor({
       engine('import', 'Import map file', 'import', ''),
       engine('tpl-hunt', 'Load template: Deathrun Hunt', 'tpl-hunt', ''),
       engine('tpl-isle', 'Load template: Dustfall Outpost (Synty, 4v4)', 'tpl-isle', ''),
+      ...TRAINING_MAPS.map((t) => engine(t.command, `Load template: ${t.label}`, t.command, '')),
       engine('shortcuts', 'Keyboard shortcuts', 'shortcuts', ''),
       ...live.entities
         .filter((e) => e.kind !== 'player')
@@ -2344,7 +2364,7 @@ export function MapEditor({
     setActiveLayerId(layer.id);
   };
 
-  const deleteBuildLevel = (id: string) => {
+  const deleteBuildLevel = async (id: string) => {
     const layers = docRef.current.layers ?? [];
     if (layers.length <= 1) {
       toast({
@@ -2364,9 +2384,9 @@ export function MapEditor({
     if (
       count > 0 &&
       typeof window !== 'undefined' &&
-      !window.confirm(
+      !(await confirmDialog(
         `Delete “${label}”? ${count} object${count === 1 ? '' : 's'} will move to “${fallback.name}”.`
-      )
+      ))
     ) {
       return;
     }
@@ -2415,7 +2435,6 @@ export function MapEditor({
     setUiCollapsed(false);
     setPropsOpen(false);
     setSidebarOpen(true);
-    setToolsOpen(false);
   };
 
   const openStudioPluginTab = (id: SidebarTab) => {
@@ -2820,15 +2839,18 @@ export function MapEditor({
     showHelp,
   ]);
 
-  handleEngineCommandRef.current = (type: string) => {
+  handleEngineCommandRef.current = async (type: string) => {
     if (type === 'save') handleManualSave();
     else if (type === 'upload-draft') uploadDraftToLive();
     else if (type === 'export') doExport();
     else if (type === 'import') fileRef.current?.click();
-    else if (type === 'tpl-hunt' || type === 'tpl-isle') {
-      if (isDirty() && !confirm('Loading a template replaces the current map in the editor.\n\nOK = continue (save first if you need this map)')) return;
-      const tpl = withDeathrunDefaults(type === 'tpl-hunt' ? createDeathrunHuntMap() : createDustfallOutpostMap(), { keepEnvironment: true });
-      const withEnv = { ...tpl, environment: ensureEnvironment(tpl) };
+    else if (type === 'tpl-hunt' || type === 'tpl-isle' || type.startsWith('tpl-train-')) {
+      const create =
+        TRAINING_MAPS.find((t) => t.command === type)?.create ??
+        (type === 'tpl-hunt' ? createDeathrunHuntMap : createDustfallOutpostMap);
+      if (isDirty() && !(await confirmDialog('Loading a template replaces the current map in the editor.\n\nSave first if you need this map.'))) return;
+      const tpl = withDeathrunDefaults(create(), { keepEnvironment: true });
+      const withEnv = { ...tpl, name: uniqueMapName(tpl.name), environment: ensureEnvironment(tpl) };
       const id = generateId('map');
       saveMap(id, withEnv);
       closeStudioPanels();
@@ -3252,7 +3274,7 @@ export function MapEditor({
           mapId={mapId}
           maps={maps}
           gameMode={gameMode}
-          onSwitchMap={(id) => {
+          onSwitchMap={async (id) => {
             const loaded = loadMapDetailed(id);
             if (!loaded.ok) {
               toast({
@@ -3263,8 +3285,8 @@ export function MapEditor({
               return;
             }
             if (isDirty()) {
-              const ok = confirm(
-                'You have unsaved changes on this map.\n\nOK = discard and switch\nCancel = stay'
+              const ok = await confirmDialog(
+                'You have unsaved changes on this map.\n\nConfirm discards them and switches maps.'
               );
               if (!ok) return;
             }
@@ -3313,8 +3335,8 @@ export function MapEditor({
             if (!f) return;
             try {
               if (isDirty()) {
-                const ok = confirm(
-                  'Import replaces the current map in the editor.\n\nOK = continue (save first if you need this map)\nCancel = abort'
+                const ok = await confirmDialog(
+                  'Import replaces the current map in the editor.\n\nSave first if you need this map.'
                 );
                 if (!ok) {
                   e.target.value = '';
@@ -3323,7 +3345,11 @@ export function MapEditor({
               }
               const parsed = importJson(await f.text());
               const cleaned = stripLegacyBakedStairPads(parsed);
-              const withEnv = { ...cleaned, environment: ensureEnvironment(cleaned) };
+              const withEnv = {
+                ...cleaned,
+                name: uniqueMapName(cleaned.name),
+                environment: ensureEnvironment(cleaned),
+              };
               const id = generateId('map');
               saveMap(id, withEnv);
               closeStudioPanels();
@@ -3455,7 +3481,8 @@ export function MapEditor({
                   width: Math.max(
                     220,
                     Math.min(
-                      panelWidth,
+                      // Studios need more room than the model list; the saved width still wins when wider.
+                      Math.max(panelWidth, getSidebarPlugin(tab)?.minWidth ?? 0),
                       Math.round((typeof window !== 'undefined' ? window.innerWidth : 1280) * 0.7)
                     )
                   ),
@@ -3810,6 +3837,9 @@ export function MapEditor({
             selected &&
             !anyStudioOpen &&
             !inspectorDismissed &&
+            // Placing selects every new piece; effect panels would cover the map while painting.
+            // Every click-to-place or click-to-paint tool; they are for the select tool.
+            editTool === 'select' &&
             getInspectorPlugins().some((p) => !p.showWhen || p.showWhen(selected)) && (
             <div
               className={`absolute z-[80] bg-black/80 border border-white/15 rounded-xl p-3 backdrop-blur space-y-2 text-sm overflow-y-auto ${

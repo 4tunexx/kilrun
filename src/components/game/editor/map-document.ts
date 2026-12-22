@@ -1135,6 +1135,25 @@ export function ensurePushBlock(ent: EditorEntity): EntityPushBlock {
   return { ...defaultPushBlock(), ...ent.pushBlock };
 }
 
+/** Drifting particles around the camera. */
+export type AmbientParticles = 'none' | 'motes' | 'embers' | 'dust';
+
+/** Motion for scenery (`solid: false`) only — see ambient-fx.ts. */
+export interface EntityAmbient {
+  /** Degrees per second, about the piece itself or about `pivot`. */
+  spin?: number;
+  /** World x/z the piece circles. */
+  pivot?: [number, number];
+  /** Metres it floats up and down. */
+  bob?: number;
+  /** Metres it climbs before starting again. */
+  rise?: number;
+  /** One bob or climb. Default 4000. */
+  periodMs?: number;
+  /** 0–1 offset into the cycle. */
+  phase?: number;
+}
+
 export type GlowPulseMode = 'none' | 'breathe' | 'pulse' | 'flicker' | 'flash';
 
 export interface EntityGlow {
@@ -1149,6 +1168,8 @@ export interface EntityGlow {
   pulse?: GlowPulseMode;
   /** Pulse speed in Hz (cycles per second, default 1.0) */
   pulseSpeed?: number;
+  /** 0–1 offset into the pulse, so a row of lights can chase. */
+  pulsePhase?: number;
   /** Min intensity fraction during pulse (0.0 - 1.0, default 0.25) */
   pulseMin?: number;
   /** Cast dynamic point light into surrounding scene */
@@ -1334,6 +1355,7 @@ export interface EditorEntity {
   surface?: EntitySurface;
   /** Moving platform path (ping-pong). */
   motion?: EntityPlatformMotion;
+  ambient?: EntityAmbient;
   /** Teleport pad */
   teleport?: EntityTeleport;
   /** kind === 'light' settings */
@@ -1412,6 +1434,10 @@ export interface MapEnvironment {
    *  fog color but can be set to a brighter / neon accent to make the glow
    *  below the platforms more dramatic. */
   voidShadowColor?: string;
+  /** Metres down to the floor of a void map. Above 0 draws a deep shadow abyss with mist layers. */
+  voidDepth?: number;
+  particles?: AmbientParticles;
+  particleColor?: string;
 }
 
 /** Embedded 3rd-person view override (from 3rd View tool). Shape matches tps-view-settings. */
@@ -2560,6 +2586,7 @@ export const DEFAULT_ENVIRONMENT: MapEnvironment = {
   voidFogDensity: 0.05,
   voidShadowIntensity: 1.1,
   voidShadowColor: '#65ffa9',
+  voidDepth: 0,
 };
 
 export function defaultAnimation(): EntityAnimation {
@@ -3309,6 +3336,7 @@ function baseLayers() {
 function createEmptyDeathrunMap(name: string): MapDocument {
   const { floorId, spawnsId, layers } = baseLayers();
   const now = new Date().toISOString();
+  // Every spawn and the finish stand on a floor; the two 2 m gaps are an ordinary jump.
   return {
     version: 1,
     name,
@@ -3323,9 +3351,9 @@ function createEmptyDeathrunMap(name: string): MapDocument {
         kind: 'prop',
         model: 'floor-square',
         layerId: floorId,
-        position: [0, 0, 0],
+        position: [0, 0, 1],
         rotation: [0, 0, 0],
-        scale: [2, 1, 2],
+        scale: [6, 1, 8],
         color: '#3d5a80',
         animation: defaultAnimation(),
       },
@@ -3335,9 +3363,9 @@ function createEmptyDeathrunMap(name: string): MapDocument {
         kind: 'prop',
         model: 'floor-square',
         layerId: floorId,
-        position: [0, 0, 8],
+        position: [0, 0, 10],
         rotation: [0, 0, 0],
-        scale: [1.5, 1, 1.5],
+        scale: [4, 1, 6],
         color: '#3d5a80',
         animation: defaultAnimation(),
       },
@@ -3347,10 +3375,22 @@ function createEmptyDeathrunMap(name: string): MapDocument {
         kind: 'prop',
         model: 'floor-square',
         layerId: floorId,
-        position: [0, 0, 16],
+        position: [0, 0, 19],
         rotation: [0, 0, 0],
-        scale: [2, 1, 2],
+        scale: [6, 1, 8],
         color: '#3d5a80',
+        animation: defaultAnimation(),
+      },
+      {
+        id: generateId(),
+        name: 'Trapper Floor',
+        kind: 'prop',
+        model: 'floor-square',
+        layerId: floorId,
+        position: [6, 0, 10],
+        rotation: [0, 0, 0],
+        scale: [3, 1, 3],
+        color: '#7f1d1d',
         animation: defaultAnimation(),
       },
       {
@@ -3381,7 +3421,7 @@ function createEmptyDeathrunMap(name: string): MapDocument {
         name: 'Trapper Spawn',
         kind: 'spawn_trapper',
         layerId: spawnsId,
-        position: [4, 0, 10],
+        position: [6, 0, 10],
         rotation: [0, 180, 0],
         scale: [1, 1, 1],
         color: '#ef4444',

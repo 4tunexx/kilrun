@@ -1,3 +1,4 @@
+import { fixedStep } from '../sim/fixed-step';
 import { TriggerZones } from '../sim/trigger-zones.js';
 import { mergeModeRules } from '../../../shared/mode-rules.js';
 import { pluginModeRules } from '../mode-rules-registry.js';
@@ -849,13 +850,13 @@ export class HordeRoom extends Room<RoomState> {
     // uncaughtException handler either — an uncaught throw in this callback
     // would otherwise crash the whole Node process, killing every room/match
     // on this server instance, not just this one. Skip the tick instead.
-    this.setSimulationInterval(() => {
+    this.setSimulationInterval(fixedStep(TICK_DT_MS, () => {
       try {
         this.update(TICK_DT_MS);
       } catch (err) {
         console.error('[HordeRoom] tick error — skipping frame', err);
       }
-    }, TICK_DT_MS);
+    }), TICK_DT_MS / 4);
   }
 
   private applyModeSettings(data: Record<string, unknown>) {

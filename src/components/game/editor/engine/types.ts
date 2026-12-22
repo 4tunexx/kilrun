@@ -170,6 +170,8 @@ export interface MapEditorPlugin {
    * dismissed by closeStudioPanels(). Absent = a normal library tab.
    */
   studio?: MapEditorStudioOptions;
+  /** Narrowest the desktop side panel may be while this tab is open (px). */
+  minWidth?: number;
   /**
    * Inspector plugins only: shown as a floating panel when this returns true
    * for the current selection.

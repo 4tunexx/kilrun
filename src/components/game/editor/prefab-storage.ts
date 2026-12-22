@@ -480,7 +480,10 @@ function entityToPad(e: EditorEntity): SimPlatformBlueprint {
   // stand surface lifted every flat plane (floor-square etc., true height ~0)
   // 12 cm above the mesh — the character visibly hovered. A tiny epsilon keeps
   // the surface from being exactly coplanar with the mesh (z-fight / snap jitter).
-  const topZ = mat === 'water' ? ty + height : ty + Math.max(0.001, rawY);
+  // A bare checkpoint marker is a trigger, not a block: its surface sits just under the floor it
+  // was placed on, so walking past saves it and there is no invisible ledge to land on.
+  const bareCheckpoint = e.kind === 'checkpoint' && !e.model && !e.customModelUrl && !e.primitive;
+  const topZ = bareCheckpoint ? ty - 0.02 : mat === 'water' ? ty + height : ty + Math.max(0.001, rawY);
 
   const dirSimX = Math.cos(yaw);
   const dirSimY = Math.sin(yaw);
@@ -1682,6 +1685,8 @@ export function mapDocSpawnPoints(doc: MapDocument) {
   const runner =
     doc.entities.find((e) => e.kind === 'start') ??
     doc.entities.find((e) => e.kind === 'spawn_runner') ??
+    // Team maps place no Start; the first team base beats dropping into the middle of the map.
+    doc.entities.find((e) => e.kind === 'spawn_team_a') ??
     doc.entities.find((e) => e.kind === 'player');
   const trapper = doc.entities.find((e) => e.kind === 'spawn_trapper');
   const teamA = doc.entities.find((e) => e.kind === 'spawn_team_a');
@@ -1706,7 +1711,9 @@ export function prepareDocForPlayTest(doc: MapDocument): {
   autoStart: boolean;
 } {
   const hasStart = doc.entities.some(
-    (e) => e.visible !== false && (e.kind === 'start' || e.kind === 'spawn_runner')
+    (e) =>
+      e.visible !== false &&
+      (e.kind === 'start' || e.kind === 'spawn_runner' || e.kind.startsWith('spawn_team_'))
   );
   if (hasStart) return { doc, autoStart: false };
 

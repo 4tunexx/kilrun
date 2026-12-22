@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createAmbientParticles } from './ambient-fx';
 import type { EditorEntity, MapEnvironment, EntityGlow } from './map-document';
 import { ensureTriggerZone, ensureCtfFlag, ensureControlPoint, ensureLight, ensurePushRail, ensureSpinHazard } from './map-document';
 
@@ -272,7 +273,7 @@ export function tickEntityGlow(
   if (!glow?.enabled || !glow.pulse || glow.pulse === 'none') return;
   const minFactor = Math.max(0, Math.min(1, glow.pulseMin ?? 0.25));
   const hz = Math.max(0.1, glow.pulseSpeed ?? 1.0);
-  const t = (elapsedMs / 1000) * hz * Math.PI * 2;
+  const t = ((elapsedMs / 1000) * hz + (glow.pulsePhase ?? 0)) * Math.PI * 2;
 
   let factor = 1.0;
   switch (glow.pulse) {
@@ -368,6 +369,52 @@ function makeVoidShadowTexture(): THREE.CanvasTexture {
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.needsUpdate = true;
   return tex;
+}
+
+/**
+ * The abyss under a deep void map: stacked dark mist over a near-black floor, so a drop reads as
+ * depth and whatever reaches down into it fades out. Null unless the map sets a void depth.
+ */
+export function createVoidAbyss(env: MapEnvironment): { group: THREE.Group; dispose: () => void } | null {
+  const depth = env.floor === 'void' ? Math.min(80, Math.max(0, env.voidDepth ?? 0)) : 0;
+  if (!(depth > 0)) return null;
+  const base = new THREE.Color(env.voidColor ?? env.voidFogColor ?? '#050810');
+  const geometry = new THREE.PlaneGeometry(1600, 1600);
+  const materials: THREE.Material[] = [];
+  const group = new THREE.Group();
+  group.name = '__void_abyss';
+  group.userData.skipBloom = true;
+  // [fraction of the depth, brightness of the mist, opacity]
+  const layers = [
+    [0.16, 0.7, 0.28],
+    [0.32, 0.5, 0.38],
+    [0.52, 0.34, 0.5],
+    [0.74, 0.2, 0.62],
+    [1, 0.06, 1],
+  ];
+  layers.forEach(([at, shade, opacity], i) => {
+    const material = new THREE.MeshBasicMaterial({
+      color: base.clone().multiplyScalar(shade),
+      transparent: opacity < 1,
+      opacity,
+      depthWrite: opacity >= 1,
+    });
+    materials.push(material);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = -depth * at;
+    // Deepest first, so each layer of mist is laid over the ones under it.
+    mesh.renderOrder = -20 + (layers.length - i);
+    mesh.raycast = () => {};
+    group.add(mesh);
+  });
+  return {
+    group,
+    dispose: () => {
+      geometry.dispose();
+      materials.forEach((m) => m.dispose());
+    },
+  };
 }
 
 /**
@@ -502,6 +549,20 @@ export function applyAuthoredEnvironment(
       mat.map = null;
       mat.needsUpdate = true;
     }
+  }
+
+  const abyss = createVoidAbyss(env);
+  if (abyss) {
+    scene.add(abyss.group);
+    spawnedMeshes.push(abyss.group);
+    disposables.push(abyss);
+  }
+
+  const particles = createAmbientParticles(env);
+  if (particles) {
+    scene.add(particles.points);
+    spawnedMeshes.push(particles.points);
+    disposables.push(particles);
   }
 
   // Void shadow / glowing fog halo under the platforms (two-stage additive

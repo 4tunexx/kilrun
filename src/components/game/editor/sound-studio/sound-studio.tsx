@@ -8,6 +8,7 @@
  * Previews go through the game's own sound engine with the settings on screen, so
  * what you hear here is what plays in a match.
  */
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Play, RefreshCw, Square, Trash2, Upload, Volume2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -263,9 +264,9 @@ export function SoundStudio({
 
   const pickBuiltIn = (file: string) => replace('Clip changed', () => send(selectedKey, { packFile: file }));
 
-  const remove = () => {
+  const remove = async () => {
     const label = pack ? 'Restore the built-in sound and settings' : 'Remove the clip';
-    if (!window.confirm(`${label} for “${selected.label}”?`)) return;
+    if (!(await confirmDialog(`${label} for “${selected.label}”?`))) return;
     void replace(pack ? 'Default restored' : 'Sound removed', async () => {
       const query = `?eventKey=${encodeURIComponent(selectedKey)}`;
       const res = await siteOrEngineFetch(API + query, ENGINE_API + query, { method: 'DELETE' });

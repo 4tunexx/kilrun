@@ -1,5 +1,6 @@
 'use client';
 
+import { TRAINING_MAPS } from '@/components/game/editor/templates/training-maps';
 import React from 'react';
 import {
   Cloud,
@@ -50,6 +51,7 @@ export function EngineHome({
   livePingMs,
   desktop,
   onCreateMap,
+  onCreateTraining,
   onImport,
   onPull,
   onOpenProjects,
@@ -73,6 +75,7 @@ export function EngineHome({
   livePingMs: number | null;
   desktop: boolean;
   onCreateMap: (mode: KilrunMode) => void;
+  onCreateTraining: (training: (typeof TRAINING_MAPS)[number]) => void;
   onImport: () => void;
   onPull: (mode: KilrunMode) => void;
   onOpenProjects: () => void;
@@ -332,6 +335,16 @@ export function EngineHome({
                     </span>
                   </div>
                 </button>
+              ))}
+            </div>
+            <p className="mt-5 mb-1 text-[10px] uppercase tracking-[0.28em] text-red-300/80">Training courses</p>
+            <p className="mb-2 text-[12px] text-slate-400">Ready-built maps with every mechanic of the mode laid out to try.</p>
+            <div className="flex flex-wrap gap-2">
+              {TRAINING_MAPS.map((t) => (
+                <Button key={t.command} size="sm" variant="secondary" className="border border-white/10" onClick={() => onCreateTraining(t)}>
+                  <Plus className="h-3.5 w-3.5 mr-1" />
+                  {t.label}
+                </Button>
               ))}
             </div>
             <div className="flex flex-wrap gap-2 mt-4">

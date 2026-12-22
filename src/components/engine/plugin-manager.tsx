@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import React from 'react';
 import { Blocks, Puzzle, Trash2, FolderOpen, RefreshCw, Upload, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -262,7 +263,7 @@ export function PluginManagerDialog({
                     className="h-7 text-[11px]"
                     disabled={busy}
                     onClick={async () => {
-                      if (!confirm(`Uninstall “${row.name}”?`)) return;
+                      if (!(await confirmDialog(`Uninstall “${row.name}”?`))) return;
                       await uninstallDesktopModule(row.kind, row.id);
                       await loadDesktopModules();
                       await refresh();

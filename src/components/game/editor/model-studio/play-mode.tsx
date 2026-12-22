@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ensureAnimation,
@@ -285,8 +286,8 @@ export function PlayMode({ ctx }: { ctx: StudioContext }) {
           title="Controller"
           extra={
             <Btn
-              onClick={() => {
-                if (window.confirm('Replace every slot with the automatic picks?')) {
+              onClick={async () => {
+                if (await confirmDialog('Replace every slot with the automatic picks?')) {
                   ctx.saveEntity({ playerAnims: resolvePlayerBindings(undefined, avatar.clipNames) });
                 }
               }}
