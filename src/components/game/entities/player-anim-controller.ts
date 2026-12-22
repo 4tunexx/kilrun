@@ -840,11 +840,14 @@ export class PlayerAnimController {
     const grip = rifleHold ? this.captureSupportHand() : null;
 
     // The hand comes up to do it, the wrist flicks, and the body leans into the throw.
-    const raise = { blade: 38, pistol: 34, compact: 24, long: 46 }[cls];
+    // Two-hand guns lift only a little: a high lift folds the arm up beside the head.
+    const raise = { blade: 38, pistol: 34, compact: 12, long: 10 }[cls];
     if (upperR) this.pitchBone(upperR, -deg(raise) * f.lift);
     if (upperR && cls === 'blade') this.turnBone(upperR, UP, deg(10) * f.lift);
     if (lowerR) this.pitchBone(lowerR, -deg(cls === 'long' ? 8 : 14) * f.lift + deg(9) * f.flick);
     if (handR) this.pitchBone(handR, deg(14) * f.flick);
+    // The wrist gives back what the arm lifted, so a long barrel stays level.
+    if (handR && rifleHold) this.pitchBone(handR, deg(raise + (cls === 'long' ? 8 : 14)) * f.lift);
     if (chest) this.turnBone(chest, UP, deg(8) * Math.sin(t * Math.PI * 2) * f.lift);
     if (upperL && !rifleHold && cls !== 'pistol') this.pitchBone(upperL, -deg(4) * f.lift);
 

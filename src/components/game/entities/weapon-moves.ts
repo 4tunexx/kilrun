@@ -117,11 +117,11 @@ export function flourishPose(cls: WeaponClass, t: number, length = 0.5): Flouris
     case 'long': {
       // Heavy: a small throw, one turn about its own length, a two-handed catch.
       const v = clamp01((t - 0.14) / 0.66);
-      const height = Math.min(0.55, 0.24 + 0.22 * length);
+      const height = Math.min(0.32, 0.18 + 0.12 * length);
       return {
         spin: 0,
         roll: TAU * easeInOut(v),
-        tilt: 0.35 * Math.sin(Math.PI * v),
+        tilt: 0.12 * Math.sin(Math.PI * v),
         toss: height * 4 * v * (1 - v),
         lift: (0.55 + 0.45 * bump(0.1, 0.5, t)) * env,
         flick: 0,
