@@ -66,7 +66,7 @@ export interface FlourishPose {
   pivot: 'grip' | 'finger' | 'centre';
 }
 
-export function flourishPose(cls: WeaponClass, t: number, length = 0.5): FlourishPose {
+export function flourishPose(cls: WeaponClass, t: number): FlourishPose {
   t = clamp01(t);
   const env = smooth(t, 0, 0.12) * (1 - smooth(t, 0.88, 1));
   switch (cls) {
@@ -100,34 +100,21 @@ export function flourishPose(cls: WeaponClass, t: number, length = 0.5): Flouris
         pivot: 'finger',
       };
     }
-    case 'compact': {
-      // Both hands: the gun turns over twice with the free hand riding it.
-      const u = clamp01((t - 0.1) / 0.7);
-      return {
-        spin: TAU * 2 * easeInOut(u),
-        roll: 0,
-        tilt: 0,
-        toss: 0.04 * bump(0.1, 0.85, t),
-        lift: 0.9 * env,
-        flick: Math.sin(t * Math.PI * 6) * env * 0.5,
-        support: 1,
-        pivot: 'grip',
-      };
-    }
+    case 'compact':
     case 'long': {
-      // Heavy: a small throw, one turn about its own length, a two-handed catch.
-      const v = clamp01((t - 0.14) / 0.66);
-      const height = Math.min(0.32, 0.18 + 0.12 * length);
+      // A show-off turn in both hands: nose up, roll one side then the other, back to the aim.
+      // The grip never leaves the hand: throwing or spinning a two-hand gun tore it off the arms.
+      const u = clamp01((t - 0.08) / 0.84);
+      const heavy = cls === 'long';
       return {
         spin: 0,
-        roll: TAU * easeInOut(v),
-        tilt: 0.12 * Math.sin(Math.PI * v),
-        toss: height * 4 * v * (1 - v),
-        lift: (0.55 + 0.45 * bump(0.1, 0.5, t)) * env,
+        roll: (heavy ? 0.75 : 1) * Math.sin(TAU * u),
+        tilt: -(heavy ? 0.22 : 0.3) * bump(0, 1, u),
+        toss: 0,
+        lift: 0.5 * env,
         flick: 0,
-        // The free hand lets go for the throw and is back for the catch.
-        support: 1 - bump(0.12, 0.74, t),
-        pivot: 'centre',
+        support: 1,
+        pivot: 'grip',
       };
     }
   }

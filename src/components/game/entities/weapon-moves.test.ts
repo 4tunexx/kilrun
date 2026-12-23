@@ -19,7 +19,7 @@ describe('classifyWeapon', () => {
 describe('flourishPose', () => {
   it.each(CLASSES)('%s starts and ends at rest', (cls) => {
     for (const t of [0, 1]) {
-      const f = flourishPose(cls, t, 0.8);
+      const f = flourishPose(cls, t);
       expect(f.toss).toBeCloseTo(0, 5);
       expect(f.lift).toBeCloseTo(0, 5);
       // Whole turns only: the weapon lands back the way it started.
@@ -37,17 +37,18 @@ describe('flourishPose', () => {
     expect(flourishPose('pistol', 1).spin).toBeCloseTo(TAU, 5);
   });
 
-  it('throws a heavy weapon up and lets the free hand go until the catch', () => {
-    const mid = flourishPose('long', 0.47, 1);
-    expect(mid.toss).toBeGreaterThan(0.2);
-    expect(mid.toss).toBeLessThan(0.6);
-    expect(mid.support).toBeLessThan(0.2);
-    expect(flourishPose('long', 0.95, 1).support).toBeGreaterThan(0.9);
-    // It turns about its own length, never end over end, so the barrel stays clear of the head.
-    expect(Math.max(...Array.from({ length: 21 }, (_, i) => Math.abs(flourishPose('long', i / 20).spin)))).toBe(0);
+  it('never takes a two-hand gun out of the hands', () => {
+    for (const cls of ['compact', 'long'] as const) {
+      for (let i = 0; i <= 50; i++) {
+        const f = flourishPose(cls, i / 50);
+        expect([f.toss, f.spin, f.support, f.pivot]).toEqual([0, 0, 1, 'grip']);
+        expect(Math.abs(f.roll)).toBeLessThanOrEqual(1);
+      }
+    }
+    expect(Math.abs(flourishPose('long', 0.3).roll)).toBeGreaterThan(0.5);
   });
 
-  it('keeps the free hand on a two-hand gun while it spins', () => {
+  it('keeps the free hand on a two-hand gun through the move', () => {
     expect(flourishPose('compact', 0.5).support).toBe(1);
     expect(flourishPose('pistol', 0.5).support).toBe(0);
   });

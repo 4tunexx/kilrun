@@ -363,7 +363,7 @@ export class PlayerAnimController {
 
   /**
    * Play with the weapon (double F): spin the knife, twirl the pistol, spin the
-   * SMG in both hands, toss and catch a big gun. It runs on its own clock and
+   * SMG or rifle: tilt and roll it in both hands. It runs on its own clock and
    * does not stop movement. Returns its length (ms), 0 = bare hands.
    */
   triggerFlourish(): number {
@@ -829,47 +829,54 @@ export class PlayerAnimController {
   private applyFlourishPose(now: number) {
     const cls = this.flourishClass;
     const t = THREE.MathUtils.clamp((now - this.flourishStart) / Math.max(1, this.flourishMs), 0, 1);
-    const f = flourishPose(cls, t, this.weaponLength() ?? 0.5);
+    const f = flourishPose(cls, t);
     const deg = THREE.MathUtils.degToRad;
     const upperR = this.findBone(/^DEF-upper_?arm\.?R$/i);
     const lowerR = this.findBone(/^DEF-forearm\.?R$/i);
     const handR = this.findBone(/^DEF-hand\.?R$/i);
     const upperL = this.upperArmL;
     const chest = this.chest;
-    const rifleHold = cls === 'compact' || cls === 'long';
-    const grip = rifleHold ? this.captureSupportHand() : null;
-
-    // The hand comes up to do it, the wrist flicks, and the body leans into the throw.
-    // Two-hand guns lift only a little: a high lift folds the arm up beside the head.
-    const raise = { blade: 38, pistol: 34, compact: 12, long: 10 }[cls];
-    if (upperR) this.pitchBone(upperR, -deg(raise) * f.lift);
-    if (upperR && cls === 'blade') this.turnBone(upperR, UP, deg(10) * f.lift);
-    if (lowerR) this.pitchBone(lowerR, -deg(cls === 'long' ? 8 : 14) * f.lift + deg(9) * f.flick);
-    if (handR) this.pitchBone(handR, deg(14) * f.flick);
-    // The wrist gives back what the arm lifted, so a long barrel stays level.
-    if (handR && rifleHold) this.pitchBone(handR, deg(raise + (cls === 'long' ? 8 : 14)) * f.lift);
-    if (chest) this.turnBone(chest, UP, deg(8) * Math.sin(t * Math.PI * 2) * f.lift);
-    if (upperL && !rifleHold && cls !== 'pistol') this.pitchBone(upperL, -deg(4) * f.lift);
-
     const fx = this.fx;
-    fx.on = true;
-    fx.spin = f.spin;
-    fx.roll = f.roll;
-    fx.tilt = f.tilt;
-    fx.toss = f.toss;
-    pivotPoint(f.pivot, this.weaponBox, fx.pivot);
+    const play = () => {
+      fx.on = true;
+      fx.spin = f.spin;
+      fx.roll = f.roll;
+      fx.tilt = f.tilt;
+      fx.toss = f.toss;
+      pivotPoint(f.pivot, this.weaponBox, fx.pivot);
+    };
 
-    if (!rifleHold) return;
-    // The free hand rides the weapon while it is held and hangs loose while it is in the air.
-    const bounds = this.weaponBox;
-    if (grip) this.reachSupportHand(grip);
-    if (!bounds) return;
-    const len = bounds.max.z - bounds.min.z;
-    const onGun = this.weaponPointWorld(
-      _v3.set((bounds.min.x + bounds.max.x) * 0.5, bounds.min.y + (bounds.max.y - bounds.min.y) * 0.3, bounds.min.z + len * 0.68)
-    );
-    const loose = this.relaxedLeftHand();
-    if (onGun && loose) this.reachLeftHandTo(loose.lerp(onGun, f.support));
+    if (cls !== 'blade') {
+      // Guns: the arms keep their aiming pose and only the gun moves.
+      // Raising arms or re-reaching along the gun locked these short arms straight
+      // and turned the hands over.
+      const frame = this.weaponFrame();
+      let held: THREE.Vector3 | null = null;
+      if (frame && this.handL) {
+        held = this.root
+          .worldToLocal(this.handL.getWorldPosition(new THREE.Vector3()))
+          .sub(frame.position)
+          .applyQuaternion(frame.quaternion.invert());
+      }
+      play();
+      if (!held || !f.tilt) return;
+      // The free hand follows the gun tipping up, but does not circle it as it rolls.
+      fx.roll = 0;
+      const target = this.weaponPointWorld(held);
+      fx.roll = f.roll;
+      if (target) this.reachLeftHandTo(target);
+      return;
+    }
+
+    // The hand comes up to do it, the wrist flicks, and the body leans into it.
+    const raise = 38;
+    if (upperR) this.pitchBone(upperR, -deg(raise) * f.lift);
+    if (upperR) this.turnBone(upperR, UP, deg(10) * f.lift);
+    if (lowerR) this.pitchBone(lowerR, -deg(14) * f.lift + deg(9) * f.flick);
+    if (handR) this.pitchBone(handR, deg(14) * f.flick);
+    if (chest) this.turnBone(chest, UP, deg(8) * Math.sin(t * Math.PI * 2) * f.lift);
+    if (upperL) this.pitchBone(upperL, -deg(4) * f.lift);
+    play();
   }
 
   /** Roll a bone about its own length. */

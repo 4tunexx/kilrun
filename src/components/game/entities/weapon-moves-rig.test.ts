@@ -135,7 +135,7 @@ describe('weapon size decides the trick', () => {
     expect(rifle.anim.weaponClass()).toBe('long');
   });
 
-  it('throws a big gun up off the hand and brings it back', () => {
+  it('keeps a big gun in the hand through the whole move', () => {
     const r = person('rifle', 1.0);
     r.step();
     r.step();
@@ -149,8 +149,7 @@ describe('weapon size decides the trick', () => {
       r.step();
       peak = Math.max(peak, r.holder.position.y - rest.y);
     }
-    expect(peak).toBeGreaterThan(0.15);
-    expect(peak).toBeLessThan(0.75);
+        expect(peak).toBeLessThan(0.15);
     spy.mockReturnValue(start + ms + 300);
     r.step();
     expect(r.holder.position.distanceTo(rest)).toBeLessThan(0.05);
