@@ -239,7 +239,8 @@ export function PlayTestEngine({
             <span className="text-xs text-white/50">
               {liveJoinFailed
                 ? 'Live join failed — using offline sim'
-                : 'Full physics, weapons, & AAA HUD'}
+                : 'Movement, traps and weapons'}
+              {simMode !== 'deathrun' && ' · waves, rounds and bots need the game server'}
             </span>
           </div>
           <div className="flex items-center gap-2">

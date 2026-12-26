@@ -212,7 +212,7 @@ export interface NetObstacleState {
   /** Horde custom monster: name shown on a floating nameplate above the mesh. */
   displayName?: string;
   /** Set on Horde enemies only. */
-  monsterKind?: '' | 'basic' | 'fast' | 'brute' | 'boss';
+  monsterKind?: '' | 'basic' | 'fast' | 'brute' | 'boss' | 'runt' | 'giant';
   elite?: boolean;
   hp?: number;
   maxHp?: number;
@@ -220,6 +220,7 @@ export interface NetObstacleState {
   facing?: number;
   /** Counts up on every swing. */
   attackSeq?: number;
+  power?: string;
 }
 
 export interface NetHuntStat {

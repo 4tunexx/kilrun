@@ -7,6 +7,7 @@ export class BattleRoyalePracticeRoom extends BattleRoyaleRoom {
   protected usePublishedActiveMap = false;
   protected minPlayersToStart = 1;
   protected freeShop = true;
+  protected autoFillBots = true;
   protected allowTestBots = true;
 
   /** Solo editor test: no queue-fill wait. */

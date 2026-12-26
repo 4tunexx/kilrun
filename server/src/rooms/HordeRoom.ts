@@ -25,6 +25,10 @@ import {
   type MonsterKind,
   type MonsterSpawnType,
 } from '../../../shared/horde-waves.js';
+import { bossForWave } from '../../../shared/horde-bosses.js';
+import { newBossMind, SLAM_DODGE_HEIGHT, SLAM_RADIUS, tickBoss, type BossMind } from '../sim/boss-powers.js';
+import { avoidHazards, type BotSkill } from '../sim/bot-brain.js';
+import { hordeSmarts, isAimedAt } from '../sim/horde-smarts.js';
 import {
   createFromBlueprints,
   createObstaclesFromBlueprints,
@@ -105,6 +109,7 @@ import {
 } from '../sim/powerups.js';
 import { nextHordeColor } from '../lib/body-colors.js';
 import { HeldSeats, listWhileSeatsFree } from '../lib/seats.js';
+import { canSee } from '../../../shared/line-of-sight.js';
 import { shiftStartingCredits } from '../lib/credits.js';
 import { broadcastKillFeed } from '../../../shared/kill-feed.js';
 import {
@@ -265,6 +270,7 @@ interface MonsterSim {
   nextAttackAt: number;
   /** A swing in progress, landing at `at`. */
   strike: { at: number; targetId: string } | null;
+  boss?: BossMind;
 }
 
 const MONSTER_NAMES: Record<MonsterKind, string> = {
@@ -272,12 +278,17 @@ const MONSTER_NAMES: Record<MonsterKind, string> = {
   fast: 'Runner',
   brute: 'Brute',
   boss: 'Boss',
+  runt: 'Runt',
+  giant: 'Giant',
 };
+
+
 /** Moving platforms and doors change where enemies can walk. */
 const NAV_REBUILD_MS = 500;
 
 const RESULTS_DISPLAY_MS = 8000;
-const MAX_WAVES = 8;
+/** Fifty boss waves, five apart. */
+const MAX_WAVES = 250;
 const ENDLESS_WAVES = 999;
 const WAVE_CLEAR_PAUSE_MS = 2500;
 const HORDE_MATCH_MS = 600_000;
@@ -1324,7 +1335,7 @@ export class HordeRoom extends Room<RoomState> {
     return anchor ? anchor.difficultyMultiplier : 1;
   }
 
-  private beginWave(wave: number) {
+  protected beginWave(wave: number) {
     this.state.wave = wave;
     this.betweenWavesMs = 0;
     this.state.buyPhaseMs = 0;
@@ -1364,7 +1375,23 @@ export class HordeRoom extends Room<RoomState> {
     }));
   }
 
+  /** Marked floor waiting to go off. */
+  private dangerZones: { at: number; x: number; y: number; z: number; radius: number; damage: number; kind: 'fire' | 'acid' }[] = [];
+
+  private landDangerZones(players: PlayerState[], clock: number) {
+    this.dangerZones = this.dangerZones.filter((zone) => {
+      if (clock < zone.at) return true;
+      for (const p of players) {
+        if (Math.hypot(p.x - zone.x, p.y - zone.y) > zone.radius + PLAYER_RADIUS || Math.abs(p.z - zone.z) > 1.6) continue;
+        this.damagePlayer(p, zone.damage);
+        if (zone.kind === 'acid') this.clients.find((c) => c.sessionId === p.sessionId)?.send('acidHit', {});
+      }
+      return false;
+    });
+  }
+
   private clearMonsters() {
+    this.dangerZones = [];
     // Remove monster obstacles (ids starting with mon_)
     for (let i = this.state.obstacles.length - 1; i >= 0; i--) {
       if (this.state.obstacles[i].id.startsWith('mon_')) {
@@ -1409,7 +1436,13 @@ export class HordeRoom extends Room<RoomState> {
     obs.modelId = ownLook ? point.modelId ?? '' : '';
     // Older maps carry the type itself as a name; that isn't worth a nameplate.
     const name = (point.displayName ?? '').trim();
-    obs.displayName = ownLook && !/^(basic|fast|brute|boss|mixed|custom)$/i.test(name) ? name : '';
+    obs.displayName = ownLook && !/^(basic|fast|brute|boss|runt|giant|mixed|custom)$/i.test(name) ? name : '';
+    // The automatic boss is the next of the fifty; a mapper's own keeps its authored numbers.
+    const def = built.kind === 'boss' ? bossForWave(this.state.wave, this.bossEvery) : null;
+    if (def && !obs.displayName) obs.displayName = def.name;
+    if (def && !ownLook) {
+      obs.hp = obs.maxHp = Math.round(built.hp * def.hp);
+    }
     this.state.obstacles.push(obs);
 
     this.monsters.push({
@@ -1652,6 +1685,37 @@ private tickReactive(dtMs: number) {
     }
   }
 
+  /** 'auto' climbs with the wave; the test console can pin it. */
+  protected enemySkill: BotSkill | 'auto' = 'auto';
+  private trapNav: { from: NavGraph; graph: NavGraph } | null = null;
+  private playerTracks = new Map<string, { x: number; y: number; at: number; vx: number; vy: number }>();
+
+  private enemyNav(avoidTraps: boolean): NavGraph | null {
+    const nav = this.monsterNav;
+    if (!nav || !avoidTraps) return nav;
+    if (this.trapNav?.from !== nav) {
+      const traps = Array.from(this.state.obstacles).filter((o) => !o.monsterKind && (!o.buttonControlled || o.active));
+      this.trapNav = { from: nav, graph: avoidHazards(nav, traps) };
+    }
+    return this.trapNav.graph;
+  }
+
+  /** Smoothed speed of each player, so clever enemies can cut them off. */
+  private trackPlayers(players: PlayerState[], clock: number) {
+    for (const p of players) {
+      const t = this.playerTracks.get(p.sessionId);
+      if (!t) {
+        this.playerTracks.set(p.sessionId, { x: p.x, y: p.y, at: clock, vx: 0, vy: 0 });
+      } else if (clock - t.at >= 150) {
+        const s = (clock - t.at) / 1000;
+        const vx = (p.x - t.x) / s;
+        const vy = (p.y - t.y) / s;
+        const jumped = Math.hypot(vx, vy) > 25;
+        this.playerTracks.set(p.sessionId, { x: p.x, y: p.y, at: clock, vx: jumped ? 0 : vx, vy: jumped ? 0 : vy });
+      }
+    }
+  }
+
   private tickMonsters(dtSec: number) {
     const clock = this.matchElapsedMs;
     const wall = Date.now();
@@ -1659,7 +1723,11 @@ private tickReactive(dtMs: number) {
     const players = Array.from(this.state.players.values()).filter(
       (p) => p.isAlive && !((p.ability?.visibilityEndsAt ?? 0) > wall)
     );
+    const smarts = hordeSmarts(this.state.wave, this.enemySkill);
+    this.trackPlayers(players, clock);
 
+    const summons: MonsterSim[] = [];
+    this.landDangerZones(players, clock);
     for (const mon of this.monsters) {
       let target: PlayerState | null = null;
       let best = Infinity;
@@ -1674,7 +1742,33 @@ private tickReactive(dtMs: number) {
       const attackRange = mon.radius + PLAYER_RADIUS + mon.reach;
       const reachUp = Math.max(1.4, mon.height);
 
-      if (mon.strike) {
+      const turn = mon.kind === 'boss'
+        ? tickBoss((mon.boss ??= newBossMind(clock)), bossForWave(this.state.wave, this.bossEvery), clock, mon.hp / Math.max(1, mon.net.maxHp), mon, players)
+        : null;
+      if (turn) {
+        mon.net.power = turn.power;
+        for (let i = 0; i < turn.summon; i++) summons.push(mon);
+        const hit = mon.damage * bossForWave(this.state.wave, this.bossEvery).damage;
+        for (const zone of turn.zones) {
+          const z = this.monsterNav?.heightAt.get(navCellKey(zone.x, zone.y)) ?? mon.z;
+          this.dangerZones.push({ at: clock + zone.delayMs, x: zone.x, y: zone.y, z, radius: zone.radius, damage: Math.round(hit * zone.damage), kind: zone.kind });
+          this.broadcast('bossZone', {
+            kind: zone.kind, x: zone.x, y: zone.y, z, radius: zone.radius, delayMs: zone.delayMs,
+            fromX: mon.x, fromY: mon.y, fromZ: mon.z + mon.height * 0.8,
+          });
+        }
+        if (turn.slamLands) {
+          for (const p of players) {
+            if (Math.hypot(p.x - mon.x, p.y - mon.y) <= SLAM_RADIUS && p.z - mon.z < SLAM_DODGE_HEIGHT && p.z > mon.z - 2) {
+              this.damagePlayer(p, Math.round(hit));
+            }
+          }
+        }
+      }
+
+      if (turn?.rooted) {
+        mon.strike = null;
+      } else if (mon.strike) {
         // Rooted while swinging: stepping back in time dodges the hit.
         if (clock >= mon.strike.at) {
           const victim = this.state.players.get(mon.strike.targetId);
@@ -1694,8 +1788,9 @@ private tickReactive(dtMs: number) {
         if (dist <= attackRange && Math.abs(target.z - mon.z) < reachUp) {
           mon.net.facing = Math.atan2(dy, dx);
           if (clock >= mon.nextAttackAt) {
-            mon.strike = { at: clock + mon.windupMs, targetId: target.sessionId };
-            mon.nextAttackAt = clock + mon.attackMs;
+            const windup = Math.max(150, mon.windupMs * smarts.windup);
+            mon.strike = { at: clock + windup, targetId: target.sessionId };
+            mon.nextAttackAt = clock + mon.attackMs * smarts.cooldown * (turn?.cooldown ?? 1);
             mon.net.attackSeq = (mon.net.attackSeq + 1) & 0xffff;
           } else if (mon.kind === 'fast') {
             // Runners circle between swings.
@@ -1705,10 +1800,19 @@ private tickReactive(dtMs: number) {
         } else {
           let mx = dx / dist;
           let my = dy / dist;
-          const nav = this.monsterNav;
+          const nav = this.enemyNav(smarts.avoidTraps);
+          // Head for where a running player is going, not where they were.
+          const track = this.playerTracks.get(target.sessionId);
+          const reach = Math.min(1, dist / 8) * smarts.lead;
+          const aim = { x: target.x + (track?.vx ?? 0) * reach, y: target.y + (track?.vy ?? 0) * reach };
+          if (reach > 0) {
+            const len = Math.hypot(aim.x - mon.x, aim.y - mon.y) || 1;
+            mx = (aim.x - mon.x) / len;
+            my = (aim.y - mon.y) / len;
+          }
           if (nav && nav.walkable.size > 0) {
             if (clock >= mon.nextPathAt) {
-              mon.path = astarPadPath(nav.walkable, mon, target, nav.heightAt);
+              mon.path = astarPadPath(nav.walkable, mon, aim, nav.heightAt);
               mon.nextPathAt = clock + 300 + Math.random() * 150;
             }
             // Close in a straight line over the last stretch.
@@ -1722,11 +1826,16 @@ private tickReactive(dtMs: number) {
             }
           }
           // Spread out a little on the approach instead of forming a queue.
-          const flank = mon.kind === 'boss' ? 0 : dist > attackRange * 4 ? 0.12 : 0.25;
-          const sx = mx - my * mon.strafeSign * flank;
-          const sy = my + mx * mon.strafeSign * flank;
+          const flank = (mon.kind === 'boss' ? 0 : dist > attackRange * 4 ? 0.12 : 0.25) * smarts.flank;
+          // Jink when someone has them in their sights.
+          const dodging = mon.kind !== 'boss' && smarts.dodge > 0 &&
+            players.some((p) => isAimedAt(p, this.latestInputs.get(p.sessionId)?.aimAngle ?? p.aimAngle, mon));
+          const jink = dodging ? smarts.dodge * (Math.floor(clock / 350 + mon.height * 10) % 2 ? 1 : -1) : 0;
+          const side = mon.strafeSign * flank + jink;
+          const sx = mx - my * side;
+          const sy = my + mx * side;
           const mag = Math.hypot(sx, sy) || 1;
-          const step = Math.min(mon.speed * dtSec, dist);
+          const step = Math.min(mon.speed * (turn?.speed ?? 1) * dtSec, dist);
           this.moveMonster(mon, (sx / mag) * step, (sy / mag) * step);
           mon.net.facing = Math.atan2(sy, sx);
         }
@@ -1753,6 +1862,7 @@ private tickReactive(dtMs: number) {
       mon.net.y = mon.y;
       mon.net.z = mon.z;
     }
+    for (const boss of summons) this.spawnMonster({ id: boss.id, x: boss.x, y: boss.y, z: boss.z }, 'runt');
     this.state.monstersAlive = this.monsters.length;
   }
 
@@ -1941,7 +2051,8 @@ private tickReactive(dtMs: number) {
           !isTargetHitByPellet(shooter, mon, range, cone, off.yaw, off.pitch, {
             targetHeight: mon.height,
             targetRadius: mon.radius,
-          })
+          }) ||
+          !canSee(this.state.platforms, shooter, mon)
         ) {
           continue;
         }
@@ -2023,7 +2134,11 @@ private tickReactive(dtMs: number) {
     }
   }
 
+  /** Set from the test-play console in practice rooms only. */
+  protected testerInvincible = false;
+
   private damagePlayer(player: PlayerState, amount: number) {
+    if (this.testerInvincible) return;
     if (isBerserkActive(player, Date.now())) {
       return;
     }

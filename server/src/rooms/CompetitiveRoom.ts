@@ -85,6 +85,9 @@ import {
   usePowerupSlot,
   type PowerupWorld,
 } from '../sim/powerups.js';
+import { avoidHazards, BOT_SKILLS, newBotMemory, planBot, type BotMemory, type BotSkill, type Lead, type Noise } from '../sim/bot-brain.js';
+import { canSee } from '../../../shared/line-of-sight.js';
+import { buildPadNavGraph, type NavGraph } from '../sim/horde-nav.js';
 import { assignCompetitiveColor } from '../lib/body-colors.js';
 import { HeldSeats, listWhileSeatsFree } from '../lib/seats.js';
 import { shiftStartingCredits } from '../lib/credits.js';
@@ -213,7 +216,14 @@ export interface TestBotCfg {
   owner: string;
   home: { x: number; y: number; z: number };
   diedAt: number;
+  /** A team-filling bot that plays the match: hunts enemies and stays dead until the next round. */
+  match?: boolean;
+  memory?: BotMemory;
 }
+
+const BOT_WEAPONS = ['pack_ar_4', 'pack_smg_2', 'pack_shotgun_2', 'pack_pistol_3'];
+const MAX_TEST_BOTS = 11;
+const HUNT_AFTER_MS = 14_000;
 
 interface SpawnPoint {
   x: number;
@@ -1624,6 +1634,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     this.state.winnerRole = '';
     this.state.matchId = `${this.roomId}-${Date.now()}`;
     this.state.rewardsReady = false;
+    this.autoFillIfWanted();
     this.assignTeamsAndSpawn();
     for (const player of this.state.players.values()) {
       player.kills = 0; player.deaths = 0;
@@ -1662,6 +1673,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     this.state.roundIndex += 1;
     this.state.roundCount = this.maxRounds;
     this.betweenRounds = false;
+    this.autoFillIfWanted();
     for (const p of this.state.players.values()) refillAmmo(p);
     if (powersEnabled(this.state.modeTag)) {
       for (const p of this.state.players.values()) {
@@ -1819,8 +1831,8 @@ export class CompetitiveRoom extends Room<RoomState> {
   }
 
   protected checkRoundEnd() {
-    // Test bots must never end a practice round when you knock them out.
-    if (this.testBots.size > 0) return;
+    // Practice dummies must never end a round when you knock them out.
+    if (this.hasDummyBots()) return;
     const aAlive = this.countAlive('team_a');
     const bAlive = this.countAlive('team_b');
     const aTotal = Array.from(this.state.players.values()).filter((p) => p.role === 'team_a')
@@ -2310,6 +2322,7 @@ private tickReactive(dtMs: number) {
         if (heavy || now - lastShot >= cooldown) {
           if (tryConsumeShotAmmo(player, now)) {
             this.lastShotAt.set(sessionId, now);
+            this.makeNoise(player, player.weaponKind === 'melee' ? 6 : 40, now);
             player.customMoves.heavyAttack = heavy;
             this.resolvePvPShot(player, !!input.aimHeld, heavy);
           }
@@ -2337,7 +2350,8 @@ private tickReactive(dtMs: number) {
         if (target.role === shooter.role && !this.friendlyFire) continue;
         if (target.sessionId === shooter.sessionId) continue;
         if (
-          !isTargetHitByPellet(shooter, target, range, cone, off.yaw, off.pitch)
+          !isTargetHitByPellet(shooter, target, range, cone, off.yaw, off.pitch) ||
+          !canSee(this.state.platforms, shooter, target)
         ) {
           continue;
         }
@@ -2390,6 +2404,11 @@ private tickReactive(dtMs: number) {
   // ── Map-editor test bots (practice rooms only) ─────────────────────────
   /** Practice rooms flip this on to let the editor spawn controllable dummy opponents. */
   protected allowTestBots = false;
+  /** Practice rooms fill both teams so the mode plays out with one person. */
+  protected autoFillBots = false;
+  private botSkill: BotSkill = 'normal';
+  private botsFrozen = false;
+  private testerInvincible = false;
   protected testBots = new Map<string, TestBotCfg>();
   private testBotSeq = 0;
   private ownerDeadAt = 0;
@@ -2400,42 +2419,28 @@ private tickReactive(dtMs: number) {
     this.onMessage('botSpawn', (client, d: Record<string, unknown> | undefined) => {
       if (!this.allowTestBots) return;
       const owner = this.state.players.get(client.sessionId);
-      if (!owner || this.testBots.size >= 8) return;
+      if (!owner) return;
       const hostile = d?.team === 'friendly' ? false : true;
-      const id = `bot-${(this.testBotSeq += 1)}`;
-      const bot = new PlayerState();
-      bot.sessionId = id;
-      bot.userId = id;
-      bot.username = `Bot ${this.testBotSeq}`;
-      bot.avatarUrl = owner.avatarUrl;
-      // Same character, same cosmetics as the player so animations/materials match.
-      bot.equippedSkinsJson = owner.equippedSkinsJson;
       const roles = this.teamRoles();
-      bot.role = (hostile ? roles.find((r) => r !== owner.role) ?? owner.role : owner.role) as PlayerRole;
-      bot.bodyColorIndex = assignCompetitiveColor(bot.role);
-      bot.x = num(d?.x, owner.x + 6);
-      bot.y = num(d?.y, owner.y);
-      bot.z = num(d?.z, owner.z);
-      bot.kp = 1000;
-      applyAbilityStatsToPlayer(bot, undefined);
-      applyAbilityLevelsToPlayer(bot, null);
-      bot.health = getMaxHealth(bot);
-      bot.energy = getMaxEnergyFor(bot);
-      bot.isReady = true;
-      const cfg: TestBotCfg = {
-        id,
+      this.addTestBot(owner, {
+        role: (hostile ? roles.find((r) => r !== owner.role) ?? owner.role : owner.role) as PlayerRole,
+        hostile,
         weaponId: typeof d?.weaponId === 'string' ? d.weaponId : 'hands',
         behavior: this.cleanBehavior(d?.behavior),
-        hostile,
-        owner: client.sessionId,
-        home: { x: bot.x, y: bot.y, z: bot.z },
-        diedAt: 0,
-      };
-      this.state.players.set(id, bot);
-      this.latestInputs.set(id, defaultInput());
-      this.simScratch.set(id, createSimScratch());
-      this.testBots.set(id, cfg);
-      this.applyTestBotWeapon(bot, cfg.weaponId);
+        at: { x: num(d?.x, owner.x + 6), y: num(d?.y, owner.y), z: num(d?.z, owner.z) },
+      });
+    });
+    this.onMessage('botFill', (client) => {
+      if (!this.allowTestBots) return;
+      this.autoFillBots = true;
+      const owner = this.state.players.get(client.sessionId);
+      if (owner) this.fillTestBots(owner);
+    });
+    this.onMessage('botOptions', (_c, d: { skill?: unknown; frozen?: unknown; god?: unknown } | undefined) => {
+      if (!this.allowTestBots) return;
+      if (typeof d?.god === 'boolean') this.testerInvincible = d.god;
+      if (typeof d?.skill === 'string' && Object.hasOwn(BOT_SKILLS, d.skill)) this.botSkill = d.skill as BotSkill;
+      if (typeof d?.frozen === 'boolean') this.botsFrozen = d.frozen;
     });
     this.onMessage('botUpdate', (_c, d: Record<string, unknown> | undefined) => {
       const cfg = this.testBots.get(String(d?.id ?? ''));
@@ -2445,7 +2450,11 @@ private tickReactive(dtMs: number) {
         cfg.weaponId = d.weaponId;
         this.applyTestBotWeapon(bot, d.weaponId);
       }
-      if (d?.behavior !== undefined) cfg.behavior = this.cleanBehavior(d.behavior);
+      if (d?.behavior !== undefined) {
+        cfg.match = d.behavior === 'match';
+        if (cfg.match) cfg.memory ??= newBotMemory();
+        cfg.behavior = cfg.match ? 'chase' : this.cleanBehavior(d.behavior);
+      }
       if (typeof d?.x === 'number' && typeof d?.y === 'number') {
         bot.x = d.x;
         bot.y = d.y;
@@ -2456,8 +2465,178 @@ private tickReactive(dtMs: number) {
     });
     this.onMessage('botRemove', (_c, d: { id?: string } | undefined) => this.removeTestBot(String(d?.id ?? '')));
     this.onMessage('botClear', () => {
+      // Cleared by hand: do not top the teams back up next round.
+      this.autoFillBots = false;
       for (const id of Array.from(this.testBots.keys())) this.removeTestBot(id);
     });
+  }
+
+  private addTestBot(
+    owner: PlayerState,
+    opts: {
+      role: PlayerRole;
+      hostile: boolean;
+      weaponId: string;
+      behavior: TestBotCfg['behavior'];
+      at?: { x: number; y: number; z: number };
+      match?: boolean;
+    }
+  ) {
+    if (this.testBots.size >= MAX_TEST_BOTS) return;
+    // The console reads "-m-" as a bot that plays the match.
+    const id = `bot-${opts.match ? 'm-' : ''}${(this.testBotSeq += 1)}`;
+    const bot = new PlayerState();
+    bot.sessionId = id;
+    bot.userId = id;
+    bot.username = `Bot ${this.testBotSeq}`;
+    bot.avatarUrl = owner.avatarUrl;
+    // Same character, same cosmetics as the player so animations/materials match.
+    bot.equippedSkinsJson = owner.equippedSkinsJson;
+    bot.role = opts.role;
+    bot.bodyColorIndex = assignCompetitiveColor(bot.role);
+    bot.kp = 1000;
+    applyAbilityStatsToPlayer(bot, undefined);
+    applyAbilityLevelsToPlayer(bot, null);
+    bot.health = getMaxHealth(bot);
+    bot.energy = getMaxEnergyFor(bot);
+    bot.isReady = true;
+    this.state.players.set(id, bot);
+    if (opts.at) {
+      bot.x = opts.at.x;
+      bot.y = opts.at.y;
+      bot.z = opts.at.z;
+    } else {
+      this.applyTeamSpawn(bot);
+    }
+    const cfg: TestBotCfg = {
+      id,
+      weaponId: opts.weaponId,
+      behavior: opts.behavior,
+      hostile: opts.hostile,
+      owner: owner.sessionId,
+      home: { x: bot.x, y: bot.y, z: bot.z },
+      diedAt: 0,
+      match: opts.match,
+      memory: opts.match ? newBotMemory() : undefined,
+    };
+    this.latestInputs.set(id, defaultInput());
+    this.simScratch.set(id, createSimScratch());
+    this.testBots.set(id, cfg);
+    this.applyTestBotWeapon(bot, cfg.weaponId);
+  }
+
+  /** Tops every team up to the mode's size, so a solo tester gets a real match. */
+  protected fillTestBots(owner: PlayerState) {
+    for (const role of this.teamRoles()) {
+      let have = Array.from(this.state.players.values()).filter((p) => p.role === role).length;
+      while (have < this.maxPlayersPerTeam && this.testBots.size < MAX_TEST_BOTS) {
+        this.addTestBot(owner, {
+          role: role as PlayerRole,
+          hostile: role !== owner.role,
+          weaponId: BOT_WEAPONS[this.testBots.size % BOT_WEAPONS.length]!,
+          behavior: 'chase',
+          match: true,
+        });
+        have += 1;
+      }
+    }
+  }
+
+  private autoFillIfWanted() {
+    if (!this.allowTestBots || !this.autoFillBots) return;
+    const owner = Array.from(this.state.players.values()).find((p) => !this.testBots.has(p.sessionId));
+    if (owner) this.fillTestBots(owner);
+  }
+
+  /** Hand-placed practice dummies keep a round open; match bots do not. */
+  protected hasDummyBots(): boolean {
+    for (const cfg of this.testBots.values()) if (!cfg.match) return true;
+    return false;
+  }
+
+  /** Where match bots head when no enemy is close. */
+  protected botObjective(_bot: PlayerState): { x: number; y: number } | null {
+    return this.controlPoints[0] ?? null;
+  }
+
+  private botNav: { graph: NavGraph; platforms: number; at: number } | null = null;
+
+  private botNavGraph(now: number): NavGraph {
+    const count = this.state.platforms.length;
+    if (!this.botNav || this.botNav.platforms !== count || now - this.botNav.at > 5000) {
+      const traps = Array.from(this.state.obstacles).filter((o) => !o.buttonControlled || o.active);
+      this.botNav = { graph: avoidHazards(buildPadNavGraph(Array.from(this.state.platforms)), traps), platforms: count, at: now };
+    }
+    return this.botNav.graph;
+  }
+
+  /** Sounds bots can hear: gunfire and footsteps, kept for a couple of seconds. */
+  private noises: Noise[] = [];
+  private callouts = new Map<string, Lead>();
+  private lastHeardAt = new Map<string, { x: number; y: number; at: number }>();
+
+  private makeNoise(player: PlayerState, radius: number, now: number) {
+    if (!this.testBots.size) return;
+    this.noises.push({ x: player.x, y: player.y, z: player.z, team: player.role, radius, at: now });
+  }
+
+  /** Running carries, walking less, crouching not at all. */
+  private listenForSteps(now: number) {
+    this.noises = this.noises.filter((n) => now - n.at < 2000);
+    for (const [id, p] of this.state.players) {
+      const before = this.lastHeardAt.get(id);
+      if (before && now - before.at < 300) continue;
+      this.lastHeardAt.set(id, { x: p.x, y: p.y, at: now });
+      if (!before || !p.isAlive || this.latestInputs.get(id)?.crouch) continue;
+      const speed = Math.hypot(p.x - before.x, p.y - before.y) / ((now - before.at) / 1000);
+      // A respawn or teleport is not a footstep.
+      if (speed > 2 && speed < 25) this.makeNoise(p, speed > 5.5 ? 18 : 8, now);
+    }
+  }
+
+  private driveMatchBot(bot: PlayerState, cfg: TestBotCfg, now: number) {
+    const input = defaultInput();
+    const enemies = Array.from(this.state.players.values()).filter((p) => p.isAlive && p.role !== bot.role);
+    // No contact for a while: the team goes hunting, so a round can't stall.
+    let callout = this.callouts.get(bot.role) ?? null;
+    if (!callout) this.callouts.set(bot.role, (callout = { x: bot.x, y: bot.y, at: now }));
+    else if (now - callout.at > HUNT_AFTER_MS && enemies.length) {
+      const prey = enemies[Math.floor(Math.random() * enemies.length)]!;
+      this.callouts.set(bot.role, (callout = { x: prey.x, y: prey.y, at: now }));
+    }
+    const plan = planBot(
+      {
+        x: bot.x, y: bot.y, z: bot.z, team: bot.role,
+        health: bot.health, maxHealth: getMaxHealth(bot),
+        range: bot.weaponRange > 0 ? bot.weaponRange : 3, melee: bot.weaponKind === 'melee',
+      },
+      {
+        enemies,
+        canSee: (enemy) => canSee(this.state.platforms, bot, enemy),
+        noises: this.noises,
+        callout,
+        objective: this.botObjective(bot),
+        nav: this.botNavGraph(now),
+      },
+      cfg.memory!,
+      now,
+      this.botSkill
+    );
+    if (plan.spotted) this.callouts.set(bot.role, plan.spotted);
+    input.moveX = plan.moveX;
+    input.moveY = plan.moveY;
+    input.aimAngle = input.cameraYaw = input.facingYaw = plan.aimAngle;
+    input.aimPitch = plan.aimPitch;
+    input.sprint = plan.sprint;
+    input.jumpPressed = plan.jump;
+    // Semi-auto guns need a fresh press each shot.
+    input.shootPressed = plan.shoot && (bot.weaponFireMode === 'auto' || Math.floor(now / 60) % 2 === 0);
+    // Real reloads, endless spare ammo. They top up when nobody is in sight.
+    if (bot.weaponMagSize > 0 && (bot.ammoInMag <= 0 || (!plan.spotted && bot.ammoInMag < bot.weaponMagSize / 2))) {
+      bot.reserveAmmo = Math.max(bot.reserveAmmo, bot.weaponMagSize);
+      tryStartReload(bot, now);
+    }
+    this.latestInputs.set(cfg.id, input);
   }
 
   private cleanBehavior(v: unknown): TestBotCfg['behavior'] {
@@ -2492,8 +2671,10 @@ private tickReactive(dtMs: number) {
   protected tickTestBots(_dtMs: number) {
     if (!this.testBots.size) return;
     const now = Date.now();
+    this.listenForSteps(now);
     // Practice: bring the tester back 2s after dying so a hostile bot never ends the session.
-    for (const owner of new Set(Array.from(this.testBots.values()).map((c) => c.owner))) {
+    const owners = this.hasDummyBots() ? new Set(Array.from(this.testBots.values()).map((c) => c.owner)) : [];
+    for (const owner of owners) {
       const me = this.state.players.get(owner);
       if (!me) continue;
       if (me.isAlive) {
@@ -2512,6 +2693,15 @@ private tickReactive(dtMs: number) {
     for (const cfg of this.testBots.values()) {
       const bot = this.state.players.get(cfg.id);
       if (!bot) continue;
+      if (this.botsFrozen) {
+        this.latestInputs.set(cfg.id, defaultInput());
+        continue;
+      }
+      if (cfg.match) {
+        if (bot.isAlive) this.driveMatchBot(bot, cfg, now);
+        else this.latestInputs.set(cfg.id, defaultInput());
+        continue;
+      }
       if (!bot.isAlive) {
         if (!cfg.diedAt) cfg.diedAt = now;
         if (now - cfg.diedAt > 3000) {
@@ -2574,6 +2764,7 @@ private tickReactive(dtMs: number) {
   protected applyExtraModeSettings(_settings: Record<string, unknown>): void {}
 
   protected damagePlayer(player: PlayerState, amount: number, shooter?: PlayerState) {
+    if (this.testerInvincible && !this.testBots.has(player.sessionId)) return;
     if (isBerserkActive(player, Date.now())) {
       return;
     }

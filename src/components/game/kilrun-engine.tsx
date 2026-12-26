@@ -87,6 +87,9 @@ import { InspectCamera, inspectCameraOpts } from './tps/inspect-camera';
 import { HitMarker } from './ui/hit-marker';
 import { KillFeed } from './ui/kill-feed';
 import { HillHud, type HillMessage } from './ui/hill-hud';
+import { BossBar } from './ui/boss-bar';
+import { AcidSplat } from './ui/acid-splat';
+import { BossZoneLayer } from './entities/boss-zones';
 import { CtfHud, type CtfEventMessage, type CtfMessage } from './ui/ctf-hud';
 import { CtfFlagLayer } from './entities/ctf-flags';
 import { LiveChatOverlay } from './ui/live-chat-overlay';
@@ -199,7 +202,7 @@ import { CompetitiveResultsScreen } from './modes/competitive/results-screen';
 import { ModeStatusHud } from './ui/mode-status-hud';
 import { HuntHud, HuntResults } from './ui/hunt-hud';
 import { BattleRoyaleLayer } from './entities/battle-royale-layer';
-import { LiveBotPanel } from './editor/live-bot-panel';
+import { DEFAULT_CONSOLE_SETTINGS, LiveBotPanel } from './editor/live-bot-panel';
 import { BattleRoyaleHud } from './modes/battleroyale/battle-royale-hud';
 import type { GameRoomName } from './net/connection';
 
@@ -286,6 +289,7 @@ export default function KilrunEngine({
   const isTestPlay = !!roomNameOverride?.endsWith('_practice');
   const [testShopOpen, setTestShopOpen] = useState(false);
   const [botMenuOpen, setBotMenuOpen] = useState(false);
+  const consoleSettingsRef = useRef(DEFAULT_CONSOLE_SETTINGS);
   const hostRef = useRef<HTMLDivElement>(null);
   const sprintFxRef = useRef<HTMLDivElement>(null);
   /** Sniper zoom step: 0 = not scoped. */
@@ -400,6 +404,7 @@ export default function KilrunEngine({
     kind: 'player',
   });
   const [hill, setHill] = useState<HillMessage | null>(null);
+  const [acidHit, setAcidHit] = useState(0);
   const [zoneMsg, setZoneMsg] = useState<string | null>(null);
   const [ctf, setCtf] = useState<CtfMessage | null>(null);
   const [ctfEvent, setCtfEvent] = useState<(CtfEventMessage & { token: number }) | null>(null);
@@ -775,8 +780,8 @@ export default function KilrunEngine({
     return () => window.removeEventListener('keydown', onKey);
   }, [isTestPlay, isBrLive, editorOpen, paused, gameMenuOpen]);
 
-  // Test play: N toggles the bot menu (PvP sims — competitive / battle royale).
-  const botsAvailable = isTestPlay && simMode === 'competitive';
+  // Test play: N toggles the test console (bots in PvP, tester switches in Horde).
+  const botsAvailable = isTestPlay && (simMode === 'competitive' || simMode === 'horde');
   useEffect(() => {
     if (!botsAvailable) return;
     const onKey = (e: KeyboardEvent) => {
@@ -903,6 +908,7 @@ export default function KilrunEngine({
     });
     const overlay = new CustomMapOverlay(world.scene);
     const monsterLayer = new HordeMonsterLayer(world.scene);
+    const bossZones = new BossZoneLayer(world.scene);
     // TPS camera wall-avoidance raycast target list (see updateFollowCamera's
     // `collidables` option) — map.root always covers the built-in/hardcoded
     // map case (its meshes are simply hidden, and hidden objects are skipped
@@ -980,6 +986,10 @@ export default function KilrunEngine({
       window.clearTimeout(zoneMsgTimer);
       zoneMsgTimer = window.setTimeout(() => setZoneMsg(null), 3500);
     });
+    hitFxConnection?.onBossFx(
+      (msg) => bossZones.add(msg),
+      () => setAcidHit((n) => n + 1)
+    );
     hitFxConnection?.onHill((msg) => {
       setHill(msg);
       for (const p of msg.points) {
@@ -2038,6 +2048,7 @@ export default function KilrunEngine({
       map.update(dt);
       monsterLayer.sync(obstaclesRef.current.values());
       monsterLayer.update(dt, world.camera.position);
+      bossZones.update();
       brLayer?.sync(connectionRef.current?.getBattleRoyaleSnapshot() ?? null, dt);
 
       if (roomPhaseRef.current === 'playing') {
@@ -2491,6 +2502,8 @@ export default function KilrunEngine({
       ctfLayer.dispose();
       map.destroy();
       monsterLayer.destroy();
+      hitFxConnection?.offBossFx();
+      bossZones.destroy();
       envHandle?.dispose();
       if (envFloor) {
         envFloor.removeFromParent();
@@ -2730,11 +2743,13 @@ export default function KilrunEngine({
             onClick={() => setBotMenuOpen(true)}
             className="absolute bottom-40 right-4 z-[135] pointer-events-auto rounded-xl border border-rose-400/60 bg-slate-950/80 px-3 py-2 text-xs font-bold text-rose-200 hover:bg-rose-500/20"
           >
-            Test bots (N)
+            {simMode === 'horde' ? 'Test console (N)' : 'Test bots (N)'}
           </button>
         )}
         {botsAvailable && botMenuOpen && !paused && (
           <LiveBotPanel
+            horde={simMode === 'horde'}
+            settingsRef={consoleSettingsRef}
             connectionRef={connectionRef}
             playersRef={playersRef}
             localSessionIdRef={localSessionRef}
@@ -2870,11 +2885,16 @@ export default function KilrunEngine({
             {scope > 0 && <SniperScope level={scope} />}
             <HitMarker token={hitMarker.token} kind={hitMarker.kind} />
             <KillFeed event={killFeedEvent} />
-            <HillHud hill={hill} />
+            {simMode === 'horde' && <BossBar obstaclesRef={obstaclesRef} />}
+            <AcidSplat token={acidHit} />
+            {/* Side column: the top centre belongs to the clock and round score. */}
+            <div className="pointer-events-none absolute left-3 top-24 z-[60] flex flex-col gap-2">
+              <CtfHud ctf={ctf} event={ctfEvent} />
+              <HillHud hill={hill} />
+            </div>
             {zoneMsg && (
               <div className="pointer-events-none absolute left-1/2 top-28 z-[60] -translate-x-1/2 border border-white/15 bg-black/70 px-4 py-1.5 text-sm font-semibold text-white">{zoneMsg}</div>
             )}
-            <CtfHud ctf={ctf} event={ctfEvent} />
             {aiming && !scope && (localPlayer?.weaponAdsZoomFov ?? 0) > 0 && aimOverlayCfg.style !== 'none' && (
               <AimOverlay overlay={aimOverlayCfg} />
             )}

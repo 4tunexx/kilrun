@@ -335,6 +335,8 @@ export class ObstacleState extends Schema {
   @type('number') facing = 0;
   /** Counts up on every swing, so clients can animate it. */
   @type('uint16') attackSeq = 0;
+  /** A boss's current special move, for the warning on screen. */
+  @type('string') power = '';
 }
 
 /** Deathrun Hunt: one row of per-runner round stats (also drives the on-screen reminders). */

@@ -2712,8 +2712,10 @@ export function MapEditor({
     setPlayTestLive(true);
   };
 
-  const requestPlayTest = (target: 'preview' | 'live') => {
+  const requestPlayTest = (requested: 'preview' | 'live') => {
     const mode = getMapGameMode(docRef.current);
+    // Waves, rounds and the closing zone only run on the game server.
+    const target = resolveModeBase(mode) === 'deathrun' ? requested : 'live';
     if (mode === 'deathrun' || mode === 'competitive') {
       setPlayTestPromptTarget(target);
       setPlayTestRolePrompt(true);

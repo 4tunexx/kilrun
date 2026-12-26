@@ -1,4 +1,5 @@
 import type { HillMessage } from '../ui/hill-hud';
+import type { BossZoneMessage } from '../entities/boss-zones';
 import type { CtfEventMessage, CtfMessage } from '../ui/ctf-hud';
 import { Client, Room, getStateCallbacks } from 'colyseus.js';
 import type {
@@ -261,6 +262,8 @@ export class GameConnection {
   private chatCallback: ((msg: ChatMessage) => void) | null = null;
   private hitFxCallback: ((msg: HitFxMessage) => void) | null = null;
   private killFeedCallback: ((msg: KillFeedMessage) => void) | null = null;
+  private bossZoneCallback: ((msg: BossZoneMessage) => void) | null = null;
+  private acidHitCallback: (() => void) | null = null;
   private hillCallback: ((msg: HillMessage) => void) | null = null;
   private zoneMessageCallback: ((text: string) => void) | null = null;
   private ctfCallback: ((msg: CtfMessage) => void) | null = null;
@@ -503,6 +506,8 @@ export class GameConnection {
     if (this.chatCallback) this.room.onMessage('chat', this.chatCallback);
     if (this.hitFxCallback) this.room.onMessage('hitFx', this.hitFxCallback);
     if (this.killFeedCallback) this.room.onMessage('killFeed', this.killFeedCallback);
+    if (this.bossZoneCallback) this.room.onMessage('bossZone', this.bossZoneCallback);
+    if (this.acidHitCallback) this.room.onMessage('acidHit', this.acidHitCallback);
     if (this.hillCallback) this.room.onMessage('hill', this.hillCallback);
     if (this.ctfCallback) this.room.onMessage('ctf', this.ctfCallback);
     if (this.zoneMessageCallback) {
@@ -848,6 +853,19 @@ export class GameConnection {
     this.room?.onMessage('killFeed', callback);
   }
 
+  /** Horde boss attacks: marked floor, and spit that hit this player. */
+  public onBossFx(zone: (msg: BossZoneMessage) => void, acidHit: () => void): void {
+    this.bossZoneCallback = zone;
+    this.acidHitCallback = acidHit;
+    this.room?.onMessage('bossZone', zone);
+    this.room?.onMessage('acidHit', acidHit);
+  }
+
+  public offBossFx(): void {
+    this.bossZoneCallback = null;
+    this.acidHitCallback = null;
+  }
+
   public offKillFeed(): void {
     this.killFeedCallback = null;
   }
@@ -1071,7 +1089,7 @@ export class GameConnection {
       x: number;
       y: number;
       z: number;
-      monsterType?: 'basic' | 'fast' | 'brute' | 'boss' | 'mixed' | 'custom';
+      monsterType?: 'basic' | 'fast' | 'brute' | 'boss' | 'runt' | 'giant' | 'mixed' | 'custom';
       size?: number;
       displayName?: string;
       modelUrl?: string;

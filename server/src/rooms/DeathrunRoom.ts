@@ -80,6 +80,7 @@ import {
 } from '../sim/powerups.js';
 import { assignDeathrunColors, nextHordeColor, BODY_COLOR_NONE } from '../lib/body-colors.js';
 import { HeldSeats, listWhileSeatsFree } from '../lib/seats.js';
+import { canSee } from '../../../shared/line-of-sight.js';
 import { broadcastKillFeed } from '../../../shared/kill-feed.js';
 import {
   authenticateJoin,
@@ -1661,7 +1662,8 @@ private tickReactive(dtMs: number) {
           shooterZ: trapper.z,
           aimPitch: trapper.aimPitch,
           targetZ: target.z,
-        })
+        }) ||
+        !canSee(this.state.platforms, trapper, target)
       ) {
         continue;
       }
@@ -1693,7 +1695,8 @@ private tickReactive(dtMs: number) {
           shooterZ: runner.z,
           aimPitch: runner.aimPitch,
           targetZ: target.z,
-        })
+        }) ||
+        !canSee(this.state.platforms, runner, target)
       ) {
         continue;
       }

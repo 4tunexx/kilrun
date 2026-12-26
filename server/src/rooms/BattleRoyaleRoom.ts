@@ -1,5 +1,5 @@
 import { CompetitiveRoom } from './CompetitiveRoom.js';
-import { LootCrateState } from '../schema/RoomState.js';
+import { LootCrateState, type PlayerState } from '../schema/RoomState.js';
 import {
   applyAwardsByUserId,
   DISPLAY_COMPETITIVE_REWARDS,
@@ -442,8 +442,15 @@ export class BattleRoyaleRoom extends CompetitiveRoom {
     return ranked[0]?.team ?? 'team_a';
   }
 
+  /** Bots drift back into the safe zone before looking elsewhere. */
+  protected botObjective(bot: PlayerState): { x: number; y: number } | null {
+    const { zoneX, zoneY, zoneRadius } = this.state;
+    if (zoneRadius > 0 && Math.hypot(bot.x - zoneX, bot.y - zoneY) > zoneRadius * 0.7) return { x: zoneX, y: zoneY };
+    return null;
+  }
+
   protected checkRoundEnd() {
-    if (this.testBots.size > 0) return;
+    if (this.hasDummyBots()) return;
     const populated = this.populatedTeams();
     // Record fresh eliminations in order (a team with members and nobody alive).
     for (const t of populated) {

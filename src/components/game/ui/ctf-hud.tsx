@@ -25,7 +25,7 @@ export function ctfEventText(e: CtfEventMessage): string {
   }
 }
 
-/** Top-centre Capture the Flag scoreboard with each flag's status, plus a short event ticker. */
+/** Capture the Flag scoreboard with each flag's status, plus a short event ticker. */
 export function CtfHud({ ctf, event }: { ctf: CtfMessage | null; event: (CtfEventMessage & { token: number }) | null }) {
   const [line, setLine] = useState<string | null>(null);
   useEffect(() => {
@@ -36,13 +36,13 @@ export function CtfHud({ ctf, event }: { ctf: CtfMessage | null; event: (CtfEven
   }, [event]);
   if (!ctf) return null;
   return (
-    <div className="pointer-events-none absolute left-1/2 top-14 z-[60] -translate-x-1/2 text-white">
+    <div className="pointer-events-none flex flex-col items-start text-white">
       <div className="flex items-center gap-3 border border-white/15 bg-black/60 px-3 py-1 text-sm font-black tabular-nums">
         <span className={COLOR.team_a}>A {ctf.score.team_a}</span>
         <span className="text-[10px] font-semibold uppercase tracking-widest text-pink-300">Flags{ctf.limit ? ` · ${ctf.limit}` : ''}</span>
         <span className={COLOR.team_b}>{ctf.score.team_b} B</span>
       </div>
-      <div className="mt-1 flex justify-center gap-2">
+      <div className="mt-1 flex gap-2">
         {ctf.flags.map((f) => (
           <div key={f.id} className="w-28 border border-white/15 bg-black/60 px-1.5 py-1 text-[9px] font-bold uppercase tracking-wide">
             <span className={COLOR[f.team]}>{LABEL[f.team]} flag</span>{' '}

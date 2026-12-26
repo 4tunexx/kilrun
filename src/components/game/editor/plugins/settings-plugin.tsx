@@ -169,7 +169,7 @@ function SettingsPanel({ brains }: { brains: MapEditorBrains }) {
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-violet-300/80 mt-1">Waves</p>
                 <label className="block text-xs text-white/60">
                   Total waves ({s.totalWaves === 0 ? '∞ endless' : s.totalWaves})
-                  <input type="range" min={0} max={50} className="w-full accent-violet-400" value={s.totalWaves}
+                  <input type="range" min={0} max={250} step={5} className="w-full accent-violet-400" value={s.totalWaves}
                     onChange={(e) => patch({ totalWaves: Number(e.target.value) })} />
                 </label>
                 <label className="block text-xs text-white/60">

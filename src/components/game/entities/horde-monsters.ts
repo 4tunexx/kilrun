@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { BOSSES } from '@shared/horde-bosses';
 import { MONSTER_BASE_HEIGHT, MONSTER_STATS, type MonsterKind } from '@shared/horde-waves';
 import type { NetObstacleState } from '../net/types';
 import { resolvePlayerBindings } from '../editor/map-document';
@@ -26,7 +27,14 @@ export const MONSTER_STYLES: Record<MonsterKind, KindStyle> = {
   fast: { color: 0xf97316, glow: 0x9a3412, glowStrength: 0.55, girth: 0.88 },
   brute: { color: 0xa81b36, glow: 0x4c0519, glowStrength: 0.45, girth: 1.22 },
   boss: { color: 0x6d28d9, glow: 0x7e22ce, glowStrength: 0.7, girth: 1.18 },
+  runt: { color: 0xd4c24a, glow: 0x6b5a0a, glowStrength: 0.5, girth: 0.85 },
+  giant: { color: 0x3f5468, glow: 0x0f2233, glowStrength: 0.4, girth: 1.32 },
 };
+/** Bone spikes set these apart from a distance: a crown for the boss, horns for the heavies. */
+const SPIKES: Partial<Record<MonsterKind, number>> = { boss: 6, giant: 2, brute: 2 };
+/** Radius of the slam warning ring, matching the server's shockwave. */
+const SLAM_RING = 5.5;
+const bossDef = (name?: string) => BOSSES.find((b) => b.name === name);
 const ELITE_GLOW = 0xb45309;
 
 const SPAWN_MS = 450;
@@ -77,6 +85,7 @@ class Monster {
   private anim: PlayerAnimController | null = null;
   private hasClips = false;
   private placeholder: THREE.Mesh | null = null;
+  private ring: THREE.Mesh | null = null;
   private bar: ReturnType<typeof textSprite> | null = null;
   private label: THREE.Sprite | null = null;
   private readonly target = new THREE.Vector3();
@@ -113,6 +122,7 @@ class Monster {
     );
     this.placeholder.position.y = 0.88;
     this.body.add(this.placeholder);
+    this.addSpikes();
     this.applySize(0);
 
     const name = state.displayName || (kind === 'boss' ? 'BOSS' : '');
@@ -147,6 +157,34 @@ class Monster {
         );
       })
       .catch((err) => console.warn('[horde] enemy model failed to load', err));
+  }
+
+  private addSpikes() {
+    const count = SPIKES[this.kind] ?? 0;
+    if (!count) return;
+    const geometry = new THREE.ConeGeometry(0.06, 0.28, 6);
+    const material = new THREE.MeshStandardMaterial({ color: 0xe7dcc2, roughness: 0.7 });
+    for (let i = 0; i < count; i++) {
+      const a = count === 2 ? (i ? Math.PI / 2 : -Math.PI / 2) : (i / count) * Math.PI * 2;
+      const spike = new THREE.Mesh(geometry, material);
+      spike.position.set(Math.sin(a) * 0.22, MONSTER_BASE_HEIGHT - 0.02, Math.cos(a) * 0.22);
+      spike.rotation.set(Math.cos(a) * 0.5, 0, -Math.sin(a) * 0.5);
+      this.body.add(spike);
+    }
+  }
+
+  private updateRing() {
+    const on = !this.diedAt && this.state.power === 'slam';
+    if (on && !this.ring) {
+      this.ring = new THREE.Mesh(
+        new THREE.RingGeometry(SLAM_RING - 0.35, SLAM_RING, 48),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false })
+      );
+      this.ring.rotation.x = -Math.PI / 2;
+      this.ring.position.y = 0.06;
+      this.root.add(this.ring);
+    }
+    if (this.ring) this.ring.visible = on;
   }
 
   private removePlaceholder() {
@@ -233,6 +271,7 @@ class Monster {
       this.root.rotation.y = this.heading;
       this.applySize(Math.min(1, (now - this.bornAt) / SPAWN_MS));
     }
+    this.updateRing();
     const moved = Math.hypot(this.root.position.x - before.x, this.root.position.z - before.z);
     this.speed += (moved / Math.max(step, 1e-4) - this.speed) * Math.min(1, step * 10);
 
@@ -268,6 +307,10 @@ class Monster {
     this.anim?.dispose();
     this.anim = null;
     this.removePlaceholder();
+    if (this.ring) {
+      this.ring.geometry.dispose();
+      (this.ring.material as THREE.Material).dispose();
+    }
     if (this.bar) disposeSprite(this.bar.sprite);
     if (this.label) disposeSprite(this.label);
     this.root.removeFromParent();
@@ -349,19 +392,19 @@ export class HordeMonsterLayer {
     });
     const body = await this.packBody;
     const scene = skeletonClone(body.scene);
-    this.paint(scene, kind, Boolean(state.elite));
+    this.paint(scene, kind, Boolean(state.elite), kind === 'boss' ? bossDef(state.displayName)?.color : undefined);
     return { scene, clips: body.clips };
   };
 
-  private paint(scene: THREE.Object3D, kind: MonsterKind, elite: boolean) {
+  private paint(scene: THREE.Object3D, kind: MonsterKind, elite: boolean, tint?: number) {
     const style = MONSTER_STYLES[kind];
     const paintOne = (source: THREE.Material) => {
-      const key = `${source.uuid}:${kind}:${elite ? 1 : 0}`;
+      const key = `${source.uuid}:${kind}:${elite ? 1 : 0}:${tint ?? ''}`;
       let mat = this.materials.get(key);
       if (!mat) {
         mat = source.clone();
         const std = mat as THREE.MeshStandardMaterial;
-        std.color?.setHex(style.color);
+        std.color?.setHex(tint ?? style.color);
         // The pack body ships glossy; enemies read better matte.
         const phong = mat as THREE.MeshPhongMaterial;
         if (phong.isMeshPhongMaterial) {
@@ -373,8 +416,8 @@ export class HordeMonsterLayer {
           std.metalness = 0;
         }
         if (std.emissive) {
-          std.emissive.setHex(elite ? ELITE_GLOW : style.glow);
-          std.emissiveIntensity = elite ? 0.8 : style.glowStrength;
+          std.emissive.setHex(elite ? ELITE_GLOW : tint ?? style.glow);
+          std.emissiveIntensity = elite ? 0.8 : tint ? 0.35 : style.glowStrength;
         }
         this.materials.set(key, mat);
       }

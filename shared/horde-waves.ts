@@ -3,7 +3,7 @@
  * enemy is. Pure, so the server runs it and the map editor can preview it.
  */
 
-export type MonsterKind = 'basic' | 'fast' | 'brute' | 'boss';
+export type MonsterKind = 'basic' | 'fast' | 'brute' | 'boss' | 'runt' | 'giant';
 /** What a map's monster spawn may ask for. `mixed` picks a kind per enemy. */
 export type MonsterSpawnType = MonsterKind | 'mixed' | 'custom';
 
@@ -27,7 +27,9 @@ export const MONSTER_STATS: Record<MonsterKind, MonsterBaseStats> = {
   basic: { hp: 40, speed: 2.4, damage: 12, radius: 0.5, size: 1, attackMs: 1100, windupMs: 350, reach: 0.55, bounty: 1 },
   fast: { hp: 28, speed: 3.6, damage: 9, radius: 0.42, size: 0.8, attackMs: 800, windupMs: 250, reach: 0.5, bounty: 1 },
   brute: { hp: 110, speed: 1.7, damage: 22, radius: 0.68, size: 1.35, attackMs: 1700, windupMs: 600, reach: 0.7, bounty: 2 },
-  boss: { hp: 280, speed: 1.9, damage: 32, radius: 0.95, size: 1.85, attackMs: 2000, windupMs: 700, reach: 0.9, bounty: 6 },
+  boss: { hp: 600, speed: 1.9, damage: 32, radius: 0.95, size: 1.85, attackMs: 2000, windupMs: 700, reach: 0.9, bounty: 6 },
+  runt: { hp: 16, speed: 4.3, damage: 6, radius: 0.34, size: 0.6, attackMs: 700, windupMs: 220, reach: 0.45, bounty: 1 },
+  giant: { hp: 240, speed: 1.3, damage: 30, radius: 0.82, size: 1.65, attackMs: 2200, windupMs: 800, reach: 0.85, bounty: 4 },
 };
 
 export const MONSTER_BASE_HEIGHT = 1.75;
@@ -42,6 +44,8 @@ const MAX_AUTO_SPEED = 4.8;
 
 export interface WaveSpawnPoint {
   monsterType?: MonsterSpawnType;
+  modelId?: string;
+  modelUrl?: string;
   level?: number;
   hp?: number;
   damage?: number;
@@ -95,9 +99,14 @@ export function eligiblePoints<P extends WaveSpawnPoint>(points: readonly P[], w
 export function planWave<P extends WaveSpawnPoint>(input: PlanWaveInput<P>): WaveGroup<P>[] {
   const { wave, waveMult, difficultyScale } = input;
   const points = eligiblePoints(input.points, wave);
-  const scale = (1 + (wave - 1) * 0.35 * difficultyScale) * waveMult * playerFactor(input.players);
+  // A boss wave is about the boss: far fewer others, so it can be seen and dodged.
+  const crowd = isBossWave(wave, input.maxWaves, input.bossEvery) ? 0.35 : 1;
+  const scale = (1 + (wave - 1) * 0.35 * difficultyScale) * waveMult * playerFactor(input.players) * crowd;
   const groups: WaveGroup<P>[] = points.map((point, i) => {
-    const kind = point.monsterType ?? 'basic';
+    // A plain spawner sends a mix; one with its own look or numbers sends exactly that.
+    const plain = !point.modelId && !point.modelUrl && !point.hp && !point.speed && !point.damage && !point.size;
+    const asked = point.monsterType ?? 'basic';
+    const kind: MonsterSpawnType = asked === 'basic' && plain ? 'mixed' : asked;
     const base = point.countPerWave ?? 2;
     return {
       point,
@@ -120,12 +129,16 @@ export function planWave<P extends WaveSpawnPoint>(input: PlanWaveInput<P>): Wav
   return groups;
 }
 
-/** Fast enemies appear from wave 2, brutes from wave 4, and both grow more common. */
+/** Wave 1 is all Grunts; Runners join at 2, Runts at 3, Brutes at 4 and Giants at 6. */
 export function pickMixedKind(wave: number, roll: number): MonsterKind {
   const brute = wave >= 4 ? Math.min(0.28, 0.08 * (wave - 3)) : 0;
   const fast = wave >= 2 ? Math.min(0.35, 0.12 * (wave - 1)) : 0;
+  const runt = wave >= 3 ? Math.min(0.2, 0.06 * (wave - 2)) : 0;
+  const giant = wave >= 6 ? Math.min(0.12, 0.03 * (wave - 5)) : 0;
   if (roll < brute) return 'brute';
   if (roll < brute + fast) return 'fast';
+  if (roll < brute + fast + runt) return 'runt';
+  if (roll < brute + fast + runt + giant) return 'giant';
   return 'basic';
 }
 
@@ -175,11 +188,13 @@ export function buildMonster(input: BuildMonsterInput): BuiltMonster {
   const levelScale = 1 + (level - 1) * 0.18;
   const elite = kind !== 'boss' && random() < eliteChance(wave);
   const authoredSize = own.size && own.size > 0 ? own.size : 0;
+  // No two alike: a smaller one is quicker but frailer, a bigger one slower and tougher.
+  const bulk = kind === 'boss' ? 0 : random() - 0.5;
   const grown =
     base.size *
     (1 + Math.min(0.3, (level - 1) * 0.04)) *
     (1 + Math.min(0.2, (wave - 1) * 0.02)) *
-    (0.9 + 0.2 * random()) *
+    (1 + 0.24 * bulk) *
     (elite ? 1.22 : 1);
   const size = Math.min(MONSTER_MAX_SIZE, Math.max(MONSTER_MIN_SIZE, authoredSize || grown));
   const toughness =
@@ -191,11 +206,11 @@ export function buildMonster(input: BuildMonsterInput): BuiltMonster {
     kind,
     elite,
     level,
-    hp: Math.round((own.hp && own.hp > 0 ? own.hp : base.hp * levelScale) * toughness),
+    hp: Math.round((own.hp && own.hp > 0 ? own.hp : base.hp * levelScale * (1 + 0.5 * bulk)) * toughness),
     speed:
       own.speed && own.speed > 0
         ? own.speed
-        : Math.min(MAX_AUTO_SPEED, base.speed * (1 + (wave - 1) * 0.04 * difficultyScale) * waveMult),
+        : Math.min(MAX_AUTO_SPEED, base.speed * (1 - 0.25 * bulk) * (1 + (wave - 1) * 0.04 * difficultyScale) * waveMult),
     damage:
       own.damage && own.damage > 0
         ? own.damage

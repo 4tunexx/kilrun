@@ -11,12 +11,12 @@ const TEAM = {
   team_b: { label: 'B', bar: 'bg-rose-400', text: 'text-rose-300' },
 } as const;
 
-/** Top-centre King of the Hill scoreboard: both teams' points and each zone's capture bar. */
+/** King of the Hill scoreboard: both teams' points and each zone's capture bar. */
 export function HillHud({ hill }: { hill: HillMessage | null }) {
   if (!hill || hill.points.length === 0) return null;
   const limit = hill.limit > 0 ? hill.limit : null;
   return (
-    <div className="pointer-events-none absolute left-1/2 top-14 z-[60] -translate-x-1/2 text-white">
+    <div className="pointer-events-none flex flex-col items-start text-white">
       <div className="flex items-center gap-3 border border-white/15 bg-black/60 px-3 py-1 text-sm font-black tabular-nums">
         <span className={TEAM.team_a.text}>A {hill.score.team_a}</span>
         <span className="text-[10px] font-semibold uppercase tracking-widest text-yellow-300">
@@ -24,7 +24,7 @@ export function HillHud({ hill }: { hill: HillMessage | null }) {
         </span>
         <span className={TEAM.team_b.text}>{hill.score.team_b} B</span>
       </div>
-      <div className="mt-1 flex justify-center gap-2">
+      <div className="mt-1 flex gap-2">
         {hill.points.map((p, i) => {
           const owner = p.owner ? TEAM[p.owner] : null;
           // v runs -1 (Team B) .. +1 (Team A); the bar grows from the centre.

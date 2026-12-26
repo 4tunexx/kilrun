@@ -8,6 +8,7 @@ export class CompetitivePracticeRoom extends CompetitiveRoom {
   protected minPlayersToStart = 1;
   protected allowTestBots = true;
   protected freeShop = true;
+  protected autoFillBots = true;
 
   onCreate() {
     super.onCreate({});

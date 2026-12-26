@@ -29,7 +29,7 @@ const SPEC: Record<RuleBase, Record<string, Spec>> = {
     intermissionSec: { min: 0, max: 120 },
     maxPlayers: { min: 1, max: 4 },
     startingWave: { min: 1, max: 100 },
-    totalWaves: { min: 0, max: 100 },
+    totalWaves: { min: 0, max: 250 },
     waveBuyTimeSec: { min: 0, max: 120 },
     respawnOnWaveClear: 'bool',
     difficultyScale: { min: 0.25, max: 5 },

@@ -1570,7 +1570,7 @@ export const DEFAULT_HORDE_SETTINGS: HordeModeSettings = {
   intermissionSec: 15,
   maxPlayers: 4,
   startingWave: 1,
-  totalWaves: 10,
+  totalWaves: 250,
   waveBuyTimeSec: 10,
   respawnOnWaveClear: true,
   difficultyScale: 1.0,

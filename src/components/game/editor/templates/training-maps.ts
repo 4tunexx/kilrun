@@ -368,7 +368,7 @@ export function createTrainingHordeMap(name = TRAINING_HORDE_NAME): MapDocument 
       sky: 'custom', skyTextureUrl: skyTexture('blood-moon'), particles: 'embers', skyColor: '#4a2430', fogColor: '#2b2326', fogDensity: 0.01, horizonColor: '#5a2a36', voidColor: '#1c0f16',
       ambientIntensity: 0.85, sunIntensity: 1.15, sunColor: '#ffd9d0',
     },
-    { horde: { warmupSec: 8, waveTimeSec: 90, intermissionSec: 15, maxPlayers: 4, startingWave: 1, totalWaves: 10, waveBuyTimeSec: 10, respawnOnWaveClear: true, difficultyScale: 1, bossEvery: 5 } }
+    { horde: { warmupSec: 8, waveTimeSec: 90, intermissionSec: 15, maxPlayers: 4, startingWave: 1, totalWaves: 250, waveBuyTimeSec: 10, respawnOnWaveClear: true, difficultyScale: 1, bossEvery: 5 } }
   );
 }
 

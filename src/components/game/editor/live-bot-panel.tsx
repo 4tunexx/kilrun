@@ -1,5 +1,7 @@
 'use client';
 
+import { BOSSES } from '@shared/horde-bosses';
+
 import React, { useEffect, useMemo, useState } from 'react';
 import type { GameConnection } from '../net/connection';
 import type { NetPlayerState } from '../net/types';
@@ -19,12 +21,23 @@ const BEHAVIORS: { id: Behavior; label: string; hint: string }[] = [
  * movement, animations, weapons, hit effects and damage numbers as any opponent.
  * You choose weapon, behaviour, team and exactly where each one appears.
  */
+type Skill = 'easy' | 'normal' | 'hard' | 'elite';
+
+/** The room keeps these, so the engine holds them while the panel is closed. */
+export type ConsoleSettings = { skill: Skill; frozen: boolean; god: boolean; enemySkill: Skill | 'auto' };
+export const DEFAULT_CONSOLE_SETTINGS: ConsoleSettings = { skill: 'normal', frozen: false, god: false, enemySkill: 'auto' };
+
 export function LiveBotPanel({
   connectionRef,
   playersRef,
   localSessionIdRef,
+  horde = false,
   onClose,
+  settingsRef,
 }: {
+  settingsRef: React.MutableRefObject<ConsoleSettings>;
+  /** Horde has no bots; the console only offers the tester switches. */
+  horde?: boolean;
   connectionRef: React.MutableRefObject<GameConnection | null>;
   playersRef: React.MutableRefObject<Map<string, NetPlayerState>>;
   localSessionIdRef: React.MutableRefObject<string | null>;
@@ -38,6 +51,11 @@ export function LiveBotPanel({
   const [side, setSide] = useState(0);
   const [height, setHeight] = useState(0);
   const [bots, setBots] = useState<NetPlayerState[]>([]);
+  const [skill, setSkill] = useState<Skill>(settingsRef.current.skill);
+  const [frozen, setFrozen] = useState(settingsRef.current.frozen);
+  const [god, setGod] = useState(settingsRef.current.god);
+  const [bossWave, setBossWave] = useState(1);
+  const [enemySkill, setEnemySkill] = useState<Skill | 'auto'>(settingsRef.current.enemySkill);
 
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -59,6 +77,9 @@ export function LiveBotPanel({
   };
 
   const send = (type: string, payload?: Record<string, unknown>) => connectionRef.current?.sendBotCommand(type, payload);
+  useEffect(() => {
+    settingsRef.current = { skill, frozen, god, enemySkill };
+  }, [skill, frozen, god, enemySkill, settingsRef]);
 
   const weaponSelect = (value: string, onChange: (v: string) => void) => (
     <select
@@ -85,16 +106,101 @@ export function LiveBotPanel({
     </label>
   );
 
+  const chip = (on: boolean) =>
+    `flex-1 rounded px-2 py-1 text-[11px] font-bold ${on ? 'bg-amber-500 text-black' : 'bg-white/10 text-white/70 hover:bg-white/20'}`;
+
+  const invincible = (
+    <button
+      type="button"
+      className={`w-full ${chip(god)}`}
+      onClick={() => {
+        setGod(!god);
+        send('botOptions', { god: !god });
+      }}
+    >
+      {god ? 'Invincible: on' : 'Make me invincible'}
+    </button>
+  );
+
+  const roleLabel = (role: string) => role.replace('team_', 'Team ').replace(/\b\w$/, (c) => c.toUpperCase());
+
   return (
     <div
       className="absolute right-3 top-14 z-[140] max-h-[85vh] w-80 space-y-2 overflow-y-auto rounded-lg border border-white/15 bg-black/85 p-3 text-white shadow-xl backdrop-blur pointer-events-auto"
       data-testid="live-bot-panel"
     >
       <div className="flex items-center justify-between">
-        <div className="text-xs font-black uppercase tracking-wider text-amber-300">Test bots</div>
+        <div className="text-xs font-black uppercase tracking-wider text-amber-300">{horde ? 'Test console' : 'Test bots'}</div>
         <button type="button" onClick={onClose} className="text-[11px] text-white/60 hover:text-white">
           Close (N)
         </button>
+      </div>
+
+      {horde ? (
+        <>
+          <p className="text-[10px] font-bold uppercase tracking-wide text-white/50">Enemy difficulty</p>
+          <div className="flex gap-1">
+            {(['auto', 'easy', 'normal', 'hard', 'elite'] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                className={`capitalize ${chip(enemySkill === s)}`}
+                onClick={() => {
+                  setEnemySkill(s);
+                  send('botOptions', { skill: s });
+                }}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+          <p className="text-[9px] leading-snug text-white/40">Auto: Easy to wave 2, Normal from 3, Hard from 6, Elite from 9.</p>
+          <p className="text-[10px] font-bold uppercase tracking-wide text-white/50">Try a boss</p>
+          {slider(`Boss ${bossWave}: ${BOSSES[bossWave - 1]!.name}`, bossWave, 1, BOSSES.length, setBossWave)}
+          <button type="button" className={`w-full ${chip(false)}`} onClick={() => send('botOptions', { wave: bossWave * 5 })}>
+            Jump to wave {bossWave * 5}
+          </button>
+          {invincible}
+          <p className="text-[9px] leading-snug text-white/40">Waves start by themselves. Stay alive to watch them all, and use All weapons (I) to arm yourself.</p>
+        </>
+      ) : (
+      <>
+      <div className="space-y-1.5 rounded border border-white/10 p-2">
+        <p className="text-[10px] font-bold uppercase tracking-wide text-white/50">Match · bot difficulty</p>
+        <div className="flex gap-1">
+          <button type="button" className={chip(false)} onClick={() => send('botFill')}>
+            Fill both teams
+          </button>
+          <button type="button" className={chip(false)} onClick={() => send('botClear')}>
+            Remove all bots
+          </button>
+        </div>
+        <div className="flex gap-1">
+          {(['easy', 'normal', 'hard', 'elite'] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              className={`capitalize ${chip(skill === s)}`}
+              onClick={() => {
+                setSkill(s);
+                send('botOptions', { skill: s });
+              }}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className={`w-full ${chip(frozen)}`}
+          onClick={() => {
+            setFrozen(!frozen);
+            send('botOptions', { frozen: !frozen });
+          }}
+        >
+          {frozen ? 'Bots frozen: click to release' : 'Freeze all bots'}
+        </button>
+        {invincible}
       </div>
 
       <div className="space-y-1.5 rounded border border-white/10 p-2">
@@ -145,12 +251,7 @@ export function LiveBotPanel({
 
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-white/50">Active bots ({bots.length}/8)</p>
-          {bots.length > 0 && (
-            <button type="button" className="text-[10px] text-red-300 hover:text-red-200" onClick={() => send('botClear')}>
-              Remove all
-            </button>
-          )}
+          <p className="text-[10px] font-bold uppercase tracking-wide text-white/50">Active bots ({bots.length}/11)</p>
         </div>
         {bots.map((b) => (
           <div key={b.sessionId} className="space-y-1 rounded border border-white/10 p-1.5">
@@ -158,18 +259,19 @@ export function LiveBotPanel({
               <span className="font-bold">
                 {b.username}{' '}
                 <span className={b.role === localPlayerRole(playersRef, localSessionIdRef) ? 'text-sky-300' : 'text-red-400'}>
-                  {b.role === localPlayerRole(playersRef, localSessionIdRef) ? 'ally' : 'enemy'}
+                  {roleLabel(b.role)} · {b.role === localPlayerRole(playersRef, localSessionIdRef) ? 'ally' : 'enemy'}
                 </span>
               </span>
-              <span className="tabular-nums text-white/60">{b.isAlive ? `${Math.round(b.health)} HP` : 'respawning…'}</span>
+              <span className="tabular-nums text-white/60">{b.isAlive ? `${Math.round(b.health)} HP` : 'down'}</span>
             </div>
             {weaponSelect(b.weaponId || 'hands', (v) => send('botUpdate', { id: b.sessionId, weaponId: v }))}
             <div className="flex gap-1">
               <select
-                defaultValue="stand"
+                defaultValue={b.sessionId.startsWith('bot-m-') ? 'match' : 'stand'}
                 onChange={(e) => send('botUpdate', { id: b.sessionId, behavior: e.target.value })}
                 className="min-w-0 flex-1 rounded border border-white/15 bg-black/60 px-1 py-1 text-[10px] text-white"
               >
+                <option value="match">Play the match</option>
                 {BEHAVIORS.map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.label}
@@ -198,8 +300,10 @@ export function LiveBotPanel({
         ))}
       </div>
       <p className="text-[9px] leading-snug text-white/40">
-        Bots are real server players — same model, animations and hit effects as opponents. Knocked-out bots respawn after 3s; you respawn 2s after dying. Rounds never end while bots exist.
+        Bots are real server players. Team bots play the match and stay down until the next round. A bot you spawn yourself is a practice dummy: it respawns, and rounds stay open while one exists.
       </p>
+      </>
+      )}
     </div>
   );
 }

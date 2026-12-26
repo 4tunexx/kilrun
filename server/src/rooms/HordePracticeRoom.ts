@@ -11,6 +11,16 @@ export class HordePracticeRoom extends HordeRoom {
   onCreate() {
     super.onCreate();
     this.setPrivate(true);
+    this.onMessage('botOptions', (_client, d: { god?: unknown; skill?: unknown; wave?: unknown } | undefined) => {
+      if (typeof d?.god === 'boolean') this.testerInvincible = d.god;
+      if (d?.skill === 'auto' || d?.skill === 'easy' || d?.skill === 'normal' || d?.skill === 'hard' || d?.skill === 'elite') {
+        this.enemySkill = d.skill;
+      }
+      // Jump straight to a wave, to try any boss.
+      if (typeof d?.wave === 'number' && this.state.phase === 'playing') {
+        this.beginWave(Math.max(1, Math.min(250, Math.floor(d.wave))));
+      }
+    });
   }
 
   async onLeave(client: Client, consented: boolean) {
