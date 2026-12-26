@@ -146,7 +146,9 @@ export interface SkinStage {
   canvas: HTMLCanvasElement;
   setSize: (width: number, height: number, pixelRatio: number) => void;
   /** Swap what is on stage. Resolves false when a newer call replaced it. */
-  show: (attachments: SkinAttachment[], mode: SkinViewMode) => Promise<boolean>;
+  show: (attachments: SkinAttachment[], mode: SkinViewMode, keepView?: boolean) => Promise<boolean>;
+  /** Turn the subject to a set angle: 0 faces the camera, PI shows the back. */
+  face: (angle: number) => void;
   /** Turn, tilt and zoom, relative to where the stage started. */
   orbit: (dYaw: number, dPitch: number, zoom?: number) => void;
   render: (dt: number) => void;
@@ -214,7 +216,11 @@ export function createSkinStage(opts: { preserveDrawingBuffer?: boolean } = {}):
       camera.aspect = width / Math.max(1, height);
       camera.updateProjectionMatrix();
     },
-    show: async (attachments, mode) => {
+    face: (angle) => {
+      if (subject) yaw = angle + subject.yaw;
+    },
+    show: async (attachments, mode, keepView) => {
+      const turned = subject && keepView ? yaw - subject.yaw : null;
       const mine = ++sequence;
       const next =
         mode === 'worn' ? await loadWornSubject(attachments) : await loadItemSubject(attachments, mode === 'weapon');
@@ -228,9 +234,13 @@ export function createSkinStage(opts: { preserveDrawingBuffer?: boolean } = {}):
       scene.environment = mode === 'weapon' ? null : env.texture;
       scene.environmentIntensity = 0.35;
       renderer.toneMappingExposure = mode === 'weapon' ? 1.1 : 0.95;
-      yaw = 0;
-      pitch = 0;
-      zoom = 1;
+      if (turned === null) {
+        yaw = 0;
+        pitch = 0;
+        zoom = 1;
+      } else {
+        yaw = turned + next.yaw;
+      }
       turntable.add(next.root);
       return true;
     },

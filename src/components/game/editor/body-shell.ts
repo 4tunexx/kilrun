@@ -73,7 +73,7 @@ interface Selection {
 
 const selectionCache = new WeakMap<THREE.SkinnedMesh, Map<string, Selection | null>>();
 
-function smoothNormals(geo: THREE.BufferGeometry): Float32Array {
+export function smoothNormals(geo: THREE.BufferGeometry): Float32Array {
   const pos = geo.getAttribute('position') as THREE.BufferAttribute;
   let nor = geo.getAttribute('normal') as THREE.BufferAttribute | undefined;
   if (!nor) {
@@ -577,6 +577,7 @@ function buildSpikes(
     inst.castShadow = true;
     inst.name = `${SHELL_NAME_PREFIX}spikes_${shell.part}_${boneIdx}`;
     inst.userData.skinShell = true;
+    inst.userData.keepFinish = true;
     mesh.skeleton.bones[boneIdx]!.add(inst);
     out.push(inst);
   }
@@ -616,6 +617,7 @@ export function attachBodyShell(
     const skinned = new THREE.SkinnedMesh(geometry, shellMaterial);
     skinned.name = `${SHELL_NAME_PREFIX}${id}_${made}`;
     skinned.userData.skinShell = true;
+    skinned.userData.keepFinish = true;
     skinned.userData.ownGeometry = true;
     skinned.position.copy(mesh.position);
     skinned.quaternion.copy(mesh.quaternion);

@@ -20,7 +20,7 @@ import { CombatEditor } from '../combat-editor';
 import { ControlsPanel } from '../controls-panel';
 import { HudEditor } from '../hud-editor';
 import { MapShopPanel } from '../map-shop-panel';
-import { ModelSkinEditor } from '../model-skin-editor';
+import { SkinEditor } from '../skin-editor';
 import { ModelStudio } from '../model-studio/model-studio';
 import { PlayerModelStudio } from '../player-model-studio';
 import { PowerEditor } from '../power-editor';
@@ -106,7 +106,7 @@ function renderSkins(brains: MapEditorBrains) {
   const { playerAvatar, isMobile, closeStudioPanels, applySkinsToPlayer, toast, openModelEditor } = brains;
   return wrap(
     playerAvatar ? (
-      <ModelSkinEditor
+      <SkinEditor
         embedded
         entity={playerAvatar}
         isMobile={isMobile}

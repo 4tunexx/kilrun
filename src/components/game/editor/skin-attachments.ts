@@ -5,6 +5,9 @@
  */
 import { packWeaponAttachment, sanitizeShell } from '@/lib/player-skins';
 import { attachBodyShell } from './body-shell';
+import { buildKitModel, KIT_PREFIX } from './skin-kit';
+import { attachGarment, parseGarment } from './skin-wear';
+import { textTexture } from './skin-decal';
 import * as THREE from 'three';
 import type {
   SkinAttachment,
@@ -215,7 +218,7 @@ const attachmentGeneration = new WeakMap<THREE.Object3D, number>();
 export function sanitizePackSkinMaterials(root: THREE.Object3D) {
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
-    if (!mesh.isMesh || !mesh.material) return;
+    if (!mesh.isMesh || !mesh.material || mesh.userData.keepFinish) return;
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     for (const m of mats) {
       const std = m as THREE.MeshStandardMaterial;
@@ -536,7 +539,7 @@ async function buildMaterial(att: SkinAttachment): Promise<THREE.MeshStandardMat
 /** Build a standalone Object3D for one attachment (for preview / thumbnail). */
 export async function buildSkinPartMesh(att: SkinAttachment): Promise<THREE.Object3D> {
   // A body shell has no mesh of its own; it is grown over the avatar.
-  if (att.shell) return new THREE.Group();
+  if (att.shell || parseGarment(att.model)) return new THREE.Group();
   const bonded = att.bonded?.length ? att.bonded : [];
 
   const buildPrim = async (
@@ -564,7 +567,10 @@ export async function buildSkinPartMesh(att: SkinAttachment): Promise<THREE.Obje
   };
 
   let primary: THREE.Object3D;
-  if (att.primitive && !att.model && !att.customModelUrl) {
+  const kit = att.model?.startsWith(KIT_PREFIX) ? buildKitModel(att.model, att.material) : null;
+  if (kit) {
+    primary = kit;
+  } else if (att.primitive && !att.model && !att.customModelUrl) {
     primary = await buildPrim(
       att.primitive,
       att.shape,
@@ -944,6 +950,7 @@ export async function applySkinAttachments(
 
   const expanded = expandAttachments(attachments);
   const shells = expanded.filter((att) => att.shell);
+  const garments = expanded.filter((att) => parseGarment(att.model));
 
   // Body-slot meshes (Body_Blue_002 etc.) are alternate body meshes — after a
   // successful rebind we hide the default pack body so only one body shows.
@@ -957,7 +964,7 @@ export async function applySkinAttachments(
   let bodySwapLoaded = false;
 
   for (const att of expanded) {
-    if (att.shell) continue;
+    if (att.shell || parseGarment(att.model)) continue;
     try {
       await attachOne(avatarRoot, group, att, isCurrent);
       if (att.slot === 'body' && resolveModelSrc(att.model, att.customModelUrl)) {
@@ -978,7 +985,33 @@ export async function applySkinAttachments(
     });
   }
 
-  // Shells go last, over whichever body is showing.
+  // Garments and shells go last, over whichever body is showing.
+  for (const att of garments) {
+    try {
+      const material = await buildMaterial({ ...att, material: { ...att.material!, emissive: '#000000' } });
+      material.polygonOffset = true;
+      material.polygonOffsetFactor = -1;
+      const decal = parseGarment(att.model)!.decal;
+      if (decal) {
+        if (decal.text) material.map = textTexture(decal.text, att.material?.color || '#ffffff');
+        // A picture that did not load would show as a plain patch.
+        else if (!att.textureUrl || !material.map) continue;
+        material.color.set('#ffffff');
+        material.transparent = true;
+        material.alphaTest = 0.05;
+        material.side = THREE.FrontSide;
+        material.polygonOffsetFactor = -2;
+        material.needsUpdate = true;
+      }
+      const studs = material.clone();
+      studs.color = new THREE.Color(att.material?.emissive || att.material?.color || '#d9d2c0');
+      if (!isCurrent()) return;
+      attachGarment(avatarRoot, attachmentKey(att), parseGarment(att.model)!, material, studs);
+    } catch (err) {
+      console.warn('[applySkinAttachments] garment', err);
+    }
+  }
+
   for (const att of shells) {
     try {
       const shell = sanitizeShell(att.shell);

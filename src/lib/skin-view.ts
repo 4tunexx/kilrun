@@ -26,7 +26,7 @@ export function skinViewForAttachments(attachments: SkinAttachment[]): SkinView 
   }
   // Whole-body costumes and body shells only make sense on the character.
   const wholeBody =
-    attachments.some((a) => WHOLE_BODY_SLOTS.has(a.slot)) || attachments.every((a) => a.shell);
+    attachments.some((a) => WHOLE_BODY_SLOTS.has(a.slot)) || attachments.every((a) => a.shell || a.model?.startsWith('wear:'));
   return { attachments, mode: 'worn', modes: wholeBody ? ['worn'] : ['worn', 'part'] };
 }
 
