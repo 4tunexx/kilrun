@@ -72,6 +72,47 @@ type WeaponPlayerFields = {
   ability?: { reloadSpeedMult?: number };
 };
 
+/** Spare bullets each player's current gun started with, for refills. */
+const startingReserve = new WeakMap<object, number>();
+
+/** Full magazine and spare bullets again, for a new round. */
+export function refillAmmo(player: WeaponPlayerFields) {
+  const mag = player.weaponMagSize ?? 0;
+  if (mag <= 0) return;
+  player.ammoInMag = mag;
+  player.reserveAmmo = startingReserve.get(player) ?? player.reserveAmmo;
+  player.reloadEndsAt = 0;
+}
+
+const WEAPON_FIELDS = [
+  'weaponId', 'weaponKind', 'weaponModelUrl', 'weaponSkinId', 'weaponRange', 'weaponDamage', 'weaponCooldownMs',
+  'weaponConeRadians', 'weaponFireMode', 'weaponPellets', 'weaponAdsZoomFov', 'weaponAdsConeScale',
+  'weaponHipfireConeScale', 'weaponMagSize', 'weaponReloadMs',
+] as const;
+
+const joinedWith = new WeakMap<object, Record<string, unknown>>();
+
+/** Remembers what a player joined holding. */
+export function rememberWeapon(player: object) {
+  const source = player as Record<string, unknown>;
+  joinedWith.set(player, {
+    ...Object.fromEntries(WEAPON_FIELDS.map((key) => [key, source[key]])),
+    reserve: source.reserveAmmo,
+  });
+}
+
+/** Puts it back, fully loaded: bought guns last one match. */
+export function restoreWeapon(player: WeaponPlayerFields) {
+  const saved = joinedWith.get(player);
+  if (!saved) return;
+  const { reserve, ...fields } = saved;
+  startingReserve.set(player, Number(reserve) || 0);
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== undefined) (player as unknown as Record<string, unknown>)[key] = value;
+  }
+  refillAmmo(player);
+}
+
 export function applySanitizedWeaponToPlayer(
   player: WeaponPlayerFields,
   weapon: SanitizedWeapon,
@@ -106,6 +147,7 @@ export function applySanitizedWeaponToPlayer(
     player.weaponMagSize = mag;
     player.ammoInMag = mag;
     player.reserveAmmo = Math.max(0, Math.floor(weapon.reserveAmmo));
+    startingReserve.set(player, player.reserveAmmo);
     player.weaponReloadMs = Math.max(200, Math.floor(weapon.reloadMs) || 1600);
     player.reloadEndsAt = 0;
   }

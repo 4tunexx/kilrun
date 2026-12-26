@@ -47,6 +47,9 @@ import {
   applyLoadoutToPlayer,
   sanitizeWeaponCombat,
   applySanitizedWeaponToPlayer,
+  refillAmmo,
+  rememberWeapon,
+  restoreWeapon,
   tryStartReload,
   finishReloadIfDue,
   tryConsumeShotAmmo,
@@ -84,6 +87,7 @@ import {
 } from '../sim/powerups.js';
 import { assignCompetitiveColor } from '../lib/body-colors.js';
 import { HeldSeats, listWhileSeatsFree } from '../lib/seats.js';
+import { shiftStartingCredits } from '../lib/credits.js';
 import { broadcastKillFeed } from '../../../shared/kill-feed.js';
 import {
   authenticateJoin,
@@ -997,15 +1001,14 @@ export class CompetitiveRoom extends Room<RoomState> {
             !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
         ) as any;
       }
+      const previousCredits = this.startingCredits;
       if (typeof shopRaw?.startingCredits === 'number' && Number.isFinite(shopRaw.startingCredits)) {
         this.startingCredits = Math.max(0, shopRaw.startingCredits);
       }
       if (typeof shopRaw?.creditsPerKill === 'number' && Number.isFinite(shopRaw.creditsPerKill)) {
         this.creditsPerKill = Math.max(0, shopRaw.creditsPerKill);
       }
-      for (const p of this.state.players.values()) {
-        p.credits = this.startingCredits;
-      }
+      shiftStartingCredits(this.state.players.values(), previousCredits, this.startingCredits);
 
       while (this.state.platforms.length > 0) this.state.platforms.pop();
       this.state.platforms.push(...createFromBlueprints(platforms));
@@ -1311,6 +1314,7 @@ export class CompetitiveRoom extends Room<RoomState> {
 
     this.applyTeamSpawn(player);
     player.credits = this.startingCredits;
+    rememberWeapon(player);
     this.state.players.set(client.sessionId, player);
     if (this.state.phase === 'playing' && powersEnabled(this.state.modeTag)) {
       void startRoundPowerups(player, String(this.state.roundIndex), this.powerupWorld());
@@ -1602,6 +1606,8 @@ export class CompetitiveRoom extends Room<RoomState> {
             player.isAlive = true;
             player.health = getMaxHealth(player);
             player.vz = 0;
+            player.shieldHp = 0;
+            restoreWeapon(player);
           }
           this.assignTeamsAndSpawn();
           this.syncActiveMapFromCloud(true);
@@ -1654,7 +1660,9 @@ export class CompetitiveRoom extends Room<RoomState> {
 
   private startRound() {
     this.state.roundIndex += 1;
+    this.state.roundCount = this.maxRounds;
     this.betweenRounds = false;
+    for (const p of this.state.players.values()) refillAmmo(p);
     if (powersEnabled(this.state.modeTag)) {
       for (const p of this.state.players.values()) {
         void startRoundPowerups(p, String(this.state.roundIndex), this.powerupWorld());

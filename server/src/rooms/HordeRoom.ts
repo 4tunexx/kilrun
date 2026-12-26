@@ -68,6 +68,8 @@ import {
   applyLoadoutToPlayer,
   sanitizeWeaponCombat,
   applySanitizedWeaponToPlayer,
+  rememberWeapon,
+  restoreWeapon,
   tryStartReload,
   finishReloadIfDue,
   tryConsumeShotAmmo,
@@ -103,6 +105,7 @@ import {
 } from '../sim/powerups.js';
 import { nextHordeColor } from '../lib/body-colors.js';
 import { HeldSeats, listWhileSeatsFree } from '../lib/seats.js';
+import { shiftStartingCredits } from '../lib/credits.js';
 import { broadcastKillFeed } from '../../../shared/kill-feed.js';
 import {
   authenticateJoin,
@@ -941,6 +944,7 @@ export class HordeRoom extends Room<RoomState> {
           !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
       ) as any;
     }
+    const previousCredits = this.startingCredits;
     if (typeof shopRaw?.startingCredits === 'number' && Number.isFinite(shopRaw.startingCredits)) {
       this.startingCredits = Math.max(0, shopRaw.startingCredits);
     }
@@ -953,9 +957,7 @@ export class HordeRoom extends Room<RoomState> {
     ) {
       this.creditsPerWaveClear = Math.max(0, shopRaw.creditsPerWaveClear);
     }
-    for (const p of this.state.players.values()) {
-      p.credits = this.startingCredits;
-    }
+    shiftStartingCredits(this.state.players.values(), previousCredits, this.startingCredits);
   }
 
   /**
@@ -1112,6 +1114,7 @@ export class HordeRoom extends Room<RoomState> {
     const usedColors = Array.from(this.state.players.values()).map((p) => p.bodyColorIndex);
     player.bodyColorIndex = nextHordeColor(usedColors);
     player.credits = this.startingCredits;
+    rememberWeapon(player);
 
     this.state.players.set(client.sessionId, player);
     if (this.state.phase === 'playing') {
@@ -1261,6 +1264,9 @@ export class HordeRoom extends Room<RoomState> {
             player.isAlive = true;
             player.health = getMaxHealth(player);
             player.vz = 0;
+            player.credits = this.startingCredits;
+            player.shieldHp = 0;
+            restoreWeapon(player);
             this.applySpawnPosition(player, i);
           });
           this.syncActiveMapFromCloud(true);

@@ -248,7 +248,7 @@ export default function PlayView({
                   <CardDescription className="text-slate-300/90">
                     {mode.id === 'battleroyale'
                       ? '2v2v2 · closing death zone · loot & contracts. Last team standing wins. Casual or Premium Ranked (KP by placement).'
-                      : '4v4 · 6 rounds. Pick Casual (XP / KD only) or Premium Ranked (KP Elo).'}
+                      : '4v4 · round-based. Pick Casual (XP / KD only) or Premium Ranked (KP Elo).'}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2.5">

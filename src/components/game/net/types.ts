@@ -267,6 +267,7 @@ export interface NetRoomState {
   monstersAlive?: number;
   teamKills?: number;
   roundIndex?: number;
+  roundCount?: number;
   scoreA?: number;
   scoreB?: number;
   /** Battle Royale: Team C win flag and teams still standing. */

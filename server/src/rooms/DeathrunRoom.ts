@@ -312,6 +312,8 @@ export class DeathrunRoom extends Room<RoomState> {
     modes?: string[];
   }> = [];
   private startingCredits = DEFAULT_DEATHRUN_STARTING_CREDITS;
+  /** Already given their buy money, so spending it all is not topped back up. */
+  private readonly fundedPlayers = new WeakSet<PlayerState>();
   /** Map-authored weapon items tagged for deathrun (empty = shared pack). */
   private shopItems: DeathrunShopItem[] = [];
   /** Test play: every weapon, skin and power-up is free at any time. */
@@ -1246,6 +1248,7 @@ export class DeathrunRoom extends Room<RoomState> {
     if (shop) {
       for (const p of this.state.players.values()) {
         p.credits = Math.max(p.credits, this.startingCredits);
+        this.fundedPlayers.add(p);
       }
     }
   }
@@ -1262,7 +1265,7 @@ export class DeathrunRoom extends Room<RoomState> {
   private resetPlayerOnSpawn(player: PlayerState, laneIndex: number) {
     player.health = getMaxHealth(player);
     player.energy = getMaxEnergyFor(player);
-    if (this.shopPowerUps.length > 0 && this.startingCredits > 0 && player.credits <= 0) {
+    if (this.shopPowerUps.length > 0 && this.startingCredits > 0 && player.credits <= 0 && !this.fundedPlayers.has(player)) {
       // Late joiner who missed the countdown top-up — don't refill money
       // that was just spent in the buy window.
       player.credits = this.startingCredits;

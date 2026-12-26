@@ -412,8 +412,9 @@ export class RoomState extends Schema {
   @type('number') monstersAlive = 0;
   /** Horde: team kill count this match. */
   @type('number') teamKills = 0;
-  /** Competitive: current round (1–6). */
+  /** Competitive: current round, and how many the match is set to. */
   @type('number') roundIndex = 0;
+  @type('number') roundCount = 0;
   /** Competitive: Team A rounds won. */
   @type('number') scoreA = 0;
   /** Competitive: Team B rounds won. */
