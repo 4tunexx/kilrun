@@ -2860,6 +2860,7 @@ export function MapPlayPreview({
           animHp = hpLocal;
           playAnim.setStance(drawn || !playGrip ? playStance : 'unarmed');
           playAnim.setArmPose(playGrip?.arms);
+          playAnim.setWeaponMoves(playGrip?.moves);
           camera.getWorldDirection(aimDir);
           aimPitchNow = Math.asin(THREE.MathUtils.clamp(aimDir.y, -1, 1));
           playAnim.setAimPitch(locked ? aimPitchNow : 0);

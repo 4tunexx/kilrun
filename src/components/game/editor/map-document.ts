@@ -800,6 +800,25 @@ export type ArmPart = 'rightUpper' | 'rightLower' | 'rightHand' | 'leftUpper' | 
 /** Degrees added on top of the animation: [raise, outward, twist]. */
 export type ArmPose = Partial<Record<ArmPart, [number, number, number]>>;
 
+/** One moment of an authored weapon animation, relative to the normal hold. */
+export interface WeaponMoveKey {
+  /** 0..1 through the move. */
+  t: number;
+  pos: [number, number, number];
+  rot: [number, number, number];
+  arms?: ArmPose;
+}
+
+export interface WeaponMove {
+  /** Length of the whole move. */
+  ms: number;
+  keys: WeaponMoveKey[];
+}
+
+/** Which key press plays a move: F = inspect, F F = flourish. */
+export type WeaponMoveKind = 'inspect' | 'flourish';
+export type WeaponMoves = Partial<Record<WeaponMoveKind, WeaponMove>>;
+
 /** How one weapon model sits on the avatar, on top of the automatic grip. */
 export interface MapWeaponGrip {
   /** Shift from the palm (avatar space, metres). */
@@ -812,6 +831,8 @@ export interface MapWeaponGrip {
   backRotation?: [number, number, number];
   /** Arm adjustment while holding this weapon; the clips stay as they are. */
   arms?: ArmPose;
+  /** Own inspect / flourish animations; omit to use the built-in ones. */
+  moves?: WeaponMoves;
   /** Animation set; omit to derive it from the model. */
   stance?: import('@shared/weapon-stance').WeaponStanceSetting;
 }

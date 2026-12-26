@@ -994,6 +994,7 @@ export class ThreeCharacter {
       // A holstered weapon leaves the hands free, so the body plays unarmed.
       this.anim.setStance(drawn ? this.weaponStance : 'unarmed');
       this.anim.setArmPose(this.weaponGrip?.arms);
+      this.anim.setWeaponMoves(this.weaponGrip?.moves);
       this.anim.setAimPitch(locked ? this.aimPitch : 0);
       this.anim.update(dt, {
         alive: player.isAlive,

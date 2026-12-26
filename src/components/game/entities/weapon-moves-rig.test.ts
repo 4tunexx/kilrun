@@ -154,4 +154,23 @@ describe('weapon size decides the trick', () => {
     r.step();
     expect(r.holder.position.distanceTo(rest)).toBeLessThan(0.05);
   });
+
+  it('plays an authored flourish instead of the built-in one, for its own length', () => {
+    const r = person('rifle', 1.0);
+    r.step();
+    r.step();
+    const rest = r.holder.position.clone();
+    r.anim.setWeaponMoves({ flourish: { ms: 2500, keys: [{ t: 0.5, pos: [0, 0.2, 0], rot: [0, 0, 0] }] } });
+    const start = performance.now();
+    const spy = vi.spyOn(performance, 'now').mockReturnValue(start);
+    expect(r.anim.triggerFlourish()).toBe(2500);
+    spy.mockReturnValue(start + 1250);
+    r.step();
+    expect(r.holder.position.y - rest.y).toBeCloseTo(0.2, 1);
+    // Scrubbing holds it at the asked point, as Model Studio does.
+    r.anim.scrubMove('flourish', 0);
+    r.step();
+    expect(r.holder.position.distanceTo(rest)).toBeLessThan(0.05);
+    spy.mockRestore();
+  });
 });

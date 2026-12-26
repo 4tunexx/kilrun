@@ -8,7 +8,11 @@ import {
   type ArmPart,
   type ArmPose,
   type MapWeaponGrip,
+  type WeaponMove,
+  type WeaponMoveKind,
 } from '../map-document';
+import { FLOURISH_MS, INSPECT_MS } from '../../entities/weapon-moves';
+import { MovePanel, MOVE_NAMES } from './move-panel';
 import { gripFor, mapStanceFor, weaponGripKey } from '../../entities/weapon-grip';
 import type { PlayerAnimFrame } from '../../entities/player-anim-controller';
 import type { WeaponStance, WeaponStanceSetting } from '@shared/weapon-stance';
@@ -129,6 +133,20 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
   const [stance, setStance] = useState<WeaponStance>('unarmed');
   const [ready, setReady] = useState(0);
   const [reseat, setReseat] = useState(0);
+  const [anim, setAnim] = useState<WeaponMoveKind | null>(null);
+  const [at, setAtState] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const [speed, setSpeed] = useState(1);
+  const [builtInMs, setBuiltInMs] = useState(1500);
+  const [group, setGroup] = useState('');
+  const undo = useRef<(MapWeaponGrip | null)[]>([]);
+  const lastEdit = useRef(0);
+  const clock = useRef({ anim, at, playing, speed });
+  clock.current = { anim, at: clock.current.at, playing, speed };
+  const setAt = (next: number) => {
+    clock.current.at = next;
+    setAtState(next);
+  };
 
   const mapStance = weapon ? mapStanceFor(doc.weaponDef, weapon.url) : undefined;
   const defaults = (): MapWeaponGrip => {
@@ -147,6 +165,10 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
   const repeatAt = useRef(0);
 
   const change = (patch: Partial<MapWeaponGrip>, settle = true) => {
+    // One undo step per burst of edits (a slider drag is one).
+    const now = Date.now();
+    if (now - lastEdit.current > 600) undo.current = [...undo.current.slice(-60), draft];
+    lastEdit.current = now;
     const next = { ...gripRef.current, ...patch };
     gripRef.current = next;
     setDraft(next);
@@ -162,7 +184,8 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
     };
   }, [vp]);
 
-  useEffect(() => vp.setSelection([], tool), [vp, tool]);
+  // No drag handles while an animation is shown: its keys are edited with the sliders.
+  useEffect(() => vp.setSelection([], anim ? 'rotate' : tool), [vp, tool, anim]);
 
   const bindingKey = JSON.stringify(bindings);
   useEffect(() => {
@@ -205,10 +228,53 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drawn, poseId]);
 
+  const stepBack = () => {
+    const last = undo.current.pop();
+    if (last === undefined) return;
+    lastEdit.current = 0;
+    setDraft(last);
+    const value = last ?? saved ?? defaults();
+    gripRef.current = value;
+    vp.setGrip(value, live.current.drawn);
+    setReseat((n) => n + 1);
+  };
+
+  const changeMove = (kind: WeaponMoveKind, move: WeaponMove | undefined) => {
+    const moves = { ...gripRef.current.moves };
+    if (move) moves[kind] = move;
+    else delete moves[kind];
+    change({ moves: Object.keys(moves).length ? moves : undefined }, false);
+    // A first edit gives the weapon a grip of its own, which has to be seated.
+    if (!grip) setReseat((n) => n + 1);
+  };
+
+  const stopMove = () => {
+    const controller = vp.animController();
+    controller?.cancelInspect();
+    controller?.cancelFlourish();
+  };
+
+  const showPose = (id: PoseId) => {
+    stopMove();
+    setAnim(null);
+    setPoseId(id);
+  };
+
+  const showMove = (kind: WeaponMoveKind) => {
+    stopMove();
+    setPoseId('idle');
+    setPaused(false);
+    setAt(0);
+    setPlaying(true);
+    setAnim(kind);
+  };
+
   const choose = async (next: string) => {
     if (next === weapon?.url) return;
     if (dirty && !(await confirmDialog(`Discard the unsaved placement of “${weapon?.label}”?`))) return;
     setDraft(null);
+    undo.current = [];
+    stopMove();
     setUrl(next);
   };
 
@@ -260,6 +326,22 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
   useLayoutEffect(() => {
     ctx.handlers.current = {
       frame: (dt) => {
+        const move = clock.current;
+        const controller_ = vp.animController();
+        const cls = controller_?.weaponClass();
+        if (move.anim && controller_ && cls) {
+          const own = gripRef.current.moves;
+          controller_.setWeaponMoves(own);
+          const standard = (move.anim === 'inspect' ? INSPECT_MS : FLOURISH_MS)[cls];
+          if (standard !== builtInMs) setBuiltInMs(standard);
+          if (move.playing) {
+            const ms = own?.[move.anim]?.ms ?? standard;
+            // A short rest at the end before it plays again.
+            const next = move.at + (dt * 1000 * move.speed) / ms;
+            setAt(next > 1.25 ? 0 : next);
+          }
+          controller_.scrubMove(move.anim, clock.current.at);
+        }
         const id = live.current.poseId;
         if ((id !== 'reload' && id !== 'attack') || live.current.paused) return;
         repeatAt.current -= dt;
@@ -279,8 +361,17 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
         if (!down) return false;
         const k = e.key.toLowerCase();
         if ((e.ctrlKey || e.metaKey) && k === 's') save();
+        else if ((e.ctrlKey || e.metaKey) && k === 'z') stepBack();
         else if (e.ctrlKey || e.metaKey) return false;
-        else if (k === ' ') setPaused((p) => !p);
+        else if (k === ' ') {
+          if (clock.current.anim) setPlaying((p) => !p);
+          else setPaused((p) => !p);
+        } else if (k === 'f') showMove(clock.current.anim === 'inspect' ? 'flourish' : 'inspect');
+        else if (k === 'arrowup' || k === 'arrowdown') {
+          const index = listed.findIndex((w) => w.url === weapon?.url);
+          const next = listed[index + (k === 'arrowup' ? -1 : 1)];
+          if (next) void choose(next.url);
+        }
         else {
           const hit = TOOLS.find((t) => t[2] === k);
           if (!hit) return false;
@@ -319,13 +410,25 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
     </>
   );
 
-  const listed = weapons.filter((w) => `${w.label} ${w.group}`.toLowerCase().includes(search.toLowerCase()));
+  const groups = [...new Set(weapons.map((w) => w.group))];
+  const listed = weapons.filter(
+    (w) => (!group || w.group === group) && `${w.label} ${w.group}`.toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
     <>
       <aside className="overflow-y-auto border-r border-white/10 [grid-area:left]">
         <Section title="Weapon models">
           <input className={fieldClass} placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <select className={fieldClass} value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Weapon type">
+            <option value="">All types ({weapons.length})</option>
+            {groups.map((g) => (
+              <option key={g} value={g}>
+                {g}
+              </option>
+            ))}
+          </select>
+          <p className="text-[9px] text-white/35">↑ ↓ picks the next weapon · F switches animation</p>
           <div className="flex gap-1">
             <input
               className={fieldClass}
@@ -374,19 +477,64 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
       <div className="space-y-1.5 border-t border-white/10 p-2 [grid-area:bottom]">
         <div className="flex flex-wrap gap-1">
           {POSES.map(([id, label]) => (
-            <Btn key={id} active={poseId === id} onClick={() => setPoseId(id)}>
+            <Btn key={id} active={!anim && poseId === id} onClick={() => showPose(id)}>
               {label}
             </Btn>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-1">
-          <Btn active={paused} onClick={() => setPaused(!paused)} title="Space">
-            {paused ? '▶ Resume' : '❚❚ Freeze pose'}
-          </Btn>
-          <span className="text-[10px] text-white/40">
-            Check each pose: this uses the same attachment code as the match.
-          </span>
+          <span className="text-[10px] text-white/45">Inspect animations</span>
+          {(['inspect', 'flourish'] as const).map((kind) => (
+            <Btn key={kind} active={anim === kind} onClick={() => showMove(kind)}>
+              {MOVE_NAMES[kind]}
+              {values.moves?.[kind] ? ' •' : ''}
+            </Btn>
+          ))}
         </div>
+        {anim ? (
+          <div className="flex items-center gap-2">
+            <Btn onClick={() => setPlaying(!playing)} title="Space">
+              {playing ? '❚❚ Pause' : '▶ Play'}
+            </Btn>
+            <select
+              className={`${fieldClass} !w-20`}
+              value={speed}
+              onChange={(e) => setSpeed(Number(e.target.value))}
+              aria-label="Playback speed"
+            >
+              {[0.1, 0.25, 0.5, 1, 2].map((s) => (
+                <option key={s} value={s}>
+                  {s}×
+                </option>
+              ))}
+            </select>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={Math.min(1, at)}
+              onChange={(e) => {
+                setPlaying(false);
+                setAt(Number(e.target.value));
+              }}
+              aria-label="Animation timeline"
+              className="min-w-0 flex-1"
+            />
+            <span className="w-10 text-right text-[10px] tabular-nums text-white/55">
+              {Math.round(Math.min(1, at) * 100)}%
+            </span>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-1">
+            <Btn active={paused} onClick={() => setPaused(!paused)} title="Space">
+              {paused ? '▶ Resume' : '❚❚ Freeze pose'}
+            </Btn>
+            <span className="text-[10px] text-white/40">
+              Check each pose: this uses the same attachment code as the match.
+            </span>
+          </div>
+        )}
       </div>
 
       <aside className="overflow-y-auto border-l border-white/10 [grid-area:right]">
@@ -425,7 +573,20 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
           </Btn>
         </Section>
 
-        {drawn ? (
+        {anim ? (
+          <MovePanel
+            key={`${weapon?.url}:${anim}`}
+            kind={anim}
+            move={values.moves?.[anim]}
+            builtInMs={builtInMs}
+            at={Math.min(1, at)}
+            onScrub={(t) => {
+              setPlaying(false);
+              setAt(t);
+            }}
+            onChange={(move) => changeMove(anim, move)}
+          />
+        ) : drawn ? (
           <Section title="In hand">
             {vector('Offset from palm (m)', values.offset, 0.01, (offset) => change({ offset }))}
             {vector('Rotation (degrees)', values.rotation, 5, (rotation) => change({ rotation }))}
@@ -461,7 +622,7 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
           </Section>
         )}
 
-        {drawn && (
+        {!anim && drawn && (
           <ArmSection arms={values.arms} onChange={(arms) => change({ arms }, false)} />
         )}
 
@@ -479,6 +640,9 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
             <Btn active={dirty} disabled={!dirty} onClick={save} title="Ctrl+S">
               Save placement
             </Btn>
+            <Btn disabled={!undo.current.length} onClick={stepBack} title="Ctrl+Z">
+              Undo
+            </Btn>
             <Btn disabled={!dirty} onClick={() => (setDraft(null), setReseat((n) => n + 1))}>
               Discard
             </Btn>
@@ -489,6 +653,9 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
               Reset to automatic
             </Btn>
           </div>
+          <p className="text-[10px] text-white/40">
+            Then save the map. Matches use what is saved on your MAIN Deathrun map.
+          </p>
         </Section>
       </aside>
     </>

@@ -17,7 +17,8 @@ import {
   pivotPoint,
   type WeaponClass,
 } from './weapon-moves';
-import type { ArmPart, ArmPose } from '../editor/map-document';
+import type { ArmPart, ArmPose, WeaponMoveKind, WeaponMoves } from '../editor/map-document';
+import { moveLength, sampleMove } from './weapon-move-keys';
 import type { PlayerAnimBindings, PlayerAnimSlot } from '../editor/map-document';
 import type { WeaponStance } from '@shared/weapon-stance';
 import type { CustomMoveDef } from '@shared/custom-moves';
@@ -121,6 +122,7 @@ function interpolantOf(track: THREE.KeyframeTrack): THREE.Interpolant {
 }
 
 const _q = new THREE.Quaternion();
+const _euler = new THREE.Euler();
 const _qa = new THREE.Quaternion();
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
@@ -210,7 +212,11 @@ export class PlayerAnimController {
     tilt: 0,
     toss: 0,
     pivot: new THREE.Vector3(),
+    /** Authored moves only: shift (avatar space) and turn (weapon's frame). */
+    shift: new THREE.Vector3(),
+    turn: new THREE.Quaternion(),
   };
+  private moves: WeaponMoves | null = null;
   private crouchEvent: 'enter' | 'exit' | 'sprint' | null = null;
   private crouchEventUntil = 0;
 
@@ -348,7 +354,7 @@ export class PlayerAnimController {
     const cls = this.weaponClass();
     if (cls) {
       this.inspectKind = cls === 'blade' ? 'blade' : 'gun';
-      this.inspectMs = INSPECT_MS[cls];
+      this.inspectMs = this.moves?.inspect ? moveLength(this.moves.inspect) : INSPECT_MS[cls];
     } else {
       const clip = this.clipFor('inspect');
       if (!clip) return 0;
@@ -371,10 +377,31 @@ export class PlayerAnimController {
     if (!cls) return 0;
     this.inspectUntil = 0;
     this.flourishClass = cls;
-    this.flourishMs = FLOURISH_MS[cls];
+    this.flourishMs = this.moves?.flourish ? moveLength(this.moves.flourish) : FLOURISH_MS[cls];
     this.flourishStart = this.now();
     this.flourishUntil = this.flourishStart + this.flourishMs;
     return this.flourishMs;
+  }
+
+  /** This weapon's own inspect / flourish animations (null = built-in). */
+  setWeaponMoves(moves: WeaponMoves | null | undefined) {
+    this.moves = moves ?? null;
+  }
+
+  /** Hold a move at a point (0..1) for editing; call every frame while scrubbing. */
+  scrubMove(kind: WeaponMoveKind, t: number) {
+    const active = kind === 'inspect' ? this.isInspecting() : this.isFlourishing();
+    if (!active && !(kind === 'inspect' ? this.triggerInspect() : this.triggerFlourish())) return;
+    const ms = kind === 'inspect' ? this.inspectMs : this.flourishMs;
+    // Just short of the end, so the move is still playing when it is drawn.
+    const start = this.now() - Math.min(0.999, Math.max(0, t)) * ms;
+    if (kind === 'inspect') {
+      this.inspectStart = start;
+      this.inspectUntil = start + ms;
+    } else {
+      this.flourishStart = start;
+      this.flourishUntil = start + ms;
+    }
   }
 
   /** True while a flourish is playing. */
@@ -498,9 +525,9 @@ export class PlayerAnimController {
     this.armPose = pose ?? null;
   }
 
-  private applyArmPose() {
+  private applyArmPose(inMove = false) {
     const pose = this.armPose;
-    if (!pose || this.activeStance === 'unarmed' || (this.now() < this.inspectUntil && this.inspectKind === 'clip')) return;
+    if (!pose || this.activeStance === 'unarmed' || (!inMove && this.now() < this.inspectUntil && this.inspectKind === 'clip')) return;
     // Shoulder first, so the elbow and wrist turn with it.
     for (const [part, pattern, outward] of ARM_PARTS) {
       const turn = pose[part];
@@ -734,6 +761,8 @@ export class PlayerAnimController {
     if (!fx.on) return;
     const q0 = _qb.copy(q);
     q.multiply(_q.setFromAxisAngle(SIDEWAYS, fx.spin + fx.tilt)).multiply(_qa.setFromAxisAngle(FORWARD, fx.roll));
+    q.multiply(fx.turn);
+    p.add(fx.shift);
     // The weapon turns about its pivot, so the pivot stays put (in the hand) while the rest swings.
     if (fx.pivot.lengthSq() > 0) {
       p.add(_v.copy(fx.pivot).applyQuaternion(q0)).sub(_v2.copy(fx.pivot).applyQuaternion(q));
@@ -769,7 +798,17 @@ export class PlayerAnimController {
     const now = this.now();
     this.fx.on = false;
     this.fx.spin = this.fx.roll = this.fx.tilt = this.fx.toss = 0;
+    this.fx.shift.set(0, 0, 0);
+    this.fx.turn.identity();
 
+    if (now < this.flourishUntil && this.moves?.flourish) {
+      this.applyAuthoredMove('flourish', (now - this.flourishStart) / this.flourishMs);
+      return;
+    }
+    if (now >= this.flourishUntil && now < this.inspectUntil && this.inspectKind !== 'clip' && this.moves?.inspect) {
+      this.applyAuthoredMove('inspect', (now - this.inspectStart) / this.inspectMs);
+      return;
+    }
     if (now < this.flourishUntil) {
       this.applyFlourishPose(now);
       return;
@@ -823,6 +862,39 @@ export class PlayerAnimController {
     const path = this.weaponPointWorld(_v3.set(flank, mid, along));
     if (!path) return;
     this.reachLeftHandTo(base.lerp(path, m.stroke));
+  }
+
+  /** A Model Studio animation: the arms bend as keyed and the weapon moves from its hold. */
+  private applyAuthoredMove(kind: WeaponMoveKind, t: number) {
+    const move = this.moves?.[kind];
+    if (!move) return;
+    const sample = sampleMove(move, t);
+    const fx = this.fx;
+    // Where the free hand holds the weapon before anything moves.
+    const frame = this.weaponFrame();
+    let held: THREE.Vector3 | null = null;
+    if (frame && this.handL && this.activeStance === 'rifle') {
+      held = this.root
+        .worldToLocal(this.handL.getWorldPosition(new THREE.Vector3()))
+        .sub(frame.position)
+        .applyQuaternion(frame.quaternion.invert());
+    }
+
+    const own = this.armPose;
+    this.armPose = sample.arms;
+    this.applyArmPose(true);
+    this.armPose = own;
+
+    const deg = THREE.MathUtils.degToRad;
+    fx.on = true;
+    fx.pivot.set(0, 0, 0);
+    fx.shift.set(...sample.pos);
+    fx.turn.setFromEuler(_euler.set(deg(sample.rot[0]), deg(sample.rot[1]), deg(sample.rot[2]), 'YXZ'));
+    // On a long gun the free hand stays with it, unless the keys move that arm.
+    const leftKeyed = sample.arms.leftUpper || sample.arms.leftLower || sample.arms.leftHand;
+    if (!held || leftKeyed) return;
+    const target = this.weaponPointWorld(held);
+    if (target) this.reachLeftHandTo(target);
   }
 
   /** Double F: each weapon its own trick, played over whatever the body is doing. */

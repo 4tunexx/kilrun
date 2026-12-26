@@ -448,7 +448,7 @@ export class StudioViewport {
   /** Live values while editing; `setWeapon` re-seats the model afterwards. */
   setGrip(authored: MapWeaponGrip, drawn: boolean) {
     this.authored = authored;
-    if (this.grip) this.grip = { ...this.grip, offset: authored.offset, arms: authored.arms };
+    if (this.grip) this.grip = { ...this.grip, offset: authored.offset, arms: authored.arms, moves: authored.moves };
     const mesh = this.weaponMesh();
     if (!mesh || this.dragging) return;
     const r = drawn ? authored.rotation : (authored.backRotation ?? authored.rotation);
@@ -923,6 +923,7 @@ export class StudioViewport {
       const drawn = this.sim.drawn() || !this.authored?.backPosition || this.weaponStance === 'melee';
       this.controller.setStance(drawn ? this.weaponStance : 'unarmed');
       this.controller.setArmPose(this.grip?.arms);
+      this.controller.setWeaponMoves(this.grip?.moves);
       this.controller.update(this.sim.paused() ? 0 : dt, this.sim.frame());
       const holder = this.grip ? this.weaponHolder() : null;
       const dragWeapon = this.dragging && this.tool === 'weapon-move';

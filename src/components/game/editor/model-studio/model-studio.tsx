@@ -24,7 +24,7 @@ type Mode = 'animate' | 'play' | 'attach';
 const MODES: [Mode, string][] = [
   ['animate', 'Animate'],
   ['play', 'Test Play & Controller'],
-  ['attach', 'Weapon Attach'],
+  ['attach', 'Weapons & Inspect'],
 ];
 
 const VIEWS: CameraView[] = ['angle', 'front', 'side', 'back', 'top', 'face', 'hand'];
