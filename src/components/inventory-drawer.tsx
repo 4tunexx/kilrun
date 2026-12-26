@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { ChevronDown, ChevronRight, Gift, Loader2, Package, ShieldCheck, ShoppingBag, Sparkles, Trash2, Upload } from 'lucide-react';
+import { ChevronDown, ChevronRight, Gift, Loader2, Package, ShieldCheck, ShoppingBag, Sparkles, Star, Trash2, Upload } from 'lucide-react';
 import {
   Sheet,
   SheetClose,
@@ -65,6 +65,16 @@ import {
 import { getSiteSettings } from '@/lib/progression-actions';
 import { resolveShopImageUrl } from '@/lib/shop-images';
 import { activateBooster } from '@/lib/booster-actions';
+import { splitInventorySet, toggleFavoriteItem } from '@/lib/inventory-actions';
+import {
+  BODY_PARTS,
+  bodyPartOfSlot,
+  isNewItem,
+  matchesInventorySearch,
+  setPieces,
+  type BodyPart,
+} from '@/lib/inventory-organize';
+import { InventoryLoadout } from '@/components/inventory-loadout';
 import { sanitizeBoosterConfig, sanitizeEmoteConfig } from '@/lib/boosters';
 import { BoosterTile, EmoteBadge } from '@/components/booster-ui';
 import { ActiveBoostersStrip } from '@/components/active-boosters-strip';
@@ -76,6 +86,7 @@ import {
   weaponClassFromSlot,
   weaponClassOfItem,
   weaponSkinClassLabel,
+  skinnedWeaponLabel,
   weaponSkinSlot,
   type WeaponSkinClass,
 } from '@/lib/weapon-skin-slots';
@@ -90,10 +101,16 @@ import { HubLoadingState } from '@/components/ui/hub-loading-state';
 type InventoryRow = Awaited<ReturnType<typeof getMyInventory>>[number];
 type SortMode = 'newest' | 'oldest' | 'name' | 'value';
 
-type PageTabId = 'skins' | 'weapons' | 'cosmetics' | 'powers' | 'powerups' | 'crates';
+type PageTabId = 'loadout' | 'skins' | 'weapons' | 'cosmetics' | 'powers' | 'powerups' | 'crates';
 type SubTabId = ShopTabId | 'equipped';
 
 const PAGE_TABS: { id: PageTabId; label: string; includes: ShopTabId[] }[] = [
+  {
+    // Character with every slot around it, try-on and saved outfits.
+    id: 'loadout',
+    label: 'Loadout',
+    includes: [],
+  },
   {
     id: 'skins',
     label: 'Skins',
@@ -335,6 +352,12 @@ function inventoryKind(item: InventoryRow):
   if (cat === 'emotes') return 'emote';
   return 'other';
 }
+
+const chipClass = (on: boolean) =>
+  cn(
+    'rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors',
+    on ? 'border-primary/50 bg-primary/20 text-primary' : 'border-slate-700/40 bg-slate-800/40 text-slate-300 hover:text-white'
+  );
 
 function itemForEquipSlot(
   slot: (typeof EQUIP_SLOTS)[number],
@@ -630,7 +653,11 @@ export function InventoryDrawer({
   const inspectView = useMemo(() => (inspecting ? skinViewForItem(inspecting) : null), [inspecting]);
   const [loading, setLoading] = useState(true);
   const [sort, setSort] = useState<SortMode>('newest');
-  const [pageTab, setPageTab] = useState<PageTabId>('skins');
+  const [pageTab, setPageTab] = useState<PageTabId>('loadout');
+  const [query, setQuery] = useState('');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [newOnly, setNewOnly] = useState(false);
+  const [bodyPart, setBodyPart] = useState<BodyPart | 'all'>('all');
   const [subTab, setSubTab] = useState<SubTabId>('equipped');
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -760,6 +787,13 @@ export function InventoryDrawer({
         list = list.filter((i) => weaponClassOfItem(i) === weaponFilter);
       }
     }
+    list = list.filter(
+      (i) =>
+        matchesInventorySearch(i, query, skinnedWeaponLabel(i) ?? '') &&
+        (!favoritesOnly || i.isFavorite) &&
+        (!newOnly || isNewItem(i.acquiredAt)) &&
+        (subTab !== 'skins' || bodyPart === 'all' || bodyPartOfSlot(i.cosmeticSlot) === bodyPart)
+    );
     return [...list].sort((a, b) => {
       switch (sort) {
         case 'oldest':
@@ -772,7 +806,12 @@ export function InventoryDrawer({
           return new Date(b.acquiredAt).getTime() - new Date(a.acquiredAt).getTime();
       }
     });
-  }, [items, subTab, sort, pageIncludes, weaponFilter]);
+  }, [items, subTab, sort, pageIncludes, weaponFilter, query, favoritesOnly, newOnly, bodyPart]);
+
+  const toggleFavorite = (item: { id: string }) =>
+    void withBusy(item.id, async () => {
+      await toggleFavoriteItem(item.id);
+    });
 
   const selectedItem = useMemo(
     () => (selectedItemId ? items.find((i) => i.id === selectedItemId) ?? null : null),
@@ -846,16 +885,9 @@ export function InventoryDrawer({
     }
   };
 
+  // Selling and discarding cannot be undone, so both always ask first.
   const startSell = (item: InventoryRow) => {
     const owned = item.quantity ?? 1;
-    if (owned <= 1) {
-      void withBusy(item.id, () =>
-        resellInventoryItem(item.id).then((r) => {
-          toast({ title: `Sold for ${r.refund} VP` });
-        })
-      );
-      return;
-    }
     setPendingQty({
       itemId: item.id,
       itemName: item.itemName,
@@ -868,10 +900,6 @@ export function InventoryDrawer({
 
   const startDelete = (item: InventoryRow) => {
     const owned = item.quantity ?? 1;
-    if (owned <= 1) {
-      void withBusy(item.id, () => deleteInventoryItem(item.id).then(() => {}));
-      return;
-    }
     setPendingQty({
       itemId: item.id,
       itemName: item.itemName,
@@ -1033,13 +1061,69 @@ export function InventoryDrawer({
           <div
             className={cn(
               'flex-1 min-h-0 grid gap-0 overflow-y-auto md:overflow-hidden overscroll-contain',
-              invCfg.showPreviewColumn && pageTab !== 'crates' && pageTab !== 'powerups'
+              invCfg.showPreviewColumn && pageTab !== 'loadout' && pageTab !== 'crates' && pageTab !== 'powerups'
                 ? 'grid-cols-1 md:grid-cols-[1.15fr_0.95fr] md:grid-rows-[minmax(0,1fr)]'
                 : 'grid-cols-1 md:grid-rows-[minmax(0,1fr)]'
             )}
           >
             <section className="relative flex flex-col md:min-h-0 border-b md:border-b-0 md:border-r border-white/10 bg-slate-900/20 p-4 sm:p-5 gap-4">
-              {pageTab === 'powerups' ? (
+              {pageTab !== 'powerups' && pageTab !== 'crates' && (
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <Input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search your items…"
+                    aria-label="Search your items"
+                    className="h-8 min-w-[160px] flex-1 border-slate-700/40 bg-slate-800/60 text-xs"
+                  />
+                  {pageTab !== 'loadout' && (
+                    <>
+                      <button type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly((v) => !v)} className={chipClass(favoritesOnly)}>
+                        ★ Favourites
+                      </button>
+                      <button type="button" aria-pressed={newOnly} onClick={() => setNewOnly((v) => !v)} className={chipClass(newOnly)}>
+                        New
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+              {pageTab === 'skins' && subTab === 'skins' && (
+                <div className="flex shrink-0 flex-wrap gap-1.5" role="group" aria-label="Body part">
+                  {[{ id: 'all' as const, label: 'All' }, ...BODY_PARTS].map((p) => (
+                    <button key={p.id} type="button" aria-pressed={bodyPart === p.id} onClick={() => setBodyPart(p.id)} className={chipClass(bodyPart === p.id)}>
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {pageTab === 'loadout' ? (
+                <InventoryLoadout
+                  items={items}
+                  equipped={skinsLoad}
+                  busyId={busyId}
+                  query={query}
+                  modelUrl={invCfg.previewModelUrl || null}
+                  clipName={invCfg.previewClipName || undefined}
+                  onEquip={(i) => {
+                    const row = items.find((r) => r.id === i.id);
+                    if (row) void tryEquip(row, false);
+                  }}
+                  onUnequip={(i) =>
+                    void withBusy(i.id, () => unequipCosmeticSlot(i.cosmeticSlot!).then(() => {}))
+                  }
+                  onFavorite={toggleFavorite}
+                  onChanged={async (message) => {
+                    await reload();
+                    onEquipChange?.();
+                    toast({ title: message });
+                  }}
+                  onError={(e) =>
+                    toast({ title: e instanceof Error ? e.message : 'Something went wrong', variant: 'destructive' })
+                  }
+                />
+              ) : pageTab === 'powerups' ? (
                 <PowerupsInventoryTab />
               ) : pageTab === 'crates' ? (
                 <div className="md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1 md:-mr-1 space-y-3">
@@ -1108,13 +1192,7 @@ export function InventoryDrawer({
                                 variant="outline"
                                 className="h-7 text-[10px] flex-1 px-1.5"
                                 disabled={busyId === item.id}
-                                onClick={() =>
-                                  void withBusy(item.id, () =>
-                                    resellInventoryItem(item.id).then((r) => {
-                                      toast({ title: `Sold for ${r.refund} VP` });
-                                    })
-                                  )
-                                }
+                                onClick={() => startSell(item)}
                               >
                                 Sell {Math.floor(item.vpValue * resellRate)} VP
                               </Button>
@@ -1124,11 +1202,7 @@ export function InventoryDrawer({
                                 className="h-7 w-7 text-red-400 shrink-0"
                                 disabled={busyId === item.id}
                                 title="Discard"
-                                onClick={() =>
-                                  void withBusy(item.id, () =>
-                                    deleteInventoryItem(item.id).then(() => {})
-                                  )
-                                }
+                                onClick={() => startDelete(item)}
                               >
                                 {busyId === item.id ? (
                                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1397,6 +1471,21 @@ export function InventoryDrawer({
                                 : 'hover:border-primary/60 hover:bg-slate-800/80 hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/10'
                             )}
                           >
+                            <button
+                              type="button"
+                              aria-label={item.isFavorite ? 'Remove favourite' : 'Add favourite'}
+                              title={item.isFavorite ? 'Favourite: cannot be sold' : 'Add to favourites'}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleFavorite(item);
+                              }}
+                              className="absolute left-1 top-1 z-10 flex h-5 w-5 items-center justify-center rounded bg-black/50"
+                            >
+                              <Star className={cn('h-3 w-3', item.isFavorite ? 'fill-amber-400 text-amber-400' : 'text-white/60')} />
+                            </button>
+                            {isNewItem(item.acquiredAt) && !item.isEquipped && (
+                              <span className="absolute left-7 top-1 z-10 rounded bg-emerald-500 px-1 text-[9px] font-black text-black">NEW</span>
+                            )}
                             {draggable && (
                               <div className="absolute top-1 right-1 z-10 h-5 w-5 rounded bg-black/40 border border-slate-700/40 flex items-center justify-center text-white/60">
                                 <Upload className="h-3 w-3" />
@@ -1427,7 +1516,7 @@ export function InventoryDrawer({
                               </div>
                               <p className="text-[10px] text-slate-400 capitalize truncate">
                                 {weaponClassOfItem(item)
-                                  ? `${weaponSkinClassLabel(weaponClassOfItem(item)!)} skin`
+                                  ? `${weaponSkinClassLabel(weaponClassOfItem(item)!)} skin${skinnedWeaponLabel(item) ? ` · ${skinnedWeaponLabel(item)}` : ''}`
                                   : item.itemCategory}
                               </p>
                               <div className="flex flex-wrap gap-1 pt-1">
@@ -1485,11 +1574,29 @@ export function InventoryDrawer({
                                       )}
                                     </Button>
                                   ))}
+                                {!item.isEquipped && setPieces(item.cosmeticConfig).length > 0 && (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    className="h-6 text-[10px] flex-1 px-1.5"
+                                    disabled={busyId === item.id}
+                                    title="Turn the set into separate pieces you can mix"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      void withBusy(item.id, async () => {
+                                        const r = await splitInventorySet(item.id);
+                                        toast({ title: `Split into ${r.pieces} pieces` });
+                                      });
+                                    }}
+                                  >
+                                    Split set
+                                  </Button>
+                                )}
                                 <Button
                                   size="sm"
                                   variant="outline"
                                   className="h-6 text-[10px] flex-1 px-1.5"
-                                  disabled={busyId === item.id}
+                                  disabled={busyId === item.id || item.isFavorite}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     startSell(item);
@@ -1507,7 +1614,7 @@ export function InventoryDrawer({
                                   size="icon"
                                   variant="ghost"
                                   className="h-6 w-6 text-red-400 shrink-0"
-                                  disabled={busyId === item.id}
+                                  disabled={busyId === item.id || item.isFavorite}
                                   title="Discard"
                                   onClick={(e) => {
                                     e.stopPropagation();
@@ -1585,7 +1692,7 @@ export function InventoryDrawer({
               )}
             </section>
 
-            {invCfg.showPreviewColumn && pageTab !== 'crates' && pageTab !== 'powerups' && (
+            {invCfg.showPreviewColumn && pageTab !== 'loadout' && pageTab !== 'crates' && pageTab !== 'powerups' && (
             <section className="relative md:min-h-0 flex flex-col p-4 sm:p-5 gap-4 md:overflow-y-auto bg-gradient-to-br from-slate-900/40 via-slate-800/30 to-slate-900/50">
               <div className="absolute inset-0 pointer-events-none opacity-40">
                 <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(239,68,68,0.14),transparent_60%)]" />
@@ -1647,7 +1754,9 @@ export function InventoryDrawer({
                         ? selectedItem && isWeaponItem(selectedItem)
                           ? selectedItem
                           : (items.find((i) => i.isEquipped && finishClassOfItem(i)) ?? null)
-                        : null
+                        : selectedItem?.cosmeticSlot?.startsWith('skin_') && !selectedItem.isEquipped
+                          ? selectedItem
+                          : null
                     )}
                     modelUrl={invCfg.previewModelUrl || null}
                     defaultClipName={invCfg.previewClipName || undefined}
@@ -1792,19 +1901,23 @@ export function InventoryDrawer({
         <AlertDialogContent className="bg-slate-900 border-slate-700 text-white">
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {pendingQty?.mode === 'sell' ? 'Sell how many?' : 'Discard how many?'}
+              {pendingQty && pendingQty.owned > 1
+                ? pendingQty.mode === 'sell' ? 'Sell how many?' : 'Discard how many?'
+                : pendingQty?.mode === 'sell' ? 'Sell this item?' : 'Discard this item?'}
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-3 text-slate-300 text-sm">
                 <p>
-                  You own{' '}
-                  <span className="font-semibold text-white">{pendingQty?.owned}</span>{' '}
-                  of <span className="font-semibold text-white">{pendingQty?.itemName}</span>.
-                  {pendingQty?.mode === 'sell' && pendingQty.unitRefund > 0 && (
-                    <> Refund is {pendingQty.unitRefund} VP each.</>
-                  )}
+                  {pendingQty && pendingQty.owned > 1 ? (
+                    <>
+                      You own <span className="font-semibold text-white">{pendingQty.owned}</span> of{' '}
+                    </>
+                  ) : null}
+                  <span className="font-semibold text-white">{pendingQty?.itemName}</span>.
+                  {pendingQty?.mode === 'sell' && <> Refund is {pendingQty.unitRefund} VP{pendingQty.owned > 1 ? ' each' : ''}.</>}
+                  {pendingQty?.mode === 'delete' && <> You get nothing back.</>} This cannot be undone.
                 </p>
-                <div className="flex items-center gap-2">
+                <div className={cn('flex items-center gap-2', (pendingQty?.owned ?? 1) <= 1 && 'hidden')}>
                   <Input
                     type="number"
                     min={1}
@@ -1824,7 +1937,7 @@ export function InventoryDrawer({
                     Max
                   </Button>
                 </div>
-                {pendingQty?.mode === 'sell' && (
+                {pendingQty?.mode === 'sell' && pendingQty.owned > 1 && (
                   <p className="text-xs text-slate-400">
                     Total refund:{' '}
                     {Math.floor(

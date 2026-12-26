@@ -1399,7 +1399,8 @@ export function WeaponSkinMaker({
                   Publish to VP Store
                 </Button>
                 <p className="text-[9px] text-white/35 leading-snug">
-                  Shows in the web Store under Skins. Buyers equip it from Inventory → Weapons.
+                  Sold as one full skin for the gun you designed it on: paint and add-ons together.
+                  Buyers get one skin slot per weapon type.
                 </p>
               </Section>
             )}

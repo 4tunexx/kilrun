@@ -52,7 +52,7 @@ import {
 } from './effects/impact-sfx';
 import { ThreeCharacter } from './entities/three-character';
 import { mapStanceFor } from './entities/weapon-grip';
-import { findWeaponFinish } from '@/lib/weapon-skin-slots';
+import { findWeaponFinish, heldWeaponLook } from '@/lib/weapon-skin-slots';
 import { ThreeMap } from './entities/three-map';
 import { HordeMonsterLayer } from './entities/horde-monsters';
 import { CustomMapOverlay } from './entities/custom-map-overlay';
@@ -1853,11 +1853,13 @@ export default function KilrunEngine({
                       )?.textureUrl
                     : undefined;
               const mapWep = customDocRef.current?.weaponDef;
+              // An equipped skin brings its own gun model.
+              const lookUrl = heldWeaponLook(owned, modelUrl);
               const pose = resolveWeaponHoldPose(
                 mapWep,
-                weaponIsGunOriented(player.weaponKind, modelUrl)
+                weaponIsGunOriented(player.weaponKind, lookUrl)
               );
-              void view.equipWeaponMesh(modelUrl, {
+              void view.equipWeaponMesh(lookUrl, {
                 kind: player.weaponKind,
                 damage: player.weaponDamage,
                 range: player.weaponRange,
@@ -2564,7 +2566,11 @@ export default function KilrunEngine({
       const equippedSkin = skinId
         ? shopSkinsForMode(customDocRef.current, shopMode).find((s) => s.id === skinId)
         : undefined;
-      void view?.equipWeaponMesh(preset.modelUrl, {
+      const finish = equippedSkin
+        ? undefined
+        : findWeaponFinish(equippedSkinsRef.current, preset.modelUrl);
+      const lookUrl = heldWeaponLook(finish, preset.modelUrl);
+      void view?.equipWeaponMesh(lookUrl, {
         kind: preset.kind,
         damage: preset.damage,
         range: preset.range,
@@ -2573,17 +2579,12 @@ export default function KilrunEngine({
         textureUrl: equippedSkin?.design
           ? preset.textureUrl
           : equippedSkin?.textureUrl || preset.textureUrl,
-        skinDesign:
-          equippedSkin?.design ??
-          (equippedSkin
-            ? null
-            : (findWeaponFinish(equippedSkinsRef.current, preset.modelUrl)
-                ?.weaponSkinDesign ?? null)),
+        skinDesign: equippedSkin?.design ?? finish?.weaponSkinDesign ?? null,
         procAnim: customDocRef.current?.weaponDef?.procAnim,
-        stance: mapStanceFor(customDocRef.current?.weaponDef, preset.modelUrl),
+        stance: mapStanceFor(customDocRef.current?.weaponDef, lookUrl),
         ...(resolveWeaponHoldPose(
           customDocRef.current?.weaponDef,
-          weaponIsGunOriented(preset.kind, preset.modelUrl)
+          weaponIsGunOriented(preset.kind, lookUrl)
         ) ?? {}),
       });
       if (view) {

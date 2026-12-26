@@ -6,9 +6,11 @@ import { findWeaponAttachment } from '@/lib/weapons';
 import {
   finishClassOfItem,
   findWeaponFinish,
+  heldWeaponLook,
   weaponClassForUrl,
   weaponClassOfItem,
 } from '@/lib/weapon-skin-slots';
+import { WEAPON_PACK, weaponPackModelUrl } from '@shared/weapon-pack';
 
 const config = (slot: string, url: string, design: boolean) => ({
   kind: 'player_skin',
@@ -93,5 +95,20 @@ describe('shop categories', () => {
       'melee',
     ]);
     expect(shopSubGroups([hat, knife], 'skins').map((g) => g.id)).toEqual(['head']);
+  });
+});
+
+describe('a full weapon skin', () => {
+  const rifle = WEAPON_PACK.filter((w) => w.category === 'rifle').map((w) => weaponPackModelUrl(w));
+
+  it('shows its own gun on any weapon of the same type', () => {
+    expect(heldWeaponLook({ customModelUrl: rifle[1]! }, rifle[0]!)).toBe(rifle[1]);
+  });
+
+  it('leaves other weapon types and unknown models alone', () => {
+    const pistol = weaponPackModelUrl(WEAPON_PACK.find((w) => w.category === 'pistol')!);
+    expect(heldWeaponLook({ customModelUrl: rifle[1]! }, pistol)).toBe(pistol);
+    expect(heldWeaponLook({ customModelUrl: '/uploads/x.glb' }, rifle[0]!)).toBe(rifle[0]);
+    expect(heldWeaponLook(undefined, rifle[0]!)).toBe(rifle[0]);
   });
 });

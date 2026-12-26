@@ -97,6 +97,9 @@ model User {
   /// Equipped body skins from Model Editor (Record<slot, skinConfig>).
   equippedSkins Json?
 
+  /// Saved outfits: [{ name, itemIds }] — see inventory-actions.ts.
+  savedOutfits Json?
+
   /// Optional display status line shown on public profile.
   statusMessage String @default("")
 

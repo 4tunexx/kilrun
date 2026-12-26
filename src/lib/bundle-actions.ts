@@ -163,7 +163,7 @@ export async function purchaseBundle(bundleId: string) {
   if (toCreate.length) {
     const [fresh, rows] = await Promise.all([
       prisma.user.findUnique({ where: { id: user.id }, select: { xpProgress: true, extraInventorySlots: true } }),
-      prisma.inventoryItem.count({ where: { userId: user.id } }),
+      prisma.inventoryItem.count({ where: { userId: user.id, isEquipped: false } }),
     ]);
     const cap = getInventorySlotCap(
       getLevelFromXp(fresh?.xpProgress ?? user.xpProgress),

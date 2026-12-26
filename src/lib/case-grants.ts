@@ -64,7 +64,7 @@ export async function assertSlotAvailable(userId: string) {
       where: { id: userId },
       select: { xpProgress: true, extraInventorySlots: true },
     }),
-    prisma.inventoryItem.count({ where: { userId } }),
+    prisma.inventoryItem.count({ where: { userId, isEquipped: false } }),
   ]);
   if (!user) throw new Error('User not found');
   const level = getLevelFromXp(user.xpProgress);

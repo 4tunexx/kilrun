@@ -27,10 +27,18 @@ export function previewAttachmentsFor(
   weaponItem: WeaponItemRef | null
 ): SkinAttachment[] {
   if (!weaponItem) return equipped;
-  const att = parseSkinConfig(weaponItem.cosmeticConfig)?.attachments.find(
-    (a) => a.slot === 'weapon'
-  );
-  if (!att) return equipped;
+  const pieces = parseSkinConfig(weaponItem.cosmeticConfig)?.attachments ?? [];
+  const att = pieces.find((a) => a.slot === 'weapon');
+  if (!att) {
+    if (!pieces.length) return equipped;
+    // Trying on a skin: it takes over its own slots; a costume takes them all.
+    const slots = new Set<string>(pieces.map((a) => a.slot));
+    const costume = slots.has('fullbody');
+    return [
+      ...equipped.filter((a) => a.finishFor || a.slot === 'weapon' || (!costume && a.slot !== 'fullbody' && !slots.has(a.slot))),
+      ...pieces,
+    ];
+  }
   const url = att.customModelUrl ?? att.model;
   const melee = weaponClassOfItem(weaponItem) === 'melee';
   const held: SkinAttachment = {

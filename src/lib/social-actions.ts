@@ -1405,7 +1405,7 @@ export async function purchaseStoreItem(itemId: string) {
         where: { id: user.id },
         select: { xpProgress: true, extraInventorySlots: true },
       }),
-      prisma.inventoryItem.count({ where: { userId: user.id } }),
+      prisma.inventoryItem.count({ where: { userId: user.id, isEquipped: false } }),
     ]);
     const level = getLevelFromXp(freshUser?.xpProgress ?? user.xpProgress);
     const cap = getInventorySlotCap(level, freshUser?.extraInventorySlots ?? user.extraInventorySlots);
@@ -1628,7 +1628,8 @@ export async function getMyInventory() {
 /** Slot usage summary for the inventory drawer header / purchase gating. */
 export async function getMyInventorySlots() {
   const user = await requireSessionUser();
-  const rowCount = await prisma.inventoryItem.count({ where: { userId: user.id } });
+  // Worn items do not take up backpack space.
+  const rowCount = await prisma.inventoryItem.count({ where: { userId: user.id, isEquipped: false } });
   const level = getLevelFromXp(user.xpProgress);
   const cap = getInventorySlotCap(level, user.extraInventorySlots);
   return {
@@ -2063,6 +2064,7 @@ export async function resellInventoryItem(inventoryItemId: string, count?: numbe
   const user = await requireSessionUser();
   const item = await prisma.inventoryItem.findUnique({ where: { id: inventoryItemId } });
   if (!item || item.userId !== user.id) throw new Error('Item not found');
+  if (item.isFavorite) throw new Error('This is a favourite. Remove the star first.');
 
   const ownedQty = Math.max(1, item.quantity ?? 1);
   const sellQty = Math.max(1, Math.min(ownedQty, Math.floor(count ?? ownedQty)));
@@ -2111,6 +2113,7 @@ export async function deleteInventoryItem(inventoryItemId: string, count?: numbe
   const user = await requireSessionUser();
   const item = await prisma.inventoryItem.findUnique({ where: { id: inventoryItemId } });
   if (!item || item.userId !== user.id) throw new Error('Item not found');
+  if (item.isFavorite) throw new Error('This is a favourite. Remove the star first.');
 
   const ownedQty = Math.max(1, item.quantity ?? 1);
   const removeQty = Math.max(1, Math.min(ownedQty, Math.floor(count ?? ownedQty)));

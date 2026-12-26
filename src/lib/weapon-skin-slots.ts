@@ -98,6 +98,27 @@ export function weaponClassOfItem(item: WeaponItemRef): WeaponSkinClass | null {
   return weaponClassForUrl(att?.customModelUrl ?? att?.model);
 }
 
+/**
+ * A weapon skin is a whole gun: paint and add-ons on the model it was made on.
+ * With it equipped, every weapon of that type looks like that gun. Looks only:
+ * damage and the rest stay those of the weapon actually held.
+ */
+export function heldWeaponLook(
+  finish: Partial<SkinAttachment> | null | undefined,
+  weaponUrl: string
+): string {
+  const skinned = finish?.customModelUrl;
+  if (!skinned || !WEAPON_PACK.some((w) => skinned.endsWith(weaponPackModelUrl(w)))) return weaponUrl;
+  return weaponClassForUrl(skinned) === weaponClassForUrl(weaponUrl) ? skinned : weaponUrl;
+}
+
+/** Name of the gun a skin was made on, for the shop and inventory. */
+export function skinnedWeaponLabel(item: WeaponItemRef): string | null {
+  const url = weaponAttachmentOf(item.cosmeticConfig)?.customModelUrl;
+  if (!url) return null;
+  return WEAPON_PACK.find((w) => url.endsWith(weaponPackModelUrl(w)))?.label ?? null;
+}
+
 /** The player's equipped finish for the weapon they are holding. */
 export function findWeaponFinish(
   attachments: SkinAttachment[] | null | undefined,
