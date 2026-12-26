@@ -12,7 +12,7 @@ export const BODY_COLOR_NONE = -1;
 export const BODY_COLOR_SOLO_DEFAULT = BODY_COLOR_BLUE;
 
 /** Runner palette excludes Red so the trapper stays unique. */
-export const RUNNER_BODY_COLOR_INDICES: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
+export const RUNNER_BODY_COLOR_INDICES: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 const FULL_PALETTE_ORDER: readonly number[] = [...RUNNER_BODY_COLOR_INDICES, BODY_COLOR_RED];
 

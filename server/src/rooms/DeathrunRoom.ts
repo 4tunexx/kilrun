@@ -78,7 +78,7 @@ import {
   usePowerupSlot,
   type PowerupWorld,
 } from '../sim/powerups.js';
-import { assignDeathrunColors, BODY_COLOR_NONE } from '../lib/body-colors.js';
+import { assignDeathrunColors, nextHordeColor, BODY_COLOR_NONE } from '../lib/body-colors.js';
 import { broadcastKillFeed } from '../../../shared/kill-feed.js';
 import {
   authenticateJoin,
@@ -1022,7 +1022,8 @@ export class DeathrunRoom extends Room<RoomState> {
     player.health = getMaxHealth(player);
     player.energy = getMaxEnergyFor(player);
     player.role = 'runner';
-    player.bodyColorIndex = BODY_COLOR_NONE;
+    // A colour of their own from the moment they arrive.
+    player.bodyColorIndex = nextHordeColor(Array.from(this.state.players.values(), (p) => p.bodyColorIndex));
     this.applyRoleWeapon(player, client.sessionId);
 
     this.state.players.set(client.sessionId, player);

@@ -83,6 +83,22 @@ export const BODY_COLORS: readonly BodyColorDef[] = [
     materialColor: 0xf8fafc,
     emissiveAccent: 0x64748b,
   },
+  {
+    index: 8,
+    id: 'body_009',
+    name: 'Pink',
+    hex: '#ec4899',
+    materialColor: 0xec4899,
+    emissiveAccent: 0x831843,
+  },
+  {
+    index: 9,
+    id: 'body_010',
+    name: 'Lime',
+    hex: '#84cc16',
+    materialColor: 0x84cc16,
+    emissiveAccent: 0x3f6212,
+  },
 ] as const;
 
 export const BODY_COLOR_COUNT = BODY_COLORS.length;
@@ -91,6 +107,8 @@ export const BODY_COLOR_COUNT = BODY_COLORS.length;
 export const BODY_COLOR_RED = 0;
 /** Team B + solo / default player look everywhere */
 export const BODY_COLOR_BLUE = 1;
+/** Battle Royale's third team. */
+export const BODY_COLOR_GREEN = 2;
 /** -1 = no gameplay override (use equipped premium / default mannequin look). */
 export const BODY_COLOR_NONE = -1;
 
@@ -110,7 +128,7 @@ export function isValidBodyColorIndex(index: number): boolean {
 }
 
 /** Runner palette excludes Red so the trapper stays unique. */
-export const RUNNER_BODY_COLOR_INDICES: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
+export const RUNNER_BODY_COLOR_INDICES: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 /**
  * Deathrun: trapper always Red (0). Each runner gets a unique non-red color.
@@ -159,5 +177,6 @@ export function assignHordeColors(sessionIds: string[]): Map<string, number> {
  */
 export function assignCompetitiveColor(role: string): number {
   if (role === 'team_b') return BODY_COLOR_BLUE;
+  if (role === 'team_c') return BODY_COLOR_GREEN;
   return BODY_COLOR_RED;
 }

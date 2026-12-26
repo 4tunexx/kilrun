@@ -92,6 +92,9 @@ export async function loadPackPlayerPrefab(opts?: {
   ]);
 
   const scene = cloneFbxScene(body.scene);
+  scene.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) o.userData.bodyMesh = true;
+  });
   if (!opts?.skipTint) applyDefaultBlueTint(scene, modelUrl);
 
   // Build the Characters_7 clip set against THIS mesh's actual bone names

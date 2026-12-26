@@ -168,7 +168,7 @@ import { sanitizeTriggerZone, TriggerZoneState, type TriggerZoneDef } from '@sha
 import { loadMapPlayable } from './map-storage';
 import { loadPlayerAvatar, getMapPlayerAvatar, fitAvatarLikeEditor, avatarAuthoredScale } from './player-avatar';
 import { applyTeamTint } from '@/lib/premium-skin-config';
-import { BODY_COLOR_RED, BODY_COLOR_BLUE } from '@/lib/body-colors';
+import { assignCompetitiveColor, BODY_COLOR_RED, BODY_COLOR_BLUE } from '@/lib/body-colors';
 import { updateFollowCamera } from '../renderer/three-world';
 import { createBloomComposer } from '../renderer/bloom-composer';
 import { registerParity } from '../renderer/parity-snapshot';
@@ -1309,7 +1309,7 @@ export function MapPlayPreview({
         // matches server-assigned bodyColorIndex behavior in live Deathrun/Competitive.
         applyTeamTint(
           loaded.scene,
-          playTestRole === 'trapper' || playTestRole === 'team_a' ? BODY_COLOR_RED : BODY_COLOR_BLUE,
+          playTestRole === 'trapper' ? BODY_COLOR_RED : playTestRole?.startsWith('team_') ? assignCompetitiveColor(playTestRole) : BODY_COLOR_BLUE,
           { preferEmissive: false }
         );
         // Same 1.75m planted fit used by player and skin studios.

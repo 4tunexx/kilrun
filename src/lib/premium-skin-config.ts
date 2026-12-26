@@ -5,8 +5,7 @@
 
 import * as THREE from 'three';
 import { getBodyColor, BODY_COLOR_NONE } from './body-colors';
-
-const TEAM_TINT_USERDATA = 'kilrunTeamTint';
+import { paintedBodyMap } from './body-paint';
 
 export interface AppliedTintState {
   bodyColorIndex: number;
@@ -33,40 +32,45 @@ export function applyTeamTint(
     return { bodyColorIndex: BODY_COLOR_NONE, mode: 'none' };
   }
 
+  wanted.set(scene, bodyColorIndex);
   const preferEmissive = opts?.preferEmissive ?? false;
   const intensity = opts?.intensity ?? (preferEmissive ? 0.35 : 0);
 
-  scene.traverse((obj) => {
-    const mesh = obj as THREE.Mesh;
-    if (!mesh.isMesh || !mesh.material) return;
+  for (const mesh of tintTargets(scene, preferEmissive)) {
+    const saved = ownMaterials(mesh);
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    for (const mat of materials) {
-      if (!(mat instanceof THREE.MeshStandardMaterial) && !(mat instanceof THREE.MeshPhysicalMaterial)) {
-        continue;
-      }
+    materials.forEach((mat, i) => {
       const std = mat as THREE.MeshStandardMaterial;
-      const ud = (std.userData[TEAM_TINT_USERDATA] ??= {
-        color: std.color.clone(),
-        emissive: std.emissive.clone(),
-        emissiveIntensity: std.emissiveIntensity,
-      }) as {
-        color: THREE.Color;
-        emissive: THREE.Color;
-        emissiveIntensity: number;
-      };
-
+      const before = saved[i];
+      if (!before || !std.color) return;
+      std.color.copy(before.color);
+      std.map = before.map;
+      if (std.emissive) std.emissive.copy(before.emissive);
+      std.emissiveIntensity = before.emissiveIntensity;
       if (preferEmissive) {
-        std.color.copy(ud.color);
-        std.emissive.setHex(def.emissiveAccent);
-        std.emissiveIntensity = Math.max(ud.emissiveIntensity, intensity);
+        std.emissive?.setHex(def.emissiveAccent);
+        std.emissiveIntensity = Math.max(before.emissiveIntensity, intensity);
       } else {
-        std.color.setHex(def.materialColor);
-        std.emissive.copy(ud.emissive);
-        std.emissiveIntensity = ud.emissiveIntensity;
+        const painted = before.map && paintedBodyMap(before.map, mesh.geometry, def.materialColor);
+        if (painted) {
+          std.map = painted;
+          std.color.setHex(0xffffff);
+        } else {
+          // Plain colour meanwhile: over the blue texture it would turn black.
+          std.map = null;
+          std.color.setHex(def.materialColor);
+          // The texture's picture is not in yet: paint again once it is.
+          if (before.map && before.tries < 20) {
+            before.tries += 1;
+            setTimeout(() => {
+              if (wanted.get(scene) === bodyColorIndex) applyTeamTint(scene, bodyColorIndex, opts);
+            }, 300);
+          }
+        }
       }
       std.needsUpdate = true;
-    }
-  });
+    });
+  }
 
   return {
     bodyColorIndex,
@@ -74,24 +78,77 @@ export function applyTeamTint(
   };
 }
 
-export function clearTeamTint(scene: THREE.Object3D) {
+interface SavedLook {
+  color: THREE.Color;
+  map: THREE.Texture | null;
+  emissive: THREE.Color;
+  emissiveIntensity: number;
+  tries: number;
+}
+
+const looks = new WeakMap<THREE.Mesh, SavedLook[]>();
+/** The colour last asked for, so a late repaint cannot undo a newer one. */
+const wanted = new WeakMap<THREE.Object3D, number>();
+
+/**
+ * Give the mesh its own materials before painting: characters cloned from one
+ * model share them, and a shared material would colour every player alike.
+ */
+function ownMaterials(mesh: THREE.Mesh): SavedLook[] {
+  const known = looks.get(mesh);
+  if (known) return known;
+  const copy = (m: THREE.Material) => m.clone();
+  mesh.material = Array.isArray(mesh.material) ? mesh.material.map(copy) : copy(mesh.material);
+  const saved = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => {
+    const std = m as THREE.MeshStandardMaterial;
+    return {
+      color: std.color?.clone() ?? new THREE.Color(1, 1, 1),
+      map: std.map ?? null,
+      emissive: std.emissive?.clone() ?? new THREE.Color(0, 0, 0),
+      emissiveIntensity: std.emissiveIntensity ?? 0,
+      tries: 0,
+    };
+  });
+  looks.set(mesh, saved);
+  return saved;
+}
+
+/**
+ * Which meshes show the player's colour: the body only, so shop items and the
+ * held weapon keep their own. A full costume hides the body, so it glows instead.
+ */
+function tintTargets(scene: THREE.Object3D, costume: boolean): THREE.Mesh[] {
+  const body: THREE.Mesh[] = [];
+  const worn: THREE.Mesh[] = [];
+  const walk = (o: THREE.Object3D, held: boolean) => {
+    const inWeapon = held || !!o.userData.isWeaponSkin;
+    const mesh = o as THREE.Mesh;
+    if (mesh.isMesh && mesh.material && !inWeapon && !mesh.userData.keepFinish) {
+      if (mesh.userData.bodyMesh) body.push(mesh);
+      worn.push(mesh);
+    }
+    for (const child of o.children) walk(child, inWeapon);
+  };
+  walk(scene, false);
+  // A custom player model has nothing marked: all of it is the body.
+  return costume || !body.length ? worn : body;
+}
+
+function clearTeamTint(scene: THREE.Object3D): void {
   scene.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
-    if (!mesh.isMesh || !mesh.material) return;
+    const saved = looks.get(mesh);
+    if (!saved) return;
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    for (const mat of materials) {
-      if (!(mat instanceof THREE.MeshStandardMaterial) && !(mat instanceof THREE.MeshPhysicalMaterial)) {
-        continue;
-      }
+    materials.forEach((mat, i) => {
       const std = mat as THREE.MeshStandardMaterial;
-      const ud = std.userData[TEAM_TINT_USERDATA] as
-        | { color: THREE.Color; emissive: THREE.Color; emissiveIntensity: number }
-        | undefined;
-      if (!ud) continue;
-      std.color.copy(ud.color);
-      std.emissive.copy(ud.emissive);
-      std.emissiveIntensity = ud.emissiveIntensity;
+      const before = saved[i];
+      if (!before || !std.color) return;
+      std.color.copy(before.color);
+      std.map = before.map;
+      std.emissive?.copy(before.emissive);
+      std.emissiveIntensity = before.emissiveIntensity;
       std.needsUpdate = true;
-    }
+    });
   });
 }

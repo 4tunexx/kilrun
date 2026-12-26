@@ -966,7 +966,15 @@ export async function applySkinAttachments(
   for (const att of expanded) {
     if (att.shell || parseGarment(att.model)) continue;
     try {
+      const before = new Set<THREE.Object3D>();
+      avatarRoot.traverse((o) => before.add(o));
       await attachOne(avatarRoot, group, att, isCurrent);
+      // A bought body replaces the default one, team colour included.
+      if (att.slot === 'body') {
+        avatarRoot.traverse((o) => {
+          if (!before.has(o) && (o as THREE.Mesh).isMesh) o.userData.bodyMesh = true;
+        });
+      }
       if (att.slot === 'body' && resolveModelSrc(att.model, att.customModelUrl)) {
         bodySwapLoaded = true;
       }
