@@ -1003,7 +1003,7 @@ export function MapEditor({
     api.insertEntities(added);
     flushHistory();
     toast({
-      title: `Added ${added.length === 1 ? added[0]!.name : `${added.length} spawns`}`,
+      title: `Added ${added.length === 1 ? added[0]!.name : `${added.length} ${fix === 'wire_traps' ? 'buttons' : 'spawns'}`}`,
       description: 'Selected on the map, so you can drag it into place.',
     });
   };

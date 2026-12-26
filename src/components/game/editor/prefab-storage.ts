@@ -1377,6 +1377,13 @@ export function stripLegacyBakedStairPads(doc: MapDocument): MapDocument {
 }
 
 export function mapDocToSimHazards(doc: MapDocument): SimHazardBlueprint[] {
+  // Traps wired to a button or action wait for it instead of firing on a timer.
+  const activators = doc.entities.filter((e) => e.kind === 'button' || e.kind === 'action');
+  const activatorIds = new Set(activators.map((e) => e.id));
+  const driven = new Set(activators.flatMap((e) => e.animation?.activatesEntityIds ?? []));
+  for (const e of doc.entities) {
+    if (activatorIds.has(e.animation?.listenToEntityId ?? '')) driven.add(e.id);
+  }
   return doc.entities
     .filter((e) => {
       if (e.visible === false) return false;
@@ -1428,7 +1435,8 @@ export function mapDocToSimHazards(doc: MapDocument): SimHazardBlueprint[] {
       const hz = ensureHazard(e);
       const [tx, ty, tz] = e.position;
       const { width, depth, height } = entitySimAabb(e);
-      const mode = hz.mode ?? (e.kind === 'trap' ? 'timed' : 'always');
+      const authored = hz.mode ?? (e.kind === 'trap' ? 'timed' : 'always');
+      const mode = authored === 'timed' && driven.has(e.id) ? 'button' : authored;
       return {
         id: e.id,
         kind: hz.obstacleKind ?? (e.kind === 'trap' ? 'spike' : 'damage'),

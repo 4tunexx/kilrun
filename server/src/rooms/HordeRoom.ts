@@ -102,6 +102,7 @@ import {
   type PowerupWorld,
 } from '../sim/powerups.js';
 import { nextHordeColor } from '../lib/body-colors.js';
+import { listWhileSeatsFree } from '../lib/seats.js';
 import { broadcastKillFeed } from '../../../shared/kill-feed.js';
 import {
   authenticateJoin,
@@ -1114,6 +1115,7 @@ export class HordeRoom extends Room<RoomState> {
     }
     this.latestInputs.set(client.sessionId, defaultInput());
     this.simScratch.set(client.sessionId, createSimScratch());
+    listWhileSeatsFree(this, this.state.players.size - this.staffSessions.size, this.baseCapacity);
   }
 
   async onLeave(client: Client, consented: boolean) {
@@ -1150,6 +1152,7 @@ export class HordeRoom extends Room<RoomState> {
     this.wasShootHeld.delete(client.sessionId);
     this.adminSessions.delete(client.sessionId);
     this.staffSessions.delete(client.sessionId);
+    listWhileSeatsFree(this, this.state.players.size - this.staffSessions.size, this.baseCapacity);
     this.lastChatAt.delete(client.sessionId);
     this.mutedUntil.delete(client.sessionId);
     this.steamIdBySession.delete(client.sessionId);
@@ -1242,7 +1245,7 @@ export class HordeRoom extends Room<RoomState> {
           this.state.monstersAlive = 0;
           this.state.rewardsReady = false;
           this.clearMonsters();
-          for (const player of this.state.players.values()) {
+          Array.from(this.state.players.values()).forEach((player, i) => {
             player.kills = 0; player.deaths = 0;
             player.killStreak = 0;
             player.score = 0;
@@ -1250,7 +1253,12 @@ export class HordeRoom extends Room<RoomState> {
             player.xpEarned = 0;
             player.vpEarned = 0;
             player.kpDelta = 0;
-          }
+            // Everyone is back on their feet while the next match gathers.
+            player.isAlive = true;
+            player.health = getMaxHealth(player);
+            player.vz = 0;
+            this.applySpawnPosition(player, i);
+          });
           this.syncActiveMapFromCloud(true);
         }
         break;

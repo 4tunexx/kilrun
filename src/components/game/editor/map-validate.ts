@@ -1,7 +1,7 @@
 import { resolveModeBase } from '@/lib/game-modes';
 import { MAP_PUBLISH_MAX_BYTES } from '@/lib/map-publish-limits';
 import type { MapDocument } from './map-document';
-import type { PublishFix } from './publish-fixes';
+import { unwiredTargets, type PublishFix } from './publish-fixes';
 import { analyseReachability } from './map-reachability';
 import { mapDocToSimFinishes, mapDocToSimPlatforms, mapDocToSimTeleports } from './prefab-storage';
 import {
@@ -61,7 +61,44 @@ export function validateMapForPublish(doc: MapDocument): MapValidationIssue[] {
       : base === 'competitive'
         ? validateCompetitiveMap(doc)
         : validateDeathrunMap(doc);
-  return [...modeIssues, ...checkTriggerZones(doc), ...checkTotalPublishSize(doc)];
+  return [...modeIssues, ...checkSpawns(doc), ...checkTriggerZones(doc), ...checkTotalPublishSize(doc)];
+}
+
+const SPAWN_KINDS = new Set<string>(['start', 'spawn_runner', 'spawn_trapper', 'spawn_team_a', 'spawn_team_b', 'spawn_team_c', 'spawn_monster']);
+
+/** Spawns with nothing to stand on, or two on the same spot. */
+function checkSpawns(doc: MapDocument): MapValidationIssue[] {
+  const spawns = (doc.entities ?? []).filter((e) => SPAWN_KINDS.has(e.kind));
+  const out: MapValidationIssue[] = [];
+  const stacked = spawns.filter((a, i) =>
+    spawns.some((b, j) => j < i && a.kind !== 'spawn_monster' && b.kind !== 'spawn_monster' && Math.hypot(a.position[0] - b.position[0], a.position[1] - b.position[1], a.position[2] - b.position[2]) < 0.8)
+  );
+  if (stacked.length) {
+    out.push({ level: 'warn', message: `${stacked.length} spawn(s) sit on top of another (e.g. “${stacked[0]!.name}”). Players would start inside each other.` });
+  }
+  let pads: ReturnType<typeof mapDocToSimPlatforms>;
+  try {
+    pads = mapDocToSimPlatforms(doc);
+  } catch {
+    return out;
+  }
+  if (!pads.length) return out;
+  // Sim space is Z-up: editor (x, y, z) is sim (y, z, x).
+  const floating = spawns.filter((e) => {
+    const [ex, ey, ez] = e.position;
+    return !pads.some((p) => {
+      const yaw = (p as { rotYaw?: number }).rotYaw ?? 0;
+      const dx = ez - p.x;
+      const dy = ex - p.y;
+      const lx = dx * Math.cos(-yaw) - dy * Math.sin(-yaw);
+      const ly = dx * Math.sin(-yaw) + dy * Math.cos(-yaw);
+      return Math.abs(lx) <= p.width / 2 + 0.3 && Math.abs(ly) <= p.depth / 2 + 0.3 && p.z <= ey + 1;
+    });
+  });
+  if (floating.length) {
+    out.push({ level: 'warn', message: `${floating.length} spawn(s) have no floor under them (e.g. “${floating[0]!.name}”). Players would fall out of the map.` });
+  }
+  return out;
 }
 
 function checkTriggerZones(doc: MapDocument): MapValidationIssue[] {
@@ -127,14 +164,14 @@ function validateDeathrunMap(doc: MapDocument): MapValidationIssue[] {
     }
   }
 
-  const traps = ents.filter((e) => e.kind === 'trap');
-  for (const t of traps) {
-    if (!t.animation?.listenToEntityId && t.animation?.trigger !== 'interact') {
-      issues.push({
-        level: 'warn',
-        message: `Trap “${t.name}” isn’t wired to a button (use Button → Activates).`,
-      });
-    }
+  const loose = unwiredTargets(ents);
+  if (loose.length) {
+    const names = loose.slice(0, 3).map((t) => `“${t.name}”`).join(', ');
+    issues.push({
+      level: 'warn',
+      message: `${loose.length} trap(s) or door(s) have no button, so the trapper cannot use them (${names}${loose.length > 3 ? '…' : ''}).`,
+      fix: 'wire_traps',
+    });
   }
 
   pushOrphanWarnings(ents, issues);

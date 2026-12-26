@@ -79,6 +79,7 @@ import {
   type PowerupWorld,
 } from '../sim/powerups.js';
 import { assignDeathrunColors, nextHordeColor, BODY_COLOR_NONE } from '../lib/body-colors.js';
+import { listWhileSeatsFree } from '../lib/seats.js';
 import { broadcastKillFeed } from '../../../shared/kill-feed.js';
 import {
   authenticateJoin,
@@ -1032,6 +1033,7 @@ export class DeathrunRoom extends Room<RoomState> {
     }
     this.latestInputs.set(client.sessionId, defaultInput());
     this.simScratch.set(client.sessionId, createSimScratch());
+    listWhileSeatsFree(this, this.state.players.size - this.staffSessions.size, this.maxRunners);
   }
 
   async onLeave(client: Client, consented: boolean) {
@@ -1068,6 +1070,7 @@ export class DeathrunRoom extends Room<RoomState> {
     this.wasShootHeld.delete(client.sessionId);
     this.adminSessions.delete(client.sessionId);
     this.staffSessions.delete(client.sessionId);
+    listWhileSeatsFree(this, this.state.players.size - this.staffSessions.size, this.maxRunners);
     this.loadoutWeaponBySession.delete(client.sessionId);
     this.purchasedWeaponBySession.delete(client.sessionId);
     this.lastChatAt.delete(client.sessionId);

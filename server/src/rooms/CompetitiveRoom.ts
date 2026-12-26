@@ -83,6 +83,7 @@ import {
   type PowerupWorld,
 } from '../sim/powerups.js';
 import { assignCompetitiveColor } from '../lib/body-colors.js';
+import { listWhileSeatsFree } from '../lib/seats.js';
 import { broadcastKillFeed } from '../../../shared/kill-feed.js';
 import {
   authenticateJoin,
@@ -140,6 +141,25 @@ import {
 /** Reconnection window for an unexpected disconnect mid-match — long enough
  * to restart a crashed client, short enough the team isn't stuck shorthanded. */
 const RECONNECT_WINDOW_SEC = 120;
+
+/** The spawn point with the most room around it; `preferred` settles ties. */
+function safestSpawn<T extends { x: number; y: number }>(
+  list: T[],
+  others: { x: number; y: number }[],
+  preferred: number
+): T | undefined {
+  let best = list[preferred] ?? list[0];
+  let room = -1;
+  for (let i = 0; i < list.length; i += 1) {
+    const spot = list[(preferred + i) % list.length]!;
+    const gap = Math.min(1e9, ...others.map((o) => Math.hypot(o.x - spot.x, o.y - spot.y)));
+    if (gap > room) {
+      room = gap;
+      best = spot;
+    }
+  }
+  return best;
+}
 
 const KP_DEFAULT = 1000;
 
@@ -1293,6 +1313,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     }
     this.latestInputs.set(client.sessionId, defaultInput());
     this.simScratch.set(client.sessionId, createSimScratch());
+    listWhileSeatsFree(this, this.state.players.size - this.staffSessions.size, this.maxPlayersPerTeam * this.teamRoles().length);
   }
 
   async onLeave(client: Client, consented: boolean) {
@@ -1336,6 +1357,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     this.wasShootHeld.delete(client.sessionId);
     this.adminSessions.delete(client.sessionId);
     this.staffSessions.delete(client.sessionId);
+    listWhileSeatsFree(this, this.state.players.size - this.staffSessions.size, this.maxPlayersPerTeam * this.teamRoles().length);
     this.lastChatAt.delete(client.sessionId);
     this.mutedUntil.delete(client.sessionId);
     this.steamIdBySession.delete(client.sessionId);
@@ -1461,7 +1483,12 @@ export class CompetitiveRoom extends Room<RoomState> {
       (p) => p.role === player.role && p.sessionId !== player.sessionId
     );
     const index = (slot ?? teammates.length) % Math.max(1, list.length);
-    const spawn = list[index] ?? list[0];
+    // Respawns and late joins take the point farthest from everyone alive, so
+    // nobody lands inside a teammate or in front of the enemy.
+    const spawn =
+      slot === undefined
+        ? safestSpawn(list, Array.from(this.state.players.values()).filter((p) => p.isAlive && p.sessionId !== player.sessionId), index)
+        : list[index] ?? list[0];
     if (spawn) {
       player.x = spawn.x;
       player.y = spawn.y;
@@ -1567,7 +1594,12 @@ export class CompetitiveRoom extends Room<RoomState> {
             player.xpEarned = 0;
             player.vpEarned = 0;
             player.kpDelta = 0;
+            // Everyone is back on their feet while the next match gathers.
+            player.isAlive = true;
+            player.health = getMaxHealth(player);
+            player.vz = 0;
           }
+          this.assignTeamsAndSpawn();
           this.syncActiveMapFromCloud(true);
         }
         break;
@@ -1639,12 +1671,16 @@ export class CompetitiveRoom extends Room<RoomState> {
       p.t = 0.5;
     }
 
+    // Each teammate gets the next spawn point, so a team never starts stacked.
+    const seated = new Map<string, number>();
     Array.from(this.state.players.values()).forEach((player) => {
       player.health = getMaxHealth(player);
       player.energy = getMaxEnergyFor(player);
       player.isAlive = true;
       player.hasFinished = false;
-      this.applyTeamSpawn(player);
+      const slot = seated.get(player.role) ?? 0;
+      seated.set(player.role, slot + 1);
+      this.applyTeamSpawn(player, slot);
       player.vz = 0;
       this.simScratch.set(player.sessionId, createSimScratch());
     });
