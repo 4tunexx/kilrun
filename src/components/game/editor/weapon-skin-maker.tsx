@@ -41,6 +41,7 @@ import {
   Type,
   Undo2,
   Upload,
+  Crosshair,
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -64,13 +65,14 @@ import {
   weaponSkinDecalPoint,
 } from '../effects/weapon-skin-material';
 import { captureSkinShot } from './skin-stage';
+import { WeaponAddonsPanel } from './weapon-addons-panel';
 import { loadAnimatedPrefab } from './model-scan';
 import { ensureShopSettings, type MapDocument, type MapShopSkin } from './map-document';
 import { persistEditorImageFile } from '@/lib/engine/platform-client';
 import { defaultAttachment, skinConfigToJson, type PlayerSkinPreset } from '@/lib/player-skins';
 import { weaponClassForUrl, weaponSkinSlot } from '@/lib/weapon-skin-slots';
 
-type Tab = 'paint' | 'pattern' | 'finish' | 'stickers' | 'publish';
+type Tab = 'paint' | 'pattern' | 'finish' | 'stickers' | 'publish' | 'addons';
 type ShopMode = 'horde' | 'competitive' | 'deathrun';
 
 const LIBRARY_KEY = 'kilrun.weapon-skin-designs.v1';
@@ -702,7 +704,8 @@ export function WeaponSkinMaker({
   const applyPreset = (id: string) => {
     const p = WEAPON_SKIN_PRESETS.find((x) => x.id === id);
     if (!p) return;
-    setDesign(() => cloneWeaponSkinDesign(p.design));
+    // A new paint job keeps the pieces already fitted.
+    setDesign((d) => ({ ...cloneWeaponSkinDesign(p.design), addons: d.addons }));
     setName(p.label);
     setEditingSkinId(null);
   };
@@ -872,7 +875,7 @@ export function WeaponSkinMaker({
       const entry: MapShopSkin = {
         id,
         label: name.trim(),
-        description: `${FINISH_LABEL[design.finish.type]} · Skin Maker`,
+        description: design.paint === false ? 'Weapon add-ons' : `${FINISH_LABEL[design.finish.type]} · Skin Maker`,
         shopPrice: Math.max(0, Math.round(price)),
         textureUrl: thumb ?? prior?.textureUrl ?? '',
         design: cloneWeaponSkinDesign(design),
@@ -1005,6 +1008,7 @@ export function WeaponSkinMaker({
     { id: 'pattern', label: 'Pattern', icon: <Grid3x3 className="w-3.5 h-3.5" /> },
     { id: 'finish', label: 'Finish', icon: <Sparkles className="w-3.5 h-3.5" /> },
     { id: 'stickers', label: 'Stickers', icon: <Type className="w-3.5 h-3.5" /> },
+    { id: 'addons', label: 'Add-ons', icon: <Crosshair className="w-3.5 h-3.5" /> },
     { id: 'publish', label: 'Publish', icon: <ShoppingCart className="w-3.5 h-3.5" /> },
   ];
 
@@ -1070,6 +1074,22 @@ export function WeaponSkinMaker({
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-3">
+        {tab === 'addons' && (
+          <WeaponAddonsPanel
+            addons={design.addons ?? []}
+            paint={design.paint !== false}
+            melee={weaponClassForUrl(weaponUrl) === 'melee'}
+            onChange={(addons, key) => setDesign((d) => ({ ...d, addons }), key)}
+            onPaint={(paint) => setDesign((d) => ({ ...d, paint }))}
+            onKit={(label, addons) => {
+              setDesign((d) => ({ ...d, addons }));
+              setName(`${label} kit`);
+              setEditingSkinId(null);
+            }}
+            onPublish={() => setTab('publish')}
+          />
+        )}
+
         {tab === 'paint' && (
           <Section title="Starter Looks">
             <StudioSearch value={query} onChange={setQuery} placeholder="Search presets" />

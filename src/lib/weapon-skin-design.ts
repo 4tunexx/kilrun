@@ -9,6 +9,8 @@
  * including the FBX pack, whose meshes have no authored UV skin layout.
  */
 
+import { sanitizeWeaponAddons, type WeaponAddon } from './weapon-addons';
+
 export const WEAPON_SKIN_FINISHES = [
   'matte',
   'gloss',
@@ -59,6 +61,10 @@ export type WeaponSkinDecal = {
 
 export type WeaponSkinDesign = {
   version: 1;
+  /** False keeps the gun's own colours (an add-ons only skin). */
+  paint?: boolean;
+  /** Pieces that sit on the gun. */
+  addons?: WeaponAddon[];
   base: {
     mode: 'solid' | 'gradient' | 'radial';
     colorA: string;
@@ -213,6 +219,8 @@ export function sanitizeWeaponSkinDesign(raw: unknown): WeaponSkinDesign | null 
   const decals = Array.isArray(o.decals) ? o.decals.slice(0, 12) : [];
   return {
     version: 1,
+    ...(o.paint === false ? { paint: false } : {}),
+    ...(o.addons?.length ? { addons: sanitizeWeaponAddons(o.addons) } : {}),
     base: {
       mode: pick(b.mode, ['solid', 'gradient', 'radial'] as const, d.base.mode),
       colorA: color(b.colorA, d.base.colorA),

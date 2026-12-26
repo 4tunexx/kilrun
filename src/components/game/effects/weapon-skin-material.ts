@@ -16,6 +16,7 @@
  */
 
 import * as THREE from 'three';
+import { addAddonModels, removeAddonModels } from './weapon-addon-models';
 import {
   type WeaponSkinDesign,
   type WeaponSkinPattern,
@@ -726,6 +727,11 @@ function disposeSkinMaterial(mesh: THREE.Mesh) {
 
 /** Restore the meshes' original materials (undo a skin). */
 export function removeWeaponSkinDesign(root: THREE.Object3D) {
+  removeAddonModels(root);
+  restoreMaterials(root);
+}
+
+function restoreMaterials(root: THREE.Object3D) {
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -755,8 +761,15 @@ export async function applyWeaponSkinDesign(
     removeWeaponSkinDesign(root);
     return;
   }
+  if (design.paint === false) {
+    restoreMaterials(root);
+    addAddonModels(root, design.addons ?? []);
+    return;
+  }
   const textures = await getWeaponSkinTextures(design);
   const f = design.finish;
+  // Off while painting and measuring, back on afterwards.
+  removeAddonModels(root);
 
   root.updateMatrixWorld(true);
   const rootInv = root.matrixWorld.clone().invert();
@@ -848,6 +861,7 @@ export async function applyWeaponSkinDesign(
     };
     mesh.material = Array.isArray(orig) ? orig.map(build) : build(orig);
   }
+  addAddonModels(root, design.addons ?? []);
 }
 
 /** Convert a hit point (world) on a skinned weapon to sticker x/y (0..1). */
@@ -860,7 +874,7 @@ export function weaponSkinDecalPoint(
   const box = new THREE.Box3();
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh || !mesh.geometry) return;
+    if (!mesh.isMesh || !mesh.geometry || mesh.userData.addonPart) return;
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     box.union(mesh.geometry.boundingBox!.clone().applyMatrix4(inv.clone().multiply(mesh.matrixWorld)));
   });

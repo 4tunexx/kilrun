@@ -7,6 +7,7 @@
  * middle of the back and tails around the hips. Character faces +Z.
  */
 import * as THREE from 'three';
+import { addSway } from '../effects/sway';
 import type { SkinMaterial } from '@/lib/player-skins';
 
 export const KIT_PREFIX = 'kit:';
@@ -505,10 +506,22 @@ const MODELS: Record<string, Build> = {
 export const KIT_MODEL_IDS = Object.keys(MODELS);
 
 /** The model for `kit:<id>`, painted; null for an unknown id. */
+/** Loose pieces move; everything else stays as built. */
+const MOTION: Record<string, (group: THREE.Group) => void> = {
+  cape: (g) => addSway(g, { kind: 'trail', root: [0, 0.14, 0], length: 0.92, rate: 0.55 }),
+  foxtail: (g) => addSway(g, { kind: 'trail', length: 0.5, rate: 0.8, wag: 0.14 }),
+  deviltail: (g) => addSway(g, { kind: 'trail', length: 0.55, rate: 0.9, wag: 0.17 }),
+  wings: (g) => addSway(g, { kind: 'flap', root: [0.05, 0, 0], rate: 0.6 }),
+  halo: (g) => addSway(g, { kind: 'bob', rate: 0.45 }),
+  jetpack: (g) =>
+    addSway(g, { kind: 'flicker', root: [0, -0.205, 0] }, (m) => m.geometry.type === 'ConeGeometry'),
+};
+
 export function buildKitModel(ref: string, material: Partial<SkinMaterial> | undefined): THREE.Group | null {
   const build = MODELS[ref.slice(KIT_PREFIX.length)];
   if (!build) return null;
   const group = new THREE.Group();
   build(group, paint(material));
+  MOTION[ref.slice(KIT_PREFIX.length)]?.(group);
   return group;
 }
