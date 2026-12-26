@@ -52,6 +52,17 @@ export const HUD: React.FC<{
   customHud = null,
 }) => {
   const isTrapper = player.role === 'trapper';
+  const roleName = isTrapper
+    ? 'TRAPPER'
+    : player.role === 'survivor'
+      ? 'SURVIVOR'
+      : player.role === 'team_a'
+        ? 'TEAM A'
+        : player.role === 'team_b'
+          ? 'TEAM B'
+          : player.role === 'team_c'
+            ? 'TEAM C'
+            : 'RUNNER';
   const level = gameProgress?.level ?? 1;
   const percent = gameProgress
     ? gameProgress.percent ??
@@ -85,7 +96,7 @@ export const HUD: React.FC<{
       <div className={`absolute top-0 left-0 right-0 h-[92px] flex items-start justify-center pt-[max(0.5rem,env(safe-area-inset-top))]${customHud ? ' !hidden' : ''}`}>
         <div className="mt-2.5 w-[110px] h-10 flex items-center justify-center">
           <span className="text-white text-[18px] font-black uppercase tracking-wide">
-            {isTrapper ? 'TRAPPER' : 'RUNNER'}
+            {roleName}
           </span>
         </div>
         <div className="w-[140px] h-[72px] flex flex-col items-center justify-center">
@@ -187,7 +198,7 @@ export const HUD: React.FC<{
         className="absolute bottom-16 left-1/2 flex -translate-x-1/2 items-end gap-2"
       />
 
-      {!isTrapper && (
+      {player.role === 'runner' && (
         <div className={`absolute top-[88px] left-1/2 -translate-x-1/2 sm:top-24${customHud ? ' !hidden' : ''}`}>
           <RunnerHud player={player} room={room} />
         </div>
@@ -228,9 +239,11 @@ export const HUD: React.FC<{
             READY
           </p>
         )}
-        <p className="text-[8px] font-bold text-white/40 mt-1 tracking-wide">
-          {formatBindKey(keyBindings.reload)} RELOAD
-        </p>
+        {(player.weaponMagSize ?? 0) > 0 && (
+          <p className="text-[8px] font-bold text-white/40 mt-1 tracking-wide">
+            {formatBindKey(keyBindings.reload)} RELOAD
+          </p>
+        )}
       </div>
 
       {customHud && (
@@ -243,7 +256,7 @@ export const HUD: React.FC<{
             levelPercent: levelProg.percent,
             avatarUrl: player.avatarUrl,
             username: player.username,
-            roleLabel: isTrapper ? 'TRAPPER' : 'RUNNER',
+            roleLabel: roleName,
             timeLabel: formatClock(room.matchTimeRemainingMs),
             aliveLabel: isTrapper
               ? 'HUNT'

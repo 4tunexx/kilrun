@@ -18,7 +18,7 @@ const STORE_PREFIX = 'kilrun.wicon.v1:';
 
 function readStored(key: string): string | null {
   try {
-    return typeof window === 'undefined' ? null : window.sessionStorage.getItem(STORE_PREFIX + key);
+    return typeof window === 'undefined' ? null : window.localStorage.getItem(STORE_PREFIX + key);
   } catch {
     return null;
   }
@@ -26,7 +26,7 @@ function readStored(key: string): string | null {
 
 function writeStored(key: string, src: string) {
   try {
-    window.sessionStorage.setItem(STORE_PREFIX + key, src);
+    window.localStorage.setItem(STORE_PREFIX + key, src);
   } catch {
     // Storage full or blocked: icons just render again next time.
   }
@@ -37,9 +37,9 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Lets the game draw its frames between icon renders: resolves when the browser is idle, then a short gap. */
 function breathe(): Promise<void> {
   return new Promise((resolve) => {
-    const go = () => setTimeout(resolve, 120);
+    const go = () => setTimeout(resolve, 30);
     const ric = (globalThis as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-    if (ric) ric(go, { timeout: 1500 });
+    if (ric) ric(go, { timeout: 250 });
     else go();
   });
 }

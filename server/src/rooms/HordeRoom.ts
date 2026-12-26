@@ -102,7 +102,7 @@ import {
   type PowerupWorld,
 } from '../sim/powerups.js';
 import { nextHordeColor } from '../lib/body-colors.js';
-import { listWhileSeatsFree } from '../lib/seats.js';
+import { HeldSeats, listWhileSeatsFree } from '../lib/seats.js';
 import { broadcastKillFeed } from '../../../shared/kill-feed.js';
 import {
   authenticateJoin,
@@ -1075,8 +1075,12 @@ export class HordeRoom extends Room<RoomState> {
     return authenticateJoin(options);
   }
 
+  private readonly heldSeats = new HeldSeats();
+
   async onJoin(client: Client, options: JoinOptions) {
     const claims = claimsFromAuth(client.auth, options);
+
+    await this.heldSeats.release(claims.userId);
 
     // The last seat (maxClients = baseCapacity + 1) is reserved for staff —
     // regular players cap out at baseCapacity even though maxClients is higher.
@@ -1128,7 +1132,7 @@ export class HordeRoom extends Room<RoomState> {
     // unrecoverable loss with zero chance to reconnect.
     if (!consented && player && this.state.phase === 'playing') {
       try {
-        await this.allowReconnection(client, RECONNECT_WINDOW_SEC);
+        await this.heldSeats.hold(player.userId, this.allowReconnection(client, RECONNECT_WINDOW_SEC));
         console.log(`[HordeRoom] ${player.username} reconnected`);
         return;
       } catch {

@@ -15,3 +15,27 @@ export function listWhileSeatsFree(room: Listable, players: number, seats: numbe
   else hidden.delete(room);
   void room.setPrivate(full);
 }
+
+type Held = { reject: Function };
+
+/**
+ * Seats kept open for dropped players to reconnect to. A player who queues
+ * again instead gives theirs up, so they are not in the match twice.
+ */
+export class HeldSeats {
+  private readonly held = new Map<string, Held>();
+
+  hold<T extends Held>(userId: string, wait: T): T {
+    this.held.set(userId, wait);
+    return wait;
+  }
+
+  /** Resolves once the old seat's cleanup has run. */
+  async release(userId: string | undefined): Promise<void> {
+    const wait = userId ? this.held.get(userId) : undefined;
+    if (!wait) return;
+    this.held.delete(userId!);
+    wait.reject(new Error('joined again'));
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}

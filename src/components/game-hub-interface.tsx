@@ -1049,7 +1049,7 @@ export default function GameHubInterface({
     <ProfileNavigationProvider value={{ openProfile: handleViewProfile }}>
     <TooltipProvider>
       {pulsarDialog}
-      <div className="h-[100dvh] max-h-[100dvh] text-white relative overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+      <div className="h-[100dvh] max-h-[100dvh] text-white relative overflow-clip pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
         <div className="fixed inset-0 z-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img

@@ -83,7 +83,7 @@ import {
   type PowerupWorld,
 } from '../sim/powerups.js';
 import { assignCompetitiveColor } from '../lib/body-colors.js';
-import { listWhileSeatsFree } from '../lib/seats.js';
+import { HeldSeats, listWhileSeatsFree } from '../lib/seats.js';
 import { broadcastKillFeed } from '../../../shared/kill-feed.js';
 import {
   authenticateJoin,
@@ -1245,6 +1245,8 @@ export class CompetitiveRoom extends Room<RoomState> {
     return authenticateJoin(options);
   }
 
+  private readonly heldSeats = new HeldSeats();
+
   async onJoin(client: Client, options: JoinOptions) {
     const claims = claimsFromAuth(client.auth, options);
     const ranked = this.isRankedRoom();
@@ -1260,6 +1262,8 @@ export class CompetitiveRoom extends Room<RoomState> {
     if (ranked && !claims.pulsar && !claims.isAdmin) {
       throw new Error('Kilrun Pulsar anti-cheat must be running for Ranked');
     }
+
+    await this.heldSeats.release(claims.userId);
 
     // The last seat (maxClients = maxPlayersPerTeam*2 + 1) is reserved for
     // staff — regular players cap out at maxPlayersPerTeam*2 even though
@@ -1326,7 +1330,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     // skips straight to cleanup below.
     if (!consented && player && midMatch) {
       try {
-        await this.allowReconnection(client, RECONNECT_WINDOW_SEC);
+        await this.heldSeats.hold(player.userId, this.allowReconnection(client, RECONNECT_WINDOW_SEC));
         console.log(`[CompetitiveRoom] ${player.username} reconnected`);
         return;
       } catch {

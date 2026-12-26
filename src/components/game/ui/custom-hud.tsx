@@ -355,7 +355,7 @@ function Widget({ el, data }: { el: HudElement; data: CustomHudData }) {
             ) : (
               <p className="text-[9px] font-black tracking-wide opacity-90">READY</p>
             ))}
-          {el.showAmmo && weapon.reloadKey && (
+          {el.showAmmo && weapon.ammo && weapon.reloadKey && (
             <p className="mt-1 text-[8px] font-bold tracking-wide opacity-40">{weapon.reloadKey} RELOAD</p>
           )}
         </div>

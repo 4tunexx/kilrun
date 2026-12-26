@@ -79,7 +79,7 @@ import {
   type PowerupWorld,
 } from '../sim/powerups.js';
 import { assignDeathrunColors, nextHordeColor, BODY_COLOR_NONE } from '../lib/body-colors.js';
-import { listWhileSeatsFree } from '../lib/seats.js';
+import { HeldSeats, listWhileSeatsFree } from '../lib/seats.js';
 import { broadcastKillFeed } from '../../../shared/kill-feed.js';
 import {
   authenticateJoin,
@@ -977,8 +977,12 @@ export class DeathrunRoom extends Room<RoomState> {
     return authenticateJoin(options);
   }
 
+  private readonly heldSeats = new HeldSeats();
+
   async onJoin(client: Client, options: JoinOptions) {
     const claims = claimsFromAuth(client.auth, options);
+
+    await this.heldSeats.release(claims.userId);
 
     // The last seat (maxClients = maxRunners + 1) is reserved for staff —
     // regular players cap out at maxRunners even though maxClients is higher.
@@ -1046,7 +1050,7 @@ export class DeathrunRoom extends Room<RoomState> {
     // actually wanted to end.
     if (!consented && player && this.state.phase === 'playing') {
       try {
-        await this.allowReconnection(client, RECONNECT_WINDOW_SEC);
+        await this.heldSeats.hold(player.userId, this.allowReconnection(client, RECONNECT_WINDOW_SEC));
         console.log(`[DeathrunRoom] ${player.username} reconnected`);
         return;
       } catch {
