@@ -18,6 +18,7 @@
  */
 
 import { confirmLeaveStudio, useUnsavedGuard } from './studio-guard';
+import { BackupButtons, StudioSearch, matchesSearch } from './studio-tools';
 import { confirmDialog } from '@/components/ui/ask-dialog';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X, Save, Trash2, Plus, Sparkles, Lock, RefreshCw, Upload, Image as ImageIcon, Eraser } from 'lucide-react';
@@ -183,6 +184,7 @@ export function PowerEditor({ onClose, embedded }: { onClose: () => void; embedd
   // Tree position saves itself, so it does not count as an unsaved edit.
   const draftKey = (p: PowerDefinitionRecord) => JSON.stringify({ ...p, posX: null, posY: null });
   const savedDraft = useRef('');
+  const [query, setQuery] = useState('');
   const draftDirty = draft !== null && draftKey(draft) !== savedDraft.current;
   useUnsavedGuard('the Power Editor', draftDirty);
   const [saving, setSaving] = useState(false);
@@ -340,6 +342,22 @@ export function PowerEditor({ onClose, embedded }: { onClose: () => void; embedd
     setDraft(fresh);
   };
 
+  /** Bring the open power back from a backup file (matched by its key). */
+  const importPower = (data: unknown) => {
+    const list = (data as { powers?: PowerDefinitionRecord[] }).powers;
+    const found = draft && Array.isArray(list) ? list.find((p) => p.key === draft.key) : undefined;
+    if (!draft || !found) {
+      toast({
+        title: draft ? `No “${draft.key}” in that file` : 'Open a power first',
+        description: 'To restore a deleted one, press New Power and type its key.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    setDraft({ ...draft, ...found, key: draft.key, ...('id' in draft ? { id: (draft as { id?: string }).id } : {}) });
+    toast({ title: 'Power loaded from backup', description: 'Save to keep it.' });
+  };
+
   const patchDraft = (partial: Partial<PowerDefinitionRecord>) => {
     setDraft((d) => (d ? { ...d, ...partial } : d));
   };
@@ -433,7 +451,38 @@ export function PowerEditor({ onClose, embedded }: { onClose: () => void; embedd
             Account-wide, not per-map
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="relative w-40">
+            <StudioSearch value={query} onChange={setQuery} placeholder="Search powers" />
+            {query.trim() && (
+              <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-lg border border-white/15 bg-slate-900 shadow-xl">
+                {powers
+                  .filter((p) => matchesSearch(query, p.name, p.key, p.description))
+                  .map((p) => (
+                    <button
+                      key={p.key}
+                      type="button"
+                      className="block w-full truncate px-2 py-1.5 text-left text-xs text-white/80 hover:bg-white/10"
+                      onClick={() => {
+                        setQuery('');
+                        void selectForEdit(p);
+                      }}
+                    >
+                      {p.name}
+                    </button>
+                  ))}
+                {!powers.some((p) => matchesSearch(query, p.name, p.key, p.description)) && (
+                  <p className="px-2 py-1.5 text-xs text-white/40">No match</p>
+                )}
+              </div>
+            )}
+          </div>
+          <BackupButtons
+            kind="powers"
+            data={{ powers }}
+            onImport={importPower}
+            onError={(title) => toast({ title, variant: 'destructive' })}
+          />
           <select
             value={selectedKey ?? ''}
             onChange={(e) => {

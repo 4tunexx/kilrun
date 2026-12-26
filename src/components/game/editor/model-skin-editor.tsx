@@ -1,7 +1,9 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/ask-dialog';
+import { useUnsavedGuard } from './studio-guard';
 import { findWeaponPackDef, packWeaponFor, WEAPON_PACK, weaponPackModelUrl } from '@shared/weapon-pack';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useMemo, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
   Shirt,
@@ -157,6 +159,10 @@ export function ModelSkinEditor({
     return first ? attachmentKey(first) : 'hat';
   });
   activeKeyRef.current = activeKey;
+  // Parts that differ from what was last saved or applied would be lost on close.
+  const snapshot = useMemo(() => JSON.stringify(attachments), [attachments]);
+  const [keptSnapshot, setKeptSnapshot] = useState(snapshot);
+  useUnsavedGuard('the Skin Editor', snapshot !== keptSnapshot);
   const [name, setName] = useState('New Hat Skin');
   const [price, setPrice] = useState(250);
   const [loading, setLoading] = useState(false);
@@ -451,17 +457,20 @@ export function ModelSkinEditor({
             primarySlot: slot,
           });
         })();
+    setKeptSnapshot(snapshot);
     setActiveId(saved.id);
     setPresets(listSkinPresets());
     // Do not auto-apply to the map player — shop skins must be purchased/equipped.
   };
 
-  const loadPreset = (p: PlayerSkinPreset) => {
+  const loadPreset = async (p: PlayerSkinPreset) => {
+    if (snapshot !== keptSnapshot && !(await confirmDialog('Load this preset and lose your unsaved changes?'))) return;
     setActiveId(p.id);
     setName(p.name);
     setPrice(p.shopPrice ?? 250);
     const atts = p.attachments.length ? p.attachments : [defaultAttachment('hat')];
     setAttachments(atts);
+    setKeptSnapshot(JSON.stringify(atts));
     const primary =
       atts.find((a) => a.slot === p.primarySlot) ?? atts[0];
     setActiveKey(attachmentKey(primary));
@@ -1687,7 +1696,10 @@ export function ModelSkinEditor({
           <Button
             type="button"
             variant="outline"
-            onClick={() => onApplyToPlayer(attachments)}
+            onClick={() => {
+              setKeptSnapshot(snapshot);
+              onApplyToPlayer(attachments);
+            }}
             className="border-white/15"
           >
             Apply to map player (shows in Play Test)

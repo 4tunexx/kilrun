@@ -15,6 +15,7 @@
  */
 
 import { useUnsavedGuard } from './studio-guard';
+import { UndoButton, useStudioUndo } from './studio-tools';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
@@ -205,6 +206,10 @@ export function WeaponEditor({
 
   const defRef = useRef(def);
   defRef.current = def;
+  const history = useStudioUndo(def, (previous) => {
+    setDefRaw(previous);
+    setDirty(true);
+  });
 
   const patch = useCallback((partial: Partial<MapWeaponDef>) => {
     setDefRaw((prev) => ({ ...prev, ...partial }));
@@ -529,6 +534,9 @@ export function WeaponEditor({
           <div className="flex items-center gap-2">
             <Sword className="w-4 h-4 text-amber-300" />
             <span className="text-sm font-black text-white tracking-tight">Weapon Editor</span>
+          </div>
+          <div className="ml-auto mr-1">
+            <UndoButton {...history} />
           </div>
           <button
             type="button"

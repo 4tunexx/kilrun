@@ -1,6 +1,7 @@
 'use client';
 
 import { useUnsavedGuard } from './studio-guard';
+import { BackupButtons, UndoButton, useStudioUndo } from './studio-tools';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
@@ -164,6 +165,15 @@ export function TpsViewStudio({
 
   const { toast } = useToast();
   const [hasClipboard, setHasClipboard] = useState(false);
+  const history = useStudioUndo(
+    settings,
+    (previous) => {
+      setSettings(previous);
+      setPitch(previous.camera.defaultPitch);
+      setDirty(true);
+    },
+    mapId
+  );
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -960,6 +970,21 @@ export function TpsViewStudio({
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </Button>
+        </div>
+        <div className="flex gap-1.5">
+          <UndoButton {...history} />
+          <BackupButtons
+            kind="camera-view"
+            data={settings}
+            onError={(title) => toast({ title, variant: 'destructive' })}
+            onImport={(data) => {
+              const next = sanitizeTpsView(data as TpsViewSettings);
+              setSettings(next);
+              setPitch(next.camera.defaultPitch);
+              setDirty(true);
+              toast({ title: 'Camera view loaded', description: 'Click "Save to map" to keep it.' });
+            }}
+          />
         </div>
         <div className="flex gap-1.5">
           {mapOverride && (

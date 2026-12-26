@@ -12,6 +12,7 @@
  */
 
 import { useUnsavedGuard } from './studio-guard';
+import { StudioSearch, matchesSearch } from './studio-tools';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
@@ -398,6 +399,7 @@ export function WeaponSkinMaker({
   const [bg, setBg] = useState<'studio' | 'dark' | 'map'>('studio');
   const [busy, setBusy] = useState<string | null>(null);
   const [library, setLibrary] = useState<LibraryEntry[]>(() => readLibrary());
+  const [query, setQuery] = useState('');
   const [loadingWeapon, setLoadingWeapon] = useState(false);
 
   const designKey = JSON.stringify([design, name, price, vpPrice, modes]);
@@ -1070,6 +1072,7 @@ export function WeaponSkinMaker({
       <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-3">
         {tab === 'paint' && (
           <Section title="Starter Looks">
+            <StudioSearch value={query} onChange={setQuery} placeholder="Search presets" />
             <div className="grid grid-cols-3 gap-1.5">
               <button
                 type="button"
@@ -1080,7 +1083,7 @@ export function WeaponSkinMaker({
                 <Dice5 className="w-4 h-4" />
                 Random
               </button>
-              {WEAPON_SKIN_PRESETS.map((p) => (
+              {WEAPON_SKIN_PRESETS.filter((p) => matchesSearch(query, p.label, p.id)).map((p) => (
                 <button
                   key={p.id}
                   type="button"
@@ -1467,11 +1470,12 @@ export function WeaponSkinMaker({
                 }}
               />
             </Section>
+            <StudioSearch value={query} onChange={setQuery} placeholder="Search saved skins" />
             {existingSkins.some((s) => s.design) && (
               <Section title="This map's Skin Maker skins">
                 <div className="grid grid-cols-2 gap-1.5">
                   {existingSkins
-                    .filter((s) => s.design)
+                    .filter((s) => s.design && matchesSearch(query, s.label))
                     .map((s) => (
                       <button
                         key={s.id}
@@ -1506,7 +1510,7 @@ export function WeaponSkinMaker({
             {library.length > 0 && (
               <Section title="My library">
                 <div className="grid grid-cols-2 gap-1.5">
-                  {library.map((e) => (
+                  {library.filter((e) => matchesSearch(query, e.name)).map((e) => (
                     <div key={e.id} className="relative rounded-lg border border-white/10 p-1">
                       <button
                         type="button"

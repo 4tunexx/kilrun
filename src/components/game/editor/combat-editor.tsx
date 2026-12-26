@@ -16,6 +16,8 @@
  */
 
 import { useUnsavedGuard } from './studio-guard';
+import { BackupButtons, UndoButton, useStudioUndo } from './studio-tools';
+import { useToast } from '@/hooks/use-toast';
 import React, { useState } from 'react';
 import {
   X,
@@ -224,6 +226,12 @@ export function CombatEditor({
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard('the Combat Editor', dirty);
 
+  const history = useStudioUndo(settings, (previous) => {
+    setSettings(previous);
+    setDirty(true);
+  });
+  const { toast } = useToast();
+
   const patch = (partial: Partial<CombatSettings>) => {
     setSettings((prev) => ({ ...prev, ...partial }));
     setDirty(true);
@@ -257,6 +265,17 @@ export function CombatEditor({
         <span className="text-sm font-black text-white tracking-tight">Combat Editor</span>
         <div className="flex-1" />
         <div className="flex items-center gap-1.5">
+          <UndoButton {...history} />
+          <BackupButtons
+            kind="combat"
+            data={settings}
+            onError={(title) => toast({ title, variant: 'destructive' })}
+            onImport={(data) => {
+              setSettings(ensureCombatSettings({ ...mapDoc, combatSettings: data as CombatSettings }));
+              setDirty(true);
+              toast({ title: 'Combat settings loaded', description: 'Save to Map to keep them.' });
+            }}
+          />
           <Button
             size="sm"
             variant="ghost"

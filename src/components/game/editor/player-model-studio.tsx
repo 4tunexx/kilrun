@@ -1,5 +1,6 @@
 'use client';
 
+import { useUnsavedGuard } from './studio-guard';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
@@ -137,6 +138,8 @@ export function PlayerModelStudio({
   const [recording, setRecording] = useState(false);
   const [timelineTime, setTimelineTime] = useState(0);
   const [timelineKeys, setTimelineKeys] = useState<TimelineKey[]>([]);
+  const [savedKeys, setSavedKeys] = useState<TimelineKey[]>(timelineKeys);
+  useUnsavedGuard('the Player Model timeline', timelineKeys.length > 0 && timelineKeys !== savedKeys);
   const [clipName, setClipName] = useState('custom_move');
   const [boneScale, setBoneScale] = useState<[number, number, number]>([1, 1, 1]);
   const [meshColor, setMeshColor] = useState('#c4a574');
@@ -438,6 +441,7 @@ export function PlayerModelStudio({
     ];
     const threeClips = authoredClipsToThree([clip]);
     previewRef.current?.registerClips(threeClips);
+    setSavedKeys(timelineKeys);
     const allNames = Array.from(
       new Set([...(entity.animation?.availableClips ?? clips), clip.name])
     );

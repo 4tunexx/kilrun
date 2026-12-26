@@ -5,7 +5,8 @@
  */
 
 import { useUnsavedGuard } from './studio-guard';
-import React, { useRef } from 'react';
+import { StudioSearch, matchesSearch } from './studio-tools';
+import React, { useRef, useState } from 'react';
 import {
   ShoppingCart,
   RotateCcw,
@@ -75,6 +76,7 @@ export function MapShopPanel({
   );
   const [dirty, setDirty] = React.useState(false);
   useUnsavedGuard('the Buy Menu', dirty);
+  const [query, setQuery] = useState('');
   const [section, setSection] = React.useState<
     'weapons' | 'skins' | 'powerups' | 'economy'
   >('weapons');
@@ -341,6 +343,8 @@ export function MapShopPanel({
           </div>
         )}
 
+        <StudioSearch value={query} onChange={setQuery} placeholder="Search this list" />
+
         {section === 'weapons' && (
           <>
             <div className="rounded-lg border border-dashed border-amber-400/30 bg-amber-500/5 p-2 space-y-1.5">
@@ -376,7 +380,7 @@ export function MapShopPanel({
               </div>
             </div>
 
-            {settings.items.map((it) => (
+            {settings.items.filter((it) => matchesSearch(query, it.label, it.kind, it.id)).map((it) => (
               <div
                 key={it.id}
                 className={`rounded-lg border p-2 space-y-1.5 ${
@@ -716,7 +720,7 @@ export function MapShopPanel({
               </p>
             )}
 
-            {skins.map((sk) => (
+            {skins.filter((sk) => matchesSearch(query, sk.label, sk.id)).map((sk) => (
               <div
                 key={sk.id}
                 className={`rounded-lg border p-2 space-y-1.5 ${
@@ -847,7 +851,7 @@ export function MapShopPanel({
             <p className="text-[10px] text-white/45 leading-snug">
               Power-ups appear in the live buy menu. Heal / shield / energy apply instantly.
             </p>
-            {powerUps.map((pu) => (
+            {powerUps.filter((pu) => matchesSearch(query, pu.label, pu.id)).map((pu) => (
               <div
                 key={pu.id}
                 className={`rounded-lg border p-2 space-y-1.5 ${
