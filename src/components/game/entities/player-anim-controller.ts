@@ -217,6 +217,10 @@ export class PlayerAnimController {
     turn: new THREE.Quaternion(),
   };
   private moves: WeaponMoves | null = null;
+  /** When the weapon was last drawn (for an authored draw move). */
+  private equipAt = -1e9;
+  /** Model Studio is holding the reload take at this point (0..1). */
+  private scrubbedReload: number | null = null;
   private crouchEvent: 'enter' | 'exit' | 'sprint' | null = null;
   private crouchEventUntil = 0;
 
@@ -315,6 +319,8 @@ export class PlayerAnimController {
         : (this.clipFor(style) ?? this.clipFor('punch') ?? this.clipFor('attack'));
     if (!clip) return;
     this.attackStyle = style;
+    // A swing plays the weapon's authored "fire" move, as a shot does.
+    this.shotAt = now;
     this.attackMs =
       stance === 'melee'
         ? THREE.MathUtils.clamp(cooldownMs * 1.8, 550, 900)
@@ -388,14 +394,36 @@ export class PlayerAnimController {
     this.moves = moves ?? null;
   }
 
+  /** How long a move lasts when the weapon has no animation of its own. */
+  builtInMoveMs(kind: WeaponMoveKind): number {
+    const cls = this.weaponClass() ?? 'long';
+    if (kind === 'inspect') return INSPECT_MS[cls];
+    if (kind === 'flourish') return FLOURISH_MS[cls];
+    return kind === 'reload' ? 1700 : kind === 'fire' ? 300 : 600;
+  }
+
+  private moveMs(kind: WeaponMoveKind): number {
+    const move = this.moves?.[kind];
+    return move ? moveLength(move) : this.builtInMoveMs(kind);
+  }
+
   /** Hold a move at a point (0..1) for editing; call every frame while scrubbing. */
   scrubMove(kind: WeaponMoveKind, t: number) {
-    const active = kind === 'inspect' ? this.isInspecting() : this.isFlourishing();
-    if (!active && !(kind === 'inspect' ? this.triggerInspect() : this.triggerFlourish())) return;
-    const ms = kind === 'inspect' ? this.inspectMs : this.flourishMs;
+    if (kind === 'inspect' && !this.isInspecting() && !this.triggerInspect()) return;
+    if (kind === 'flourish' && !this.isFlourishing() && !this.triggerFlourish()) return;
     // Just short of the end, so the move is still playing when it is drawn.
-    const start = this.now() - Math.min(0.999, Math.max(0, t)) * ms;
-    if (kind === 'inspect') {
+    const at = Math.min(0.999, Math.max(0, t));
+    const ms = kind === 'inspect' ? this.inspectMs : kind === 'flourish' ? this.flourishMs : this.moveMs(kind);
+    const start = this.now() - at * ms;
+    if (kind === 'reload') {
+      this.reloadMs = ms;
+      this.reloadUntil = start + ms;
+      this.scrubbedReload = at;
+    } else if (kind === 'fire') {
+      this.shotAt = start;
+    } else if (kind === 'equip') {
+      this.equipAt = start;
+    } else if (kind === 'inspect') {
       this.inspectStart = start;
       this.inspectUntil = start + ms;
     } else {
@@ -609,6 +637,7 @@ export class PlayerAnimController {
   }
 
   triggerEquip(): number {
+    this.equipAt = this.now();
     this.reloadUntil = 0;
     this.attackUntil = 0;
     const clip = this.clipFor('equip');
@@ -684,7 +713,7 @@ export class PlayerAnimController {
     if (!frame.alive) {
       this.powerupUntil = 0;
       this.attackUntil = this.reloadUntil = this.equipUntil = this.landUntil = this.hitUntil = 0;
-      this.shotAt = -1e9;
+      this.shotAt = this.equipAt = -1e9;
     }
 
     // Any movement, jump, crouch or action ends the inspection.
@@ -732,6 +761,14 @@ export class PlayerAnimController {
         this.upper.time = this.upper.clip.duration * 0.3 * this.charge;
         this.upper.rate = 0;
       }
+    }
+
+    if (this.scrubbedReload !== null) {
+      if (this.upper && selection.upper?.slot.startsWith('reload')) {
+        this.upper.time = this.upper.clip.duration * this.scrubbedReload;
+        this.upper.rate = 0;
+      }
+      this.scrubbedReload = null;
     }
 
     this.mixer.update(dt);
@@ -809,6 +846,21 @@ export class PlayerAnimController {
       this.applyAuthoredMove('inspect', (now - this.inspectStart) / this.inspectMs);
       return;
     }
+    if (now >= this.flourishUntil && now >= this.inspectUntil) {
+      if (this.moves?.reload && now < this.reloadUntil) {
+        // The reload take is already working the free hand.
+        this.applyAuthoredMove('reload', 1 - (this.reloadUntil - now) / this.reloadMs, false);
+        return;
+      }
+      if (this.moves?.equip && now - this.equipAt < this.moveMs('equip')) {
+        this.applyAuthoredMove('equip', (now - this.equipAt) / this.moveMs('equip'));
+        return;
+      }
+      if (this.moves?.fire && now - this.shotAt < this.moveMs('fire')) {
+        this.applyAuthoredMove('fire', (now - this.shotAt) / this.moveMs('fire'));
+        return;
+      }
+    }
     if (now < this.flourishUntil) {
       this.applyFlourishPose(now);
       return;
@@ -865,7 +917,7 @@ export class PlayerAnimController {
   }
 
   /** A Model Studio animation: the arms bend as keyed and the weapon moves from its hold. */
-  private applyAuthoredMove(kind: WeaponMoveKind, t: number) {
+  private applyAuthoredMove(kind: WeaponMoveKind, t: number, followHand = true) {
     const move = this.moves?.[kind];
     if (!move) return;
     const sample = sampleMove(move, t);
@@ -873,7 +925,7 @@ export class PlayerAnimController {
     // Where the free hand holds the weapon before anything moves.
     const frame = this.weaponFrame();
     let held: THREE.Vector3 | null = null;
-    if (frame && this.handL && this.activeStance === 'rifle') {
+    if (followHand && frame && this.handL && this.activeStance === 'rifle') {
       held = this.root
         .worldToLocal(this.handL.getWorldPosition(new THREE.Vector3()))
         .sub(frame.position)
@@ -892,8 +944,11 @@ export class PlayerAnimController {
     fx.turn.setFromEuler(_euler.set(deg(sample.rot[0]), deg(sample.rot[1]), deg(sample.rot[2]), 'YXZ'));
     // On a long gun the free hand stays with it, unless the keys move that arm.
     const leftKeyed = sample.arms.leftUpper || sample.arms.leftLower || sample.arms.leftHand;
-    if (!held || leftKeyed) return;
-    const target = this.weaponPointWorld(held);
+    let target = held && !leftKeyed ? this.weaponPointWorld(held) : null;
+    if (sample.hand.some((v) => Math.abs(v) > 1e-4) && this.handL) {
+      const from = target ?? this.handL.getWorldPosition(new THREE.Vector3());
+      target = this.root.localToWorld(this.root.worldToLocal(from.clone()).add(_v.set(...sample.hand)));
+    }
     if (target) this.reachLeftHandTo(target);
   }
 

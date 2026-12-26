@@ -1,7 +1,7 @@
 'use client';
 
 /** HUD editor: build the in-game screen by dragging widgets on a preview. */
-import { confirmDialog } from '@/components/ui/ask-dialog';
+import { useUnsavedGuard } from './studio-guard';
 import React, { useCallback, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -153,6 +153,7 @@ export function HudEditor({
   });
   const [selectedId, setSelectedId] = useState(hud.elements[0]?.id ?? '');
   const [dirty, setDirty] = useState(false);
+  useUnsavedGuard('the HUD Editor', dirty);
   const [hp, setHp] = useState(72);
   const [energy, setEnergy] = useState(64);
   const [weaponIndex, setWeaponIndex] = useState(0);
@@ -411,8 +412,8 @@ export function HudEditor({
             size="sm"
             variant="ghost"
             aria-label="Close HUD editor"
-            onClick={async () => {
-              if (!dirty || (await confirmDialog('Close without saving the HUD?'))) onClose();
+            onClick={() => {
+              onClose();
             }}
           >
             <X className="h-4 w-4" />

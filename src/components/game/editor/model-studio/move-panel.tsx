@@ -1,6 +1,6 @@
 'use client';
 
-/** Editor for one weapon's F (inspect) or F F (flourish) animation. */
+/** Editor for one of a weapon's own animations. */
 import { useState } from 'react';
 import type { ArmPart, WeaponMove, WeaponMoveKey, WeaponMoveKind } from '../map-document';
 import {
@@ -13,7 +13,13 @@ import {
 } from '../../entities/weapon-move-keys';
 import { Btn, fieldClass, NumberField, Section } from './studio-ui';
 
-export const MOVE_NAMES: Record<WeaponMoveKind, string> = { inspect: 'F — inspect', flourish: 'F F — flourish' };
+export const MOVE_NAMES: Record<WeaponMoveKind, string> = {
+  inspect: 'F — inspect',
+  flourish: 'F F — flourish',
+  reload: 'Reload',
+  fire: 'Fire / swing',
+  equip: 'Draw',
+};
 
 const ARM_LABELS: [ArmPart, string][] = [
   ['rightUpper', 'Right shoulder'],
@@ -100,7 +106,7 @@ export function MovePanel({
           >
             Blank
           </Btn>
-          {MOVE_PRESETS.map((p) => (
+          {MOVE_PRESETS.filter((p) => p.kinds.includes(kind)).map((p) => (
             <Btn key={p.id} onClick={() => onChange(structuredClone(p.move))}>
               {p.label}
             </Btn>
@@ -112,7 +118,7 @@ export function MovePanel({
 
   const here = move.keys.find((k) => Math.abs(k.t - at) <= KEY_SNAP);
   const sample = sampleMove(move, at);
-  const current: WeaponMoveKey = here ?? { t: at, pos: sample.pos, rot: sample.rot, arms: sample.arms };
+  const current: WeaponMoveKey = here ?? { t: at, pos: sample.pos, rot: sample.rot, arms: sample.arms, hand: sample.hand };
   const arm = current.arms?.[part] ?? [0, 0, 0];
   // Any slider writes a key at the current time.
   const edit = (patch: Partial<WeaponMoveKey>) => onChange(upsertKey(move, { ...current, ...patch }));
@@ -156,7 +162,7 @@ export function MovePanel({
           <Btn disabled={!copied} onClick={() => copied && edit({ ...structuredClone(copied), t: at })}>
             Paste
           </Btn>
-          <Btn onClick={() => edit({ pos: [0, 0, 0], rot: [0, 0, 0], arms: undefined })}>Normal hold</Btn>
+          <Btn onClick={() => edit({ pos: [0, 0, 0], rot: [0, 0, 0], arms: undefined, hand: undefined })}>Normal hold</Btn>
           <Btn
             onClick={() =>
               onChange({ ...move, keys: move.keys.map((k) => ({ ...k, t: 1 - k.t })).sort((a, b) => a.t - b.t) })
@@ -186,6 +192,17 @@ export function MovePanel({
           max={720}
           step={5}
           onChange={(rot) => edit({ rot })}
+        />
+      </Section>
+
+      <Section title="Left hand">
+        <Sliders
+          labels={['Left / right (m)', 'Up / down (m)', 'Forward / back (m)']}
+          value={current.hand ?? [0, 0, 0]}
+          min={-0.5}
+          max={0.5}
+          step={0.01}
+          onChange={(hand) => edit({ hand })}
         />
       </Section>
 

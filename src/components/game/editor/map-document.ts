@@ -807,6 +807,8 @@ export interface WeaponMoveKey {
   pos: [number, number, number];
   rot: [number, number, number];
   arms?: ArmPose;
+  /** Free (left) hand shift from where it would be, avatar space. */
+  hand?: [number, number, number];
 }
 
 export interface WeaponMove {
@@ -815,8 +817,8 @@ export interface WeaponMove {
   keys: WeaponMoveKey[];
 }
 
-/** Which key press plays a move: F = inspect, F F = flourish. */
-export type WeaponMoveKind = 'inspect' | 'flourish';
+/** What plays a move: F, F F, reloading, a shot or swing, drawing the weapon. */
+export type WeaponMoveKind = 'inspect' | 'flourish' | 'reload' | 'fire' | 'equip';
 export type WeaponMoves = Partial<Record<WeaponMoveKind, WeaponMove>>;
 
 /** How one weapon model sits on the avatar, on top of the automatic grip. */

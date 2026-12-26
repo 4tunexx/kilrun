@@ -179,6 +179,19 @@ export const WEAPON_PACK: WeaponPackDef[] = [
   }),
   // Melee
   def('pack_bayonet', 'Bayonet', 'Fast melee stab', 'melee', 'Bayonet/Bayonet.fbx', MELEE),
+  // Built by scripts/make-melee-weapons.mjs
+  def('pack_axe', 'Fire Axe', 'Slow, heavy chop', 'melee', 'Melee/Axe.glb', MELEE, {
+    shopPrice: 150, damage: 55, cooldownMs: 700, range: 2.2,
+  }),
+  def('pack_katana', 'Katana', 'Long reach, quick cuts', 'melee', 'Melee/Katana.glb', MELEE, {
+    shopPrice: 250, damage: 42, cooldownMs: 420, range: 2.5,
+  }),
+  def('pack_bat', 'Baseball Bat', 'Wide swing', 'melee', 'Melee/Bat.glb', MELEE, {
+    shopPrice: 50, damage: 36, cooldownMs: 450, range: 2.3, coneRadians: 0.8,
+  }),
+  def('pack_crowbar', 'Crowbar', 'Solid and dependable', 'melee', 'Melee/Crowbar.glb', MELEE, {
+    shopPrice: 75, damage: 38, cooldownMs: 420,
+  }),
 ];
 
 /** Public, URL-encoded model path for a pack weapon. */
@@ -191,11 +204,11 @@ export function findWeaponPackDef(id: string): WeaponPackDef | undefined {
   return WEAPON_PACK.find((w) => w.id === id);
 }
 
-/** True when a model URL points into the FBX pack (needs unit scaling). */
+/** True when a model URL points into the weapon pack (needs unit scaling). */
 export function isWeaponPackModelUrl(url: string | null | undefined): boolean {
   if (!url) return false;
   const path = url.split('?')[0]!;
-  return path.includes(WEAPON_PACK_DIR) && /\.fbx$/i.test(path);
+  return path.includes(WEAPON_PACK_DIR) && /\.(fbx|glb)$/i.test(path);
 }
 
 /** Retired weapon ids / model names → the pack weapon that replaced them. */

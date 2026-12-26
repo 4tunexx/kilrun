@@ -1231,6 +1231,7 @@ export function MapPlayPreview({
         drawnUntil = performance.now() + DRAWN_LINGER_MS;
         setTestWeapon((w) => ({ ...w, id: preset.id }));
         setHudWeapon({ name: preset.label, model: url, texture: held.att.textureUrl });
+        playAnim?.triggerEquip();
       },
       skin: async (skin) => {
         if (!playWeaponAtt) return;

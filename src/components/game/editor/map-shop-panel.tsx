@@ -4,6 +4,7 @@
  * Map Editor → Buy Menu — Horde / Competitive weapons + power-ups + economy.
  */
 
+import { useUnsavedGuard } from './studio-guard';
 import React, { useRef } from 'react';
 import {
   ShoppingCart,
@@ -45,6 +46,10 @@ const QUICK_PRESETS = [
   { id: 'pack_shotgun_2', label: 'Shotgun' },
   { id: 'pack_sniper_1', label: 'Sniper' },
   { id: 'pack_bayonet', label: 'Bayonet' },
+  { id: 'pack_axe', label: 'Axe' },
+  { id: 'pack_katana', label: 'Katana' },
+  { id: 'pack_bat', label: 'Bat' },
+  { id: 'pack_crowbar', label: 'Crowbar' },
 ] as const;
 
 function downloadUrl(url: string, filename: string) {
@@ -69,6 +74,7 @@ export function MapShopPanel({
     ensureShopSettings(mapDoc)
   );
   const [dirty, setDirty] = React.useState(false);
+  useUnsavedGuard('the Buy Menu', dirty);
   const [section, setSection] = React.useState<
     'weapons' | 'skins' | 'powerups' | 'economy'
   >('weapons');

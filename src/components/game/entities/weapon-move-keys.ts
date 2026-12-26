@@ -3,7 +3,7 @@
  * 0..1 of the move, each moving the weapon from its normal hold and bending the
  * arms. The move always starts and ends in the normal hold.
  */
-import type { ArmPart, ArmPose, WeaponMove, WeaponMoveKey } from '../editor/map-document';
+import type { ArmPart, ArmPose, WeaponMove, WeaponMoveKey, WeaponMoveKind } from '../editor/map-document';
 
 type Vec3 = [number, number, number];
 
@@ -13,6 +13,7 @@ export interface WeaponMoveSample {
   /** Weapon turn in its own frame: [nose up/down, left/right, roll] degrees. */
   rot: Vec3;
   arms: ArmPose;
+  hand: Vec3;
 }
 
 export const ARM_PART_IDS: ArmPart[] = ['rightUpper', 'rightLower', 'rightHand', 'leftUpper', 'leftLower', 'leftHand'];
@@ -52,7 +53,7 @@ export function sampleMove(move: WeaponMove, t: number): WeaponMoveSample {
     if (!a.arms?.[part] && !b.arms?.[part]) continue;
     arms[part] = lerp3(a.arms?.[part] ?? ZERO, b.arms?.[part] ?? ZERO, s);
   }
-  return { pos: lerp3(a.pos, b.pos, s), rot: lerp3(a.rot, b.rot, s), arms };
+  return { pos: lerp3(a.pos, b.pos, s), rot: lerp3(a.rot, b.rot, s), arms, hand: lerp3(a.hand ?? ZERO, b.hand ?? ZERO, s) };
 }
 
 /** Add the key, replacing any at (nearly) the same time. */
@@ -64,11 +65,38 @@ export function upsertKey(move: WeaponMove, key: WeaponMoveKey): WeaponMove {
 
 const key = (t: number, pos: Vec3, rot: Vec3): WeaponMoveKey => ({ t, pos, rot });
 
+const SHOW_OFF: WeaponMoveKind[] = ['inspect', 'flourish'];
+
 /** Starting points to edit from. */
-export const MOVE_PRESETS: { id: string; label: string; move: WeaponMove }[] = [
+export const MOVE_PRESETS: { id: string; label: string; kinds: WeaponMoveKind[]; move: WeaponMove }[] = [
+  {
+    id: 'kick',
+    label: 'Kick back',
+    kinds: ['fire'],
+    move: { ms: 220, keys: [restKey(0), key(0.25, [0, 0.02, -0.07], [-10, 0, 0]), restKey(1)] },
+  },
+  {
+    id: 'stab',
+    label: 'Lunge',
+    kinds: ['fire'],
+    move: { ms: 350, keys: [restKey(0), key(0.35, [0, 0.02, 0.18], [15, 0, 0]), restKey(1)] },
+  },
+  {
+    id: 'raise',
+    label: 'Raise from hip',
+    kinds: ['equip'],
+    move: { ms: 600, keys: [key(0, [0, -0.25, -0.05], [55, 0, 20]), key(0.7, [0, 0.02, 0], [-6, 0, 0]), restKey(1)] },
+  },
+  {
+    id: 'tip',
+    label: 'Tip to load',
+    kinds: ['reload'],
+    move: { ms: 1700, keys: [restKey(0), key(0.2, [0, -0.03, 0], [-20, 0, 40]), key(0.75, [0, -0.03, 0], [-20, 0, 40]), restKey(1)] },
+  },
   {
     id: 'look',
     label: 'Tilt and look',
+    kinds: SHOW_OFF,
     move: {
       ms: 3200,
       keys: [
@@ -84,11 +112,13 @@ export const MOVE_PRESETS: { id: string; label: string; move: WeaponMove }[] = [
   {
     id: 'spin',
     label: 'Spin',
+    kinds: SHOW_OFF,
     move: { ms: 1500, keys: [restKey(0), key(0.5, [0, 0.02, 0], [-360, 0, 0]), key(0.92, [0, 0, 0], [-720, 0, 0]), key(1, [0, 0, 0], [-720, 0, 0])] },
   },
   {
     id: 'roll',
     label: 'Roll show-off',
+    kinds: SHOW_OFF,
     move: { ms: 1400, keys: [restKey(0), key(0.3, [0, 0.02, 0], [-15, 0, 45]), key(0.7, [0, 0.02, 0], [-15, 0, -45]), restKey(1)] },
   },
 ];

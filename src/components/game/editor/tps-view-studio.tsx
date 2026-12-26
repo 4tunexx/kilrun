@@ -1,5 +1,6 @@
 'use client';
 
+import { useUnsavedGuard } from './studio-guard';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
@@ -131,6 +132,7 @@ export function TpsViewStudio({
   const [settings, setSettings] = useState<TpsViewSettings>(initial);
   const [tab, setTab] = useState<Tab>('camera');
   const [dirty, setDirty] = useState(false);
+  useUnsavedGuard('3rd View', dirty);
   const [yaw, setYaw] = useState(0.35);
   const [pitch, setPitch] = useState(initial.camera.defaultPitch);
   const [clips, setClips] = useState<string[]>([]);

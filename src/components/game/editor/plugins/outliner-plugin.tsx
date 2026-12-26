@@ -46,10 +46,15 @@ function OutlinerPanel({ brains }: { brains: MapEditorBrains }) {
     openPlayerStudio,
   } = brains;
 
-  const rows = useMemo(
-    () => doc.entities.filter((e) => !isPlatformPlayerKind(e.kind)),
-    [doc.entities]
-  );
+  const [query, setQuery] = useState('');
+  const rows = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return doc.entities.filter((e) => {
+      if (isPlatformPlayerKind(e.kind)) return false;
+      const text = `${e.name} ${e.kind} ${e.model ?? ''}`.toLowerCase();
+      return words.every((w) => text.includes(w));
+    });
+  }, [doc.entities, query]);
   // One linear pass per doc revision, rather than a per-entity scan on every
   // re-render of the parent.
   const warningsById = useMemo(() => getAllEntityWarnings(doc.entities), [doc.entities]);
@@ -59,6 +64,36 @@ function OutlinerPanel({ brains }: { brains: MapEditorBrains }) {
   const last = Math.min(rows.length, Math.ceil((win.top + win.height) / ROW_H) + OVERSCAN);
 
   return (
+    <>
+    <div className="flex items-center gap-1 px-2 pt-2">
+      <input
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Escape') setQuery('');
+        }}
+        placeholder="Search name, type or model…"
+        aria-label="Search objects"
+        className="min-w-0 flex-1 rounded border border-white/10 bg-black/40 px-2 py-1 text-xs"
+      />
+      {query && (
+        <button
+          type="button"
+          className="shrink-0 rounded px-1.5 py-1 text-[11px] text-cyan-200 hover:bg-white/10 disabled:opacity-40"
+          disabled={!rows.length}
+          title="Select every match"
+          onClick={() => {
+            const ids = rows.map((e) => e.id);
+            setSelectedIds(ids);
+            setSelectedId(ids[ids.length - 1] ?? null);
+            apiRef.current?.setSelectedIds(ids);
+          }}
+        >
+          Select {rows.length}
+        </button>
+      )}
+    </div>
     <div ref={scrollRef} className="flex-1 overflow-y-auto p-2">
       <div className="relative" style={{ height: rows.length * ROW_H }}>
         {rows.slice(first, last).map((e, i) => {
@@ -149,6 +184,7 @@ function OutlinerPanel({ brains }: { brains: MapEditorBrains }) {
         Player Model settings…
       </button>
     </div>
+    </>
   );
 }
 

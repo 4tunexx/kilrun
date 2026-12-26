@@ -13,7 +13,7 @@ import { PublishDialog } from './publish-dialog';
 import { buildPublishFix, type PublishFix } from './publish-fixes';
 import { batchTransform, type Axis, type TransformKey } from './batch-edit';
 import { BatchTransformFields } from './batch-transform-fields';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Blocks,
@@ -216,6 +216,7 @@ import {
 import { setLastPrefabScale } from './prefab-defaults';
 import { formatValidationSummary, validateMapForPublish } from './map-validate';
 import { MAX_MESH_COLLISION_PADS, meshCollisionBakeKeyFor, needsMeshCollisionBake } from './mesh-voxelize';
+import { confirmLeaveStudio, hasUnsavedStudio } from './studio-guard';
 import { isCsgDeleteResult, isCsgEligible, subtractEntities, unionEntities, intersectEntities } from './csg-tools';
 import { DualJoystick } from '../input/dual-joystick';
 import { JoystickOverlay } from '../ui/joystick-overlay';
@@ -288,7 +289,21 @@ export function MapEditor({
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [builderOpen, setBuilderOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
-  const [tab, setTab] = useState<SidebarTab>('assets');
+  const [tab, setTabRaw] = useState<SidebarTab>('assets');
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  /** Every way out of a studio goes through here, so unsaved work is asked about once. */
+  const setTab = useCallback((next: SidebarTab | ((prev: SidebarTab) => SidebarTab)) => {
+    const target = typeof next === 'function' ? next(tabRef.current) : next;
+    if (target === tabRef.current) return;
+    if (!hasUnsavedStudio()) {
+      setTabRaw(target);
+      return;
+    }
+    void confirmLeaveStudio().then((ok) => {
+      if (ok) setTabRaw(target);
+    });
+  }, []);
 
   // Hydrate admin-tunable global weapon catalog stats from the DB once per
   // editor session, so Weapon Editor defaults / shop presets reflect the
@@ -1245,6 +1260,7 @@ export function MapEditor({
   };
 
   const requestClose = async () => {
+    if (!(await confirmLeaveStudio())) return;
     if (!isDirty()) {
       onClose();
       return;
@@ -2527,6 +2543,10 @@ export function MapEditor({
   const closeStudioPanels = () => {
     setTab((prev) => (isStudioSidebarTab(prev) ? 'assets' : prev));
   };
+  /** For flows that have already asked about unsaved studio work. */
+  const dropStudioPanels = () => {
+    setTabRaw((prev) => (isStudioSidebarTab(prev) ? 'assets' : prev));
+  };
 
   const selectLibraryTab = (id: SidebarTab) => {
     if (isStudioSidebarTab(id)) return;
@@ -2860,12 +2880,13 @@ export function MapEditor({
       const create =
         TRAINING_MAPS.find((t) => t.command === type)?.create ??
         (type === 'tpl-hunt' ? createDeathrunHuntMap : createDustfallOutpostMap);
+      if (!(await confirmLeaveStudio())) return;
       if (isDirty() && !(await confirmDialog('Loading a template replaces the current map in the editor.\n\nSave first if you need this map.'))) return;
       const tpl = withDeathrunDefaults(create(), { keepEnvironment: true });
       const withEnv = { ...tpl, name: uniqueMapName(tpl.name), environment: ensureEnvironment(tpl) };
       const id = generateId('map');
       saveMap(id, withEnv);
-      closeStudioPanels();
+      dropStudioPanels();
       setMapListTick((t) => t + 1);
       apiRef.current?.setSelectedId(null);
       setMapId(id);
@@ -3296,6 +3317,7 @@ export function MapEditor({
               });
               return;
             }
+            if (!(await confirmLeaveStudio())) return;
             if (isDirty()) {
               const ok = await confirmDialog(
                 'You have unsaved changes on this map.\n\nConfirm discards them and switches maps.'
@@ -3304,7 +3326,7 @@ export function MapEditor({
             }
             const cleaned = stripLegacyBakedStairPads(loaded.doc);
             const withEnv = { ...cleaned, environment: ensureEnvironment(cleaned) };
-            closeStudioPanels();
+            dropStudioPanels();
             setMapId(id);
             setDoc(withEnv);
             docRef.current = withEnv;
@@ -3346,6 +3368,10 @@ export function MapEditor({
             const f = e.target.files?.[0];
             if (!f) return;
             try {
+              if (!(await confirmLeaveStudio())) {
+                e.target.value = '';
+                return;
+              }
               if (isDirty()) {
                 const ok = await confirmDialog(
                   'Import replaces the current map in the editor.\n\nSave first if you need this map.'
@@ -3364,7 +3390,7 @@ export function MapEditor({
               };
               const id = generateId('map');
               saveMap(id, withEnv);
-              closeStudioPanels();
+              dropStudioPanels();
               setMapListTick((t) => t + 1);
               apiRef.current?.setSelectedId(null);
               setMapId(id);

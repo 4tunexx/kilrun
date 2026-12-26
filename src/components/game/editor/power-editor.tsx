@@ -17,6 +17,7 @@
  *                 hook (range+pull) — fully wired.
  */
 
+import { confirmLeaveStudio, useUnsavedGuard } from './studio-guard';
 import { confirmDialog } from '@/components/ui/ask-dialog';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X, Save, Trash2, Plus, Sparkles, Lock, RefreshCw, Upload, Image as ImageIcon, Eraser } from 'lucide-react';
@@ -179,6 +180,11 @@ export function PowerEditor({ onClose, embedded }: { onClose: () => void; embedd
   const [loading, setLoading] = useState(true);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [draft, setDraft] = useState<PowerDefinitionRecord | null>(null);
+  // Tree position saves itself, so it does not count as an unsaved edit.
+  const draftKey = (p: PowerDefinitionRecord) => JSON.stringify({ ...p, posX: null, posY: null });
+  const savedDraft = useRef('');
+  const draftDirty = draft !== null && draftKey(draft) !== savedDraft.current;
+  useUnsavedGuard('the Power Editor', draftDirty);
   const [saving, setSaving] = useState(false);
   const treeRef = useRef<HTMLDivElement>(null);
   const [dragKey, setDragKey] = useState<string | null>(null);
@@ -319,14 +325,19 @@ export function PowerEditor({ onClose, embedded }: { onClose: () => void; embedd
     window.addEventListener('pointerup', onUp, { once: true });
   };
 
-  const selectForEdit = (p: PowerDefinitionRecord) => {
+  const selectForEdit = async (p: PowerDefinitionRecord) => {
+    if (draftDirty && !(await confirmLeaveStudio())) return;
+    savedDraft.current = draftKey(p);
     setSelectedKey(p.key);
     setDraft(JSON.parse(JSON.stringify(p)));
   };
 
-  const startCreate = () => {
+  const startCreate = async () => {
+    if (draftDirty && !(await confirmLeaveStudio())) return;
+    const fresh = emptyDraft(powers.length);
+    savedDraft.current = draftKey(fresh);
     setSelectedKey(null);
-    setDraft(emptyDraft(powers.length));
+    setDraft(fresh);
   };
 
   const patchDraft = (partial: Partial<PowerDefinitionRecord>) => {
@@ -357,6 +368,7 @@ export function PowerEditor({ onClose, embedded }: { onClose: () => void; embedd
         return;
       }
       toast({ title: isNew ? 'Power created' : 'Power updated', description: draft.name });
+      savedDraft.current = draftKey(draft);
       await load();
       setSelectedKey(draft.key);
     } catch (err) {

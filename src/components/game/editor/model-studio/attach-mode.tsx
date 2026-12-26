@@ -11,8 +11,11 @@ import {
   type WeaponMove,
   type WeaponMoveKind,
 } from '../map-document';
-import { FLOURISH_MS, INSPECT_MS } from '../../entities/weapon-moves';
 import { MovePanel, MOVE_NAMES } from './move-panel';
+import * as THREE from 'three';
+import { sampleMove, upsertKey, KEY_SNAP } from '../../entities/weapon-move-keys';
+import type { WeaponMoveKey } from '../map-document';
+import { useUnsavedGuard } from '../studio-guard';
 import { gripFor, mapStanceFor, weaponGripKey } from '../../entities/weapon-grip';
 import type { PlayerAnimFrame } from '../../entities/player-anim-controller';
 import type { WeaponStance, WeaponStanceSetting } from '@shared/weapon-stance';
@@ -138,6 +141,8 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
   const [builtInMs, setBuiltInMs] = useState(1500);
+  const [keyTool, setKeyTool] = useState<'off' | 'weapon-move' | 'weapon-rotate' | 'hand-move'>('off');
+  const dragKey = useRef<WeaponMoveKey | null>(null);
   const [group, setGroup] = useState('');
   const undo = useRef<(MapWeaponGrip | null)[]>([]);
   const lastEdit = useRef(0);
@@ -157,6 +162,7 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
   const values = grip ?? defaults();
   const drawn = poseId !== 'holstered';
   const dirty = draft !== null;
+  useUnsavedGuard('the weapon placement', dirty);
 
   const gripRef = useRef(values);
   gripRef.current = values;
@@ -185,7 +191,11 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
   }, [vp]);
 
   // No drag handles while an animation is shown: its keys are edited with the sliders.
-  useEffect(() => vp.setSelection([], anim ? 'rotate' : tool), [vp, tool, anim]);
+  useEffect(() => {
+    vp.setKeyDrag(Boolean(anim));
+    vp.setSelection([], !anim ? tool : keyTool === 'off' ? 'rotate' : keyTool);
+  }, [vp, tool, anim, keyTool]);
+  useEffect(() => () => vp.setKeyDrag(false), [vp]);
 
   const bindingKey = JSON.stringify(bindings);
   useEffect(() => {
@@ -296,6 +306,14 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
     ctx.notify('Placement saved', `${weapon.label} now sits like this in Play Test and matches.`);
   };
 
+  const copyTo = async (target: StudioWeapon) => {
+    if (!weapon) return;
+    const ok = await confirmDialog(`Give “${target.label}” the same placement and animations as “${weapon.label}”?`);
+    if (!ok) return;
+    store([target.url], gripRef.current);
+    ctx.notify('Setup copied', `${target.label} now matches ${weapon.label}.`);
+  };
+
   const copyToType = async () => {
     if (!weapon) return;
     const same = weapons.filter((w) => w.stance === weapon.stance);
@@ -332,7 +350,7 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
         if (move.anim && controller_ && cls) {
           const own = gripRef.current.moves;
           controller_.setWeaponMoves(own);
-          const standard = (move.anim === 'inspect' ? INSPECT_MS : FLOURISH_MS)[cls];
+          const standard = controller_.builtInMoveMs(move.anim);
           if (standard !== builtInMs) setBuiltInMs(standard);
           if (move.playing) {
             const ms = own?.[move.anim]?.ms ?? standard;
@@ -380,6 +398,37 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
         return true;
       },
       onGrip: (patch) => change(patch, false),
+      onGestureStart: () => {
+        const kind = clock.current.anim;
+        const move = kind ? gripRef.current.moves?.[kind] : undefined;
+        if (!move) return;
+        setPlaying(false);
+        const t = Math.min(1, clock.current.at);
+        const here = move.keys.find((k) => Math.abs(k.t - t) <= KEY_SNAP);
+        const s = sampleMove(move, t);
+        dragKey.current = here ?? { t, pos: s.pos, rot: s.rot, arms: s.arms, hand: s.hand };
+      },
+      onKeyDrag: (drag) => {
+        const kind = clock.current.anim;
+        const move = kind ? gripRef.current.moves?.[kind] : undefined;
+        const from = dragKey.current;
+        if (!kind || !move || !from) return;
+        const add = (a: [number, number, number], b: [number, number, number]) =>
+          a.map((v, i) => v + b[i]!) as [number, number, number];
+        const next = { ...from };
+        if (drag.pos) next.pos = add(from.pos, drag.pos);
+        if (drag.hand) next.hand = add(from.hand ?? [0, 0, 0], drag.hand);
+        if (drag.turn) {
+          const deg = THREE.MathUtils.radToDeg;
+          const rad = THREE.MathUtils.degToRad;
+          const q = new THREE.Quaternion()
+            .setFromEuler(new THREE.Euler(rad(from.rot[0]), rad(from.rot[1]), rad(from.rot[2]), 'YXZ'))
+            .multiply(drag.turn);
+          const e = new THREE.Euler().setFromQuaternion(q, 'YXZ');
+          next.rot = [deg(e.x), deg(e.y), deg(e.z)];
+        }
+        changeMove(kind, upsertKey(move, next));
+      },
       onGestureEnd: () => setReseat((n) => n + 1),
     };
   });
@@ -483,14 +532,31 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-1">
-          <span className="text-[10px] text-white/45">Inspect animations</span>
-          {(['inspect', 'flourish'] as const).map((kind) => (
+          <span className="text-[10px] text-white/45">Weapon animations</span>
+          {(Object.keys(MOVE_NAMES) as WeaponMoveKind[]).map((kind) => (
             <Btn key={kind} active={anim === kind} onClick={() => showMove(kind)}>
               {MOVE_NAMES[kind]}
               {values.moves?.[kind] ? ' •' : ''}
             </Btn>
           ))}
         </div>
+        {anim && values.moves?.[anim] && (
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-[10px] text-white/45">Drag in the view</span>
+            {(
+              [
+                ['off', 'Off'],
+                ['weapon-move', 'Move gun'],
+                ['weapon-rotate', 'Turn gun'],
+                ['hand-move', 'Left hand'],
+              ] as const
+            ).map(([id, label]) => (
+              <Btn key={id} active={keyTool === id} onClick={() => setKeyTool(id)}>
+                {label}
+              </Btn>
+            ))}
+          </div>
+        )}
         {anim ? (
           <div className="flex items-center gap-2">
             <Btn onClick={() => setPlaying(!playing)} title="Space">
@@ -636,6 +702,27 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
         </Section>
 
         <Section title="Save">
+          <select
+            className={fieldClass}
+            value=""
+            disabled={!grip}
+            aria-label="Copy this setup to one weapon"
+            onChange={(e) => {
+              const target = weapons.find((w) => w.url === e.target.value);
+              e.currentTarget.blur();
+              if (target) void copyTo(target);
+            }}
+          >
+            <option value="">Copy this setup to…</option>
+            {weapons
+              .filter((w) => w.url !== weapon?.url)
+              .map((w) => (
+                <option key={w.url} value={w.url}>
+                  {w.label}
+                  {gripFor(doc, w.url) ? ' (replaces its setup)' : ''}
+                </option>
+              ))}
+          </select>
           <div className="flex flex-wrap gap-1">
             <Btn active={dirty} disabled={!dirty} onClick={save} title="Ctrl+S">
               Save placement

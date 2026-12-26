@@ -11,6 +11,7 @@
  * preview is exactly what players see in a match.
  */
 
+import { useUnsavedGuard } from './studio-guard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
@@ -398,6 +399,15 @@ export function WeaponSkinMaker({
   const [busy, setBusy] = useState<string | null>(null);
   const [library, setLibrary] = useState<LibraryEntry[]>(() => readLibrary());
   const [loadingWeapon, setLoadingWeapon] = useState(false);
+
+  const designKey = JSON.stringify([design, name, price, vpPrice, modes]);
+  const savedKey = useRef(designKey);
+  useUnsavedGuard('the Skin Maker', designKey !== savedKey.current);
+  const [, setSavedTick] = useState(0);
+  const markSaved = () => {
+    savedKey.current = designKey;
+    setSavedTick((n) => n + 1);
+  };
 
   // ── Undo / redo (slider drags coalesce into one step) ─────────────────────
   const undoRef = useRef<WeaponSkinDesign[]>([]);
@@ -873,6 +883,7 @@ export function WeaponSkinMaker({
         ? existingSkins.map((s) => (s.id === id ? entry : s))
         : [...existingSkins, entry];
       onSaveSkins(next);
+      markSaved();
       setEditingSkinId(id);
       toast({
         title: prior ? 'Skin updated in Buy Menu' : 'Skin added to Buy Menu',
@@ -939,7 +950,8 @@ export function WeaponSkinMaker({
       updatedAt: new Date().toISOString(),
     };
     const next = [entry, ...library.filter((e) => e.name !== entry.name)];
-    setLibrary(next);
+    markSaved();
+      setLibrary(next);
     writeLibrary(next);
     toast({ title: 'Saved to your skin library', description: entry.name });
   };

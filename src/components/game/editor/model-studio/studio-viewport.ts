@@ -32,7 +32,9 @@ export type GizmoTool =
   | 'hold'
   | 'weapon-move'
   | 'weapon-rotate'
-  | 'weapon-scale';
+  | 'weapon-scale'
+  /** Animation keys: drag the free hand. */
+  | 'hand-move';
 
 export type CameraView = 'front' | 'side' | 'back' | 'top' | 'angle' | 'face' | 'hand';
 
@@ -53,7 +55,18 @@ export interface ViewportEvents {
   /** Bones changed by the gizmo, as a pose to key. */
   onPose(pose: Pose): void;
   onGrip(patch: Partial<MapWeaponGrip>): void;
+  /** An animation key is being dragged; values are totals since the drag began. */
+  onKeyDrag(change: KeyDrag): void;
   onGestureEnd(): void;
+}
+
+export interface KeyDrag {
+  /** Weapon shift, avatar space. */
+  pos?: [number, number, number];
+  /** Turn to apply after the key's own, in the weapon's frame. */
+  turn?: THREE.Quaternion;
+  /** Free hand shift, avatar space. */
+  hand?: [number, number, number];
 }
 
 export const IDLE_FRAME: PlayerAnimFrame = {
@@ -117,6 +130,9 @@ export class StudioViewport {
   private tool: GizmoTool = 'rotate';
   private symmetry = false;
   private dragging = false;
+  /** Weapon handles edit an animation key instead of the placement. */
+  private keyDrag = false;
+  private keyStart: { at: THREE.Vector3; turn: THREE.Quaternion } | null = null;
   /** Rotations at the start of the drag, and the tracks it is writing. */
   private dragStart = new Map<string, THREE.Quaternion>();
   private held = new Set<string>();
@@ -188,6 +204,10 @@ export class StudioViewport {
           [...this.bones].map(([name, bone]) => [name, bone.quaternion.clone()])
         );
         this.handsStart = this.readHands();
+        const mesh = this.weaponMesh();
+        this.keyStart = this.keyDrag
+          ? { at: this.proxy.position.clone(), turn: mesh?.quaternion.clone() ?? new THREE.Quaternion() }
+          : null;
         this.events.onGestureStart();
       } else this.events.onGestureEnd();
     });
@@ -487,7 +507,12 @@ export class StudioViewport {
     const bone = this.selected ? this.bones.get(this.selected) : null;
     let target: THREE.Object3D | null = null;
     let mode: 'rotate' | 'translate' | 'scale' = 'rotate';
-    if (this.tool.startsWith('weapon')) {
+    if (this.tool === 'hand-move') {
+      if (this.sim && this.handBone('L')) {
+        target = this.proxy;
+        mode = 'translate';
+      }
+    } else if (this.tool.startsWith('weapon')) {
       if (this.weaponHolder() && this.grip) {
         target = this.tool === 'weapon-move' ? this.proxy : this.weaponMesh();
         mode = this.tool === 'weapon-move' ? 'translate' : this.tool === 'weapon-scale' ? 'scale' : 'rotate';
@@ -522,8 +547,10 @@ export class StudioViewport {
     if (this.dragging || !this.avatar) return;
     const source = this.tool.startsWith('weapon')
       ? this.weaponHolder()
-      : this.tool === 'hold'
-        ? this.handBone('R')
+      : this.tool === 'hand-move'
+        ? this.handBone('L')
+        : this.tool === 'hold'
+          ? this.handBone('R')
         : this.selected
           ? this.bones.get(this.selected)
           : null;
@@ -534,6 +561,7 @@ export class StudioViewport {
 
   private gizmoChanged() {
     if (!this.dragging || !this.avatar) return;
+    if (this.keyStart) return this.keyDragged(this.keyStart);
     if (this.tool.startsWith('weapon')) return this.weaponDragged();
     if (this.tool === 'hold') return this.handsDragged();
     const name = this.selected;
@@ -746,6 +774,24 @@ export class StudioViewport {
       }
     }
     return joints;
+  }
+
+  setKeyDrag(on: boolean) {
+    this.keyDrag = on;
+  }
+
+  private keyDragged(start: { at: THREE.Vector3; turn: THREE.Quaternion }) {
+    if (this.tool === 'weapon-rotate') {
+      const mesh = this.weaponMesh();
+      if (!mesh) return;
+      const turn = mesh.quaternion.clone().multiply(start.turn.clone().invert());
+      // The key turns the whole weapon, so the model itself goes back.
+      mesh.quaternion.copy(start.turn);
+      this.events.onKeyDrag({ turn });
+      return;
+    }
+    const delta = this.proxy.position.clone().sub(start.at).toArray() as [number, number, number];
+    this.events.onKeyDrag(this.tool === 'hand-move' ? { hand: delta } : { pos: delta });
   }
 
   private weaponDragged() {

@@ -15,6 +15,7 @@
  *   deathrun   — arms-only mode, power-up pool (deathrun specific)
  */
 
+import { useUnsavedGuard } from './studio-guard';
 import React, { useState } from 'react';
 import {
   X,
@@ -221,6 +222,7 @@ export function CombatEditor({
   const [settings, setSettings] = useState<CombatSettings>(() => ensureCombatSettings(mapDoc));
   const [tab, setTab] = useState<Tab>('movement');
   const [dirty, setDirty] = useState(false);
+  useUnsavedGuard('the Combat Editor', dirty);
 
   const patch = (partial: Partial<CombatSettings>) => {
     setSettings((prev) => ({ ...prev, ...partial }));

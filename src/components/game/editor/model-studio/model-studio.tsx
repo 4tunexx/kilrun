@@ -7,6 +7,7 @@
  *  - Weapon Attach: inspect and place weapon models in the hand / on the back.
  */
 import { confirmDialog } from '@/components/ui/ask-dialog';
+import { confirmLeaveStudio, useUnsavedGuard } from '../studio-guard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as THREE from 'three';
@@ -66,6 +67,7 @@ export function ModelStudio({
       onGestureStart: () => handlers.current.onGestureStart?.(),
       onPose: (pose) => handlers.current.onPose?.(pose),
       onGrip: (patch) => handlers.current.onGrip?.(patch),
+      onKeyDrag: (change) => handlers.current.onKeyDrag?.(change),
       onGestureEnd: () => handlers.current.onGestureEnd?.(),
     });
     next.onFrame = (dt) => handlers.current.frame?.(dt);
@@ -125,9 +127,20 @@ export function ModelStudio({
   const notify = useCallback((title: string, description?: string) => setNotice({ title, description }), []);
 
   const close = async () => {
-    if (keep.current?.dirty && !(await confirmDialog('Close and lose the unsaved animation changes?'))) return;
+    if (!(await confirmLeaveStudio())) return;
+    // An edit made in the last half second is not registered yet.
+    if (!animateDirty && keep.current?.dirty && !(await confirmDialog('Close and lose the unsaved animation changes?'))) return;
     onClose();
   };
+
+  // Unsaved animation edits also block leaving Model Studio from the map editor.
+  // (The Animate screen keeps them while you visit the other two screens.)
+  const [animateDirty, setAnimateDirty] = useState(false);
+  useEffect(() => {
+    const timer = setInterval(() => setAnimateDirty(Boolean(keep.current?.dirty)), 500);
+    return () => clearInterval(timer);
+  }, []);
+  useUnsavedGuard('the animation you are editing', animateDirty);
 
   // The map editor listens on the window too: nothing typed here may reach it.
   useEffect(() => {
@@ -181,7 +194,9 @@ export function ModelStudio({
           <Btn
             key={id}
             active={mode === id}
-            onClick={() => {
+            onClick={async () => {
+              if (id === mode) return;
+              if (mode === 'attach' && !(await confirmLeaveStudio())) return;
               handlers.current = {};
               setMode(id);
             }}

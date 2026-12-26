@@ -14,6 +14,7 @@
  *   shop    — in-game price, name, description
  */
 
+import { useUnsavedGuard } from './studio-guard';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
@@ -188,6 +189,7 @@ export function WeaponEditor({
   const hostRef = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<Tab>('model');
   const [dirty, setDirty] = useState(false);
+  useUnsavedGuard('the Weapon Editor', dirty);
 
   // Merge stored def with defaults
   const [def, setDefRaw] = useState<MapWeaponDef>(() => {
