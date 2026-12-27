@@ -35,6 +35,8 @@ const nextConfig: NextConfig = {
   turbopack: {
     resolveExtensions: ['.tsx', '.ts', '.jsx', '.js', '.mjs', '.json'],
     resolveAlias: {
+      './horde-bosses.js': './shared/horde-bosses.ts',
+      './horde-waves.js': './shared/horde-waves.ts',
       './power-definitions.js': './shared/power-definitions.ts',
       './sim-constants.js': './shared/sim-constants.ts',
       './custom-moves.js': './shared/custom-moves.ts',

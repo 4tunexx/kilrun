@@ -25,8 +25,9 @@ import {
   type MonsterKind,
   type MonsterSpawnType,
 } from '../../../shared/horde-waves.js';
-import { bossForWave } from '../../../shared/horde-bosses.js';
-import { huntTarget, newBossMind, SLAM_DODGE_HEIGHT, SLAM_RADIUS, tickBoss, type BossMind } from '../sim/boss-powers.js';
+import { bossLookJson, configuredBoss, emptyHordeConfig } from '../../../shared/horde-config.js';
+import { fetchHordeConfig } from '../lib/horde-config.js';
+import { huntTarget, newBossMind, SLAM_DODGE_HEIGHT, tickBoss, type BossMind } from '../sim/boss-powers.js';
 import { avoidHazards, type BotSkill } from '../sim/bot-brain.js';
 import { hordeSmarts, isAimedAt } from '../sim/horde-smarts.js';
 import {
@@ -289,8 +290,6 @@ const NAV_REBUILD_MS = 500;
 const RESULTS_DISPLAY_MS = 8000;
 /** Fifty boss waves, five apart. */
 const MAX_WAVES = 250;
-/** Long enough to read the name and the story under it. */
-const BOSS_INTRO_MS = 5500;
 const ENDLESS_WAVES = 999;
 const WAVE_CLEAR_PAUSE_MS = 2500;
 const HORDE_MATCH_MS = 600_000;
@@ -462,8 +461,27 @@ export class HordeRoom extends Room<RoomState> {
   private creditsPerKill = 50;
   private creditsPerWaveClear = 100;
 
+  /** The admin's rules, bosses and enemy numbers; re-read as each wave starts. */
+  private config = emptyHordeConfig();
+
+  private refreshConfig() {
+    void fetchHordeConfig().then((config) => {
+      if (config) this.config = config;
+    });
+  }
+
+  private bossDef() {
+    return configuredBoss(this.config, this.state.wave, this.bossEvery);
+  }
+
+  /** The admin's choice of boss spacing, else the map's. 0 on the map means no bosses at all. */
+  private bossSpacing(): number {
+    return this.bossEvery > 0 ? this.config.rules.bossEvery || this.bossEvery : 0;
+  }
+
   onCreate() {
     this.setState(new RoomState());
+    this.refreshConfig();
     // Match state stream to the sim tick (30 Hz) for smooth movement.
     this.setPatchRate(TICK_DT_MS);
     this.state.modeTag = pluginRoomModeTag(this.roomName, 'horde');
@@ -1338,6 +1356,7 @@ export class HordeRoom extends Room<RoomState> {
   }
 
   protected beginWave(wave: number) {
+    this.refreshConfig();
     this.state.wave = wave;
     this.betweenWavesMs = 0;
     this.state.buyPhaseMs = 0;
@@ -1367,7 +1386,8 @@ export class HordeRoom extends Room<RoomState> {
       difficultyScale: this.difficultyScale,
       waveMult: this.waveDifficultyMult(wave),
       players: this.state.players.size,
-      bossEvery: this.bossEvery,
+      bossEvery: this.bossSpacing(),
+      bossCrowd: this.config.rules.bossCrowd,
     }).map((g) => ({
       point: g.point,
       kind: g.kind,
@@ -1450,6 +1470,7 @@ export class HordeRoom extends Room<RoomState> {
       difficultyScale: this.difficultyScale,
       waveMult: this.waveDifficultyMult(this.state.wave),
       players: this.state.players.size,
+      stats: this.config.monsters,
     });
     // A spawner's own name and model don't dress up the automatic boss.
     const ownLook = built.kind !== 'boss' || point.monsterType === 'boss';
@@ -1478,13 +1499,17 @@ export class HordeRoom extends Room<RoomState> {
     const name = (point.displayName ?? '').trim();
     obs.displayName = ownLook && !/^(basic|fast|brute|boss|runt|giant|mixed|custom)$/i.test(name) ? name : '';
     // The automatic boss is the next of the fifty; a mapper's own keeps its authored numbers.
-    const def = built.kind === 'boss' ? bossForWave(this.state.wave, this.bossEvery) : null;
+    const def = built.kind === 'boss' ? configuredBoss(this.config, this.state.wave, this.bossSpacing()) : null;
     if (def && !obs.displayName) obs.displayName = def.name;
     if (def && !ownLook) {
       obs.hp = obs.maxHp = Math.round(built.hp * def.hp);
+      obs.width = obs.depth = built.radius * 2 * def.size;
+      obs.height = built.height * def.size;
+      obs.modelUrl = def.modelUrl;
     }
-    if (built.kind === 'boss') {
-      this.bossIntroUntil = this.matchElapsedMs + BOSS_INTRO_MS;
+    if (def) obs.bossLook = bossLookJson(def, this.config.rules);
+    if (built.kind === 'boss' && this.config.rules.introSeconds > 0) {
+      this.bossIntroUntil = this.matchElapsedMs + this.config.rules.introSeconds * 1000;
       obs.power = 'intro';
       obs.facing = this.openFacing(obs.x, obs.y, obs.z);
     }
@@ -1790,7 +1815,7 @@ private tickReactive(dtMs: number) {
       if (mon.kind === 'boss') {
         boss = mon.boss ??= newBossMind(clock);
         if (mon.net.power === 'intro') mon.net.power = '';
-        const prey = huntTarget(boss, clock, players.map((p) => p.sessionId));
+        const prey = huntTarget(boss, clock, players.map((p) => p.sessionId), Math.random, this.config.rules.huntSeconds * 1000);
         target = players.find((p) => p.sessionId === prey) ?? target;
         mon.net.prey = prey;
       }
@@ -1799,8 +1824,8 @@ private tickReactive(dtMs: number) {
       const reachUp = Math.max(1.4, mon.height);
 
       const turn = boss
-        ? tickBoss(boss, bossForWave(this.state.wave, this.bossEvery), clock, mon.hp / Math.max(1, mon.net.maxHp), mon,
-            target ? [target, ...players.filter((p) => p !== target)] : players)
+        ? tickBoss(boss, this.bossDef(), clock, mon.hp / Math.max(1, mon.net.maxHp), mon,
+            target ? [target, ...players.filter((p) => p !== target)] : players, Math.random, this.config.rules)
         : null;
       let lift = 0;
       if (turn) {
@@ -1813,7 +1838,7 @@ private tickReactive(dtMs: number) {
           if (target) mon.net.facing = Math.atan2(target.y - mon.y, target.x - mon.x);
         }
         for (let i = 0; i < turn.summon; i++) summons.push(mon);
-        const hit = mon.damage * bossForWave(this.state.wave, this.bossEvery).damage;
+        const hit = mon.damage * this.bossDef().damage;
         for (const zone of turn.zones) {
           const z = this.monsterNav?.heightAt.get(navCellKey(zone.x, zone.y)) ?? mon.z;
           if (zone.kind !== 'slam') {
@@ -1826,7 +1851,7 @@ private tickReactive(dtMs: number) {
         }
         if (turn.slamLands) {
           for (const p of players) {
-            if (Math.hypot(p.x - mon.x, p.y - mon.y) <= SLAM_RADIUS && p.z - mon.z < SLAM_DODGE_HEIGHT && p.z > mon.z - 2) {
+            if (Math.hypot(p.x - mon.x, p.y - mon.y) <= this.config.rules.slamRadius && p.z - mon.z < SLAM_DODGE_HEIGHT && p.z > mon.z - 2) {
               this.damagePlayer(p, Math.round(hit));
             }
           }

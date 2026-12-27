@@ -1,6 +1,7 @@
 'use client';
 
 import { BOSSES } from '@shared/horde-bosses';
+import { bossByNumber, emptyHordeConfig, parseHordeConfig } from '@shared/horde-config';
 
 import React, { useEffect, useMemo, useState } from 'react';
 import type { GameConnection } from '../net/connection';
@@ -55,6 +56,15 @@ export function LiveBotPanel({
   const [frozen, setFrozen] = useState(settingsRef.current.frozen);
   const [god, setGod] = useState(settingsRef.current.god);
   const [bossWave, setBossWave] = useState(1);
+  // The admin's own names and boss spacing, for the slider.
+  const [hordeConfig, setHordeConfig] = useState(emptyHordeConfig);
+  useEffect(() => {
+    void fetch('/api/game/horde-config')
+      .then((r) => r.json())
+      .then((d) => d.ok && setHordeConfig(parseHordeConfig(d.config)))
+      .catch(() => {});
+  }, []);
+  const bossEvery = hordeConfig.rules.bossEvery || 5;
   const [enemySkill, setEnemySkill] = useState<Skill | 'auto'>(settingsRef.current.enemySkill);
 
   useEffect(() => {
@@ -156,9 +166,9 @@ export function LiveBotPanel({
           </div>
           <p className="text-[9px] leading-snug text-white/40">Auto: Easy to wave 2, Normal from 3, Hard from 6, Elite from 9.</p>
           <p className="text-[10px] font-bold uppercase tracking-wide text-white/50">Try a boss</p>
-          {slider(`Boss ${bossWave}: ${BOSSES[bossWave - 1]!.name}`, bossWave, 1, BOSSES.length, setBossWave)}
-          <button type="button" className={`w-full ${chip(false)}`} onClick={() => send('botOptions', { wave: bossWave * 5 })}>
-            Jump to wave {bossWave * 5}
+          {slider(`Boss ${bossWave}: ${bossByNumber(hordeConfig, bossWave).name}`, bossWave, 1, BOSSES.length, setBossWave)}
+          <button type="button" className={`w-full ${chip(false)}`} onClick={() => send('botOptions', { wave: bossWave * bossEvery })}>
+            Jump to wave {bossWave * bossEvery}
           </button>
           <button type="button" className={`w-full ${chip(false)}`} onClick={() => send('botOptions', { soloBoss: true })}>
             Clear the others, keep the boss

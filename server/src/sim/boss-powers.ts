@@ -35,6 +35,19 @@ export interface DangerZone {
   damage: number;
 }
 
+/** What an admin can tune about boss moves. */
+export interface BossTuning {
+  slamRadius: number;
+  fireRadius: number;
+  acidRadius: number;
+  summonCount: number;
+  roarSeconds: number;
+}
+
+const DEFAULT_TUNING: BossTuning = {
+  slamRadius: SLAM_RADIUS, fireRadius: FIRE_RADIUS, acidRadius: ACID_RADIUS, summonCount: SUMMON_COUNT, roarSeconds: ROAR_MS / 1000,
+};
+
 export interface BossMind {
   ready: Partial<Record<BossPower, number>>;
   nextCastAt: number;
@@ -54,13 +67,13 @@ export const newBossMind = (clock: number): BossMind => ({
 });
 
 /** The player the boss is after. It tires of one and picks another, at random. */
-export function huntTarget(mind: BossMind, clock: number, ids: string[], random: () => number = Math.random): string {
+export function huntTarget(mind: BossMind, clock: number, ids: string[], random: () => number = Math.random, huntMs = HUNT_MS): string {
   if (!ids.length) return (mind.prey = '');
   if (clock >= mind.preyUntil || !ids.includes(mind.prey)) {
     const others = ids.filter((id) => id !== mind.prey);
     const pool = others.length ? others : ids;
     mind.prey = pool[Math.floor(random() * pool.length)]!;
-    mind.preyUntil = clock + HUNT_MS;
+    mind.preyUntil = clock + huntMs;
   }
   return mind.prey;
 }
@@ -87,8 +100,10 @@ export function tickBoss(
   hpFraction: number,
   self: Point,
   targets: Point[],
-  random: () => number = Math.random
+  random: () => number = Math.random,
+  tuning: BossTuning = DEFAULT_TUNING
 ): BossTurn {
+  const roarMs = tuning.roarSeconds * 1000;
   const enraged = hpFraction <= 0.3;
   const turn: BossTurn = {
     power: enraged ? 'enraged' : '', rooted: false, slamLands: false, summon: 0,
@@ -98,7 +113,7 @@ export function tickBoss(
     mind.summons += 1;
     mind.casting = 'summon';
     mind.castUntil = clock + 1500;
-    turn.summon = SUMMON_COUNT;
+    turn.summon = tuning.summonCount;
   }
   if (mind.leap) {
     const l = mind.leap;
@@ -148,7 +163,7 @@ export function tickBoss(
 
   const usable = def.attacks.filter((a): a is keyof typeof EVERY_MS => {
     if (a === 'summon' || (mind.ready[a] ?? 0) > clock) return false;
-    if (a === 'slam') return dist <= SLAM_RADIUS - 1;
+    if (a === 'slam') return dist <= tuning.slamRadius - 1;
     if (a === 'charge') return preyDist > 6 && preyDist < 20;
     if (a === 'leap') return preyDist > 3 && preyDist < 30;
     if (a === 'acid') return dist > 2 && dist < 24;
@@ -164,10 +179,10 @@ export function tickBoss(
   turn.power = attack;
 
   if (attack === 'leap') {
-    mind.leap = { fromX: self.x, fromY: self.y, x: prey.x, y: prey.y, jumpAt: clock + ROAR_MS, landAt: clock + ROAR_MS + LEAP_MS };
+    mind.leap = { fromX: self.x, fromY: self.y, x: prey.x, y: prey.y, jumpAt: clock + roarMs, landAt: clock + roarMs + LEAP_MS };
     turn.rooted = true;
     turn.power = 'roar';
-    turn.zones.push({ kind: 'slam', x: prey.x, y: prey.y, radius: SLAM_RADIUS, delayMs: ROAR_MS + LEAP_MS, damage: 0 });
+    turn.zones.push({ kind: 'slam', x: prey.x, y: prey.y, radius: tuning.slamRadius, delayMs: roarMs + LEAP_MS, damage: 0 });
   } else if (attack === 'slam') {
     mind.slamAt = clock + SLAM_WINDUP_MS;
     turn.rooted = true;
@@ -182,12 +197,12 @@ export function tickBoss(
       const angle = random() * Math.PI * 2;
       turn.zones.push({
         kind: 'fire', x: t.x + Math.cos(angle) * spread, y: t.y + Math.sin(angle) * spread,
-        radius: FIRE_RADIUS, delayMs: 1500 + i * 180, damage: 0.8,
+        radius: tuning.fireRadius, delayMs: 1500 + i * 180, damage: 0.8,
       });
     }
   } else if (attack === 'acid') {
     for (const t of targets.slice(0, 4)) {
-      turn.zones.push({ kind: 'acid', x: t.x, y: t.y, radius: ACID_RADIUS, delayMs: 900, damage: 0.55 });
+      turn.zones.push({ kind: 'acid', x: t.x, y: t.y, radius: tuning.acidRadius, delayMs: 900, damage: 0.55 });
     }
   } else {
     // A line of bursts running from the boss through its nearest target.

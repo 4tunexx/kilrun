@@ -5,7 +5,8 @@
  */
 import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { BOSSES } from '@shared/horde-bosses';
+import { parseBossLook } from '@shared/horde-config';
+import { dressBoss } from './boss-skin';
 import { applyBossPose, BOSS_POSES } from './boss-poses';
 import { MONSTER_BASE_HEIGHT, MONSTER_STATS, type MonsterKind } from '@shared/horde-waves';
 import type { NetObstacleState } from '../net/types';
@@ -35,7 +36,6 @@ export const MONSTER_STYLES: Record<MonsterKind, KindStyle> = {
 const SPIKES: Partial<Record<MonsterKind, number>> = { boss: 6, giant: 2, brute: 2 };
 /** Radius of the slam warning ring, matching the server's shockwave. */
 const SLAM_RING = 5.5;
-const bossDef = (name?: string) => BOSSES.find((b) => b.name === name);
 const ELITE_GLOW = 0xb45309;
 
 const SPAWN_MS = 450;
@@ -163,7 +163,9 @@ class Monster {
   }
 
   private addSpikes() {
-    const count = SPIKES[this.kind] ?? 0;
+    const look = this.kind === 'boss' ? parseBossLook(this.state.bossLook) : null;
+    // Spikes would poke through a skin's hat or helmet.
+    const count = look?.skins?.length ? 0 : look?.spikes ?? SPIKES[this.kind] ?? 0;
     if (!count) return;
     const geometry = new THREE.ConeGeometry(0.06, 0.28, 6);
     const material = new THREE.MeshStandardMaterial({ color: 0xe7dcc2, roughness: 0.7 });
@@ -179,8 +181,9 @@ class Monster {
   private updateRing() {
     const on = !this.diedAt && this.state.power === 'slam';
     if (on && !this.ring) {
+      const radius = parseBossLook(this.state.bossLook)?.slamRadius ?? SLAM_RING;
       this.ring = new THREE.Mesh(
-        new THREE.RingGeometry(SLAM_RING - 0.35, SLAM_RING, 48),
+        new THREE.RingGeometry(radius - 0.35, radius, 48),
         new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false })
       );
       this.ring.rotation.x = -Math.PI / 2;
@@ -260,6 +263,10 @@ class Monster {
   }
 
   /** True once a corpse is gone and can be dropped. */
+  get introducing(): boolean {
+    return this.state.power === 'intro';
+  }
+
   update(dt: number, viewer: THREE.Vector3 | null): boolean {
     const now = performance.now();
     this.frames++;
@@ -307,10 +314,11 @@ class Monster {
     const posing = this.kind === 'boss' && !this.diedAt && this.state.power === 'intro';
     this.posed = posing ? Math.min(1, this.posed + step * 2.5) : 0;
     if (this.posed > 0 && !this.placeholder) {
-      const index = Math.max(0, BOSSES.findIndex((b) => b.name === this.state.displayName));
-      const pose = BOSS_POSES[index % BOSS_POSES.length]!;
-      this.body.rotation.x = pose.lean * this.posed;
-      applyBossPose(this.body, pose, this.posed);
+      const pose = BOSS_POSES[parseBossLook(this.state.bossLook)?.pose ?? 0];
+      if (pose) {
+        this.body.rotation.x = pose.lean * this.posed;
+        applyBossPose(this.body, pose, this.posed);
+      }
     }
     // Its own name and health bar would sit in the middle of the shot.
     if (this.label) this.label.visible = !posing;
@@ -385,6 +393,9 @@ export class HordeMonsterLayer {
 
   update(dt: number, viewer: THREE.Vector3 | null = null) {
     for (const monster of this.alive.values()) monster.update(dt, viewer);
+    // The others step out of the shot while a boss is introduced.
+    const introducing = [...this.alive.values()].some((m) => m.introducing);
+    for (const monster of this.alive.values()) monster.root.visible = !introducing || monster.introducing;
     this.corpses = this.corpses.filter((monster) => {
       if (!monster.update(dt, viewer)) return true;
       monster.dispose();
@@ -417,7 +428,13 @@ export class HordeMonsterLayer {
     });
     const body = await this.packBody;
     const scene = skeletonClone(body.scene);
-    this.paint(scene, kind, Boolean(state.elite), kind === 'boss' ? bossDef(state.displayName)?.color : undefined);
+    const worn = kind === 'boss' ? parseBossLook(state.bossLook)?.skins : undefined;
+    if (worn?.length) {
+      // A dressed boss keeps the skins' own colours.
+      await dressBoss(scene, worn).catch((err) => console.warn('[horde] boss skin failed', err));
+      return { scene, clips: body.clips };
+    }
+    this.paint(scene, kind, Boolean(state.elite), kind === 'boss' ? parseBossLook(state.bossLook)?.color : undefined);
     return { scene, clips: body.clips };
   };
 

@@ -2,6 +2,8 @@
 
 export type BossAttack = 'slam' | 'charge' | 'summon' | 'storm' | 'acid' | 'fissure' | 'leap';
 
+export const BOSS_ATTACKS: BossAttack[] = ['slam', 'charge', 'summon', 'storm', 'acid', 'fissure', 'leap'];
+
 export interface BossDef {
   name: string;
   /** The line under the name when the boss is introduced. */
@@ -17,6 +19,15 @@ export interface BossDef {
   pace: number;
   /** Fireballs per storm. */
   fireballs: number;
+  /** Multiplies the boss body's size. */
+  size: number;
+  spikes: number;
+  /** Which introduction pose (index into BOSS_POSES); -1 = none. */
+  pose: number;
+  /** A custom .glb for this boss; empty = the standard body. */
+  modelUrl: string;
+  /** Shop skins the boss wears (StoreItem ids). */
+  skins: string[];
 }
 
 const NAMES = [
@@ -116,6 +127,11 @@ export const BOSSES: BossDef[] = NAMES.map((name, i) => ({
   damage: 1 + i * 0.03,
   pace: Math.max(0.5, 1 - i * 0.01),
   fireballs: 3 + Math.floor(i / 6),
+  size: 1,
+  spikes: 6,
+  pose: i % 7,
+  modelUrl: '',
+  skins: [],
 }));
 
 /** The boss for this wave; past the fiftieth, the last one keeps coming (and wave scaling still grows it). */

@@ -458,6 +458,8 @@ model SiteSettings {
   themePaletteJson String @default("{}")
   /// JSON: admin-tunable match reward tables + XP bonus formula constants — see match-rewards-config.ts.
   matchRewardsConfigJson String @default("{}")
+  /// JSON: admin-edited Horde rules, bosses and enemy numbers — see shared/horde-config.ts.
+  hordeConfigJson String @default("{}")
   /// JSON: admin-tunable global TPS camera/crosshair/player-view default — see tps-view-settings.ts.
   /// Empty = use the hardcoded DEFAULT_TPS_VIEW. Never overrides a per-map `tpsView`.
   defaultTpsViewJson String @default("{}")

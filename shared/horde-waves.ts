@@ -76,6 +76,8 @@ export interface PlanWaveInput<P> {
   waveMult: number;
   players: number;
   bossEvery?: number;
+  /** Share of the usual enemies on a boss wave. */
+  bossCrowd?: number;
 }
 
 /** 4 survivors face 1.5x the enemies, a lone one 0.75x. */
@@ -100,7 +102,7 @@ export function planWave<P extends WaveSpawnPoint>(input: PlanWaveInput<P>): Wav
   const { wave, waveMult, difficultyScale } = input;
   const points = eligiblePoints(input.points, wave);
   // A boss wave is about the boss: far fewer others, so it can be seen and dodged.
-  const crowd = isBossWave(wave, input.maxWaves, input.bossEvery) ? 0.35 : 1;
+  const crowd = isBossWave(wave, input.maxWaves, input.bossEvery) ? input.bossCrowd ?? 0.35 : 1;
   const scale = (1 + (wave - 1) * 0.35 * difficultyScale) * waveMult * playerFactor(input.players) * crowd;
   const groups: WaveGroup<P>[] = points.map((point, i) => {
     // A plain spawner sends a mix; one with its own look or numbers sends exactly that.
@@ -172,6 +174,8 @@ export interface BuildMonsterInput {
   waveMult: number;
   players: number;
   random?: () => number;
+  /** Admin-tuned numbers, over MONSTER_STATS. */
+  stats?: Partial<Record<MonsterKind, Partial<MonsterBaseStats>>>;
 }
 
 export function buildMonster(input: BuildMonsterInput): BuiltMonster {
@@ -180,7 +184,7 @@ export function buildMonster(input: BuildMonsterInput): BuiltMonster {
   const asked = input.kind ?? point.monsterType ?? 'basic';
   const kind: MonsterKind =
     asked === 'mixed' ? pickMixedKind(wave, random()) : asked in MONSTER_STATS ? (asked as MonsterKind) : 'basic';
-  const base = MONSTER_STATS[kind];
+  const base = { ...MONSTER_STATS[kind], ...input.stats?.[kind] };
   // An auto boss from a normal spawner keeps none of that spawner's overrides.
   const own: WaveSpawnPoint =
     kind === 'boss' && (point.monsterType ?? 'basic') !== 'boss' ? { level: point.level } : point;

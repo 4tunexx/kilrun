@@ -222,6 +222,7 @@ export interface NetObstacleState {
   attackSeq?: number;
   power?: string;
   prey?: string;
+  bossLook?: string;
 }
 
 export interface NetHuntStat {

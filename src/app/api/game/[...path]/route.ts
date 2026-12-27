@@ -4,6 +4,7 @@ import * as abandonMatch from '@/lib/api-routes/game/abandon-match';
 import * as activeMap from '@/lib/api-routes/game/active-map';
 import * as adminAction from '@/lib/api-routes/game/admin-action';
 import * as chatFlag from '@/lib/api-routes/game/chat-flag';
+import * as hordeConfig from '@/lib/api-routes/game/horde-config';
 import * as matchResult from '@/lib/api-routes/game/match-result';
 import * as playerLoadout from '@/lib/api-routes/game/player-loadout';
 import * as pluginModes from '@/lib/api-routes/game/plugin-modes';
@@ -25,6 +26,7 @@ const routes = {
   'active-map': { GET: activeMap.GET },
   'admin-action': { POST: adminAction.POST },
   'chat-flag': { POST: chatFlag.POST },
+  'horde-config': { GET: hordeConfig.GET },
   'match-result': { POST: matchResult.POST },
   'player-loadout': { GET: playerLoadout.GET },
   'pulsar-status': { POST: pulsarStatus.POST },

@@ -36,7 +36,7 @@ import {
   KeyRound,
   Sparkles,
   Flag,
-  Gift,
+  Gift, Skull,
   Hammer,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -78,6 +78,7 @@ import { AdminBoostersPanel } from '@/components/views/admin/admin-boosters-pane
 import { AdminRequirementTypesPanel } from '@/components/views/admin/admin-requirement-types-panel';
 import { AdminInventoryPanel } from '@/components/views/admin/admin-inventory-panel';
 import { AdminWeaponCatalogPanel } from '@/components/views/admin/admin-weapon-catalog-panel';
+import { AdminHordePanel } from '@/components/views/admin/admin-horde-panel';
 import { AdminGameBalancePanel } from '@/components/views/admin/admin-game-balance-panel';
 import { AdminLiveMatchesPanel } from '@/components/views/admin/admin-live-matches-panel';
 import { AdminSecretsVaultPanel } from '@/components/views/admin/admin-secrets-vault-panel';
@@ -166,6 +167,7 @@ const TAB_META: Record<string, { label: string; icon: ReactNode }> = {
   powers: { label: 'Powers', icon: <Sparkles className="h-3.5 w-3.5" /> },
   powerups: { label: 'Power-ups', icon: <Flame className="h-3.5 w-3.5 text-amber-300" /> },
   weapons: { label: 'Weapons', icon: <Target className="h-3.5 w-3.5" /> },
+  horde: { label: 'Horde Mode', icon: <Skull className="h-3.5 w-3.5 text-red-300" /> },
   balance: { label: 'Game Balance', icon: <Flame className="h-3.5 w-3.5" /> },
   content: { label: 'Content', icon: <FileText className="h-3.5 w-3.5" /> },
   clans: { label: 'Clans', icon: <Flag className="h-3.5 w-3.5" /> },
@@ -201,6 +203,7 @@ const ADMIN_TABS = [
   'powers',
   'powerups',
   'weapons',
+  'horde',
   'balance',
   'content',
   'clans',
@@ -2432,6 +2435,12 @@ export default function AdminView({
         {isAdmin && (
           <TabsContent value="weapons" className="mt-4">
             <AdminWeaponCatalogPanel />
+          </TabsContent>
+        )}
+
+        {isAdmin && (
+          <TabsContent value="horde" className="mt-4">
+            <AdminHordePanel />
           </TabsContent>
         )}
 

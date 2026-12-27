@@ -339,6 +339,8 @@ export class ObstacleState extends Schema {
   @type('string') power = '';
   /** Session id of the player a boss is hunting. */
   @type('string') prey = '';
+  /** A boss's admin-set looks and introduction lines, as JSON (shared/horde-config.ts). */
+  @type('string') bossLook = '';
 }
 
 /** Deathrun Hunt: one row of per-runner round stats (also drives the on-screen reminders). */

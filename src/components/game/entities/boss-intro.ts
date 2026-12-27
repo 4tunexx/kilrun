@@ -1,6 +1,6 @@
 /** The camera for a boss's introduction: low, in front, pushing in. */
 import * as THREE from 'three';
-import { BOSSES } from '@shared/horde-bosses';
+import { parseBossLook } from '@shared/horde-config';
 import type { NetObstacleState } from '../net/types';
 
 export interface BossIntroInfo {
@@ -53,10 +53,14 @@ export class BossIntroDirector {
     if (boss.id !== this.id) {
       this.id = boss.id;
       this.age = 0;
-      const index = Math.max(0, BOSSES.findIndex((b) => b.name === boss.displayName));
-      this.side = index % 2 ? -1 : 1;
-      const def = BOSSES[index]!;
-      this.onChange({ name: boss.displayName || def.name, title: def.title, story: def.story, color: def.color });
+      const look = parseBossLook(boss.bossLook);
+      this.side = (look?.pose ?? 0) % 2 ? -1 : 1;
+      this.onChange({
+        name: boss.displayName || 'Boss',
+        title: look?.title ?? '',
+        story: look?.story ?? '',
+        color: look?.color ?? 0x7e22ce,
+      });
     }
     this.age += dt;
     const height = boss.height || DEFAULT_HEIGHT;

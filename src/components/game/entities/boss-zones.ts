@@ -4,7 +4,7 @@
  * Visual only; the server decides what hurts.
  */
 import * as THREE from 'three';
-import { BOSSES } from '@shared/horde-bosses';
+import { parseBossLook } from '@shared/horde-config';
 import type { NetObstacleState } from '../net/types';
 
 export interface BossZoneMessage {
@@ -258,7 +258,7 @@ export class BossZoneLayer {
       const power = o.power ?? '';
       let boss = this.bosses.get(o.id);
       if (!boss) {
-        const colour = BOSSES.find((b) => b.name === o.displayName)?.color ?? 0x7e22ce;
+        const colour = parseBossLook(o.bossLook)?.color ?? 0x7e22ce;
         boss = { power, colour, at: at.clone(), height: o.height || 3 };
         this.bosses.set(o.id, boss);
         this.arrive(boss);
