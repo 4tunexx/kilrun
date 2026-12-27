@@ -130,6 +130,8 @@ interface UseOpts {
   now?: number;
   /** True when this is the automatic round-start activation. */
   auto?: boolean;
+  /** Test rooms: the power works but no copy is taken from the player. */
+  free?: boolean;
 }
 
 function hostOf(player: PlayerState): PowerupHost {
@@ -191,10 +193,12 @@ export async function usePowerupSlot(player: PlayerState, slotIndex: number, opt
 
   r.pending.add(def.slug);
   try {
-    const res = (await callWeb('/api/game/powerup-state', {
-      method: 'POST',
-      body: JSON.stringify({ userId: player.userId, slug: def.slug }),
-    })) as { ok?: boolean; remaining?: number; expiresAt?: number } | null;
+    const res = opts.free
+      ? { ok: true, remaining: entry.qty, expiresAt: undefined }
+      : ((await callWeb('/api/game/powerup-state', {
+          method: 'POST',
+          body: JSON.stringify({ userId: player.userId, slug: def.slug }),
+        })) as { ok?: boolean; remaining?: number; expiresAt?: number } | null);
     if (!res?.ok) return false;
     if (!player.isAlive) return true; // spent, but died while we waited
 

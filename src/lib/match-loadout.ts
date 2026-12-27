@@ -7,6 +7,7 @@ import {
   resolveWeaponCombat,
   type WeaponCombatConfig,
 } from '@/lib/weapons';
+import { stickerRef } from '@/lib/weapon-stickers';
 
 /** Join-options budget for equipped skins. Must stay well under the
  * Colyseus WebSocket `maxPayload` (8 MiB on the game server) — this is
@@ -45,7 +46,9 @@ export function compactSkinsForMatch(attachments: SkinAttachment[]): SkinAttachm
       next.weaponSkinDesign = {
         ...next.weaponSkinDesign,
         decals: next.weaponSkinDesign.decals.map((d) =>
-          d.imageUrl?.startsWith('data:') ? { ...d, imageUrl: undefined } : d
+          d.imageUrl?.startsWith('data:')
+            ? { ...d, imageUrl: stickerRef(d.imageUrl) ?? undefined }
+            : d
         ),
       };
     }

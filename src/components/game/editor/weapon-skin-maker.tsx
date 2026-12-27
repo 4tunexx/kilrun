@@ -15,6 +15,7 @@ import { useUnsavedGuard } from './studio-guard';
 import { StudioSearch, matchesSearch } from './studio-tools';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { createPortal } from 'react-dom';
 import {
   Brush,
   Camera,
@@ -50,7 +51,9 @@ import { weaponModelUnitScale } from '@shared/weapon-pack';
 import {
   DEFAULT_WEAPON_SKIN_DESIGN,
   FINISH_DEFAULTS,
+  MAX_WEAPON_STICKERS,
   WEAPON_SKIN_FINISHES,
+  WEAPON_SKIN_LOOKS,
   WEAPON_SKIN_PATTERNS,
   WEAPON_SKIN_PRESETS,
   cloneWeaponSkinDesign,
@@ -59,6 +62,7 @@ import {
   type WeaponSkinDesign,
   type WeaponSkinFinish,
 } from '@/lib/weapon-skin-design';
+import { WEAPON_STICKERS } from '@/lib/weapon-stickers';
 import {
   applyWeaponSkinDesign,
   removeWeaponSkinDesign,
@@ -66,6 +70,7 @@ import {
 } from '../effects/weapon-skin-material';
 import { captureSkinShot } from './skin-stage';
 import { WeaponAddonsPanel } from './weapon-addons-panel';
+import { AddonGizmo, type AddonTool } from './weapon-addon-gizmo';
 import { loadAnimatedPrefab } from './model-scan';
 import { ensureShopSettings, type MapDocument, type MapShopSkin } from './map-document';
 import { persistEditorImageFile } from '@/lib/engine/platform-client';
@@ -396,6 +401,8 @@ export function WeaponSkinMaker({
   const [editingSkinId, setEditingSkinId] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('paint');
   const [selectedDecal, setSelectedDecal] = useState<string | null>(null);
+  const [selectedAddon, setSelectedAddon] = useState<string | null>(null);
+  const [addonTool, setAddonTool] = useState<AddonTool>('translate');
   const [placeMode, setPlaceMode] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
   const [bg, setBg] = useState<'studio' | 'dark' | 'map'>('studio');
@@ -503,6 +510,21 @@ export function WeaponSkinMaker({
   const patchDecalRef = useRef(patchDecal);
   patchDecalRef.current = patchDecal;
 
+  // Drag handles on the piece picked in the Add-ons tab.
+  const gizmoRef = useRef<AddonGizmo | null>(null);
+  const gizmoWant = useRef<{ id: string | null; tool: AddonTool }>({ id: null, tool: 'translate' });
+  gizmoWant.current = { id: tab === 'addons' ? selectedAddon : null, tool: addonTool };
+  const syncGizmo = () => gizmoRef.current?.attach(weaponRef.current, gizmoWant.current.id, gizmoWant.current.tool);
+  const commitAddonRef = useRef<ConstructorParameters<typeof AddonGizmo>[3]>(() => {});
+  commitAddonRef.current = (id, patch) =>
+    setDesign((d) => ({ ...d, addons: (d.addons ?? []).map((a) => (a.id === id ? { ...a, ...patch(a) } : a)) }));
+  const pickAddonRef = useRef<(id: string) => void>(() => {});
+  pickAddonRef.current = (id) => {
+    setSelectedAddon(id);
+    setTab('addons');
+  };
+  useEffect(syncGizmo, [tab, selectedAddon, addonTool]);
+
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -551,8 +573,44 @@ export function WeaponSkinMaker({
     ro.observe(host);
 
     const raycaster = new THREE.Raycaster();
+    // Effects are clouds of points: only a near miss should count.
+    raycaster.params.Points.threshold = 0.012;
     const el = renderer.domElement;
+    const gizmo = new AddonGizmo(camera, el, scene, (id, patch) => commitAddonRef.current(id, patch));
+    gizmoRef.current = gizmo;
+    const aim = (e: PointerEvent) => {
+      const rect = el.getBoundingClientRect();
+      raycaster.setFromCamera(
+        new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1),
+        camera
+      );
+    };
+    /** The sticker follows the pointer over the gun. False if it missed. */
+    const stickAt = (e: PointerEvent) => {
+      const weapon = weaponRef.current;
+      const decalId = selectedDecalRef.current;
+      if (!weapon || !decalId) return false;
+      aim(e);
+      const hit = raycaster.intersectObject(weapon, true).find((h) => !h.object.userData.addonPart);
+      if (!hit) return false;
+      const pt = weaponSkinDecalPoint(weapon, hit.point);
+      if (!pt) return false;
+      // Hits on the far (-Z) side mirror X, same as the shader.
+      const nWorld = hit.face?.normal.clone().transformDirection(hit.object.matrixWorld);
+      const nLocal = nWorld?.clone().transformDirection(weapon.matrixWorld.clone().invert());
+      const x = nLocal && nLocal.z < 0 ? 1 - pt.x : pt.x;
+      patchDecalRef.current(decalId, { x, y: pt.y }, 'place');
+      return true;
+    };
+    let sticking = false;
     const onDown = (e: PointerEvent) => {
+      // A drag handle takes the pointer, not the camera.
+      if (gizmo.busy) return;
+      if (placeModeRef.current && stickAt(e)) {
+        sticking = true;
+        el.setPointerCapture(e.pointerId);
+        return;
+      }
       const o = orbitRef.current;
       o.dragging = true;
       o.moved = 0;
@@ -561,6 +619,10 @@ export function WeaponSkinMaker({
       el.setPointerCapture(e.pointerId);
     };
     const onMove = (e: PointerEvent) => {
+      if (sticking) {
+        stickAt(e);
+        return;
+      }
       const o = orbitRef.current;
       if (!o.dragging) return;
       const dx = e.clientX - o.x;
@@ -573,27 +635,22 @@ export function WeaponSkinMaker({
     };
     const onUp = (e: PointerEvent) => {
       const o = orbitRef.current;
+      if (sticking) {
+        sticking = false;
+        return;
+      }
+      const clicked = o.dragging && o.moved <= 6;
       o.dragging = false;
-      if (o.moved > 6 || !placeModeRef.current) return;
-      // Click-to-place: drop the selected sticker where the weapon was hit.
+      if (!clicked || placeModeRef.current) return;
+      // A click on a fitted piece selects it.
       const weapon = weaponRef.current;
-      const decalId = selectedDecalRef.current;
-      if (!weapon || !decalId) return;
-      const rect = el.getBoundingClientRect();
-      const ndc = new THREE.Vector2(
-        ((e.clientX - rect.left) / rect.width) * 2 - 1,
-        -((e.clientY - rect.top) / rect.height) * 2 + 1
-      );
-      raycaster.setFromCamera(ndc, camera);
-      const hit = raycaster.intersectObject(weapon, true)[0];
-      if (!hit) return;
-      const pt = weaponSkinDecalPoint(weapon, hit.point);
-      if (!pt) return;
-      // Hits on the far (-Z) side mirror X, same as the shader.
-      const nWorld = hit.face?.normal.clone().transformDirection(hit.object.matrixWorld);
-      const nLocal = nWorld?.clone().transformDirection(weapon.matrixWorld.clone().invert());
-      const x = nLocal && nLocal.z < 0 ? 1 - pt.x : pt.x;
-      patchDecalRef.current(decalId, { x, y: pt.y }, '');
+      if (!weapon) return;
+      aim(e);
+      for (const hit of raycaster.intersectObject(weapon, true)) {
+        for (let n: THREE.Object3D | null = hit.object; n && n !== weapon; n = n.parent) {
+          if (n.userData.addonId) return pickAddonRef.current(n.userData.addonId as string);
+        }
+      }
     };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
@@ -613,7 +670,8 @@ export function WeaponSkinMaker({
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const o = orbitRef.current;
-      if (autoRotateRef.current && !o.dragging) o.yaw += dt * 0.45;
+      // Holding still while a piece is being placed.
+      if (autoRotateRef.current && !o.dragging && !gizmoWant.current.id) o.yaw += dt * 0.45;
       camera.position.set(
         Math.sin(o.yaw) * Math.cos(o.pitch) * o.dist,
         Math.sin(o.pitch) * o.dist,
@@ -631,6 +689,8 @@ export function WeaponSkinMaker({
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('wheel', onWheel);
+      gizmo.dispose();
+      gizmoRef.current = null;
       if (weaponRef.current) removeWeaponSkinDesign(weaponRef.current);
       renderer.dispose();
       if (el.parentElement === host) host.removeChild(el);
@@ -663,6 +723,7 @@ export function WeaponSkinMaker({
         const pivot = pivotRef.current;
         if (!pivot) return;
         if (weaponRef.current) {
+          gizmoRef.current?.detach();
           removeWeaponSkinDesign(weaponRef.current);
           pivot.remove(weaponRef.current);
         }
@@ -675,6 +736,7 @@ export function WeaponSkinMaker({
         pivot.add(weapon);
         weaponRef.current = weapon;
         await applyWeaponSkinDesign(weapon, designRef.current);
+        syncGizmo();
       })
       .catch((err) => {
         console.warn('[skin maker] weapon load failed', err);
@@ -695,17 +757,19 @@ export function WeaponSkinMaker({
     const t = window.setTimeout(() => {
       const weapon = weaponRef.current;
       if (!weapon || seq !== applySeqRef.current) return;
-      void applyWeaponSkinDesign(weapon, design);
+      void applyWeaponSkinDesign(weapon, design).then(syncGizmo);
     }, 90);
     return () => window.clearTimeout(t);
   }, [design]);
 
   // ── Actions ───────────────────────────────────────────────────────────────
   const applyPreset = (id: string) => {
-    const p = WEAPON_SKIN_PRESETS.find((x) => x.id === id);
+    const look = WEAPON_SKIN_LOOKS.find((x) => x.id === id);
+    const p = look ?? WEAPON_SKIN_PRESETS.find((x) => x.id === id);
     if (!p) return;
-    // A new paint job keeps the pieces already fitted.
-    setDesign((d) => ({ ...cloneWeaponSkinDesign(p.design), addons: d.addons }));
+    // A finished look brings its own pieces; a paint job keeps the ones fitted.
+    setDesign((d) => ({ ...cloneWeaponSkinDesign(p.design), addons: look ? structuredClone(look.design.addons) : d.addons }));
+    if (look) setSelectedAddon(null);
     setName(p.label);
     setEditingSkinId(null);
   };
@@ -739,7 +803,22 @@ export function WeaponSkinMaker({
 
   const defaultSpot = () => (weaponRef.current ? suggestDecalSpot(weaponRef.current) : { x: 0.5, y: 0.5 });
 
+  const stickersFull = design.decals.length >= MAX_WEAPON_STICKERS;
+
+  const addReadySticker = (url: string) => {
+    if (stickersFull) return;
+    const id = newId('decal');
+    const spot = defaultSpot();
+    setDesign((d) => ({
+      ...d,
+      decals: [...d.decals, { id, imageUrl: url, color: '#ffffff', ...spot, size: 0.18, rotation: 0, opacity: 1, glow: false }],
+    }));
+    setSelectedDecal(id);
+    setPlaceMode(true);
+  };
+
   const addTextDecal = () => {
+    if (stickersFull) return;
     const id = newId('decal');
     const spot = defaultSpot();
     setDesign((d) => ({
@@ -939,6 +1018,8 @@ export function WeaponSkinMaker({
         cosmeticSlot: weaponSkinSlot(weaponClassForUrl(weapon?.url) ?? 'rifle'),
         cosmeticConfig: skinConfigToJson(preset),
       });
+      // Kept in the library, so a sold skin can be opened and changed again.
+      await saveToLibrary();
     } finally {
       setBusy(null);
     }
@@ -1012,10 +1093,16 @@ export function WeaponSkinMaker({
     { id: 'publish', label: 'Publish', icon: <ShoppingCart className="w-3.5 h-3.5" /> },
   ];
 
-  return (
-    <div className="flex flex-col h-full min-h-0 min-w-0 w-full bg-[#0e1520] text-white overflow-hidden">
+  const workshop = (
+    <div
+      className={
+        isMobile
+          ? 'flex flex-col h-full min-h-0 min-w-0 w-full bg-[#0e1520] text-white overflow-hidden'
+          : 'fixed inset-0 z-[10020] grid grid-cols-[minmax(0,1fr)_480px] grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-[#0e1520] text-white overflow-hidden'
+      }
+    >
       {/* Header — same chrome as Weapon Editor / Combat Editor */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#121a24] shrink-0">
+      <div className="col-span-2 flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#121a24] shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <Brush className="w-4 h-4 text-amber-300 shrink-0" />
           <span className="text-sm font-black text-white tracking-tight truncate">Skin Maker</span>
@@ -1053,7 +1140,7 @@ export function WeaponSkinMaker({
       </div>
 
       {/* Tab bar */}
-      <div className="flex flex-wrap gap-1 px-3 py-2 border-b border-white/10 shrink-0" role="tablist">
+      <div className="col-start-2 row-start-2 flex flex-wrap gap-1 px-3 py-2 border-b border-l border-white/10 shrink-0" role="tablist">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -1073,10 +1160,12 @@ export function WeaponSkinMaker({
         ))}
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-3">
+      <div className="col-start-2 row-start-3 flex-1 min-h-0 overflow-y-auto border-l border-white/10 px-3 py-3 space-y-3">
         {tab === 'addons' && (
           <WeaponAddonsPanel
             addons={design.addons ?? []}
+            selected={selectedAddon}
+            onSelect={setSelectedAddon}
             paint={design.paint !== false}
             melee={weaponClassForUrl(weaponUrl) === 'melee'}
             onChange={(addons, key) => setDesign((d) => ({ ...d, addons }), key)}
@@ -1088,6 +1177,27 @@ export function WeaponSkinMaker({
             }}
             onPublish={() => setTab('publish')}
           />
+        )}
+
+        {tab === 'paint' && (
+          <Section title="Finished skins (paint, pieces and stickers)">
+            <div className="grid grid-cols-3 gap-1.5">
+              {WEAPON_SKIN_LOOKS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => applyPreset(p.id)}
+                  className="rounded-lg border border-white/10 bg-white/5 p-1 text-left hover:border-amber-400/50 hover:bg-white/10"
+                >
+                  <span
+                    className="block h-8 w-full rounded mb-0.5"
+                    style={{ background: `linear-gradient(${p.design.base.angle}deg, ${p.design.base.colorA}, ${p.design.base.colorB})` }}
+                  />
+                  <span className="block text-[11px] font-semibold text-white/85 truncate">{p.label}</span>
+                </button>
+              ))}
+            </div>
+          </Section>
         )}
 
         {tab === 'paint' && (
@@ -1246,7 +1356,22 @@ export function WeaponSkinMaker({
 
         {tab === 'stickers' && (
           <>
-            <Section title="Add sticker">
+            <Section title={`Add sticker (${design.decals.length}/${MAX_WEAPON_STICKERS})`}>
+              <div className="grid grid-cols-8 gap-1">
+                {WEAPON_STICKERS.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    title={s.label}
+                    disabled={stickersFull}
+                    onClick={() => addReadySticker(s.url)}
+                    className="rounded-lg border border-white/10 bg-black/40 p-1 hover:border-amber-400/60 disabled:opacity-40"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={s.url} alt={s.label} className="aspect-square w-full" />
+                  </button>
+                ))}
+              </div>
               <div className="flex flex-wrap gap-1.5">
                 <Button size="sm" variant="secondary" className="h-7 gap-1 text-[11px]" onClick={addTextDecal}>
                   <Type className="w-3.5 h-3.5" /> Text
@@ -1568,7 +1693,7 @@ export function WeaponSkinMaker({
       </div>
 
       {/* Footer actions — same bar as Weapon Editor (Reset · primary) */}
-      <div className="shrink-0 border-t border-white/10 px-3 py-2.5 flex items-center gap-2">
+      <div className="col-start-2 row-start-4 shrink-0 border-t border-l border-white/10 px-3 py-2.5 flex items-center gap-2">
         <Button
           size="sm"
           variant="ghost"
@@ -1616,7 +1741,9 @@ export function WeaponSkinMaker({
         </Button>
       </div>
       {/* Preview — bottom, like the Weapon Editor's embedded preview */}
-      <div className={`relative shrink-0 border-t border-white/10 bg-black/40 ${isMobile ? 'h-44' : 'h-56'}`}>
+      <div
+        className={`relative shrink-0 bg-black/40 ${isMobile ? 'h-44 border-t border-white/10' : 'col-start-1 row-start-2 row-span-3 min-h-0'}`}
+      >
         <div ref={hostRef} className="absolute inset-0" />
         {(loadingWeapon || busy) && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/40 text-[11px] text-white/80 pointer-events-none">
@@ -1655,13 +1782,40 @@ export function WeaponSkinMaker({
             <Layers className="w-3.5 h-3.5" />
           </button>
         </div>
-        <p className="absolute bottom-1.5 left-2 text-[9px] text-white/45 pointer-events-none">
+        {tab === 'addons' && selectedAddon && (
+          <div className="absolute bottom-7 left-2 flex gap-1.5">
+            {(
+              [
+                ['translate', 'Move'],
+                ['rotate', 'Turn'],
+                ['scale', 'Stretch'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={addonTool === id}
+                onClick={() => setAddonTool(id)}
+                className={`rounded-lg border px-3 py-1.5 text-[11px] font-bold ${
+                  addonTool === id ? 'border-amber-400 bg-amber-500 text-black' : 'border-white/15 bg-black/70 text-white/80'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="absolute bottom-1.5 left-2 text-[11px] text-white/55 pointer-events-none">
           {placeMode && selDecal
-            ? 'Click the weapon to place the selected sticker'
-            : 'Drag to orbit · scroll to zoom · same renderer as the match'}
+            ? 'Drag on the gun to move the sticker · drag beside it to turn the view'
+            : tab === 'addons'
+              ? 'Click a piece on the gun to select it, then drag its handles'
+              : 'Drag to orbit · scroll to zoom · same renderer as the match'}
         </p>
       </div>
 
     </div>
   );
+  // Above the map editor’s own bars, which would otherwise cover the workshop.
+  return isMobile || typeof document === 'undefined' ? workshop : createPortal(workshop, document.body);
 }

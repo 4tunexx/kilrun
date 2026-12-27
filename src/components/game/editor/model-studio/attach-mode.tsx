@@ -11,7 +11,7 @@ import {
   type WeaponMove,
   type WeaponMoveKind,
 } from '../map-document';
-import { MovePanel, MOVE_NAMES } from './move-panel';
+import { ARM_LABELS, MovePanel, MOVE_NAMES } from './move-panel';
 import * as THREE from 'three';
 import { sampleMove, upsertKey, KEY_SNAP } from '../../entities/weapon-move-keys';
 import type { WeaponMoveKey } from '../map-document';
@@ -64,18 +64,18 @@ const TOOLS: [GizmoTool, string, string][] = [
   ['weapon-scale', 'Scale', 's'],
 ];
 
-const ARM_LABELS: [ArmPart, string][] = [
-  ['rightUpper', 'Right shoulder'],
-  ['rightLower', 'Right elbow'],
-  ['rightHand', 'Right wrist'],
-  ['leftUpper', 'Left shoulder'],
-  ['leftLower', 'Left elbow'],
-  ['leftHand', 'Left wrist'],
-];
-
 /** Bends the arms for one weapon without touching the animation clips. */
-function ArmSection({ arms, onChange }: { arms: ArmPose | undefined; onChange: (arms: ArmPose | undefined) => void }) {
-  const [part, setPart] = useState<ArmPart>('rightUpper');
+function ArmSection({
+  arms,
+  part,
+  onPart,
+  onChange,
+}: {
+  arms: ArmPose | undefined;
+  part: ArmPart;
+  onPart: (part: ArmPart) => void;
+  onChange: (arms: ArmPose | undefined) => void;
+}) {
   const turn = arms?.[part] ?? [0, 0, 0];
   const set = (index: number, value: number) => {
     const next = [...turn] as [number, number, number];
@@ -84,7 +84,7 @@ function ArmSection({ arms, onChange }: { arms: ArmPose | undefined; onChange: (
   };
   return (
     <Section title="Arms (this weapon only)">
-      <select className={fieldClass} value={part} onChange={(e) => setPart(e.target.value as ArmPart)} aria-label="Joint">
+      <select className={fieldClass} value={part} onChange={(e) => onPart(e.target.value as ArmPart)} aria-label="Joint">
         {ARM_LABELS.map(([id, label]) => (
           <option key={id} value={id}>
             {label}
@@ -97,8 +97,8 @@ function ArmSection({ arms, onChange }: { arms: ArmPose | undefined; onChange: (
           {label}: {turn[i]}°
           <input
             type="range"
-            min={-90}
-            max={90}
+            min={-180}
+            max={180}
             step={1}
             value={turn[i]}
             onChange={(e) => set(i, Number(e.target.value))}
@@ -143,6 +143,11 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
   const [builtInMs, setBuiltInMs] = useState(1500);
   const [keyTool, setKeyTool] = useState<'off' | 'weapon-move' | 'weapon-rotate' | 'hand-move'>('off');
   const dragKey = useRef<WeaponMoveKey | null>(null);
+  /** What a click in the view picked: the gun, or one arm joint. */
+  const [picked, setPicked] = useState<ArmPart | 'weapon'>('weapon');
+  const [joint, setJoint] = useState<ArmPart>('rightUpper');
+  const [armTool, setArmTool] = useState<'arm-rotate' | 'arm-reach'>('arm-rotate');
+  const dragging = useRef(false);
   const [group, setGroup] = useState('');
   const undo = useRef<(MapWeaponGrip | null)[]>([]);
   const lastEdit = useRef(0);
@@ -190,12 +195,31 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
     };
   }, [vp]);
 
-  // No drag handles while an animation is shown: its keys are edited with the sliders.
+  const pickPart = (part: ArmPart | 'weapon') => {
+    setPicked(part);
+    if (part !== 'weapon') {
+      setJoint(part);
+      // Hands are dragged around; shoulders and elbows are turned.
+      setArmTool(part.endsWith('Hand') ? 'arm-reach' : 'arm-rotate');
+      if (clock.current.anim) setPlaying(false);
+    } else if (clock.current.anim) setKeyTool((t) => (t === 'off' || t === 'hand-move' ? 'weapon-move' : t));
+  };
+
+  // Handles for whatever is picked. Plain "rotate" shows none, as nothing is selected.
   useEffect(() => {
-    vp.setKeyDrag(Boolean(anim));
-    vp.setSelection([], !anim ? tool : keyTool === 'off' ? 'rotate' : keyTool);
-  }, [vp, tool, anim, keyTool]);
-  useEffect(() => () => vp.setKeyDrag(false), [vp]);
+    const armed = picked !== 'weapon';
+    vp.setKeyDrag(Boolean(anim) && !armed);
+    vp.setArmPart(armed ? picked : null);
+    vp.setSelection([], armed ? armTool : !anim ? tool : keyTool === 'off' ? 'rotate' : keyTool);
+  }, [vp, tool, anim, keyTool, picked, armTool]);
+  useEffect(() => {
+    vp.setShowJoints(true);
+    return () => {
+      vp.setShowJoints(false);
+      vp.setArmPart(null);
+      vp.setKeyDrag(false);
+    };
+  }, [vp]);
 
   const bindingKey = JSON.stringify(bindings);
   useEffect(() => {
@@ -255,7 +279,8 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
     else delete moves[kind];
     change({ moves: Object.keys(moves).length ? moves : undefined }, false);
     // A first edit gives the weapon a grip of its own, which has to be seated.
-    if (!grip) setReseat((n) => n + 1);
+    // Mid-drag it waits: re-seating would swap the model under the handle.
+    if (!grip && !dragging.current) setReseat((n) => n + 1);
   };
 
   const stopMove = () => {
@@ -381,6 +406,10 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
         if ((e.ctrlKey || e.metaKey) && k === 's') save();
         else if ((e.ctrlKey || e.metaKey) && k === 'z') stepBack();
         else if (e.ctrlKey || e.metaKey) return false;
+        else if (k === 'escape') pickPart('weapon');
+        else if (picked !== 'weapon' && (k === 'r' || k === 'g')) {
+          setArmTool(k === 'r' ? 'arm-rotate' : 'arm-reach');
+        }
         else if (k === ' ') {
           if (clock.current.anim) setPlaying((p) => !p);
           else setPaused((p) => !p);
@@ -393,15 +422,31 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
         else {
           const hit = TOOLS.find((t) => t[2] === k);
           if (!hit) return false;
+          setPicked('weapon');
           setTool(hit[0]);
         }
         return true;
       },
       onGrip: (patch) => change(patch, false),
-      onGestureStart: () => {
+      onPickPart: pickPart,
+      onArmDrag: (turns) => {
         const kind = clock.current.anim;
-        const move = kind ? gripRef.current.moves?.[kind] : undefined;
-        if (!move) return;
+        if (!kind) return change({ arms: { ...gripRef.current.arms, ...turns } }, false);
+        const move = gripRef.current.moves?.[kind];
+        const from = dragKey.current;
+        if (move && from) changeMove(kind, upsertKey(move, { ...from, arms: { ...from.arms, ...turns } }));
+      },
+      onGestureStart: () => {
+        dragging.current = true;
+        const kind = clock.current.anim;
+        if (!kind) return;
+        let move = gripRef.current.moves?.[kind];
+        if (!move) {
+          // Dragging a built-in animation starts this weapon's own version.
+          move = { ms: builtInMs, keys: [] };
+          changeMove(kind, move);
+          ctx.notify('Your own animation started', 'It replaces the built-in one for this weapon. Undo brings it back.');
+        }
         setPlaying(false);
         const t = Math.min(1, clock.current.at);
         const here = move.keys.find((k) => Math.abs(k.t - t) <= KEY_SNAP);
@@ -429,7 +474,10 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
         }
         changeMove(kind, upsertKey(move, next));
       },
-      onGestureEnd: () => setReseat((n) => n + 1),
+      onGestureEnd: () => {
+        dragging.current = false;
+        setReseat((n) => n + 1);
+      },
     };
   });
 
@@ -540,22 +588,50 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
             </Btn>
           ))}
         </div>
-        {anim && values.moves?.[anim] && (
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="text-[10px] text-white/45">Pick (or click it in the view)</span>
+          <Btn active={picked === 'weapon'} onClick={() => pickPart('weapon')} title="Esc">
+            Gun
+          </Btn>
+          {ARM_LABELS.map(([id, label]) => (
+            <Btn key={id} active={picked === id} onClick={() => pickPart(id)}>
+              {label}
+            </Btn>
+          ))}
+        </div>
+        {picked !== 'weapon' ? (
           <div className="flex flex-wrap items-center gap-1">
             <span className="text-[10px] text-white/45">Drag in the view</span>
-            {(
-              [
-                ['off', 'Off'],
-                ['weapon-move', 'Move gun'],
-                ['weapon-rotate', 'Turn gun'],
-                ['hand-move', 'Left hand'],
-              ] as const
-            ).map(([id, label]) => (
-              <Btn key={id} active={keyTool === id} onClick={() => setKeyTool(id)}>
-                {label}
+            <Btn active={armTool === 'arm-rotate' || !picked.endsWith('Hand')} onClick={() => setArmTool('arm-rotate')} title="R">
+              Turn joint
+            </Btn>
+            {picked.endsWith('Hand') && (
+              <Btn active={armTool === 'arm-reach'} onClick={() => setArmTool('arm-reach')} title="G">
+                Move hand (arm follows)
               </Btn>
-            ))}
+            )}
+            <span className="text-[10px] text-white/40">
+              {anim ? 'Saves a key where the timeline is.' : 'Applies to every pose of this weapon.'}
+            </span>
           </div>
+        ) : (
+          anim && (
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[10px] text-white/45">Drag in the view</span>
+              {(
+                [
+                  ['off', 'Off'],
+                  ['weapon-move', 'Move gun'],
+                  ['weapon-rotate', 'Turn gun'],
+                  ['hand-move', 'Left hand'],
+                ] as const
+              ).map(([id, label]) => (
+                <Btn key={id} active={keyTool === id} onClick={() => setKeyTool(id)}>
+                  {label}
+                </Btn>
+              ))}
+            </div>
+          )
         )}
         {anim ? (
           <div className="flex items-center gap-2">
@@ -628,7 +704,7 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
           )}
           <div className="flex flex-wrap gap-1">
             {TOOLS.map(([id, label, key]) => (
-              <Btn key={id} active={tool === id} onClick={() => setTool(id)} title={key.toUpperCase()}>
+              <Btn key={id} active={picked === 'weapon' && tool === id} onClick={() => (setPicked('weapon'), setTool(id))} title={key.toUpperCase()}>
                 {label}
               </Btn>
             ))}
@@ -651,6 +727,8 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
               setAt(t);
             }}
             onChange={(move) => changeMove(anim, move)}
+            part={joint}
+            onPart={pickPart}
           />
         ) : drawn ? (
           <Section title="In hand">
@@ -689,7 +767,7 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
         )}
 
         {!anim && drawn && (
-          <ArmSection arms={values.arms} onChange={(arms) => change({ arms }, false)} />
+          <ArmSection arms={values.arms} part={joint} onPart={pickPart} onChange={(arms) => change({ arms }, false)} />
         )}
 
         <Section title="Size">

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { weaponAddonDef, type WeaponAddon, type WeaponAddonType } from '@/lib/weapon-addons';
 import { addSway } from './sway';
+import { buildEffect, type WeaponEffect } from './weapon-addon-effects';
 import { WEAPON_PACK_UNIT_SCALE } from '@shared/weapon-pack';
 
 const GROUP = 'weapon_addons';
@@ -64,7 +65,85 @@ const ring = (radius: number, thick: number) => {
  * Each piece is built in metres with its origin where it touches the gun:
  * sights stand up from it, under pieces hang down, muzzle pieces point +X.
  */
-const BUILD: Record<WeaponAddonType, (g: THREE.Group, p: Paints) => void> = {
+const BUILD: Record<Exclude<WeaponAddonType, WeaponEffect>, (g: THREE.Group, p: Paints) => void> = {
+  heart: (g, p) => {
+    add(g, rod(0.0012, 0.045), p.accent, [0, -0.022, 0]);
+    const shape = new THREE.Shape();
+    shape.moveTo(0, -0.024);
+    shape.bezierCurveTo(-0.04, 0.004, -0.022, 0.032, 0, 0.012);
+    shape.bezierCurveTo(0.022, 0.032, 0.04, 0.004, 0, -0.024);
+    add(g, flat(shape, 0.01), p.main, [0, -0.064, -0.005]);
+  },
+  coin: (g, p) => {
+    add(g, rod(0.0012, 0.045), p.accent, [0, -0.022, 0]);
+    add(g, ring(0.007, 0.0015), p.accent, [0, -0.046, 0]);
+    add(g, new THREE.CylinderGeometry(0.022, 0.022, 0.005, 28), p.main, [0, -0.07, 0], [Math.PI / 2, 0, 0]);
+    add(g, new THREE.TorusGeometry(0.016, 0.0018, 8, 28), p.accent, [0, -0.07, 0.003]);
+  },
+  bullet: (g, p) => {
+    add(g, rod(0.0012, 0.045), p.accent, [0, -0.022, 0]);
+    add(g, rod(0.01, 0.034), p.main, [0, -0.064, 0]);
+    add(g, new THREE.ConeGeometry(0.01, 0.022, 14), p.accent, [0, -0.092, 0], [Math.PI, 0, 0]);
+    add(g, rod(0.0115, 0.005), p.accent, [0, -0.046, 0]);
+  },
+  dogtag: (g, p) => {
+    for (const [x, turn] of [[-0.009, -0.18], [0.01, 0.22]] as const) {
+      add(g, rod(0.0009, 0.05), p.accent, [x / 2, -0.025, 0], [0, 0, x * 18]);
+      add(g, box(0.022, 0.038, 0.003, 0.001), p.main, [x, -0.068, x * 0.3], [0, 0, turn]);
+    }
+  },
+  crystal: (g, p) => {
+    add(g, rod(0.0012, 0.045), p.accent, [0, -0.022, 0]);
+    add(g, ring(0.007, 0.0015), p.accent, [0, -0.048, 0]);
+    const stone = add(g, new THREE.OctahedronGeometry(0.018), p.glow, [0, -0.078, 0]);
+    stone.scale.set(0.75, 1.5, 0.75);
+  },
+  moon: (g, p) => {
+    add(g, rod(0.0012, 0.045), p.accent, [0, -0.022, 0]);
+    const curve = new THREE.TorusGeometry(0.019, 0.006, 10, 24, Math.PI * 1.35);
+    add(g, curve, p.main, [0, -0.066, 0], [0, 0, Math.PI * 0.62]);
+  },
+  bell: (g, p) => {
+    add(g, rod(0.0012, 0.045), p.accent, [0, -0.022, 0]);
+    add(g, new THREE.CylinderGeometry(0.008, 0.022, 0.03, 18), p.main, [0, -0.062, 0]);
+    add(g, new THREE.TorusGeometry(0.021, 0.0028, 8, 22), p.main, [0, -0.077, 0], [Math.PI / 2, 0, 0]);
+    add(g, new THREE.SphereGeometry(0.006, 10, 8), p.accent, [0, -0.082, 0]);
+  },
+  gem: (g, p) => {
+    add(g, new THREE.TorusGeometry(0.019, 0.004, 8, 20), p.accent, [0, 0, 0.003]);
+    const stone = add(g, new THREE.OctahedronGeometry(0.018), p.glow, [0, 0, 0.005]);
+    stone.scale.z = 0.5;
+  },
+  wings: (g, p) => {
+    add(g, new THREE.SphereGeometry(0.012, 12, 8), p.accent, [0, 0, 0.008]);
+    for (let i = 0; i < 4; i++) {
+      const feather = new THREE.Shape();
+      const long = 0.11 - i * 0.018;
+      feather.moveTo(0, 0);
+      feather.quadraticCurveTo(-long * 0.5, 0.022, -long, 0.014);
+      feather.quadraticCurveTo(-long * 0.55, -0.012, 0, -0.006);
+      add(g, flat(feather, 0.004), i ? p.main : p.accent, [0.005, -i * 0.007, 0.004 + i * 0.001], [0, 0, -0.55 + i * 0.3]);
+    }
+  },
+  horns: (g, p) => {
+    for (const side of [-1, 1]) {
+      const curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(0, 0, side * 0.012),
+        new THREE.Vector3(0.012, 0.05, side * 0.045),
+        new THREE.Vector3(0.06, 0.07, side * 0.04)
+      );
+      add(g, new THREE.TubeGeometry(curve, 16, 0.008, 8), p.main);
+      add(g, new THREE.ConeGeometry(0.008, 0.03, 8), p.accent, [0.071, 0.073, side * 0.038], [0, 0, -1.35]);
+    }
+    add(g, box(0.035, 0.01, 0.038), p.main, [0, 0.004, 0]);
+  },
+  chain: (g, p) => {
+    for (let i = 0; i < 12; i++) {
+      const link = new THREE.TorusGeometry(0.011, 0.0027, 6, 14);
+      link.scale(1.35, 1, 1);
+      add(g, link, i % 2 ? p.dark : p.main, [-0.11 + i * 0.02, -Math.sin((i / 11) * Math.PI) * 0.022, 0.006], [i % 2 ? Math.PI / 2 : 0, 0, 0]);
+    }
+  },
   reddot: (g, p) => {
     add(g, box(0.07, 0.014, 0.034), p.dark, [0, 0.007, 0]);
     add(g, tube(0.023, 0.05, true), p.main, [0, 0.037, 0]);
@@ -211,6 +290,11 @@ const BUILD: Record<WeaponAddonType, (g: THREE.Group, p: Paints) => void> = {
   },
 };
 
+/** A thin bevelled plate from a 2D outline. */
+function flat(shape: THREE.Shape, depth: number) {
+  return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.0015, bevelThickness: 0.0015, bevelSegments: 1 });
+}
+
 export interface Gun {
   /** Vertices in the weapon's own space. */
   points: THREE.Vector3[];
@@ -315,6 +399,25 @@ function mount(gun: Gun, type: WeaponAddonType): { at: THREE.Vector3; out: V3 } 
       return side(0.55, 0.62);
     case 'spikes':
       return top(0.68);
+    case 'horns':
+      return top(0.8);
+    case 'wings':
+      return side(0.42, 0.7);
+    case 'gem':
+      return side(0.46, 0.55);
+    case 'chain':
+      return side(0.62, 0.5);
+    case 'fire':
+      return top(0.7);
+    case 'smoke':
+      return muzzle();
+    case 'sparks':
+      return side(0.55, 0.6);
+    case 'aura':
+    case 'frost':
+      return side(0.5, 0.5);
+    case 'drip':
+      return under(0.66);
     default:
       // Charms hang from the underside, towards the back.
       return under(0.3);
@@ -326,7 +429,7 @@ export function removeAddonModels(root: THREE.Object3D): void {
     if (child.name !== GROUP) continue;
     child.traverse((o) => {
       const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
+      if (!mesh.isMesh && !(o as THREE.Points).isPoints) return;
       mesh.geometry.dispose();
       (mesh.material as THREE.Material).dispose();
     });
@@ -337,13 +440,125 @@ export function removeAddonModels(root: THREE.Object3D): void {
 /** A single piece, in metres. */
 export function buildAddonModel(addon: WeaponAddon): THREE.Group {
   const g = new THREE.Group();
-  BUILD[addon.type](g, paints(addon));
+  const d = weaponAddonDef(addon.type);
+  if (d.group === 'Effects') {
+    g.add(buildEffect(addon.type as WeaponEffect, addon));
+  } else {
+    const p = paints(addon);
+    if (addon.glow > 0) {
+      for (const material of [p.main, p.accent] as THREE.MeshStandardMaterial[]) {
+        material.emissive.copy(material.color);
+        material.emissiveIntensity = addon.glow * 0.45;
+      }
+      (p.glow as THREE.MeshStandardMaterial).emissiveIntensity = 1.4 + addon.glow;
+    }
+    BUILD[addon.type as keyof typeof BUILD](g, p);
+    if (addon.glow > 0) g.add(halo(g, addon));
+  }
   g.traverse((o) => {
     // Kept out of the gun's paint job and measurements.
     o.userData.addonPart = true;
     o.userData.keepFinish = true;
   });
   return g;
+}
+
+let haloMap: THREE.Texture | null = null;
+
+/** A soft light around a glowing piece. */
+function halo(piece: THREE.Group, addon: WeaponAddon): THREE.Sprite {
+  if (!haloMap && typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext('2d')!;
+    const fade = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    fade.addColorStop(0, 'rgba(255,255,255,1)');
+    fade.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, 64, 64);
+    haloMap = new THREE.CanvasTexture(canvas);
+  }
+  const bounds = new THREE.Box3().setFromObject(piece);
+  const size = bounds.getSize(new THREE.Vector3());
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: haloMap,
+      color: addon.accent,
+      transparent: true,
+      opacity: Math.min(0.6, addon.glow * 0.14),
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  bounds.getCenter(sprite.position);
+  sprite.scale.setScalar(Math.max(size.x, size.y, size.z) * 1.7);
+  return sprite;
+}
+
+/** Keeps a piece moving. The first picture is always the built shape. */
+function animate(body: THREE.Group, addon: WeaponAddon): void {
+  if (addon.anim === 'none') return;
+  if (addon.anim === 'swing') return addSway(body, { kind: 'swing', rate: addon.speed });
+  let driver: THREE.Mesh | null = null;
+  const materials = new Set<THREE.MeshStandardMaterial>();
+  body.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    driver ??= mesh;
+    materials.add(mesh.material as THREE.MeshStandardMaterial);
+  });
+  if (!driver) return;
+  const target = driver as THREE.Mesh;
+  target.frustumCulled = false;
+  const hues = [...materials].map((m) => ({ m, lit: m.emissiveIntensity > 0 }));
+  let began = 0;
+  target.onBeforeRender = () => {
+    const now = performance.now() / 1000;
+    began ||= now;
+    const t = (now - began) * addon.speed;
+    if (addon.anim === 'spin') body.rotation.y = t * 2.4;
+    else if (addon.anim === 'float') body.position.y = Math.sin(t * 2.6) * 0.012;
+    else if (addon.anim === 'pulse') {
+      body.scale.setScalar(1 + Math.sin(t * 5) * 0.09);
+    } else {
+      for (const { m, lit } of hues) {
+        m.color.setHSL((t * 0.18) % 1, 0.75, 0.55);
+        if (lit) m.emissive.copy(m.color);
+      }
+    }
+  };
+}
+
+/** One piece where it sits on this gun. `mirrored` builds the far-side copy. */
+function placeAddon(gun: Gun, addon: WeaponAddon, mirrored: boolean): THREE.Group {
+  const { at, out } = mount(gun, addon.type);
+  const outward = new THREE.Vector3(...out);
+  const origin = at.clone().addScaledVector(outward, addon.lift * gun.unit);
+  const piece = new THREE.Group();
+  const body = buildAddonModel(addon);
+  piece.add(body);
+  const size = addon.size * gun.unit;
+  piece.scale.set(size * addon.stretch[0], size * addon.stretch[1], size * addon.stretch[2]);
+  piece.rotation.set(...(addon.turn.map((v) => THREE.MathUtils.degToRad(v)) as V3));
+  piece.position.copy(origin);
+  piece.position.x += (addon.along + addon.move[0]) * gun.unit;
+  piece.position.y += addon.move[1] * gun.unit;
+  piece.position.z += addon.move[2] * gun.unit;
+  if (mirrored) {
+    const middle = (gun.box.min.z + gun.box.max.z) / 2;
+    piece.position.z = middle * 2 - piece.position.z;
+    // A piece on the middle line still needs to show as two.
+    if (Math.abs(piece.position.z - middle) < 0.001 * gun.unit) piece.position.z -= (gun.box.max.z - gun.box.min.z) * 0.5;
+    piece.rotation.x *= -1;
+    piece.rotation.y *= -1;
+    piece.scale.z *= -1;
+  } else {
+    piece.userData.addonId = addon.id;
+    /** What the editor needs to turn a dragged position back into numbers. */
+    piece.userData.mount = { origin: origin.toArray(), unit: gun.unit };
+  }
+  animate(body, addon);
+  return piece;
 }
 
 export function addAddonModels(root: THREE.Object3D, addons: WeaponAddon[]): void {
@@ -354,22 +569,8 @@ export function addAddonModels(root: THREE.Object3D, addons: WeaponAddon[]): voi
   const holder = new THREE.Group();
   holder.name = GROUP;
   for (const addon of addons) {
-    const { at, out } = mount(gun, addon.type);
-    const piece = buildAddonModel(addon);
-    piece.scale.setScalar(addon.size * gun.unit);
-    piece.position
-      .copy(at)
-      .addScaledVector(new THREE.Vector3(...out), addon.lift * gun.unit);
-    piece.position.x += addon.along * gun.unit;
-    holder.add(piece);
-    if (weaponAddonDef(addon.type).group === 'Charms') addSway(piece, { kind: 'swing' });
-    // Rails run down both sides of the gun.
-    if (addon.type === 'neon') {
-      const depth = gun.box.max.z - gun.box.min.z;
-      const half = piece.clone();
-      half.position.z -= depth * 0.9;
-      holder.add(half);
-    }
+    holder.add(placeAddon(gun, addon, false));
+    if (addon.mirror) holder.add(placeAddon(gun, addon, true));
   }
   root.add(holder);
 }

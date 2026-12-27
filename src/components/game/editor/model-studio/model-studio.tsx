@@ -68,6 +68,8 @@ export function ModelStudio({
       onPose: (pose) => handlers.current.onPose?.(pose),
       onGrip: (patch) => handlers.current.onGrip?.(patch),
       onKeyDrag: (change) => handlers.current.onKeyDrag?.(change),
+      onPickPart: (part) => handlers.current.onPickPart?.(part),
+      onArmDrag: (turns) => handlers.current.onArmDrag?.(turns),
       onGestureEnd: () => handlers.current.onGestureEnd?.(),
     });
     next.onFrame = (dt) => handlers.current.frame?.(dt);

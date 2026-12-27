@@ -2714,8 +2714,7 @@ export function MapEditor({
 
   const requestPlayTest = (requested: 'preview' | 'live') => {
     const mode = getMapGameMode(docRef.current);
-    // Waves, rounds and the closing zone only run on the game server.
-    const target = resolveModeBase(mode) === 'deathrun' ? requested : 'live';
+    const target = requested;
     if (mode === 'deathrun' || mode === 'competitive') {
       setPlayTestPromptTarget(target);
       setPlayTestRolePrompt(true);
@@ -6641,7 +6640,19 @@ export function MapEditor({
           }}
         />
       )}
-      {playTest && (
+      {playTest && !playTpsOverride && (
+        <div className="fixed inset-0 z-[10050]">
+          <PlayTestEngine
+            doc={playDoc}
+            onClose={exitPlayTest}
+            playTestRole={playTestRole}
+            mode={gameMode}
+            local
+          />
+        </div>
+      )}
+      {/* Trying unsaved 3rd-view camera settings needs the camera preview. */}
+      {playTest && playTpsOverride && (
         <div className="fixed inset-0 z-[10050]">
           <MapPlayPreview
             doc={playDoc}

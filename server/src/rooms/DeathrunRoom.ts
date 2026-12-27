@@ -656,7 +656,8 @@ export class DeathrunRoom extends Room<RoomState> {
       const player = this.state.players.get(client.sessionId);
       const slot = Number(payload?.slot);
       if (!player || !Number.isInteger(slot) || slot < 0 || slot > 4) return;
-      void usePowerupSlot(player, slot, { world: this.powerupWorld() });
+      // Practice rooms (free shop) never touch the player's real stock.
+      void usePowerupSlot(player, slot, { world: this.powerupWorld(), free: this.freeShop });
     });
 
     this.onMessage('activateAbility', (client, payload: { ability?: string } | undefined) => {

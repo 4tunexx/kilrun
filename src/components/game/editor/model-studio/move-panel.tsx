@@ -21,7 +21,7 @@ export const MOVE_NAMES: Record<WeaponMoveKind, string> = {
   equip: 'Draw',
 };
 
-const ARM_LABELS: [ArmPart, string][] = [
+export const ARM_LABELS: [ArmPart, string][] = [
   ['rightUpper', 'Right shoulder'],
   ['rightLower', 'Right elbow'],
   ['rightHand', 'Right wrist'],
@@ -78,8 +78,13 @@ export function MovePanel({
   at,
   onScrub,
   onChange,
+  part,
+  onPart,
 }: {
   kind: WeaponMoveKind;
+  /** The joint the sliders act on, shared with the 3D view. */
+  part: ArmPart;
+  onPart: (part: ArmPart) => void;
   /** Undefined = the built-in animation plays. */
   move: WeaponMove | undefined;
   builtInMs: number;
@@ -88,7 +93,6 @@ export function MovePanel({
   onScrub: (at: number) => void;
   onChange: (move: WeaponMove | undefined) => void;
 }) {
-  const [part, setPart] = useState<ArmPart>('rightUpper');
   const [copied, setCopied] = useState<WeaponMoveKey | null>(null);
 
   if (!move) {
@@ -207,7 +211,7 @@ export function MovePanel({
       </Section>
 
       <Section title="Arms">
-        <select className={fieldClass} value={part} onChange={(e) => setPart(e.target.value as ArmPart)} aria-label="Joint">
+        <select className={fieldClass} value={part} onChange={(e) => onPart(e.target.value as ArmPart)} aria-label="Joint">
           {ARM_LABELS.map(([id, label]) => (
             <option key={id} value={id}>
               {label}
@@ -218,8 +222,8 @@ export function MovePanel({
         <Sliders
           labels={['Raise / lower (°)', 'Out / in (°)', 'Twist (°)']}
           value={arm}
-          min={-90}
-          max={90}
+          min={-180}
+          max={180}
           step={1}
           onChange={(v) => edit({ arms: { ...current.arms, [part]: v } })}
         />

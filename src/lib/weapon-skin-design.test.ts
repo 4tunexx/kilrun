@@ -34,7 +34,7 @@ describe('weapon skin design', () => {
     expect(d.pattern.scale).toBe(4);
     expect(d.finish.glowIntensity).toBe(5);
     expect(d.finish.roughness).toBeGreaterThan(0);
-    expect(d.decals).toHaveLength(12);
+    expect(d.decals).toHaveLength(24);
     expect(d.decals[0]!.imageUrl).toBeUndefined();
     expect(d.decals[0]!.text).toHaveLength(24);
     expect(d.decals[0]!.x).toBe(1);

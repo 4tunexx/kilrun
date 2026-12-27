@@ -302,7 +302,7 @@ export function MapEditorTopBar({
       <Button
         size="sm"
         className="ml-2 bg-emerald-600 hover:bg-emerald-500 text-white shrink-0 font-semibold shadow-sm"
-        title="Instant Play Test (F5) — Test play with full physics and AAA HUD"
+        title="Play Test (F5) — the full match with its rules and bots, on your machine. No server needed."
         onClick={onPlayTest}
       >
         <Play className="w-4 h-4 mr-1 fill-white" /> Play Test{' '}
@@ -312,7 +312,7 @@ export function MapEditorTopBar({
         size="sm"
         variant="outline"
         className="ml-1.5 border-amber-500/60 text-amber-300 hover:bg-amber-500/10 shrink-0 font-medium"
-        title="Play Test (Live) (Shift+F5) — Real practice room with live Colyseus game server"
+        title="Live Test (Shift+F5) — the same map on the real game server. Stats are not recorded."
         onClick={onLiveTest}
       >
         <Play className="w-4 h-4 mr-1 text-amber-400" /> Live Test

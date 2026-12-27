@@ -9,6 +9,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import type {
+  ArmPart,
+  ArmPose,
   CustomMoveDef,
   EditorEntity,
   MapWeaponGrip,
@@ -23,6 +25,10 @@ import type { SkinAttachment } from '@/lib/player-skins';
 import type { WeaponStance, WeaponStanceSetting } from '@shared/weapon-stance';
 import { mirrorPose, parseTrackId, swapSide, trackId, type Pose } from './anim-doc';
 import { withMirrored } from './bone-groups';
+import { parentTurn, solveArmTurn, type Turn } from '../../entities/arm-offsets';
+
+const ARM_JOINTS: ArmPart[] = ['rightUpper', 'rightLower', 'rightHand', 'leftUpper', 'leftLower', 'leftHand'];
+const sideParts = (part: ArmPart) => ARM_JOINTS.filter((p) => p.startsWith(part.startsWith('left') ? 'left' : 'right'));
 
 export type GizmoTool =
   | 'rotate'
@@ -34,7 +40,10 @@ export type GizmoTool =
   | 'weapon-rotate'
   | 'weapon-scale'
   /** Animation keys: drag the free hand. */
-  | 'hand-move';
+  | 'hand-move'
+  /** Weapon inspector: turn a picked arm joint, or drag a picked hand. */
+  | 'arm-rotate'
+  | 'arm-reach';
 
 export type CameraView = 'front' | 'side' | 'back' | 'top' | 'angle' | 'face' | 'hand';
 
@@ -58,6 +67,10 @@ export interface ViewportEvents {
   /** An animation key is being dragged; values are totals since the drag began. */
   onKeyDrag(change: KeyDrag): void;
   onGestureEnd(): void;
+  /** Weapon inspector: a joint or the weapon was clicked in the view. */
+  onPickPart?(part: ArmPart | 'weapon'): void;
+  /** Offsets for one arm's joints after a drag, over the animation. */
+  onArmDrag?(turns: ArmPose): void;
 }
 
 export interface KeyDrag {
@@ -118,6 +131,12 @@ export class StudioViewport {
   private orbit: OrbitControls;
   private gizmo: TransformControls;
   private proxy = new THREE.Object3D();
+  /** Stands in for a simulated arm joint, which the animation rewrites every frame. */
+  private handle = new THREE.Object3D();
+  private jointMarkers = new THREE.Group();
+  private armPart: ArmPart | null = null;
+  private showJoints = false;
+  private armStart: { turns: Partial<Record<ArmPart, Turn>>; locals: Map<ArmPart, THREE.Quaternion>; hand: THREE.Quaternion } | null = null;
   private markers = new THREE.Group();
   private raycaster = new THREE.Raycaster();
   private avatar: THREE.Object3D | null = null;
@@ -178,8 +197,19 @@ export class StudioViewport {
       new THREE.GridHelper(32, 64, 0x53627c, 0x2b374b),
       this.markers,
       this.actor,
-      this.trail
+      this.trail,
+      this.handle,
+      this.jointMarkers
     );
+    for (const part of ARM_JOINTS) {
+      const marker = new THREE.Mesh(
+        new THREE.SphereGeometry(0.03, 14, 10),
+        new THREE.MeshBasicMaterial({ color: 0x5fd3ff, depthTest: false, transparent: true, opacity: 0.9 })
+      );
+      marker.renderOrder = 10;
+      marker.userData.part = part;
+      this.jointMarkers.add(marker);
+    }
     this.box = document.createElement('div');
     Object.assign(this.box.style, {
       position: 'absolute',
@@ -199,7 +229,12 @@ export class StudioViewport {
       this.dragging = Boolean((e as unknown as { value: boolean }).value);
       this.orbit.enabled = !this.dragging;
       this.held.clear();
-      if (this.dragging) {
+      if (this.dragging && this.tool.startsWith('arm')) {
+        this.armStart = this.readArm();
+        this.keyStart = null;
+        this.events.onGestureStart();
+      } else if (this.dragging) {
+        this.armStart = null;
         this.dragStart = new Map(
           [...this.bones].map(([name, bone]) => [name, bone.quaternion.clone()])
         );
@@ -517,6 +552,11 @@ export class StudioViewport {
         target = this.tool === 'weapon-move' ? this.proxy : this.weaponMesh();
         mode = this.tool === 'weapon-move' ? 'translate' : this.tool === 'weapon-scale' ? 'scale' : 'rotate';
       }
+    } else if (this.tool.startsWith('arm')) {
+      if (this.sim && this.armPart && this.controller?.armJoint(this.armPart)) {
+        target = this.handle;
+        mode = this.tool === 'arm-reach' && this.armPart.endsWith('Hand') ? 'translate' : 'rotate';
+      }
     } else if (this.tool === 'hold') {
       if (!this.sim && this.handBone('R')) {
         target = this.proxy;
@@ -542,9 +582,73 @@ export class StudioViewport {
     this.gizmo.setSpace(mode === 'translate' ? 'world' : 'local');
   }
 
+  /** Show the clickable arm joints (weapon inspector only). */
+  setShowJoints(on: boolean) {
+    this.showJoints = on;
+  }
+
+  /** The joint the arm handles act on (weapon inspector). */
+  setArmPart(part: ArmPart | null) {
+    this.armPart = part;
+  }
+
+  /** One arm as drawn now, written as offsets over the animation. */
+  private readArm() {
+    const part = this.armPart;
+    const root = this.avatar;
+    if (!part || !root || !this.controller) return null;
+    const turns: Partial<Record<ArmPart, Turn>> = {};
+    const locals = new Map<ArmPart, THREE.Quaternion>();
+    for (const p of sideParts(part)) {
+      const joint = this.controller.armJoint(p);
+      if (!joint) continue;
+      locals.set(p, joint.bone.quaternion.clone());
+      turns[p] = solveArmTurn(joint.bone.quaternion, joint.base, parentTurn(joint.bone, root), joint.outward);
+    }
+    this.actor.updateMatrixWorld(true);
+    const hand = this.handBone(part.startsWith('left') ? 'L' : 'R');
+    return { turns, locals, hand: hand?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion() };
+  }
+
+  private armDragged() {
+    const part = this.armPart;
+    const start = this.armStart;
+    const root = this.avatar;
+    const picked = part ? this.controller?.armJoint(part) : null;
+    if (!part || !start || !root || !picked || !this.controller) return;
+    const turns: ArmPose = { ...start.turns };
+    const solve = (p: ArmPart) => {
+      const joint = this.controller!.armJoint(p)!;
+      turns[p] = solveArmTurn(joint.bone.quaternion, joint.base, parentTurn(joint.bone, root), joint.outward, start.turns[p]);
+    };
+    // Back to how the arm was when the drag began.
+    for (const [p, q] of start.locals) this.controller.armJoint(p)?.bone.quaternion.copy(q);
+    this.actor.updateMatrixWorld(true);
+    if (this.gizmo.getMode() === 'translate') {
+      const hand = picked.bone;
+      this.reach(hand.name, this.handle.position.clone());
+      hand.parent!.updateWorldMatrix(true, false);
+      hand.quaternion.copy(hand.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(start.hand));
+      for (const p of sideParts(part)) if (start.locals.has(p)) solve(p);
+    } else {
+      const parent = picked.bone.parent!.getWorldQuaternion(new THREE.Quaternion());
+      picked.bone.quaternion.copy(parent.invert().multiply(this.handle.quaternion));
+      solve(part);
+    }
+    this.events.onArmDrag?.(turns);
+  }
+
   /** Keep the drag proxy on whatever it stands in for. */
   private followProxy() {
     if (this.dragging || !this.avatar) return;
+    if (this.tool.startsWith('arm')) {
+      const joint = this.armPart ? this.controller?.armJoint(this.armPart) : null;
+      if (!joint) return;
+      this.avatar.updateMatrixWorld(true);
+      joint.bone.getWorldPosition(this.handle.position);
+      joint.bone.getWorldQuaternion(this.handle.quaternion);
+      return;
+    }
     const source = this.tool.startsWith('weapon')
       ? this.weaponHolder()
       : this.tool === 'hand-move'
@@ -561,6 +665,7 @@ export class StudioViewport {
 
   private gizmoChanged() {
     if (!this.dragging || !this.avatar) return;
+    if (this.tool.startsWith('arm')) return this.armDragged();
     if (this.keyStart) return this.keyDragged(this.keyStart);
     if (this.tool.startsWith('weapon')) return this.weaponDragged();
     if (this.tool === 'hold') return this.handsDragged();
@@ -844,6 +949,20 @@ export class StudioViewport {
     }
   }
 
+  private updateJointMarkers() {
+    this.jointMarkers.visible = Boolean(this.sim && this.showJoints);
+    if (!this.jointMarkers.visible) return;
+    for (const marker of this.jointMarkers.children as THREE.Mesh[]) {
+      const part = marker.userData.part as ArmPart;
+      const joint = this.controller?.armJoint(part);
+      marker.visible = Boolean(joint);
+      joint?.bone.getWorldPosition(marker.position);
+      const on = part === this.armPart && this.tool.startsWith('arm');
+      (marker.material as THREE.MeshBasicMaterial).color.setHex(on ? 0xffc43d : 0x5fd3ff);
+      marker.scale.setScalar(on ? 1.35 : 1);
+    }
+  }
+
   private updateMarkers() {
     this.markers.visible = !this.sim;
     this.trail.visible = !this.sim;
@@ -908,7 +1027,6 @@ export class StudioViewport {
   }
 
   private pick(e: PointerEvent) {
-    if (this.sim) return;
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.raycaster.setFromCamera(
       new THREE.Vector2(
@@ -917,6 +1035,15 @@ export class StudioViewport {
       ),
       this.camera
     );
+    if (this.sim) {
+      const joint = this.jointMarkers.visible
+        ? this.raycaster.intersectObjects(this.jointMarkers.children, false).find((h) => h.object.visible)
+        : undefined;
+      if (joint) return this.events.onPickPart?.(joint.object.userData.part as ArmPart);
+      const holder = this.weaponHolder();
+      if (holder && this.raycaster.intersectObject(holder, true).length) this.events.onPickPart?.('weapon');
+      return;
+    }
     const hit = this.raycaster
       .intersectObjects(this.markers.children, false)
       .find((h) => h.object.visible);
@@ -989,6 +1116,7 @@ export class StudioViewport {
     this.followProxy();
     this.attachGizmo();
     this.updateMarkers();
+    this.updateJointMarkers();
     this.orbit.update();
     this.renderer.render(this.scene, this.camera);
   };

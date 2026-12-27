@@ -9,7 +9,8 @@
  * including the FBX pack, whose meshes have no authored UV skin layout.
  */
 
-import { sanitizeWeaponAddons, type WeaponAddon } from './weapon-addons';
+import { kitAddons, sanitizeWeaponAddons, type WeaponAddon, type WeaponAddonType } from './weapon-addons';
+import { WEAPON_STICKERS } from './weapon-stickers';
 
 export const WEAPON_SKIN_FINISHES = [
   'matte',
@@ -157,6 +158,9 @@ export const FINISH_DEFAULTS: Record<WeaponSkinFinish, Partial<WeaponSkinDesign[
 
 export type WeaponSkinPreset = { id: string; label: string; design: WeaponSkinDesign };
 
+/** Most stickers one skin can carry. */
+export const MAX_WEAPON_STICKERS = 24;
+
 function preset(
   id: string,
   label: string,
@@ -195,6 +199,62 @@ export const WEAPON_SKIN_PRESETS: WeaponSkinPreset[] = [
   preset('dragon_scale', 'Dragon Scale', { mode: 'gradient', colorA: '#064e3b', colorB: '#34d399' }, { type: 'scales', color: '#022c22', opacity: 0.7 }, 'foil', { iridescence: 0.7 }),
 ];
 
+type PieceTweak = [WeaponAddonType, Partial<WeaponAddon>?];
+
+/** A finished look: paint, fitted pieces and stickers together. */
+function look(
+  base: WeaponSkinPreset,
+  pieces: PieceTweak[],
+  stickers: [string, number, number, number, number?][] = []
+): WeaponSkinPreset {
+  const addons = kitAddons(pieces.map(([type]) => type)).map((a, i) => ({ ...a, ...pieces[i]![1] }));
+  const decals: WeaponSkinDecal[] = stickers.map(([id, x, y, size, rotation], i) => ({
+    id: `look_${i}`,
+    imageUrl: WEAPON_STICKERS.find((s) => s.id === id)!.url,
+    color: '#ffffff',
+    x,
+    y,
+    size,
+    rotation: rotation ?? 0,
+    opacity: 1,
+    glow: false,
+  }));
+  return { ...base, design: { ...base.design, addons, decals } };
+}
+
+/** Whole skins to publish as they are or take apart. */
+export const WEAPON_SKIN_LOOKS: WeaponSkinPreset[] = [
+  look(
+    preset('red_blood', 'Red Blood', { mode: 'gradient', colorA: '#14060a', colorB: '#a30d18', angle: 70 }, { type: 'marble', color: '#e0243a', opacity: 0.55 }, 'gloss'),
+    [['drip', { glow: 0.6 }], ['drip', { along: -0.25 }], ['horns', { color: '#1a0c0e', size: 0.8 }], ['gem', { glow: 1.6 }], ['skull', { color: '#e8e2d0' }]],
+    [['blood', 0.42, 0.55, 0.26], ['claws', 0.68, 0.55, 0.2, -20]]
+  ),
+  look(
+    preset('hellfire', 'Hellfire', { mode: 'gradient', colorA: '#120604', colorB: '#7a1d06', angle: 90 }, { type: 'flames', color: '#ffb02e', color2: '#c2260a', opacity: 0.8, glow: true }, 'glow', { glowColor: '#ff5a1f', glowIntensity: 1.2, scroll: 0.3 }),
+    [['fire', { size: 1.2 }], ['fire', { along: -0.3 }], ['holosight', { accent: '#ff8a1f' }], ['neon', { accent: '#ff5a1f' }], ['horns']],
+    [['flame', 0.4, 0.5, 0.22]]
+  ),
+  look(
+    preset('frostbite', 'Frostbite', { mode: 'gradient', colorA: '#e6f7ff', colorB: '#2f7fb8', angle: 20 }, { type: 'hex', color: '#ffffff', opacity: 0.45 }, 'pearl'),
+    [['frost'], ['crystal', { glow: 2 }], ['reddot', { color: '#dbeafe', accent: '#38bdf8' }], ['suppressor', { color: '#cfe8f7', accent: '#38bdf8' }], ['neon', { accent: '#7ad7ff' }]]
+  ),
+  look(
+    preset('toxic', 'Toxic', { mode: 'solid', colorA: '#111a07' }, { type: 'circuit', color: '#b6e51d', opacity: 0.9, glow: true }, 'glow', { glowColor: '#b6e51d', glowIntensity: 1.8 }),
+    [['smoke', { color: '#8fbf1a', accent: '#2c3d07' }], ['neon', { accent: '#b6e51d', anim: 'pulse' }], ['drum', { accent: '#b6e51d', glow: 1 }], ['drip', { color: '#8fbf1a', accent: '#d7ff4a' }]],
+    [['biohazard', 0.4, 0.55, 0.2]]
+  ),
+  look(
+    preset('royal_gold', 'Royal Gold', { mode: 'gradient', colorA: '#fde68a', colorB: '#a8710b' }, { type: 'marble', color: '#fff7d6', opacity: 0.3 }, 'foil'),
+    [['scope', { color: '#3a2a10', accent: '#f2b824' }], ['wings', { color: '#f2b824', accent: '#d0162f', glow: 0.8 }], ['coin'], ['star', { glow: 1 }], ['sparks', { color: '#ffd257' }]],
+    [['crown', 0.45, 0.55, 0.2]]
+  ),
+  look(
+    preset('void', 'Void', { mode: 'radial', colorA: '#2a0a4a', colorB: '#05020c' }, { type: 'dots', color: '#c4b5fd', opacity: 0.6, glow: true }, 'holo'),
+    [['aura', { size: 1.3 }], ['crystal', { color: '#a855f7', glow: 2.5, anim: 'spin' }], ['gem', { color: '#a855f7', glow: 2, anim: 'rainbow' }], ['neon', { accent: '#a855f7' }], ['moon', { glow: 1.2 }]],
+    [['eye', 0.42, 0.55, 0.18]]
+  ),
+];
+
 const HEX = /^#[0-9a-f]{6}$/i;
 function color(v: unknown, fallback: string): string {
   return typeof v === 'string' && HEX.test(v) ? v : fallback;
@@ -216,7 +276,7 @@ export function sanitizeWeaponSkinDesign(raw: unknown): WeaponSkinDesign | null 
   const b = (o.base ?? {}) as Partial<WeaponSkinDesign['base']>;
   const p = (o.pattern ?? {}) as Partial<WeaponSkinDesign['pattern']>;
   const f = (o.finish ?? {}) as Partial<WeaponSkinDesign['finish']>;
-  const decals = Array.isArray(o.decals) ? o.decals.slice(0, 12) : [];
+  const decals = Array.isArray(o.decals) ? o.decals.slice(0, MAX_WEAPON_STICKERS) : [];
   return {
     version: 1,
     ...(o.paint === false ? { paint: false } : {}),
@@ -243,7 +303,8 @@ export function sanitizeWeaponSkinDesign(raw: unknown): WeaponSkinDesign | null 
         id: typeof x.id === 'string' && x.id ? x.id.slice(0, 40) : `decal_${i}`,
         imageUrl:
           typeof x.imageUrl === 'string' && x.imageUrl && !x.imageUrl.startsWith('javascript:')
-            ? x.imageUrl.slice(0, 2048)
+            ? // A picture stored in the skin itself must not be cut short.
+              x.imageUrl.slice(0, x.imageUrl.startsWith('data:image/') ? 600_000 : 2048)
             : undefined,
         text: typeof x.text === 'string' ? x.text.slice(0, 24) : undefined,
         color: color(x.color, '#ffffff'),

@@ -10,9 +10,11 @@ import { getKilrunModeInfo, isCoreKilrunMode, listKilrunModes, resolveModeBase }
 import type { MapDocument } from './map-document';
 import { prepareDocForPlayTest } from './prefab-storage';
 import type { GameRoomName } from '../net/connection';
-import { MapPlayPreview } from './map-play-preview';
 import { Button } from '@/components/ui/button';
-import { Play, Wifi, WifiOff } from 'lucide-react';
+import { Play } from 'lucide-react';
+import { getMyEquippedSkinAttachments } from '@/lib/social-actions';
+import type { SkinAttachment } from '@/lib/player-skins';
+import { packMatchLoadout } from '@/lib/match-loadout';
 
 const PRACTICE_ROOM: Record<CoreKilrunMode, GameRoomName> = {
   deathrun: 'deathrun_practice',
@@ -28,48 +30,24 @@ const DEFAULT_EDITOR_USER = {
   isAdmin: true,
 };
 
-function isLiveJoinToken(token: string | undefined): token is string {
-  if (!token) return false;
-  if (token === 'dev-practice-token') return false;
-  return !token.endsWith('.desktop-editor-practice-token');
-}
-
-function createLocalPracticeToken(): string {
-  const claims = {
-    userId: 'desktop-editor',
-    steamId: '0',
-    username: 'Editor',
-    avatarUrl: '/K2.png',
-    isAdmin: true,
-    isStaff: true,
-    isPremium: true,
-    rankedAccess: true,
-    kp: 1000,
-    exp: Math.floor(Date.now() / 1000) + 86400,
-  };
-  try {
-    const body = btoa(JSON.stringify(claims)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    return `${body}.desktop-editor-practice-token`;
-  } catch {
-    return 'dev-practice-token';
-  }
-}
-
 /**
- * Map editor "Play Test (Live)" — real KilrunEngine against a private
- * solo practice room for the map's mode (no matchmaking / rewards),
- * with instant fallback to full offline live simulation if the game server is offline.
+ * Map editor Test Play and Live Test. Both run the real KilrunEngine against a
+ * private solo practice room for the map's mode (no matchmaking, no stats).
+ * Test Play hosts that room in this tab; Live Test uses the game server.
  */
 export function PlayTestEngine({
   doc,
   onClose,
   playTestRole,
   mode: initialMode = 'deathrun',
+  local: startLocal = false,
 }: {
   doc: MapDocument;
   onClose: () => void;
   playTestRole?: 'runner' | 'trapper' | 'team_a' | 'team_b';
   mode?: KilrunMode;
+  /** Test Play: the match runs in this tab, with no game server. */
+  local?: boolean;
 }) {
   const [joinToken, setJoinToken] = useState<string | undefined>(undefined);
   const [sessionUser, setSessionUser] = useState<{
@@ -79,8 +57,8 @@ export function PlayTestEngine({
     isAdmin: boolean;
   } | null>(null);
   const [ready, setReady] = useState(false);
-  const [offlineSimMode, setOfflineSimMode] = useState(false);
-  const [liveJoinFailed, setLiveJoinFailed] = useState(false);
+  const [equipped, setEquipped] = useState<SkinAttachment[]>([]);
+  const [local, setLocal] = useState(startLocal);
   const [mintAttempt, setMintAttempt] = useState(0);
 
   // Test play can run the map under ANY mode (defaults to the map's own).
@@ -103,111 +81,61 @@ export function PlayTestEngine({
   );
 
   const simMode = resolveModeBase(mode);
+  // A plugin mode has no room of its own in the browser: run its base mode's.
+  // Battle Royale plays on Competitive's rules but has its own room.
   const practiceRoom: GameRoomName = isCoreKilrunMode(mode)
-    ? PRACTICE_ROOM[simMode]
-    : `${mode}_practice`;
+    ? PRACTICE_ROOM[mode]
+    : local
+      ? PRACTICE_ROOM[simMode]
+      : `${mode}_practice`;
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const applyUser = (user: {
-        userId: string;
-        username: string;
-        avatarUrl?: string;
-        isAdmin: boolean;
-      }) => {
-        setSessionUser(user);
-      };
-      const applyOfflineFallback = (
-        user: {
-          userId: string;
-          username: string;
-          avatarUrl?: string;
-          isAdmin: boolean;
-        } = DEFAULT_EDITOR_USER
-      ) => {
-        setJoinToken(
-          // Last-resort identity label for fully offline desktop (no session).
-          // Never used to join live Colyseus.
-          isKilrunEngineDesktop() && !hasEngineSession()
-            ? createLocalPracticeToken()
-            : undefined
-        );
-        applyUser(user);
-        setLiveJoinFailed(true);
-        setOfflineSimMode(true);
-      };
+      let user = DEFAULT_EDITOR_USER as typeof DEFAULT_EDITOR_USER;
+      let token: string | undefined;
       try {
         if (isKilrunEngineDesktop() && hasEngineSession()) {
           const minted = await mintEngineJoinToken();
-          if (cancelled) return;
+          token = minted.token || undefined;
           if (minted.user) {
-            applyUser({
+            user = {
               userId: minted.user.id,
               username: minted.user.username || 'Player',
-              avatarUrl: minted.user.avatarUrl,
+              avatarUrl: minted.user.avatarUrl || '/K2.png',
               isAdmin: minted.user.role === 'admin',
-            });
+            };
           }
-          if (minted.token) {
-            setJoinToken(minted.token);
-            setLiveJoinFailed(false);
-            if (!minted.user) applyUser(DEFAULT_EDITOR_USER);
-            return;
-          } else {
-            applyOfflineFallback(
-              minted.user
-                ? {
-                    userId: minted.user.id,
-                    username: minted.user.username || 'Player',
-                    avatarUrl: minted.user.avatarUrl,
-                    isAdmin: minted.user.role === 'admin',
-                  }
-                : DEFAULT_EDITOR_USER
-            );
-            return;
+        } else {
+          const [minted, session] = await Promise.all([
+            local ? null : mintMyGameJoinToken().catch(() => null),
+            getSessionUser().catch(() => null),
+          ]);
+          token = minted || undefined;
+          if (session) {
+            user = {
+              userId: session.id,
+              username: session.username || 'Player',
+              avatarUrl: session.avatarUrl || '/K2.png',
+              isAdmin: session.role === 'admin',
+            };
           }
-        }
-        const [token, user] = await Promise.all([
-          mintMyGameJoinToken().catch(() => null),
-          getSessionUser().catch(() => null),
-        ]);
-        if (cancelled) return;
-        if (user) {
-          applyUser({
-            userId: user.id,
-            username: user.username || 'Player',
-            avatarUrl: user.avatarUrl || undefined,
-            isAdmin: user.role === 'admin',
-          });
-        } else {
-          applyUser(DEFAULT_EDITOR_USER);
-        }
-        if (token) {
-          setJoinToken(token);
-          setLiveJoinFailed(false);
-        } else {
-          applyOfflineFallback(
-            user
-              ? {
-                  userId: user.id,
-                  username: user.username || 'Player',
-                  avatarUrl: user.avatarUrl || undefined,
-                  isAdmin: user.role === 'admin',
-                }
-              : DEFAULT_EDITOR_USER
-          );
         }
       } catch {
-        if (!cancelled) applyOfflineFallback();
-      } finally {
-        if (!cancelled) setReady(true);
+        // Test Play still runs as the editor.
       }
+      // Your own skins and weapon, as the lobby would send them.
+      const skins = await getMyEquippedSkinAttachments().catch(() => []);
+      if (cancelled) return;
+      setEquipped(skins);
+      setSessionUser(local ? { ...user, isAdmin: true } : user);
+      setJoinToken(token);
+      setReady(true);
     })();
     return () => {
       cancelled = true;
     };
-  }, [mintAttempt]);
+  }, [local]);
 
   const draftDoc = useMemo(
     () => ({ ...prepareDocForPlayTest(doc).doc, gameMode: mode }) as MapDocument,
@@ -221,61 +149,52 @@ export function PlayTestEngine({
       avatarUrl: sessionUser?.avatarUrl,
       token: joinToken ?? '',
       isAdmin: sessionUser?.isAdmin ?? true,
+      local,
+      ...packMatchLoadout(equipped),
       ...(simMode === 'competitive' && (playTestRole === 'team_a' || playTestRole === 'team_b')
         ? { teamRequest: playTestRole as 'team_a' | 'team_b' }
         : {}),
     }),
-    [sessionUser, joinToken, simMode, playTestRole]
+    [sessionUser, joinToken, local, equipped, simMode, playTestRole]
   );
 
-  if (offlineSimMode || (ready && !isLiveJoinToken(joinToken))) {
+  const testHere = (
+    <Button
+      size="sm"
+      variant="secondary"
+      className="bg-black/60 backdrop-blur border border-white/15 text-white/80 hover:text-white text-xs shadow-lg"
+      onClick={() => {
+        setReady(false);
+        setLocal(true);
+      }}
+    >
+      <Play className="w-3.5 h-3.5 mr-1.5 text-emerald-400" /> Run as Test Play instead
+    </Button>
+  );
+
+  if (!ready || !sessionUser) {
     return (
-      <div className="fixed inset-0 z-[9999] bg-[#080b12] flex flex-col">
-        <div className="flex items-center justify-between px-4 py-2 bg-slate-900 border-b border-white/10 z-[100]">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-              <WifiOff className="w-3.5 h-3.5" /> Offline Live Simulator Active
-            </span>
-            <span className="text-xs text-white/50">
-              {liveJoinFailed
-                ? 'Live join failed — using offline sim'
-                : 'Movement, traps and weapons'}
-              {simMode !== 'deathrun' && ' · waves, rounds and bots need the game server'}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-          {modePicker}
-          <Button
-            size="sm"
-            variant="outline"
-            className="text-xs border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10"
-            onClick={() => {
-              setOfflineSimMode(false);
-              setLiveJoinFailed(false);
-              setReady(false);
-              setMintAttempt((n) => n + 1);
-            }}
-          >
-            <Wifi className="w-3.5 h-3.5 mr-1" /> Try Live Server Again
-          </Button>
-          </div>
-        </div>
-        <div className="flex-1 relative">
-          <MapPlayPreview
-            doc={draftDoc}
-            onClose={onClose}
-            playTestRole={playTestRole}
-          />
-        </div>
+      <div className="fixed inset-0 z-[9999] bg-[#080b12] flex flex-col items-center justify-center gap-4 text-white">
+        <div className="animate-spin w-8 h-8 rounded-full border-2 border-emerald-400 border-t-transparent" />
+        <p className="text-sm font-semibold tracking-wide text-white/70">
+          {local ? 'Starting Test Play…' : 'Connecting Live Test…'}
+        </p>
       </div>
     );
   }
 
-  if (!ready || !sessionUser || !isLiveJoinToken(joinToken)) {
+  if (!local && !joinToken) {
     return (
       <div className="fixed inset-0 z-[9999] bg-[#080b12] flex flex-col items-center justify-center gap-4 text-white">
-        <div className="animate-spin w-8 h-8 rounded-full border-2 border-emerald-400 border-t-transparent" />
-        <p className="text-sm font-semibold tracking-wide text-white/70">Initializing Live Test Engine…</p>
+        <p className="max-w-md text-center text-sm text-white/70">
+          Live Test needs you to be signed in so the game server will let you join.
+        </p>
+        <div className="flex gap-2">
+          {testHere}
+          <Button size="sm" variant="outline" onClick={onClose}>
+            Back to editor
+          </Button>
+        </div>
       </div>
     );
   }
@@ -283,23 +202,25 @@ export function PlayTestEngine({
   return (
     <div className="fixed inset-0 z-[9999] bg-black">
       <div className="absolute top-3 left-4 z-[400] flex items-center gap-2 pointer-events-auto">
-        <Button
-          size="sm"
-          variant="secondary"
-          className="bg-black/60 backdrop-blur border border-white/15 text-white/80 hover:text-white text-xs shadow-lg"
-          onClick={() => setOfflineSimMode(true)}
-          title="Switch to standalone offline live simulator if live game server is not running"
+        <span
+          className={
+            local
+              ? 'rounded-md border border-emerald-400/40 bg-emerald-500/20 px-2 py-1 text-xs font-bold text-emerald-200'
+              : 'rounded-md border border-amber-400/40 bg-amber-500/20 px-2 py-1 text-xs font-bold text-amber-200'
+          }
         >
-          <Play className="w-3.5 h-3.5 mr-1.5 text-emerald-400" /> Switch to Offline Sim
-        </Button>
+          {local ? 'Test Play' : 'Live Test'}
+        </span>
         {modePicker}
+        {!local && testHere}
       </div>
       <KilrunEngine
-        key={mode}
+        key={`${mode}-${local}`}
         mode={mode}
         roomNameOverride={practiceRoom}
         draftDoc={draftDoc}
         joinOptions={joinOptions}
+        equippedSkins={equipped}
         onExit={onClose}
         isAdmin={sessionUser.isAdmin}
         practiceRole={

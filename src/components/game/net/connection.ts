@@ -65,6 +65,8 @@ export interface JoinOptions {
   clanLobbyId?: string;
   /** Party id — Battle Royale keeps party members on one team. */
   partyId?: string;
+  /** Map editor Test Play: run the match in this tab instead of on a server. */
+  local?: boolean;
   /** Horde checkpoint to start from. */
   startLevel?: number;
   /** Horde: 1 solo, 2 duo, 3 trio, 4 squad. */
@@ -307,6 +309,12 @@ export class GameConnection {
     const waitSec = Math.max(3, options.mmWaitSec ?? 12);
     const minSame = Math.max(2, options.minSameRankPlayers ?? 4);
     const { joinByRoomId, ...joinPayload } = options;
+
+    if (options.local) {
+      const { createLocalClient } = await import('./local-client');
+      if (this.disposed) return;
+      this.client = createLocalClient();
+    }
 
     if (joinByRoomId) {
       const room = await this.client.joinById(joinByRoomId, {

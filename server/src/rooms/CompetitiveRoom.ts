@@ -399,6 +399,8 @@ export class CompetitiveRoom extends Room<RoomState> {
   private buyTimeMs = 0;
   private overtimeMs = 60_000;
   protected maxPlayersPerTeam = 3;
+  /** Modes whose team size is part of their name ignore the map's setting. */
+  protected fixedTeamSize = false;
   /** Clan Wars: lobby ids for team_a / team_b, set from join options when a
    * clan-war client connects. Undefined for normal matchmaking. */
   private clanLobbyIdByTeam: { team_a?: string; team_b?: string } = {};
@@ -811,7 +813,7 @@ export class CompetitiveRoom extends Room<RoomState> {
       // Only a genuine mid-match abandon is penalized — leaving from the
       // lobby or after results costs nothing.
       const midMatch = this.state.phase === 'countdown' || this.state.phase === 'playing';
-      if (midMatch) {
+      if (midMatch && !this.freeShop) {
         const result = await reportMatchAbandon(player.userId);
         if (!result.ok) {
           console.error('[CompetitiveRoom] reportMatchAbandon failed:', result.error);
@@ -838,7 +840,8 @@ export class CompetitiveRoom extends Room<RoomState> {
       const player = this.state.players.get(client.sessionId);
       const slot = Number(payload?.slot);
       if (!player || !Number.isInteger(slot) || slot < 0 || slot > 4) return;
-      void usePowerupSlot(player, slot, { world: this.powerupWorld() });
+      // Practice rooms (free shop) never touch the player's real stock.
+      void usePowerupSlot(player, slot, { world: this.powerupWorld(), free: this.freeShop });
     });
 
     this.onMessage('activateAbility', (client, payload: { ability?: string } | undefined) => {
@@ -965,6 +968,7 @@ export class CompetitiveRoom extends Room<RoomState> {
           this.overtimeMs = Math.max(0, settings.overtimeSec) * 1000;
         }
         if (
+          !this.fixedTeamSize &&
           typeof settings.maxPlayersPerTeam === 'number' &&
           Number.isFinite(settings.maxPlayersPerTeam)
         ) {

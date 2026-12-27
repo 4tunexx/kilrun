@@ -16,6 +16,7 @@
  */
 
 import * as THREE from 'three';
+import { stickerUrl } from '@/lib/weapon-stickers';
 import { addAddonModels, removeAddonModels } from './weapon-addon-models';
 import {
   type WeaponSkinDesign,
@@ -438,7 +439,7 @@ async function drawDecals(
       ctx.translate(dec.x * S, (1 - dec.y) * S);
       ctx.rotate((dec.rotation * Math.PI) / 180);
       if (dec.imageUrl) {
-        const img = await loadImage(dec.imageUrl);
+        const img = await loadImage(stickerUrl(dec.imageUrl));
         if (img) {
           const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
           if (asGlow) {

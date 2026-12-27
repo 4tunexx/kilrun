@@ -16,6 +16,9 @@
 # testing
 /coverage
 
+# Test Play bundle (scripts/build-local-sim.mjs)
+/src/generated/local-sim.js
+
 # next.js
 /.next/
 /out/

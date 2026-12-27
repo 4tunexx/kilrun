@@ -260,6 +260,7 @@ export class PlayerAnimController {
   has = (slot: PlayerAnimSlot): boolean => Boolean(this.clipFor(slot));
 
   private armPose: ArmPose | null = null;
+  private armBase = new Map<ArmPart, THREE.Quaternion>();
   private aimPitchTarget = 0;
   private aimPitch = 0;
   /** 0..1 how far the upper body has hunched forward for a crouch. */
@@ -548,12 +549,27 @@ export class PlayerAnimController {
     bone.quaternion.premultiply(parent.clone().invert().multiply(swing).multiply(parent));
   }
 
+  /**
+   * An arm joint as it was before this frame's offsets went on, so Model Studio
+   * can turn a drag back into offsets.
+   */
+  armJoint(part: ArmPart): { bone: THREE.Object3D; base: THREE.Quaternion; outward: 1 | -1 } | null {
+    const entry = ARM_PARTS.find((p) => p[0] === part);
+    const bone = entry ? this.findBone(entry[1]) : null;
+    const base = this.armBase.get(part);
+    return entry && bone && base ? { bone, base, outward: entry[2] } : null;
+  }
+
   /** Per-weapon arm adjustment, applied over whatever take is playing. */
   setArmPose(pose: ArmPose | null | undefined) {
     this.armPose = pose ?? null;
   }
 
   private applyArmPose(inMove = false) {
+    for (const [part, pattern] of ARM_PARTS) {
+      const bone = this.findBone(pattern);
+      if (bone) (this.armBase.get(part) ?? this.armBase.set(part, new THREE.Quaternion()).get(part)!).copy(bone.quaternion);
+    }
     const pose = this.armPose;
     if (!pose || this.activeStance === 'unarmed' || (!inMove && this.now() < this.inspectUntil && this.inspectKind === 'clip')) return;
     // Shoulder first, so the elbow and wrist turn with it.

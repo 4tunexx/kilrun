@@ -49,6 +49,8 @@ export class BattleRoyaleRoom extends CompetitiveRoom {
   /** 3 teams x 2 players + 1 reserved staff seat. */
   maxClients = 7;
   protected maxPlayersPerTeam = 2;
+  // 2v2v2 even on a map set up for 4v4.
+  protected fixedTeamSize = true;
   protected maxRounds = 1;
   /** Long enough for every zone phase; the zone, not the clock, decides the match. */
   protected roundTimeMs = 20 * 60_000;
