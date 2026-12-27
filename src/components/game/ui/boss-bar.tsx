@@ -36,7 +36,8 @@ export function BossBar({
     if (name === last.current) return;
     const was = last.current;
     last.current = name;
-    setCard({ name: name || was, title: name ? 'Boss incoming' : 'Boss defeated', token: Date.now() });
+    // Arrival has its own cinematic; this card is for the kill.
+    if (!name) setCard({ name: was, title: 'Boss defeated', token: Date.now() });
   }, [boss?.name]);
   useEffect(() => {
     if (!card) return;

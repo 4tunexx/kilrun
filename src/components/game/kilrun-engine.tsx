@@ -88,6 +88,8 @@ import { HitMarker } from './ui/hit-marker';
 import { KillFeed } from './ui/kill-feed';
 import { HillHud, type HillMessage } from './ui/hill-hud';
 import { BossBar } from './ui/boss-bar';
+import { BossIntroCard } from './ui/boss-intro-card';
+import { BossIntroDirector, type BossIntroInfo } from './entities/boss-intro';
 import { AcidSplat } from './ui/acid-splat';
 import { DamageFlash } from './ui/damage-flash';
 import { BossZoneLayer } from './entities/boss-zones';
@@ -406,6 +408,7 @@ export default function KilrunEngine({
   });
   const [hill, setHill] = useState<HillMessage | null>(null);
   const [acidHit, setAcidHit] = useState(0);
+  const [bossIntro, setBossIntro] = useState<BossIntroInfo | null>(null);
   const [zoneMsg, setZoneMsg] = useState<string | null>(null);
   const [ctf, setCtf] = useState<CtfMessage | null>(null);
   const [ctfEvent, setCtfEvent] = useState<(CtfEventMessage & { token: number }) | null>(null);
@@ -910,6 +913,7 @@ export default function KilrunEngine({
     const overlay = new CustomMapOverlay(world.scene);
     const monsterLayer = new HordeMonsterLayer(world.scene);
     const bossZones = new BossZoneLayer(world.scene);
+    const bossIntroDirector = new BossIntroDirector(world.scene, setBossIntro);
     // TPS camera wall-avoidance raycast target list (see updateFollowCamera's
     // `collidables` option) — map.root always covers the built-in/hardcoded
     // map case (its meshes are simply hidden, and hidden objects are skipped
@@ -1097,6 +1101,7 @@ export default function KilrunEngine({
     let accLandedAt = 0;
     const recoilTracker = new RecoilTracker();
     let shakeAmp = 0;
+    let survivorsHidden = false;
     let airFallSpeed = 0;
     /** The camera sinks briefly on a hard landing. */
     let landDip = 0;
@@ -2475,6 +2480,12 @@ export default function KilrunEngine({
         }
       }
 
+      // Overrides the follow camera; survivors are kept out of the shot.
+      const introducing = bossIntroDirector.update(obstaclesRef.current.values(), world.camera, dt);
+      if (introducing || survivorsHidden) {
+        characters.forEach((view) => (view.root.visible = !introducing));
+        survivorsHidden = introducing;
+      }
       world.render();
     };
 
@@ -2506,6 +2517,8 @@ export default function KilrunEngine({
       monsterLayer.destroy();
       hitFxConnection?.offBossFx();
       bossZones.destroy();
+      bossIntroDirector.dispose();
+      setBossIntro(null);
       envHandle?.dispose();
       if (envFloor) {
         envFloor.removeFromParent();
@@ -2889,6 +2902,7 @@ export default function KilrunEngine({
             <KillFeed event={killFeedEvent} />
             {simMode === 'horde' && <BossBar obstaclesRef={obstaclesRef} playersRef={playersRef} localSessionIdRef={localSessionRef} />}
             <AcidSplat token={acidHit} />
+            <BossIntroCard intro={bossIntro} wave={room.wave ?? 0} />
             <DamageFlash health={localPlayer?.health ?? 100} />
             {/* Side column: the top centre belongs to the clock and round score. */}
             <div className="pointer-events-none absolute left-3 top-24 z-[60] flex flex-col gap-2">

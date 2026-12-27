@@ -290,7 +290,7 @@ export class BossZoneLayer {
   }
 
   private arrive(boss: Watched) {
-    const column = this.flare(this.beam, boss.at, boss.colour, 1.6, 0.2, 1.4, 0.55);
+    const column = this.flare(this.beam, boss.at, boss.colour, 1.1, 0.05, 0.7, 0.45);
     column.mesh.position.y += 9;
     column.mesh.userData.tall = 18;
     this.flare(this.ring, boss.at, boss.colour, 0.5, 7, 0.9, 0.9);

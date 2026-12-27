@@ -53,6 +53,7 @@ describe('boss powers', () => {
 
   it('has fifty bosses, each tougher than the last', () => {
     expect(new Set(BOSSES.map((b) => b.name)).size).toBe(50);
+    expect(new Set(BOSSES.map((b) => b.story)).size).toBe(50);
     expect(BOSSES.every((b, i) => !i || b.hp > BOSSES[i - 1]!.hp)).toBe(true);
     expect([bossForWave(5).name, bossForWave(10).name, bossForWave(999).name]).toEqual(['Ravager', 'Spitjaw', 'Oblivion']);
   });

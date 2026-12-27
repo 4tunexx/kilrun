@@ -289,6 +289,8 @@ const NAV_REBUILD_MS = 500;
 const RESULTS_DISPLAY_MS = 8000;
 /** Fifty boss waves, five apart. */
 const MAX_WAVES = 250;
+/** Long enough to read the name and the story under it. */
+const BOSS_INTRO_MS = 5500;
 const ENDLESS_WAVES = 999;
 const WAVE_CLEAR_PAUSE_MS = 2500;
 const HORDE_MATCH_MS = 600_000;
@@ -1375,6 +1377,32 @@ export class HordeRoom extends Room<RoomState> {
     }));
   }
 
+  /** Until then everything holds still while a boss is introduced. */
+  private bossIntroUntil = 0;
+
+  /** The direction with the most open floor, so the introduction camera has room. */
+  private openFacing(x: number, y: number, z: number): number {
+    const toward = Array.from(this.state.players.values()).find((p) => p.isAlive);
+    const preferred = toward ? Math.atan2(toward.y - y, toward.x - x) : 0;
+    let best = preferred;
+    let bestScore = -1;
+    for (let i = 0; i < 16; i++) {
+      const angle = preferred + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * (Math.PI / 8);
+      let open = 0;
+      while (open < 9) {
+        const at = navCellKey(x + Math.cos(angle) * (open + 1), y + Math.sin(angle) * (open + 1));
+        const floor = this.monsterNav?.heightAt.get(at);
+        if (this.monsterNav && (!this.monsterNav.walkable.has(at) || floor === undefined || floor > z + 1)) break;
+        open += 1;
+      }
+      if (open > bestScore) {
+        bestScore = open;
+        best = angle;
+      }
+    }
+    return best;
+  }
+
   /** Marked floor waiting to go off. */
   private dangerZones: { at: number; x: number; y: number; z: number; radius: number; damage: number; kind: 'fire' | 'acid' }[] = [];
 
@@ -1403,6 +1431,7 @@ export class HordeRoom extends Room<RoomState> {
 
   private clearMonsters() {
     this.dangerZones = [];
+    this.bossIntroUntil = 0;
     // Remove monster obstacles (ids starting with mon_)
     for (let i = this.state.obstacles.length - 1; i >= 0; i--) {
       if (this.state.obstacles[i].id.startsWith('mon_')) {
@@ -1453,6 +1482,11 @@ export class HordeRoom extends Room<RoomState> {
     if (def && !obs.displayName) obs.displayName = def.name;
     if (def && !ownLook) {
       obs.hp = obs.maxHp = Math.round(built.hp * def.hp);
+    }
+    if (built.kind === 'boss') {
+      this.bossIntroUntil = this.matchElapsedMs + BOSS_INTRO_MS;
+      obs.power = 'intro';
+      obs.facing = this.openFacing(obs.x, obs.y, obs.z);
     }
     this.state.obstacles.push(obs);
 
@@ -1737,6 +1771,7 @@ private tickReactive(dtMs: number) {
     const smarts = hordeSmarts(this.state.wave, this.enemySkill);
     this.trackPlayers(players, clock);
 
+    if (clock < this.bossIntroUntil) return;
     const summons: MonsterSim[] = [];
     this.landDangerZones(players, clock);
     for (const mon of this.monsters) {
@@ -1754,6 +1789,7 @@ private tickReactive(dtMs: number) {
       let boss: BossMind | null = null;
       if (mon.kind === 'boss') {
         boss = mon.boss ??= newBossMind(clock);
+        if (mon.net.power === 'intro') mon.net.power = '';
         const prey = huntTarget(boss, clock, players.map((p) => p.sessionId));
         target = players.find((p) => p.sessionId === prey) ?? target;
         mon.net.prey = prey;
@@ -2078,6 +2114,7 @@ private tickReactive(dtMs: number) {
       let best: MonsterSim | null = null;
       let bestDist = range;
       for (const mon of this.monsters) {
+        if (mon.net.power === 'intro') continue;
         if (
           !isTargetHitByPellet(shooter, mon, range, cone, off.yaw, off.pitch, {
             targetHeight: mon.height,

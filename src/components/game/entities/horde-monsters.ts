@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { BOSSES } from '@shared/horde-bosses';
+import { applyBossPose, BOSS_POSES } from './boss-poses';
 import { MONSTER_BASE_HEIGHT, MONSTER_STATS, type MonsterKind } from '@shared/horde-waves';
 import type { NetObstacleState } from '../net/types';
 import { resolvePlayerBindings } from '../editor/map-document';
@@ -92,6 +93,7 @@ class Monster {
   private heading = 0;
   private speed = 0;
   private lastPower = '';
+  private posed = 0;
   private seenAttack: number;
   private seenHp: number;
   private barHp = -1;
@@ -276,6 +278,7 @@ class Monster {
       this.applySize(Math.min(1, (now - this.bornAt) / SPAWN_MS));
       // Head back and shaking while it roars; pitched forward as it comes down.
       const roaring = this.state.power === 'roar';
+      if (this.state.power !== 'intro')
       this.body.rotation.x += ((roaring ? -0.28 : this.state.power === 'leap' ? 0.35 : 0) - this.body.rotation.x) * Math.min(1, step * 9);
       this.body.position.x = roaring ? (Math.random() - 0.5) * 0.09 : 0;
       this.body.position.z = roaring ? (Math.random() - 0.5) * 0.09 : 0;
@@ -299,6 +302,19 @@ class Monster {
       flipping: false,
       aiming: false,
     });
+
+    // Introduction: strike this boss's pose on top of the idle.
+    const posing = this.kind === 'boss' && !this.diedAt && this.state.power === 'intro';
+    this.posed = posing ? Math.min(1, this.posed + step * 2.5) : 0;
+    if (this.posed > 0 && !this.placeholder) {
+      const index = Math.max(0, BOSSES.findIndex((b) => b.name === this.state.displayName));
+      const pose = BOSS_POSES[index % BOSS_POSES.length]!;
+      this.body.rotation.x = pose.lean * this.posed;
+      applyBossPose(this.body, pose, this.posed);
+    }
+    // Its own name and health bar would sit in the middle of the shot.
+    if (this.label) this.label.visible = !posing;
+    if (this.bar) this.bar.sprite.visible = !posing;
 
     if (!this.hasClips && !this.diedAt && !this.placeholder) {
       // A model with no animations still bobs along.
