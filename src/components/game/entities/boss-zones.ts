@@ -8,7 +8,8 @@ import { parseBossLook } from '@shared/horde-config';
 import type { NetObstacleState } from '../net/types';
 
 export interface BossZoneMessage {
-  kind: 'fire' | 'acid' | 'slam';
+  /** 'rope': an enemy climbing from the "from" point up to z. */
+  kind: 'fire' | 'acid' | 'slam' | 'rope';
   x: number;
   y: number;
   z: number;
@@ -223,7 +224,17 @@ export class BossZoneLayer {
     this.jolt(at, 0.03);
   }
 
+  /** A rope hung from the ledge for as long as the climb takes. */
+  private rope(msg: BossZoneMessage) {
+    const tall = msg.z - msg.fromZ + 0.9;
+    if (tall <= 0) return;
+    const at = new THREE.Vector3(msg.fromY, msg.fromZ + tall / 2, msg.fromX);
+    const rope = this.flare(this.beam, at, 0xb08a52, 0.06, 0.06, msg.delayMs / 1000 + 0.6, 1, false);
+    rope.mesh.userData.tall = tall;
+  }
+
   add(msg: BossZoneMessage) {
+    if (msg.kind === 'rope') return this.rope(msg);
     const group = new THREE.Group();
     // Same swizzle as toThree(): sim (x, y, z) -> three (y, z, x).
     group.position.set(msg.y, msg.z + 0.07, msg.x);

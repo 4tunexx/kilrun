@@ -29,6 +29,7 @@ import { bossLookJson, configuredBoss, emptyHordeConfig } from '../../../shared/
 import { fetchHordeConfig } from '../lib/horde-config.js';
 import { huntTarget, newBossMind, SLAM_DODGE_HEIGHT, tickBoss, type BossMind } from '../sim/boss-powers.js';
 import { avoidHazards, type BotSkill } from '../sim/bot-brain.js';
+import { CAMP_MS, leapAt, newLeap, ROPE_EVERY_MS, ROPE_REACH, type Leap } from '../sim/horde-climb.js';
 import { hordeSmarts, isAimedAt } from '../sim/horde-smarts.js';
 import {
   createFromBlueprints,
@@ -273,6 +274,10 @@ interface MonsterSim {
   /** A swing in progress, landing at `at`. */
   strike: { at: number; targetId: string } | null;
   boss?: BossMind;
+  /** Off the ground: on a jump pad's arc or a rope. */
+  leap?: Leap | null;
+  /** No way to walk to its quarry. */
+  stumped?: boolean;
 }
 
 const MONSTER_NAMES: Record<MonsterKind, string> = {
@@ -328,6 +333,7 @@ export class HordeRoom extends Room<RoomState> {
   protected minPlayersToStart = HORDE_MIN_PLAYERS_TO_START;
   private padIndex = new PadSpatialIndex<PlatformState>();
   private monsterNav: NavGraph | null = null;
+  private navShape = 0;
   private navBuiltAtMs = 0;
   private bossEvery = DEFAULT_BOSS_EVERY;
   private solidFx = new SolidFxHost();
@@ -1490,6 +1496,7 @@ export class HordeRoom extends Room<RoomState> {
 
   private clearMonsters() {
     this.dangerZones = [];
+    this.campers.clear();
     this.bossIntroUntil = 0;
     // Remove monster obstacles (ids starting with mon_)
     for (let i = this.state.obstacles.length - 1; i >= 0; i--) {
@@ -1596,8 +1603,14 @@ export class HordeRoom extends Room<RoomState> {
     );
     this.padIndex.rebuild(this.state.platforms);
     if (!this.monsterNav || Math.abs(this.matchElapsedMs - this.navBuiltAtMs) >= NAV_REBUILD_MS) {
-      this.monsterNav = buildPadNavGraph(Array.from(this.state.platforms));
       this.navBuiltAtMs = this.matchElapsedMs;
+      // Rebuilt only when something actually moved, opened or was added.
+      let shape = this.state.platforms.length;
+      for (const p of this.state.platforms) shape = (shape * 31 + p.x * 7 + p.y * 11 + p.z * 13 + p.width + p.depth * 3 + (p.open ? 17 : 0)) % 1_000_000_007;
+      if (!this.monsterNav || shape !== this.navShape) {
+        this.monsterNav = buildPadNavGraph(Array.from(this.state.platforms));
+        this.navShape = shape;
+      }
     }
     this.tickSolidFx();
     this.tickReactive(dtMs);
@@ -1825,6 +1838,33 @@ private tickReactive(dtMs: number) {
     }
   }
 
+  /** Player -> since when they have been out of reach, and when the next rope goes up. */
+  private campers = new Map<string, { since: number; nextRopeAt: number }>();
+
+  /** A stumped enemy throws a rope up to a player who has camped too long. */
+  private tryRope(mon: MonsterSim, target: PlayerState, clock: number): boolean {
+    const camp = this.campers.get(target.sessionId);
+    if (!camp || clock - camp.since < CAMP_MS || clock < camp.nextRopeAt) return false;
+    const dx = target.x - mon.x;
+    const dy = target.y - mon.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    if (dist > ROPE_REACH) return false;
+    // Over the edge beside them when there is floor there, else right where they stand.
+    const floorAt = (x: number, y: number) => this.monsterNav?.heightAt.get(navCellKey(x, y));
+    const spot = [0.9, 0]
+      .map((back) => ({ x: target.x - (dx / dist) * back, y: target.y - (dy / dist) * back }))
+      .find((s) => Math.abs((floorAt(s.x, s.y) ?? Infinity) - target.z) <= 0.7);
+    if (!spot) return false;
+    camp.nextRopeAt = clock + ROPE_EVERY_MS;
+    mon.strike = null;
+    mon.leap = newLeap(mon, { ...spot, z: floorAt(spot.x, spot.y)! }, clock, true);
+    this.broadcast('bossZone', {
+      kind: 'rope', x: spot.x, y: spot.y, z: mon.leap.to.z, radius: 0, delayMs: mon.leap.ms,
+      fromX: mon.x, fromY: mon.y, fromZ: mon.z,
+    });
+    return true;
+  }
+
   private tickMonsters(dtSec: number) {
     const clock = this.matchElapsedMs;
     const wall = Date.now();
@@ -1839,6 +1879,18 @@ private tickReactive(dtMs: number) {
     const summons: MonsterSim[] = [];
     this.landDangerZones(players, clock);
     for (const mon of this.monsters) {
+      if (mon.leap) {
+        const at = leapAt(mon.leap, clock);
+        mon.x = mon.net.x = at.x;
+        mon.y = mon.net.y = at.y;
+        mon.z = mon.net.z = at.z;
+        if (at.done) {
+          mon.leap = null;
+          mon.path = [];
+          mon.nextPathAt = clock;
+        }
+        continue;
+      }
       let target: PlayerState | null = null;
       let best = Infinity;
       for (const p of players) {
@@ -1917,6 +1969,7 @@ private tickReactive(dtMs: number) {
         const dy = target.y - mon.y;
         const dist = Math.hypot(dx, dy) || 1;
         if (dist <= attackRange && Math.abs(target.z - mon.z) < reachUp) {
+          this.campers.delete(target.sessionId);
           mon.net.facing = Math.atan2(dy, dx);
           if (clock >= mon.nextAttackAt) {
             const windup = Math.max(150, mon.windupMs * smarts.windup);
@@ -1943,8 +1996,21 @@ private tickReactive(dtMs: number) {
           }
           if (nav && nav.walkable.size > 0) {
             if (clock >= mon.nextPathAt) {
-              mon.path = astarPadPath(nav.walkable, mon, aim, nav.heightAt);
-              mon.nextPathAt = clock + 300 + Math.random() * 150;
+              mon.path = astarPadPath(nav.walkable, mon, aim, nav.heightAt, nav.links);
+              mon.stumped = mon.path.length === 0;
+              // Looking again straight away for a way that isn't there is wasted work.
+              mon.nextPathAt = clock + (mon.stumped ? 1000 : 300) + Math.random() * 150;
+              if (!mon.stumped) this.campers.delete(target.sessionId);
+              else if (!this.campers.has(target.sessionId)) this.campers.set(target.sessionId, { since: clock, nextRopeAt: 0 });
+            }
+            if (mon.stumped && this.tryRope(mon, target, clock)) continue;
+            // Standing on a jump pad that leads where it is going: take it.
+            const throws = nav.links?.get(navCellKey(mon.x, mon.y));
+            const landing = throws && mon.path.find((p) => throws.includes(navCellKey(p.x, p.y)));
+            if (landing) {
+              const z = nav.heightAt.get(navCellKey(landing.x, landing.y)) ?? mon.z;
+              mon.leap = newLeap(mon, { ...landing, z }, clock, false);
+              continue;
             }
             // Close in a straight line over the last stretch.
             const wp = dist > NAV_CELL * 1.5 ? nextNavWaypoint(mon.path, mon.x, mon.y) : null;
@@ -1974,7 +2040,7 @@ private tickReactive(dtMs: number) {
 
       // Separation: push apart so bodies don't merge.
       for (const other of this.monsters) {
-        if (other === mon) continue;
+        if (other === mon || other.leap) continue;
         const ox = mon.x - other.x;
         const oy = mon.y - other.y;
         const od = Math.hypot(ox, oy);

@@ -3,7 +3,12 @@
  * Walkable cells come from authored platforms, minus walls and tall blocks
  * standing on them; seekers follow A* waypoints around those.
  */
+import { GRAVITY, JUMP_PAD_BOOST } from './constants.js';
+
 export type NavPad = {
+  kind?: string;
+  /** Jump-pad launch speed; 0 = the usual one. */
+  boost?: number;
   x: number;
   y: number;
   z: number;
@@ -24,6 +29,8 @@ export type NavGraph = {
   heightAt: Map<string, number>;
   /** Cells a wall or tall block stands in. */
   blocked: Set<string>;
+  /** Jump pads: from a cell on the pad to the higher cells it throws you to. */
+  links?: Map<string, string[]>;
 };
 
 export const NAV_CELL = 1.2;
@@ -105,31 +112,111 @@ export function buildPadNavGraph(pads: NavPad[]): NavGraph {
     walkable.add(key);
     heightAt.set(key, Math.max(...list));
   }
-  return { walkable, heightAt, blocked };
+  return { walkable, heightAt, blocked, links: jumpLinks(solid, walkable, heightAt) };
 }
 
-export function nearestWalkableCell(
-  walkable: Set<string>,
-  x: number,
-  y: number
-): { ix: number; iy: number } | null {
-  const sx = Math.round(x / NAV_CELL);
-  const sy = Math.round(y / NAV_CELL);
-  if (walkable.has(cellKey(sx, sy))) return { ix: sx, iy: sy };
-  let best: { ix: number; iy: number } | null = null;
+/** How far sideways a launch carries (cells), and how many landings per pad cell. */
+const PAD_REACH = 4;
+const PAD_LANDINGS = 12;
+
+function jumpLinks(pads: NavPad[], walkable: Set<string>, heightAt: Map<string, number>): Map<string, string[]> {
+  const links = new Map<string, string[]>();
+  for (const pad of pads) {
+    if (pad.kind !== 'jumpPad') continue;
+    const boost = pad.boost && pad.boost > 0 ? pad.boost : JUMP_PAD_BOOST;
+    const apex = pad.z + (boost * boost) / (2 * GRAVITY) - 0.3;
+    eachCell(pad, null, (key) => {
+      if (!walkable.has(key)) return;
+      const [ix, iy] = key.split(':').map(Number) as [number, number];
+      const landings: { key: string; d: number }[] = [];
+      for (let dx = -PAD_REACH; dx <= PAD_REACH; dx++) {
+        for (let dy = -PAD_REACH; dy <= PAD_REACH; dy++) {
+          const to = cellKey(ix + dx, iy + dy);
+          const z = heightAt.get(to);
+          if (z === undefined || z <= pad.z + MAX_MONSTER_CLIMB || z > apex) continue;
+          landings.push({ key: to, d: dx * dx + dy * dy });
+        }
+      }
+      if (landings.length) links.set(key, landings.sort((a, b) => a.d - b.d).slice(0, PAD_LANDINGS).map((l) => l.key));
+    });
+  }
+  return links;
+}
+
+/** The walkable cells as a flat grid: searching it is many times faster than by name. */
+type Grid = {
+  minX: number;
+  minY: number;
+  width: number;
+  cells: number[];
+  open: Uint8Array;
+  /** NaN where the height is unknown. */
+  top: Float32Array;
+  links: Map<number, number[]>;
+  /** What it was built from. */
+  from: { heightAt?: Map<string, number>; links?: Map<string, string[]> };
+};
+
+const grids = new WeakMap<Set<string>, Grid>();
+
+function gridOf(walkable: Set<string>, heightAt?: Map<string, number>, links?: Map<string, string[]>): Grid {
+  const cached = grids.get(walkable);
+  if (cached && cached.from.heightAt === heightAt && cached.from.links === links) return cached;
+  const all = Array.from(walkable, (key) => key.split(':').map(Number) as [number, number]);
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const [x, y] of all) {
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+  // A one-cell empty border, so stepping off an edge never wraps to the other side.
+  minX -= 1;
+  minY -= 1;
+  const width = maxX - minX + 2;
+  const size = width * (maxY - minY + 2);
+  const index = (x: number, y: number) => (y - minY) * width + (x - minX);
+  const open = new Uint8Array(size);
+  const top = new Float32Array(size).fill(NaN);
+  const cells: number[] = [];
+  for (const [x, y] of all) {
+    const i = index(x, y);
+    open[i] = 1;
+    cells.push(i);
+    const z = heightAt?.get(cellKey(x, y));
+    if (z !== undefined) top[i] = z;
+  }
+  const at = (key: string) => {
+    const [x, y] = key.split(':').map(Number) as [number, number];
+    return index(x, y);
+  };
+  const jumps = new Map<number, number[]>();
+  for (const [from, to] of links ?? []) {
+    if (walkable.has(from)) jumps.set(at(from), to.filter((k) => walkable.has(k)).map(at));
+  }
+  const grid = { minX, minY, width, cells, open, top, links: jumps, from: { heightAt, links } };
+  grids.set(walkable, grid);
+  return grid;
+}
+
+function nearestCell(grid: Grid, x: number, y: number): number {
+  const sx = Math.round(x / NAV_CELL) - grid.minX;
+  const sy = Math.round(y / NAV_CELL) - grid.minY;
+  const here = sy * grid.width + sx;
+  if (sx >= 0 && sx < grid.width && grid.open[here]) return here;
+  let best = -1;
   let bestD = Infinity;
-  for (const key of walkable) {
-    const [ix, iy] = key.split(':').map(Number) as [number, number];
-    const d = (ix - sx) ** 2 + (iy - sy) ** 2;
+  for (const i of grid.cells) {
+    const d = ((i % grid.width) - sx) ** 2 + (Math.floor(i / grid.width) - sy) ** 2;
     if (d < bestD) {
       bestD = d;
-      best = { ix, iy };
+      best = i;
     }
   }
   return best;
 }
 
-type Node = { key: string; ix: number; iy: number; f: number };
+type Node = { i: number; f: number };
 
 /** Binary min-heap on `f`. */
 function push(heap: Node[], node: Node): void {
@@ -172,61 +259,64 @@ const NEIGHBOURS: [number, number][] = [
   [-1, 1],
 ];
 
+/** The way there as cell centres, or nothing when it cannot be walked (or launched) to. */
 export function astarPadPath(
   walkable: Set<string>,
   from: NavPoint,
   to: NavPoint,
-  heightAt?: Map<string, number>
+  heightAt?: Map<string, number>,
+  links?: Map<string, string[]>
 ): NavPoint[] {
-  const start = nearestWalkableCell(walkable, from.x, from.y);
-  const goal = nearestWalkableCell(walkable, to.x, to.y);
-  if (!start || !goal) return [];
-  const startKey = cellKey(start.ix, start.iy);
-  const goalKey = cellKey(goal.ix, goal.iy);
-  if (startKey === goalKey) return [{ x: to.x, y: to.y }];
+  if (!walkable.size) return [];
+  const grid = gridOf(walkable, heightAt, links);
+  const { width, open, top } = grid;
+  const start = nearestCell(grid, from.x, from.y);
+  const goal = nearestCell(grid, to.x, to.y);
+  if (start < 0 || goal < 0) return [];
+  if (start === goal) return [{ x: to.x, y: to.y }];
 
-  const open: Node[] = [{ key: startKey, ix: start.ix, iy: start.iy, f: 0 }];
-  const came = new Map<string, string>();
-  const gScore = new Map<string, number>([[startKey, 0]]);
-  const seen = new Set<string>();
+  const goalX = goal % width;
+  const goalY = Math.floor(goal / width);
+  const g = new Float32Array(open.length).fill(Infinity);
+  const came = new Int32Array(open.length).fill(-1);
+  const seen = new Uint8Array(open.length);
+  const heap: Node[] = [{ i: start, f: 0 }];
+  g[start] = 0;
 
-  while (open.length) {
-    const cur = pop(open);
-    if (seen.has(cur.key)) continue;
-    seen.add(cur.key);
-    if (cur.key === goalKey) break;
+  const reach = (cur: number, next: number, step: number) => {
+    const cost = g[cur]! + step;
+    if (cost >= g[next]!) return;
+    g[next] = cost;
+    came[next] = cur;
+    push(heap, { i: next, f: cost + Math.hypot((next % width) - goalX, Math.floor(next / width) - goalY) });
+  };
+
+  while (heap.length) {
+    const cur = pop(heap).i;
+    if (seen[cur]) continue;
+    seen[cur] = 1;
+    if (cur === goal) break;
     for (const [dx, dy] of NEIGHBOURS) {
-      const ix = cur.ix + dx;
-      const iy = cur.iy + dy;
-      const key = cellKey(ix, iy);
-      if (!walkable.has(key)) continue;
-      if (heightAt && !canStepBetween(heightAt.get(cur.key), heightAt.get(key))) continue;
+      const next = cur + dy * width + dx;
+      if (!open[next]) continue;
+      // Unknown heights (NaN) are allowed.
+      const dz = top[next]! - top[cur]!;
+      if (dz > MAX_MONSTER_CLIMB || -dz > MAX_MONSTER_DROP) continue;
       // No squeezing diagonally past the corner of a wall.
-      if (dx && dy && (!walkable.has(cellKey(ix, cur.iy)) || !walkable.has(cellKey(cur.ix, iy)))) {
-        continue;
-      }
-      const g = gScore.get(cur.key)! + (dx && dy ? 1.4 : 1);
-      if (g >= (gScore.get(key) ?? Infinity)) continue;
-      came.set(key, cur.key);
-      gScore.set(key, g);
-      push(open, { key, ix, iy, f: g + Math.hypot(ix - goal.ix, iy - goal.iy) });
+      if (dx && dy && (!open[cur + dx] || !open[cur + dy * width])) continue;
+      reach(cur, next, dx && dy ? 1.4 : 1);
+    }
+    for (const next of grid.links.get(cur) ?? []) {
+      reach(cur, next, Math.hypot((next % width) - (cur % width), Math.floor(next / width) - Math.floor(cur / width)) + 1);
     }
   }
 
-  if (!came.has(goalKey)) return [];
-  const keys: string[] = [goalKey];
-  let walk = goalKey;
-  while (walk !== startKey) {
-    const prev = came.get(walk);
-    if (!prev) break;
-    keys.push(prev);
-    walk = prev;
+  if (came[goal] === -1) return [];
+  const path: NavPoint[] = [];
+  for (let i = goal; i !== -1; i = i === start ? -1 : came[i]!) {
+    path.push({ x: ((i % width) + grid.minX) * NAV_CELL, y: (Math.floor(i / width) + grid.minY) * NAV_CELL });
   }
-  keys.reverse();
-  return keys.map((key) => {
-    const [ix, iy] = key.split(':').map(Number) as [number, number];
-    return { x: ix * NAV_CELL, y: iy * NAV_CELL };
-  });
+  return path.reverse();
 }
 
 /**

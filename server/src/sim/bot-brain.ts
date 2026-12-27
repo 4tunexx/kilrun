@@ -197,7 +197,7 @@ export function planBot(
     if (goalKey !== memory.goalKey || now - memory.pathAt > 900 || !memory.path.length) {
       memory.goalKey = goalKey;
       memory.pathAt = now;
-      memory.path = senses.nav ? astarPadPath(senses.nav.walkable, bot, goal, senses.nav.heightAt) : [];
+      memory.path = senses.nav ? astarPadPath(senses.nav.walkable, bot, goal, senses.nav.heightAt, senses.nav.links) : [];
     }
     const next = nextNavWaypoint(memory.path, bot.x, bot.y) ?? goal;
     const dx = next.x - bot.x;
