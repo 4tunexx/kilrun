@@ -42,7 +42,7 @@ const ABILITIES: Record<BossAttack, string> = {
 const RULE_LABELS: Record<keyof HordeRules, string> = {
   bossEvery: 'Boss every N waves (0 = map setting)',
   introSeconds: 'Introduction seconds (0 = none)',
-  bossCrowd: 'Other enemies on a boss wave (1 = full)',
+  bossCrowd: 'Humanoids joining the boss (1 = a full wave)',
   slamRadius: 'Slam / leap radius',
   fireRadius: 'Fireball radius',
   acidRadius: 'Acid radius',

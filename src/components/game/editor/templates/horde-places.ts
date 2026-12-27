@@ -3,32 +3,13 @@
  * south, enemies come from four points, and there is a way up on both sides.
  */
 import { HORDE_PLACES } from '@shared/horde-levels';
+import { finishPlace, playable } from './horde-kit';
+import { createHordeHospitalMap, createHordeMallMap, createHordeSewersMap, createHordeSubwayMap } from './horde-places-city';
+import { createHordeDockyardMap, createHordeFactoryMap, createHordeGraveyardMap, createHordeLabMap } from './horde-places-yards';
 import type { MapDocument } from '../map-document';
 import { crane, skyline, windowWall } from './training-architecture';
-import { ACCENT, DANGER, createKit, facing, finishTrainingMap, skyTexture, type Kit, type Vec3 } from './training-kit';
+import { ACCENT, createKit, facing, type Kit, type Vec3 } from './training-kit';
 import { arenaWalls, jumpPad } from './training-maps';
-
-/** Survivor spawns, the support floors, enemy spawns and things to blow up. */
-function playable(kit: Kit, monsters: [number, number, number][], survivorsZ: number) {
-  const { add, box, neon, reactive } = kit;
-  [-3, -1, 1, 3].forEach((x, i) => add(`Survivor spawn ${i + 1}`, 'start', [x, 0, survivorsZ], { color: '#22c55e' }));
-  monsters.forEach(([x, z, waveMin], i) => {
-    const light = neon(`Enemy entrance ${i + 1}`, [x, 0.01, z], [3.6, 0.03, 3.6], DANGER, 45);
-    light.glow = { enabled: true, color: DANGER, intensity: 0.5, bloom: 0.15, pulse: 'breathe', pulseSpeed: 0.3, pulsePhase: i / 4 };
-    add(`Monster spawn ${i + 1}`, 'spawn_monster', [x, 0, z], {
-      color: DANGER,
-      monsterSpawn: { monsterType: 'mixed', size: 0, level: 1, hp: 0, damage: 0, speed: 0, radius: 0, waveMin, waveMax: 0, countPerWave: 2 + (i % 3), spawnIntervalSec: 1.5 },
-    });
-  });
-  box('Health floor', [0, 0, survivorsZ - 4], [5, 0.08, 3], 'white', { kind: 'health_floor', healthFloor: { healPerTick: 8, intervalMs: 500, maxHealPercent: 100 } });
-  box('Revive pad', [7, 0, survivorsZ - 4], [3.5, 0.1, 3], 'white', { kind: 'revive_pad', revive: { reviveTimeMs: 4000, capacity: 1 } });
-  add('Wave anchor', 'wave_anchor', [0, 0, 0], { waveAnchor: { waveNumber: 1, difficultyMultiplier: 1 } });
-  for (const x of [-8, 8]) reactive('Explosive barrel', 'explosive', [x, 0, 3], [1, 1.3, 1], 'hazard', {}, 45);
-}
-
-const HORDE_SETTINGS = {
-  horde: { warmupSec: 8, waveTimeSec: 90, intermissionSec: 12, maxPlayers: 4, startingWave: 1, totalWaves: 250, waveBuyTimeSec: 10, respawnOnWaveClear: true, difficultyScale: 1, bossEvery: 5 },
-};
 
 /** Prison: two cell blocks facing a yard, walkways over the cells, a guard post in the middle. */
 export function createHordePrisonMap(): MapDocument {
@@ -83,20 +64,14 @@ export function createHordePrisonMap(): MapDocument {
   perch('Gate balcony', 0, 22, 9, 3, 3.2, ACCENT);
   stairs('Gate stairs', -9.9, 22, '+x', 2.4, 9, 'grey');
 
-  playable(kit, [[-10, 21.5, 1], [10, 21.5, 1], [-13, -4, 3], [13, 4, 5]], -16);
+  playable(kit, [[-12.5, 19.5, 1], [12.5, 19.5, 1], [-13, -4, 3], [13, 4, 5]], -16);
   skyline(kit, HALF_X, HALF_Z, 14);
   for (const z of [-HALF_Z, HALF_Z]) for (const x of [-HALF_X, HALF_X]) lamp([x * 0.9, 7, z * 0.9], '#aab8c8', 0.8, 18);
 
-  return finishTrainingMap(
-    'Prison',
-    'horde',
-    kit,
-    {
-      sky: 'custom', skyTextureUrl: skyTexture('moonlit'), skyColor: '#1c2633', fogColor: '#1d242d', fogDensity: 0.012, horizonColor: '#2b3a4c', voidColor: '#0a0e14',
-      ambientIntensity: 0.8, sunIntensity: 0.9, sunColor: '#cdd9ea',
-    },
-    HORDE_SETTINGS
-  );
+  return finishPlace('Prison', kit, 'moonlit', {
+    skyColor: '#1c2633', fogColor: '#1d242d', fogDensity: 0.012, horizonColor: '#2b3a4c', voidColor: '#0a0e14',
+    ambientIntensity: 0.8, sunIntensity: 0.9, sunColor: '#cdd9ea',
+  });
 }
 
 /** Construction site: a half-built frame with three storeys, containers and a crane. */
@@ -151,21 +126,23 @@ export function createHordeConstructionMap(): MapDocument {
 
   playable(kit, [[-20, 20, 1], [20, 20, 1], [-20, -18, 3], [20, -18, 5]], -17);
 
-  return finishTrainingMap(
-    'Construction Site',
-    'horde',
-    kit,
-    {
-      sky: 'custom', skyTextureUrl: skyTexture('sunset'), particles: 'motes', skyColor: '#6b5242', fogColor: '#4a3d36', fogDensity: 0.008, horizonColor: '#9a7256', voidColor: '#17100d',
-      ambientIntensity: 0.85, sunIntensity: 1.2, sunColor: '#ffd2a8',
-    },
-    HORDE_SETTINGS
-  );
+  return finishPlace('Construction Site', kit, 'sunset', {
+    particles: 'motes', skyColor: '#6b5242', fogColor: '#4a3d36', fogDensity: 0.008, horizonColor: '#9a7256', voidColor: '#17100d',
+    ambientIntensity: 0.85, sunIntensity: 1.2, sunColor: '#ffd2a8',
+  });
 }
 
 const BUILDERS: Record<string, () => MapDocument> = {
   prison: createHordePrisonMap,
   construction: createHordeConstructionMap,
+  mall: createHordeMallMap,
+  hospital: createHordeHospitalMap,
+  subway: createHordeSubwayMap,
+  sewers: createHordeSewersMap,
+  factory: createHordeFactoryMap,
+  dockyard: createHordeDockyardMap,
+  graveyard: createHordeGraveyardMap,
+  lab: createHordeLabMap,
 };
 
 export const createHordePlaceMap = (id: string): MapDocument => (BUILDERS[id] ?? BUILDERS[HORDE_PLACES[0]!.id]!)();

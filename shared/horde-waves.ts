@@ -65,6 +65,8 @@ export interface WaveGroup<P> {
   count: number;
   intervalMs: number;
   delayMs: number;
+  /** Boss stage: held back until the wave's other enemies are all dead. */
+  afterClear?: boolean;
 }
 
 export interface PlanWaveInput<P> {
@@ -117,10 +119,8 @@ export function eligiblePoints<P extends WaveSpawnPoint>(points: readonly P[], w
 export function planWave<P extends WaveSpawnPoint>(input: PlanWaveInput<P>): WaveGroup<P>[] {
   const { wave, waveMult, difficultyScale } = input;
   const points = eligiblePoints(input.points, wave);
-  // A boss wave is about the boss: far fewer others, so it can be seen and dodged.
-  const crowd = isBossWave(wave, input.maxWaves, input.bossEvery) ? input.bossCrowd ?? 0.35 : 1;
   // Capped, so late levels get tougher enemies instead of an ever bigger crowd.
-  const scale = Math.min(MAX_CROWD_SCALE, (1 + (wave - 1) * 0.35 * difficultyScale) * waveMult * playerFactor(input.players)) * crowd;
+  const scale = Math.min(MAX_CROWD_SCALE, (1 + (wave - 1) * 0.35 * difficultyScale) * waveMult * playerFactor(input.players));
   const groups: WaveGroup<P>[] = points.map((point, i) => {
     // A plain spawner sends a mix; one with its own look or numbers sends exactly that.
     const plain = !point.modelId && !point.modelUrl && !point.hp && !point.speed && !point.damage && !point.size;
@@ -136,16 +136,15 @@ export function planWave<P extends WaveSpawnPoint>(input: PlanWaveInput<P>): Wav
       delayMs: i * 250,
     };
   });
-  if (
-    points.length > 0 &&
-    isBossWave(wave, input.maxWaves, input.bossEvery) &&
-    !groups.some((g) => g.kind === 'boss')
-  ) {
-    const point = points[wave % points.length]!;
-    // The boss walks in once the wave is under way.
-    groups.push({ point, kind: 'boss', count: 1, intervalMs: 1000, delayMs: 6000 });
-  }
-  return groups;
+  if (!isBossWave(wave, input.maxWaves, input.bossEvery) || points.length === 0) return groups;
+
+  // A boss wave has two stages: the ordinary wave, then the boss and a smaller crowd with it.
+  const bosses = groups.filter((g) => g.kind === 'boss');
+  if (!bosses.length) bosses.push({ point: points[wave % points.length]!, kind: 'boss', count: 1, intervalMs: 1000, delayMs: 0 });
+  const others = groups.filter((g) => g.kind !== 'boss');
+  const crowd = input.bossCrowd ?? 0.35;
+  const escort = crowd > 0 ? others.map((g) => ({ ...g, count: Math.max(1, Math.round(g.count * crowd)), afterClear: true })) : [];
+  return [...others, ...bosses.map((g) => ({ ...g, afterClear: true })), ...escort];
 }
 
 /** Wave 1 is all Grunts; Runners join at 2, Runts at 3, Brutes at 4 and Giants at 6. */

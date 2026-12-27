@@ -1,7 +1,7 @@
 'use client';
 
 import { BOSSES } from '@shared/horde-bosses';
-import { placeOfLevel } from '@shared/horde-levels';
+import { HORDE_PLACES, LEVELS_PER_PLACE } from '@shared/horde-levels';
 import { bossByNumber, emptyHordeConfig, parseHordeConfig } from '@shared/horde-config';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -186,13 +186,19 @@ export function LiveBotPanel({
           <p className="text-[9px] leading-snug text-white/40">Enemies from the next wave are as tough as for this many players.</p>
           <p className="text-[10px] font-bold uppercase tracking-wide text-white/50">Try a level</p>
           <div className="flex flex-wrap gap-1">
-            {[1, 5, 6, 10].map((level) => (
-              <button key={level} type="button" className={chip(false)} onClick={() => send('botOptions', { level })}>
-                {level} · {placeOfLevel(level).name.split(' ')[0]}
-              </button>
-            ))}
+            {HORDE_PLACES.map((place, i) => {
+              const level = i * LEVELS_PER_PLACE + 1;
+              return (
+                <button key={place.id} type="button" className={chip(false)} onClick={() => send('botOptions', { level })}>
+                  {level} · {place.name}
+                </button>
+              );
+            })}
+            <button type="button" className={chip(false)} onClick={() => send('botOptions', { level: LEVELS_PER_PLACE })}>
+              {LEVELS_PER_PLACE} · dark
+            </button>
           </div>
-          <p className="text-[9px] leading-snug text-white/40">Swaps to that level's place. Levels 5 and 10 are the dark ones.</p>
+          <p className="text-[9px] leading-snug text-white/40">Swaps to that level&apos;s place. The last level of every place is dark.</p>
           <p className="text-[10px] font-bold uppercase tracking-wide text-white/50">Try a boss</p>
           {slider(`Boss ${bossWave}: ${bossByNumber(hordeConfig, bossWave).name}`, bossWave, 1, BOSSES.length, setBossWave)}
           <button type="button" className={`w-full ${chip(false)}`} onClick={() => send('botOptions', { wave: bossWave * bossEvery })}>

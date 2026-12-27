@@ -12,6 +12,21 @@ describe.each(HORDE_PLACES)('$name', ({ id }) => {
     expect(validateMapForPublish(doc).map((i) => i.message)).toEqual([]);
   });
 
+  it('keeps spawns and floors for support clear of solid pieces', () => {
+    const marks = doc.entities.filter((e) => ['start', 'spawn_monster', 'health_floor', 'revive_pad'].includes(e.kind));
+    const solids = doc.entities.filter((e) => e.kind === 'prop' && e.solid);
+    for (const mark of marks) {
+      const inside = solids.filter((s) => {
+        const [w, h, d] = s.collisionSize!.map((n, i) => n * s.scale[i]!) as [number, number, number];
+        const quarter = Math.round(s.rotation[1] / 90) % 2 !== 0;
+        const dx = Math.abs(mark.position[0] - s.position[0]);
+        const dz = Math.abs(mark.position[2] - s.position[2]);
+        return s.position[1] < 1.8 && s.position[1] + h > 0.2 && dx < (quarter ? d : w) / 2 + 0.4 && dz < (quarter ? w : d) / 2 + 0.4;
+      });
+      expect(inside.map((s) => s.name), mark.name).toEqual([]);
+    }
+  });
+
   it('lets every enemy walk to every survivor', () => {
     const prepared = prepareDocForPlayTest(doc).doc;
     const nav = buildPadNavGraph(mapDocToSimPlatforms(prepared));

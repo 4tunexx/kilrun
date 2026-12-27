@@ -32,6 +32,18 @@ describe('waves', () => {
     expect(boss(2)).toBeGreaterThan(boss(1));
   });
 
+  it('hold the boss and its escort back until the ordinary wave is dead', () => {
+    const wave = plan(5);
+    const first = wave.filter((g) => !g.afterClear);
+    const later = wave.filter((g) => g.afterClear);
+    expect(first.length).toBeGreaterThan(0);
+    expect(first.some((g) => g.kind === 'boss')).toBe(false);
+    expect(later.some((g) => g.kind === 'boss')).toBe(true);
+    const total = (groups: typeof wave) => groups.reduce((n, g) => n + g.count, 0);
+    expect(total(later.filter((g) => g.kind !== 'boss'))).toBeLessThan(total(first));
+    expect(plan(4).some((g) => g.afterClear)).toBe(false);
+  });
+
   it('send a boss every fifth wave and on the last', () => {
     expect(plan(4).some((g) => g.kind === 'boss')).toBe(false);
     expect(plan(5).filter((g) => g.kind === 'boss')).toHaveLength(1);

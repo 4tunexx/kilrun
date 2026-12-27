@@ -8,8 +8,8 @@ describe('horde levels', () => {
   });
 
   it('changes place every five levels and darkens the last', () => {
-    expect([1, 4, 5, 6, 10, 11].map(placeKeyOf)).toEqual([
-      'prison', 'prison', 'prison:dark', 'construction', 'construction:dark', 'prison',
+    expect([1, 4, 5, 6, 10, 11, 50, 51].map(placeKeyOf)).toEqual([
+      'prison', 'prison', 'prison:dark', 'construction', 'construction:dark', 'mall', 'lab:dark', 'prison',
     ]);
     expect(parsePlaceKey('prison:dark')).toEqual({ id: 'prison', dark: true });
   });

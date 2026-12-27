@@ -8,6 +8,14 @@ export interface HordePlace {
 export const HORDE_PLACES: readonly HordePlace[] = [
   { id: 'prison', name: 'Prison' },
   { id: 'construction', name: 'Construction Site' },
+  { id: 'mall', name: 'Shopping Mall' },
+  { id: 'hospital', name: 'Hospital' },
+  { id: 'subway', name: 'Subway' },
+  { id: 'sewers', name: 'Sewers' },
+  { id: 'factory', name: 'Factory' },
+  { id: 'dockyard', name: 'Dockyard' },
+  { id: 'graveyard', name: 'Graveyard' },
+  { id: 'lab', name: 'Secret Lab' },
 ];
 
 export const LEVELS_PER_PLACE = 5;

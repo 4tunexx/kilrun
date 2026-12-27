@@ -28,6 +28,9 @@ import {
 import { bossLookJson, configuredBoss, emptyHordeConfig } from '../../../shared/horde-config.js';
 import { fetchHordeConfig } from '../lib/horde-config.js';
 import { huntTarget, newBossMind, SLAM_DODGE_HEIGHT, tickBoss, type BossMind } from '../sim/boss-powers.js';
+
+/** How near an enemy up beside its quarry walks straight at them, floor or no floor. */
+const ALOFT_REACH = 5;
 import { avoidHazards, type BotSkill } from '../sim/bot-brain.js';
 import { CAMP_MS, leapAt, newLeap, ROPE_EVERY_MS, ROPE_REACH, type Leap } from '../sim/horde-climb.js';
 import { checkpoints, CREDITS_PER_SKIPPED_WAVE, firstWaveOfLevel, isDarkLevel, LEVEL_BREAK_MS, levelOfWave, MAX_LEVEL, PLACE_SWAP_AT_MS, placeKeyOf, placeOfLevel } from '../../../shared/horde-levels.js';
@@ -435,7 +438,11 @@ export class HordeRoom extends Room<RoomState> {
     intervalMs: number;
     /** Match clock (not wall clock), so a pause really pauses. */
     nextAt: number;
+    /** Boss stage: waits until the rest of the wave is dead. */
+    afterClear?: boolean;
+    delayMs: number;
   }[] = [];
+  private bossStageOpen = false;
   private betweenWavesMs = 0;
   private matchKills = 0;
   private lobbyCountdownMs = LOBBY_COUNTDOWN_MS;
@@ -1503,7 +1510,10 @@ export class HordeRoom extends Room<RoomState> {
       remaining: g.count,
       intervalMs: g.intervalMs,
       nextAt: this.matchElapsedMs + g.delayMs,
+      afterClear: g.afterClear,
+      delayMs: g.delayMs,
     }));
+    this.bossStageOpen = false;
   }
 
   /** Until then everything holds still while a boss is introduced. */
@@ -1898,10 +1908,24 @@ private tickReactive(dtMs: number) {
     }
   }
 
+  /** Once the ordinary wave is dead: a breath, the boss and its introduction, then its escort. */
+  private openBossStage(now: number) {
+    if (this.bossStageOpen || this.monsters.length > 0) return;
+    if (this.waveSpawnQueue.some((q) => !q.afterClear && q.remaining > 0)) return;
+    if (!this.waveSpawnQueue.some((q) => q.afterClear && q.remaining > 0)) return;
+    this.bossStageOpen = true;
+    for (const q of this.waveSpawnQueue) {
+      if (!q.afterClear) continue;
+      const intro = q.kind === 'boss' ? 0 : this.config.rules.introSeconds * 1000 + 800;
+      q.nextAt = now + 1500 + intro + q.delayMs;
+    }
+  }
+
   private tickSpawnQueue() {
     const now = this.matchElapsedMs;
+    this.openBossStage(now);
     for (const q of this.waveSpawnQueue) {
-      if (q.remaining <= 0) continue;
+      if (q.remaining <= 0 || (q.afterClear && !this.bossStageOpen)) continue;
       if (now < q.nextAt) continue;
       if (this.monsters.length >= HORDE_MAX_ALIVE) return;
       this.spawnMonster(q.point, q.kind);
@@ -1952,15 +1976,18 @@ private tickReactive(dtMs: number) {
     const dy = target.y - mon.y;
     const dist = Math.hypot(dx, dy) || 1;
     if (dist > ROPE_REACH) return false;
-    // Over the edge beside them when there is floor there, else right where they stand.
+    // Over the edge beside them when there is floor there, else right where they are.
     const floorAt = (x: number, y: number) => this.monsterNav?.heightAt.get(navCellKey(x, y));
     const spot = [0.9, 0]
       .map((back) => ({ x: target.x - (dx / dist) * back, y: target.y - (dy / dist) * back }))
-      .find((s) => Math.abs((floorAt(s.x, s.y) ?? Infinity) - target.z) <= 0.7);
-    if (!spot) return false;
+      .find((s) => Math.abs((floorAt(s.x, s.y) ?? Infinity) - target.z) <= 0.7)
+      // Containers, walls and crates have no floor of their own: the rope goes to their feet.
+      ?? { x: target.x, y: target.y };
     camp.nextRopeAt = clock + ROPE_EVERY_MS;
     mon.strike = null;
-    mon.leap = newLeap(mon, { ...spot, z: floorAt(spot.x, spot.y)! }, clock, true);
+    const floor = floorAt(spot.x, spot.y);
+    const z = floor !== undefined && Math.abs(floor - target.z) <= 0.7 ? floor : target.z;
+    mon.leap = newLeap(mon, { ...spot, z }, clock, true);
     this.broadcast('bossZone', {
       kind: 'rope', x: spot.x, y: spot.y, z: mon.leap.to.z, radius: 0, delayMs: mon.leap.ms,
       fromX: mon.x, fromY: mon.y, fromZ: mon.z,
@@ -2022,6 +2049,8 @@ private tickReactive(dtMs: number) {
             target ? [target, ...players.filter((p) => p !== target)] : players, Math.random, this.config.rules)
         : null;
       let lift = 0;
+      // Up on a container or wall beside their quarry, where there is no floor to path over.
+      let aloft = false;
       if (turn) {
         mon.net.power = turn.power;
         if (turn.move) {
@@ -2071,7 +2100,14 @@ private tickReactive(dtMs: number) {
         const dx = target.x - mon.x;
         const dy = target.y - mon.y;
         const dist = Math.hypot(dx, dy) || 1;
-        if (dist <= attackRange && Math.abs(target.z - mon.z) < reachUp) {
+        aloft = dist < ALOFT_REACH && mon.z > 0.9 && Math.abs(target.z - mon.z) < 0.7 &&
+          !this.monsterNav?.walkable.has(navCellKey(target.x, target.y));
+        if (aloft && dist > attackRange) {
+          const step = Math.min(mon.speed * dtSec, dist);
+          mon.x += (dx / dist) * step;
+          mon.y += (dy / dist) * step;
+          mon.net.facing = Math.atan2(dy, dx);
+        } else if (dist <= attackRange && Math.abs(target.z - mon.z) < reachUp) {
           this.campers.delete(target.sessionId);
           mon.net.facing = Math.atan2(dy, dx);
           if (clock >= mon.nextAttackAt) {
@@ -2100,7 +2136,13 @@ private tickReactive(dtMs: number) {
           if (nav && nav.walkable.size > 0) {
             if (clock >= mon.nextPathAt) {
               mon.path = astarPadPath(nav.walkable, mon, aim, nav.heightAt, nav.links);
-              mon.stumped = mon.path.length === 0;
+              // A way that only ends underneath them is no way: that is what the ropes are for.
+              const end = mon.path[mon.path.length - 1];
+              const endZ = end ? nav.heightAt.get(navCellKey(end.x, end.y)) ?? mon.z : mon.z;
+              mon.stumped = !end || target.z - endZ >= reachUp ||
+                // Stood on a barrier or crate: no floor to path to, so no walking up to them.
+                (target.z - endZ > 0.7 && !nav.walkable.has(navCellKey(target.x, target.y))) ||
+                (target.z - mon.z >= reachUp && Math.hypot(end.x - aim.x, end.y - aim.y) > NAV_CELL * 2);
               // Looking again straight away for a way that isn't there is wasted work.
               mon.nextPathAt = clock + (mon.stumped ? 1000 : 300) + Math.random() * 150;
               if (!mon.stumped) this.campers.delete(target.sessionId);
@@ -2157,7 +2199,7 @@ private tickReactive(dtMs: number) {
       }
 
       const cellZ = this.monsterNav?.heightAt.get(navCellKey(mon.x, mon.y));
-      if (typeof cellZ === 'number') mon.z = cellZ;
+      if (!aloft && typeof cellZ === 'number') mon.z = cellZ;
       mon.net.x = mon.x;
       mon.net.y = mon.y;
       mon.net.z = mon.z + lift;
