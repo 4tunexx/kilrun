@@ -44,6 +44,7 @@ const nextConfig: NextConfig = {
       './sim-core.js': './shared/sim-core.ts',
       './weapon-pack.js': './shared/weapon-pack.ts',
       './weapon-weight.js': './shared/weapon-weight.ts',
+      './key-bindings.js': './shared/key-bindings.ts',
     },
   },
   // Ensure custom-output Prisma engines are traced into Vercel serverless bundles.

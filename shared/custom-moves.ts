@@ -9,7 +9,7 @@
  * Play Test behave identically.
  */
 
-import { DEFAULT_KEY_BINDINGS } from './key-bindings';
+import { DEFAULT_KEY_BINDINGS } from './key-bindings.js';
 
 export interface CustomMoveDef {
   id: string;

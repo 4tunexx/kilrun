@@ -1,7 +1,7 @@
 /** Physics options with the held weapon's weight applied. */
-import type { CorePhysOpts } from './sim-core';
-import { JUMP_VELOCITY, DOUBLE_JUMP_VELOCITY, MAX_GROUND_SPEED } from './sim-constants';
-import { weaponWeight } from './weapon-weight';
+import type { CorePhysOpts } from './sim-core.js';
+import { JUMP_VELOCITY, DOUBLE_JUMP_VELOCITY, MAX_GROUND_SPEED } from './sim-constants.js';
+import { weaponWeight } from './weapon-weight.js';
 
 export function weighted<T extends CorePhysOpts>(
   opts: T | undefined,

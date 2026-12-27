@@ -3,7 +3,7 @@
  * buys, skins and map weapons all match without extra authoring; the Weapon
  * Editor (per map) and Admin → weapon catalog (global) can override it.
  */
-import { WEAPON_PACK, weaponPackModelUrl } from './weapon-pack';
+import { WEAPON_PACK, weaponPackModelUrl } from './weapon-pack.js';
 
 export type WeaponStance = 'unarmed' | 'pistol' | 'rifle' | 'melee';
 export type WeaponStanceSetting = WeaponStance | 'auto';

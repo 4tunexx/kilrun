@@ -1,4 +1,4 @@
-import { fixedStep } from '../sim/fixed-step';
+import { fixedStep } from '../sim/fixed-step.js';
 import { TriggerZones } from '../sim/trigger-zones.js';
 import { mergeModeRules } from '../../../shared/mode-rules.js';
 import { pluginModeRules } from '../mode-rules-registry.js';

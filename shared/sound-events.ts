@@ -10,7 +10,7 @@
  * (`SoundDefinition` model) only stores which uploaded file, if any, is
  * bound to each event key — see src/lib/sound-definitions.ts.
  */
-import { findWeaponPackDef, packWeaponId, WEAPON_PACK, weaponPackModelUrl } from './weapon-pack';
+import { findWeaponPackDef, packWeaponId, WEAPON_PACK, weaponPackModelUrl } from './weapon-pack.js';
 
 export type SoundEventCategory =
   | 'Movement'

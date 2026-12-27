@@ -1,4 +1,4 @@
-import { fixedStep } from '../sim/fixed-step';
+import { fixedStep } from '../sim/fixed-step.js';
 import { testShopPool } from '../../../shared/weapon-pack.js';
 import { Client, Room } from 'colyseus';
 import { PlayerState, PlatformState, RoomState, type PlayerRole } from '../schema/RoomState.js';

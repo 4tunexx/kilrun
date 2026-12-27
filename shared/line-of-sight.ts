@@ -1,5 +1,5 @@
 /** Is there anything solid between two points? Used by bullets and by bot eyesight. */
-import { padTopZAt, toPadLocal, type CorePad } from './sim-core';
+import { padTopZAt, toPadLocal, type CorePad } from './sim-core.js';
 
 export type SightPoint = { x: number; y: number; z: number };
 
