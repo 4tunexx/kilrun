@@ -15,6 +15,8 @@ import { loadRankTiers } from '@/lib/rank-tiers-server';
 import { canAccessAdmin, isAdminRole } from '@/lib/roles';
 import { isVipActive } from '@/lib/vip';
 import { isTrustedServerContext } from '@/lib/trusted-server';
+import { hordeRecord, hordeRecordValue } from '@/lib/horde-record';
+import { getGameLevelFromXp, parseAbilityLevels } from '@shared/ability-progression';
 import { serializeThemePalette } from '@/lib/theme-palette';
 
 export type WebsiteActionMetric =
@@ -40,6 +42,11 @@ export type WebsiteActionMetric =
   | 'cosmetics_resold'
   | 'cosmetic_owned'
   | 'banner_owned'
+  | 'skins_owned'
+  | 'weapon_skins_owned'
+  | 'skins_equipped'
+  | `skin_${string}_owned`
+  | 'daily_battleroyale'
   | 'frame_owned'
   | 'nickname_owned'
   | 'reputation'
@@ -444,6 +451,13 @@ export async function progressMissions(
   }
 }
 
+const BR_MODES = ['battleroyale', 'battleroyale_ranked'];
+
+async function loadHordeRecord(userId: string) {
+  const rows = await prisma.matchResult.findMany({ where: { userId, mode: 'horde' }, select: { stats: true } });
+  return hordeRecord(rows.map((r) => r.stats));
+}
+
 async function metricCount(userId: string, metric: string): Promise<number> {
   switch (metric) {
     case 'runs':
@@ -719,7 +733,55 @@ async function metricCount(userId: string, metric: string): Promise<number> {
       const u = await prisma.user.findUnique({ where: { id: userId } });
       return (u as { clanWarsWonCount?: number } | null)?.clanWarsWonCount ?? 0;
     }
+    case 'horde_best_wave':
+    case 'boss_kills':
+    case 'boss_unique':
+    case 'boss_highest':
+    case 'boss_final_blows':
+      return hordeRecordValue(await loadHordeRecord(userId), metric);
+    case 'battleroyale_runs':
+      return prisma.matchResult.count({ where: { userId, mode: { in: BR_MODES } } });
+    case 'battleroyale_wins':
+      return prisma.matchResult.count({ where: { userId, mode: { in: BR_MODES }, outcome: 'win' } });
+    case 'battleroyale_ranked_wins':
+      return prisma.matchResult.count({ where: { userId, mode: 'battleroyale_ranked', outcome: 'win' } });
+    case 'battleroyale_kills':
+    case 'total_kills': {
+      const rows = await prisma.matchResult.findMany({
+        where: metric === 'battleroyale_kills' ? { userId, mode: { in: BR_MODES } } : { userId },
+        select: { stats: true },
+      });
+      return rows.reduce((sum, r) => sum + ((r.stats as { kills?: number } | null)?.kills ?? 0), 0);
+    }
+    case 'matches_played':
+      return prisma.matchResult.count({ where: { userId } });
+    case 'matches_won':
+      return prisma.matchResult.count({ where: { userId, outcome: { in: ['win', 'survived'] } } });
+    case 'daily_battleroyale':
+      return prisma.matchResult.count({
+        where: { userId, mode: { in: BR_MODES }, playedAt: { gte: startOfLocalDay() } },
+      });
+    case 'game_level': {
+      const u = await prisma.user.findUnique({ where: { id: userId }, select: { gameXp: true } });
+      return getGameLevelFromXp(u?.gameXp ?? 0);
+    }
+    case 'power_levels': {
+      const u = await prisma.user.findUnique({ where: { id: userId }, select: { gameAbilities: true } });
+      return Object.values(parseAbilityLevels(u?.gameAbilities)).reduce((sum, level) => sum + (level || 0), 0);
+    }
+    case 'skins_owned':
+      return prisma.inventoryItem.count({ where: { userId, cosmeticSlot: { startsWith: 'skin' } } });
+    case 'weapon_skins_owned':
+      return prisma.inventoryItem.count({ where: { userId, cosmeticSlot: { startsWith: 'skin_weapon' } } });
+    case 'skins_equipped': {
+      const u = await prisma.user.findUnique({ where: { id: userId }, select: { equippedSkins: true } });
+      return u?.equippedSkins && typeof u.equippedSkins === 'object' ? Object.keys(u.equippedSkins).length : 0;
+    }
     default: {
+      const boss = /^boss_(\d+)$/.exec(metric);
+      if (boss) return (await loadHordeRecord(userId)).defeats.get(Number(boss[1])) ?? 0;
+      const slot = /^skin_(\w+)_owned$/.exec(metric);
+      if (slot) return prisma.inventoryItem.count({ where: { userId, cosmeticSlot: `skin_${slot[1]}` } });
       // Custom requirement types created in Admin → Requirement types.
       try {
         const { getUserCustomMetric } = await import('@/lib/requirement-actions');
@@ -866,8 +928,11 @@ export async function tryUnlockBadge(userId: string, metric: string, _delta = 1)
 /** After a match: XP already granted separately; progress game missions + achievements. */
 export async function processMatchProgression(input: {
   userId: string;
-  mode?: 'deathrun' | 'horde' | 'competitive';
+  mode?: 'deathrun' | 'horde' | 'competitive' | 'battleroyale';
   outcome: string;
+  /** Horde boss numbers defeated this match. */
+  bosses?: number[];
+  bossFinalBlows?: number;
   role?: 'trapper' | 'runner' | 'survivor' | 'team_a' | 'team_b' | 'team_c';
   score?: number;
   distance?: number;
@@ -907,6 +972,16 @@ export async function processMatchProgression(input: {
     if (input.kills && input.kills > 0) {
       await progressMissions(input.userId, 'horde_kills', input.kills);
     }
+  } else if (mode === 'battleroyale') {
+    await progressMissions(input.userId, 'battleroyale_runs', 1);
+    await processWebsiteAction(input.userId, 'daily_battleroyale');
+    if (input.outcome === 'win') {
+      await progressMissions(input.userId, 'battleroyale_wins', 1);
+      if (input.queue === 'ranked') await progressMissions(input.userId, 'battleroyale_ranked_wins', 1);
+    }
+    if (input.kills && input.kills > 0) await progressMissions(input.userId, 'battleroyale_kills', input.kills);
+    await tryUnlockAchievement(input.userId, 'kp');
+    await tryUnlockBadge(input.userId, 'kp');
   } else if (mode === 'competitive') {
     await progressMissions(input.userId, 'competitive_runs', 1);
     await processWebsiteAction(input.userId, 'daily_competitive');
@@ -926,6 +1001,39 @@ export async function processMatchProgression(input: {
     }
     await tryUnlockAchievement(input.userId, 'kp');
     await tryUnlockBadge(input.userId, 'kp');
+  }
+
+  await progressMissions(input.userId, 'matches_played', 1);
+  if (input.outcome === 'win' || input.outcome === 'survived') await progressMissions(input.userId, 'matches_won', 1);
+  if (input.kills && input.kills > 0) await progressMissions(input.userId, 'total_kills', input.kills);
+
+  // Metrics added for any mode, plus the bosses beaten in this match.
+  const extra = ['matches_played', 'matches_won', 'total_kills', 'game_level'];
+  if (mode === 'battleroyale') {
+    extra.push('battleroyale_runs', 'battleroyale_wins', 'battleroyale_ranked_wins', 'battleroyale_kills');
+  }
+  if (mode === 'horde') {
+    extra.push('horde_best_wave');
+    await syncMissionProgressFromCount(input.userId, 'horde_best_wave');
+    const bosses = input.bosses ?? [];
+    if (bosses.length) {
+      await progressMissions(input.userId, 'boss_kills', bosses.length);
+      for (const n of bosses) await progressMissions(input.userId, `boss_${n}`, 1);
+      if (input.bossFinalBlows) await progressMissions(input.userId, 'boss_final_blows', input.bossFinalBlows);
+      await syncMissionProgressFromCount(input.userId, 'boss_unique');
+      await syncMissionProgressFromCount(input.userId, 'boss_highest');
+      extra.push('boss_kills', 'boss_unique', 'boss_highest', 'boss_final_blows', ...new Set(bosses.map((n) => `boss_${n}`)));
+    }
+  }
+  for (const metric of extra) {
+    await tryUnlockAchievement(input.userId, metric);
+    await tryUnlockBadge(input.userId, metric);
+    try {
+      const { tryAutoGrantCases } = await import('@/lib/case-grants');
+      await tryAutoGrantCases(input.userId, metric);
+    } catch {
+      /* best-effort */
+    }
   }
 
   if (input.deaths && input.deaths > 0) {
@@ -1047,7 +1155,11 @@ const SYNC_FROM_TOTAL_METRICS = new Set<WebsiteActionMetric>([
   'daily_horde',
   'daily_competitive',
   'daily_leaderboard',
+  'daily_battleroyale',
   'reputation',
+  'skins_owned',
+  'weapon_skins_owned',
+  'skins_equipped',
 ]);
 
 async function syncMissionProgressFromCount(userId: string, metric: string) {
@@ -1090,7 +1202,7 @@ export async function processWebsiteAction(
 ) {
   await assertCanMutateUser(userId);
   await ensurePlayerMissions(userId);
-  if (SYNC_FROM_TOTAL_METRICS.has(metric)) {
+  if (SYNC_FROM_TOTAL_METRICS.has(metric) || metric.startsWith('skin_')) {
     await syncMissionProgressFromCount(userId, metric);
   } else {
     await progressMissions(userId, metric, 1);

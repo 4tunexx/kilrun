@@ -22,6 +22,10 @@ export type MatchReportPlayer = {
   score?: number;
   distance?: number;
   wavesCleared?: number;
+  /** Horde: boss numbers defeated, final blows on bosses, highest wave reached. */
+  bosses?: number[];
+  bossFinalBlows?: number;
+  bestWave?: number;
   opponentAvgKp?: number;
   roundsWon?: number;
   roundsLost?: number;

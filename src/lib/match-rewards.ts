@@ -96,6 +96,10 @@ export type ServerMatchPlayerInput = {
   queue?: 'casual' | 'ranked';
   /** Battle Royale finishing place (1 = winner). */
   placement?: number;
+  /** Horde: boss numbers defeated while this player was in the match. */
+  bosses?: number[];
+  bossFinalBlows?: number;
+  bestWave?: number;
 };
 
 export type ServerMatchBatchInput = {
@@ -338,6 +342,9 @@ async function applyHordePlayer(
   const wavesCleared = clampNonNegInt(player.wavesCleared, 50);
   const kills = clampNonNegInt(player.kills, 500);
   const deaths = clampNonNegInt(player.deaths, 50);
+  const bosses = (player.bosses ?? []).map((n) => clampNonNegInt(n, 50)).filter((n) => n > 0).slice(0, 60);
+  const bossFinalBlows = clampNonNegInt(player.bossFinalBlows, bosses.length);
+  const bestWave = clampNonNegInt(player.bestWave, 250);
   const bonusXp = Math.min(cfg.hordeWaveBonusCap, wavesCleared * cfg.hordeWaveBonusPerWave);
   const xpEarned = reward.xp + bonusXp;
 
@@ -347,7 +354,7 @@ async function applyHordePlayer(
     outcome,
     xpEarned,
     vpEarned: reward.vp,
-    stats: { matchId, wavesCleared, kills, deaths, gameXpAwarded: false },
+    stats: { matchId, wavesCleared, kills, deaths, bosses, bossFinalBlows, bestWave, gameXpAwarded: false },
   });
   if (!isNewClaim) return awardFromExisting(player.userId, row);
 
@@ -374,6 +381,8 @@ async function applyHordePlayer(
     wavesCleared,
     kills,
     deaths,
+    bosses,
+    bossFinalBlows,
   });
 
   const { KP_DEFAULT, getRankForKp } = await import('@/lib/kp');
@@ -527,7 +536,7 @@ async function applyCompetitivePlayer(
 
   await processMatchProgression({
     userId: player.userId,
-    mode: 'competitive',
+    mode: isBr ? 'battleroyale' : 'competitive',
     outcome,
     role: team,
     kills,

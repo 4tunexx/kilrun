@@ -95,6 +95,26 @@ export const WIRED_METRIC_KEYS: readonly string[] = [
   'clan_joined',
   'clan_wars_played',
   'clan_wars_won',
+  'horde_best_wave',
+  'boss_kills',
+  'boss_unique',
+  'boss_highest',
+  'boss_final_blows',
+  'battleroyale_runs',
+  'battleroyale_wins',
+  'battleroyale_ranked_wins',
+  'battleroyale_kills',
+  'matches_played',
+  'matches_won',
+  'total_kills',
+  'game_level',
+  'power_levels',
+  'skins_owned',
+  'weapon_skins_owned',
+  'skins_equipped',
+  'daily_battleroyale',
+  // Generated families: one per boss, one per skin slot.
+  ...REQUIREMENT_TYPES.map((t) => t.value).filter((v) => /^boss_\d+$|^skin_\w+_owned$/.test(v)),
 ];
 
 export const DEFAULT_UNLOCK_CHANNELS: UnlockChannel[] = [
@@ -193,9 +213,10 @@ export function parseRequirementCatalog(raw: unknown): RequirementCatalog {
         : '';
     if (!value) continue;
     const existing = byValue.get(value);
-    const category = (typeof r.category === 'string' && r.category in REQUIREMENT_CATEGORY_LABELS
-      ? r.category
-      : existing?.category || 'game') as RequirementCategory;
+    const saved = typeof r.category === 'string' && r.category in REQUIREMENT_CATEGORY_LABELS ? r.category : '';
+    // Catalogs saved before the modes had their own groups filed everything under "game" (and KP under progression).
+    const stale = existing?.builtIn && (saved === 'game' || (value === 'kp' && saved === 'progression'));
+    const category = ((stale ? '' : saved) || existing?.category || 'game') as RequirementCategory;
     const next: CatalogMetric = {
       value,
       label:
@@ -243,7 +264,8 @@ export function parseRequirementCatalog(raw: unknown): RequirementCatalog {
   return {
     metrics: Array.from(byValue.values()).sort((a, b) =>
       a.category === b.category
-        ? a.label.localeCompare(b.label)
+        ? // Numbers in order: Boss 2 before Boss 10.
+          a.label.localeCompare(b.label, undefined, { numeric: true })
         : a.category.localeCompare(b.category)
     ),
     unlockChannels: Array.from(unlockById.values()),
@@ -298,14 +320,9 @@ export function enabledUnlockChannels(catalog: RequirementCatalog): UnlockChanne
 export function groupCatalogMetrics(
   metrics: CatalogMetric[]
 ): Record<RequirementCategory, CatalogMetric[]> {
-  const groups: Record<RequirementCategory, CatalogMetric[]> = {
-    game: [],
-    progression: [],
-    website: [],
-    social: [],
-    cosmetics: [],
-    daily: [],
-  };
+  const groups = Object.fromEntries(
+    Object.keys(REQUIREMENT_CATEGORY_LABELS).map((key) => [key, [] as CatalogMetric[]])
+  ) as Record<RequirementCategory, CatalogMetric[]>;
   for (const m of metrics) {
     (groups[m.category] ?? groups.game).push(m);
   }

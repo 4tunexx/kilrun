@@ -1356,6 +1356,10 @@ export class HordeRoom extends Room<RoomState> {
   }
 
   protected beginWave(wave: number) {
+    if (wave <= this.startingWave) {
+      this.bossesBeaten = [];
+      this.bossFinalBlows.clear();
+    }
     this.refreshConfig();
     this.state.wave = wave;
     this.betweenWavesMs = 0;
@@ -2205,6 +2209,12 @@ private tickReactive(dtMs: number) {
     this.monsters = this.monsters.filter((m) => m.id !== id);
     const idx = this.state.obstacles.findIndex((o) => o.id === id);
     if (idx >= 0) this.state.obstacles.splice(idx, 1);
+    if (mon.kind === 'boss') {
+      const spacing = this.bossSpacing() || 5;
+      this.bossesBeaten.push(Math.min(50, Math.max(1, Math.ceil(this.state.wave / spacing))));
+      const by = shooterSessionId ? this.state.players.get(shooterSessionId)?.userId : undefined;
+      if (by) this.bossFinalBlows.set(by, (this.bossFinalBlows.get(by) ?? 0) + 1);
+    }
     this.matchKills += 1;
     this.state.teamKills = this.matchKills;
     this.state.monstersAlive = this.monsters.length;
@@ -2226,6 +2236,10 @@ private tickReactive(dtMs: number) {
       }
     }
   }
+
+  /** Boss numbers beaten this match, and who landed each last hit (userId). */
+  private bossesBeaten: number[] = [];
+  private bossFinalBlows = new Map<string, number>();
 
   /** Set from the test-play console in practice rooms only. */
   protected testerInvincible = false;
@@ -2415,6 +2429,9 @@ private tickReactive(dtMs: number) {
       deaths: p.deaths,
       score: p.score,
       wavesCleared,
+      bosses: this.bossesBeaten,
+      bossFinalBlows: this.bossFinalBlows.get(p.userId) ?? 0,
+      bestWave: this.state.wave,
     }));
 
     const awards = await reportMatchResults({

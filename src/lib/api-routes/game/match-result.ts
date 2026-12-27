@@ -28,6 +28,9 @@ type BodyPlayer = {
   score?: number;
   distance?: number;
   wavesCleared?: number;
+  bosses?: unknown;
+  bossFinalBlows?: number;
+  bestWave?: number;
   opponentAvgKp?: number;
   placement?: number;
   roundsWon?: number;
@@ -157,6 +160,9 @@ export async function POST(req: NextRequest) {
         outcome,
         score: typeof p.score === 'number' ? p.score : undefined,
         distance: typeof p.distance === 'number' ? p.distance : undefined,
+        bosses: Array.isArray(p.bosses) ? p.bosses.filter((n): n is number => typeof n === 'number') : undefined,
+        bossFinalBlows: typeof p.bossFinalBlows === 'number' ? p.bossFinalBlows : undefined,
+        bestWave: typeof p.bestWave === 'number' ? p.bestWave : undefined,
         kills: typeof p.kills === 'number' ? p.kills : undefined,
         deaths: typeof p.deaths === 'number' ? p.deaths : undefined,
         wavesCleared,

@@ -18,6 +18,8 @@ import {
   type UnlockChannel,
   type RequirementCategory,
 } from '@/lib/requirement-catalog';
+import { getHordeConfig } from '@/lib/horde-config-actions';
+import { bossRequirement } from '@/lib/requirement-types';
 import { REQUIREMENT_CATEGORY_LABELS } from '@/lib/requirement-types';
 
 async function requireAdmin() {
@@ -67,7 +69,17 @@ async function saveCatalog(catalog: RequirementCatalog) {
 }
 
 export async function getRequirementCatalog(): Promise<RequirementCatalog> {
-  return parseRequirementCatalog(await loadCatalogRaw());
+  const catalog = parseRequirementCatalog(await loadCatalogRaw());
+  const horde = await getHordeConfig().catch(() => null);
+  if (horde) {
+    // Bosses renamed in Admin → Horde Mode show under their new names here.
+    for (const [n, boss] of Object.entries(horde.bosses)) {
+      if (!boss.name) continue;
+      const metric = catalog.metrics.find((m) => m.value === `boss_${n}`);
+      if (metric) Object.assign(metric, bossRequirement(Number(n), boss.name), { category: metric.category });
+    }
+  }
+  return catalog;
 }
 
 export async function getRequirementCatalogAdmin(): Promise<{

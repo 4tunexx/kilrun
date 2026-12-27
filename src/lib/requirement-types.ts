@@ -5,12 +5,22 @@
  * must be paired with a case there.
  */
 
+import { BOSSES } from '@shared/horde-bosses';
+import { SKIN_ATTACH_SLOTS } from '@/lib/player-skins';
+
 export type RequirementCategory =
   | 'game'
+  | 'deathrun'
+  | 'horde'
+  | 'bosses'
+  | 'boss_each'
+  | 'competitive'
+  | 'battleroyale'
   | 'progression'
   | 'website'
   | 'social'
   | 'cosmetics'
+  | 'skins'
   | 'daily';
 
 export interface RequirementType {
@@ -21,11 +31,18 @@ export interface RequirementType {
 }
 
 export const REQUIREMENT_CATEGORY_LABELS: Record<RequirementCategory, string> = {
-  game: 'In-Game',
+  game: 'All modes',
+  deathrun: 'Deathrun',
+  horde: 'Horde',
+  bosses: 'Horde bosses (totals)',
+  boss_each: 'Horde bosses (one by one)',
+  competitive: 'Competitive',
+  battleroyale: 'Battle Royale',
   progression: 'Progression / Leveling',
   website: 'Website',
   social: 'Community',
   cosmetics: 'Profile Cosmetics',
+  skins: 'Skins',
   daily: 'Daily Missions',
 };
 
@@ -35,37 +52,37 @@ export const REQUIREMENT_TYPES: RequirementType[] = [
     value: 'runs',
     label: 'Matches played',
     description: 'Total Deathrun matches completed.',
-    category: 'game',
+    category: 'deathrun',
   },
   {
     value: 'wins',
     label: 'Matches won',
     description: 'Deathrun matches won or survived.',
-    category: 'game',
+    category: 'deathrun',
   },
   {
     value: 'distance',
     label: 'Distance covered',
     description: 'Total meters covered across all runs.',
-    category: 'game',
+    category: 'deathrun',
   },
   {
     value: 'score',
     label: 'Best score',
     description: 'Highest single-run score reached.',
-    category: 'game',
+    category: 'deathrun',
   },
   {
     value: 'trapper_wins',
     label: 'Trapper round wins',
     description: 'Deathrun rounds won while playing as the Trapper.',
-    category: 'game',
+    category: 'deathrun',
   },
   {
     value: 'runner_survives',
     label: 'Runner survivals',
     description: 'Deathrun rounds survived while playing as a Runner.',
-    category: 'game',
+    category: 'deathrun',
   },
   {
     value: 'losses',
@@ -77,43 +94,43 @@ export const REQUIREMENT_TYPES: RequirementType[] = [
     value: 'eliminated',
     label: 'Times eliminated',
     description: 'Runner rounds ending in elimination before the finish line.',
-    category: 'game',
+    category: 'deathrun',
   },
   {
     value: 'horde_runs',
     label: 'Horde matches played',
     description: 'Total Horde mode matches completed.',
-    category: 'game',
+    category: 'horde',
   },
   {
     value: 'horde_wins',
     label: 'Horde matches survived',
     description: 'Horde matches finished without a wipe (win / survived).',
-    category: 'game',
+    category: 'horde',
   },
   {
     value: 'horde_waves',
     label: 'Horde waves cleared',
     description: 'Total enemy waves cleared across Horde matches.',
-    category: 'game',
+    category: 'horde',
   },
   {
     value: 'horde_kills',
     label: 'Horde monster kills',
     description: 'Total monsters killed in Horde mode.',
-    category: 'game',
+    category: 'horde',
   },
   {
     value: 'deathrun_kills',
     label: 'Deathrun kills',
     description: 'Trapper eliminations in Deathrun.',
-    category: 'game',
+    category: 'deathrun',
   },
   {
     value: 'competitive_kills',
     label: 'Competitive kills',
     description: 'Player kills across Casual + Ranked Competitive.',
-    category: 'game',
+    category: 'competitive',
   },
   {
     value: 'deaths',
@@ -125,37 +142,37 @@ export const REQUIREMENT_TYPES: RequirementType[] = [
     value: 'competitive_runs',
     label: 'Competitive matches played',
     description: 'Total Competitive 4v4 matches completed.',
-    category: 'game',
+    category: 'competitive',
   },
   {
     value: 'competitive_wins',
     label: 'Competitive matches won',
     description: 'Competitive 4v4 matches won by your team.',
-    category: 'game',
+    category: 'competitive',
   },
   {
     value: 'competitive_ranked_runs',
     label: 'Ranked matches played',
     description: 'Competitive Ranked matches completed.',
-    category: 'game',
+    category: 'competitive',
   },
   {
     value: 'competitive_ranked_wins',
     label: 'Ranked matches won',
     description: 'Competitive Ranked wins (KP ladder).',
-    category: 'game',
+    category: 'competitive',
   },
   {
     value: 'competitive_casual_wins',
     label: 'Casual Competitive wins',
     description: 'Competitive Casual queue wins.',
-    category: 'game',
+    category: 'competitive',
   },
   {
     value: 'kp',
     label: 'Killrun Points (KP)',
     description: 'Competitive Elo-style rating that determines your rank.',
-    category: 'progression',
+    category: 'competitive',
   },
 
   // Progression / leveling
@@ -387,19 +404,70 @@ export const REQUIREMENT_TYPES: RequirementType[] = [
   },
 ];
 
+type Row = [value: string, label: string, description: string];
+const rows = (category: RequirementCategory, list: Row[]): RequirementType[] =>
+  list.map(([value, label, description]) => ({ value, label, description, category }));
+
+/** The label and help text for "defeat boss N", under whatever name the boss has now. */
+export const bossRequirement = (n: number, name: string): RequirementType => ({
+  value: `boss_${n}`,
+  label: `Boss ${n} defeated: ${name}`,
+  description: `Times the player's squad defeated ${name} (boss ${n}) in Horde.`,
+  category: 'boss_each',
+});
+
+REQUIREMENT_TYPES.push(
+  ...rows('horde', [
+    ['horde_best_wave', 'Highest Horde wave reached', 'Best wave reached in any single Horde match.'],
+  ]),
+  ...rows('bosses', [
+    ['boss_kills', 'Bosses defeated', 'Total Horde bosses defeated, repeats included.'],
+    ['boss_unique', 'Different bosses defeated', 'How many of the bosses the player has beaten at least once.'],
+    ['boss_highest', 'Highest boss beaten', 'The highest boss number (boss level) ever defeated.'],
+    ['boss_final_blows', 'Boss final blows', 'Bosses where the player landed the killing hit.'],
+  ]),
+  ...BOSSES.map((b, i) => bossRequirement(i + 1, b.name)),
+  ...rows('battleroyale', [
+    ['battleroyale_runs', 'Battle Royale matches played', 'Battle Royale matches completed, casual and ranked.'],
+    ['battleroyale_wins', 'Battle Royale wins', 'Battle Royale matches won.'],
+    ['battleroyale_ranked_wins', 'Battle Royale ranked wins', 'Ranked Battle Royale matches won.'],
+    ['battleroyale_kills', 'Battle Royale kills', 'Player kills in Battle Royale.'],
+  ]),
+  ...rows('game', [
+    ['matches_played', 'Matches played (any mode)', 'Every finished match in any mode.'],
+    ['matches_won', 'Matches won (any mode)', 'Every match won or survived in any mode.'],
+    ['total_kills', 'Kills (any mode)', 'Players and monsters killed across all modes.'],
+  ]),
+  ...rows('progression', [
+    ['game_level', 'In-game level', 'The level earned from matches (the one that upgrades powers).'],
+    ['power_levels', 'Power levels bought', 'Total skill points spent on powers.'],
+  ]),
+  ...rows('skins', [
+    ['skins_owned', 'Skins owned', 'Body and weapon skins in the inventory.'],
+    ['weapon_skins_owned', 'Weapon skins owned', 'Weapon skins in the inventory.'],
+    ['skins_equipped', 'Skins worn right now', 'Skin slots currently equipped.'],
+  ]),
+  ...rows(
+    'skins',
+    SKIN_ATTACH_SLOTS.filter((s) => s.id !== 'weapon').map((s): Row => [
+      `skin_${s.id}_owned`,
+      `${s.label} skins owned`,
+      `${s.label} skins in the inventory.`,
+    ])
+  ),
+  ...rows('daily', [
+    ['daily_battleroyale', 'Daily Battle Royale match', 'Play a Battle Royale match today.'],
+  ])
+);
+
 export function getRequirementType(value: string): RequirementType | undefined {
   return REQUIREMENT_TYPES.find((t) => t.value === value);
 }
 
 export function groupRequirementTypes(): Record<RequirementCategory, RequirementType[]> {
-  const groups: Record<RequirementCategory, RequirementType[]> = {
-    game: [],
-    progression: [],
-    website: [],
-    social: [],
-    cosmetics: [],
-    daily: [],
-  };
+  const groups = Object.fromEntries(
+    Object.keys(REQUIREMENT_CATEGORY_LABELS).map((key) => [key, [] as RequirementType[]])
+  ) as Record<RequirementCategory, RequirementType[]>;
   for (const type of REQUIREMENT_TYPES) {
     groups[type.category].push(type);
   }

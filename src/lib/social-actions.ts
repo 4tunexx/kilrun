@@ -1496,6 +1496,13 @@ export async function purchaseStoreItem(itemId: string) {
       await processWebsiteAction(user.id, 'frame_owned');
     } else if (item.cosmeticSlot === 'nickname') {
       await processWebsiteAction(user.id, 'nickname_owned');
+    } else if (item.cosmeticSlot.startsWith('skin')) {
+      await processWebsiteAction(user.id, 'skins_owned');
+      if (item.cosmeticSlot.startsWith('skin_weapon')) {
+        await processWebsiteAction(user.id, 'weapon_skins_owned');
+      } else if (item.cosmeticSlot.startsWith('skin_')) {
+        await processWebsiteAction(user.id, `${item.cosmeticSlot as `skin_${string}`}_owned`);
+      }
     }
   }
   return { ok: true as const, price };
