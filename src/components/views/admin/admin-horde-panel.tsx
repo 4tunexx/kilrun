@@ -107,7 +107,6 @@ function SkinPicker({ worn, onChange }: { worn: string[]; onChange: (ids: string
   }, []);
 
   if (!skins) return <p className="text-xs text-muted-foreground">Loading skins…</p>;
-  if (!skins.length) return <p className="text-xs text-muted-foreground">No body skins in the shop yet. Publish one from the Model Studio.</p>;
   const shown = skins.filter((s) => s.name.toLowerCase().includes(search.toLowerCase()));
   return (
     <div className="space-y-2">
@@ -259,7 +258,7 @@ export function AdminHordePanel() {
 
             <div>
               <span className={LABEL}>
-                Wears shop skins (up to {MAX_BOSS_SKINS}; {boss.skins.length} picked). A dressed boss shows the skins instead of its colour and spikes.
+                Wears monster parts and shop skins (up to {MAX_BOSS_SKINS}; {boss.skins.length} picked). A dressed boss shows the skins instead of its colour and spikes.
               </span>
               <SkinPicker worn={boss.skins} onChange={(skins) => setBoss({ skins })} />
             </div>

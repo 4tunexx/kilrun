@@ -2481,7 +2481,7 @@ export default function KilrunEngine({
       }
 
       // Overrides the follow camera; survivors are kept out of the shot.
-      const introducing = bossIntroDirector.update(obstaclesRef.current.values(), world.camera, dt);
+      const introducing = bossIntroDirector.update(obstaclesRef.current.values(), world.camera);
       if (introducing || survivorsHidden) {
         characters.forEach((view) => (view.root.visible = !introducing));
         survivorsHidden = introducing;

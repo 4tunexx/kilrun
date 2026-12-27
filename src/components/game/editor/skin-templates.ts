@@ -22,6 +22,10 @@ export const TEMPLATE_CATEGORIES = [
   { id: 'boots', label: 'Footwear', focus: 'feet' },
   { id: 'back', label: 'Back', focus: 'back' },
   { id: 'tail', label: 'Tails', focus: 'back' },
+  { id: 'bosseyes', label: 'Boss eyes', focus: 'head' },
+  { id: 'bossmouth', label: 'Boss mouths', focus: 'head' },
+  { id: 'bossbones', label: 'Boss skulls & bones', focus: 'full' },
+  { id: 'bossclaws', label: 'Boss claws', focus: 'hands' },
 ] as const;
 
 export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number]['id'];
@@ -47,7 +51,7 @@ export interface TemplateFit {
 export const DEFAULT_FIT: TemplateFit = { size: 1, up: 0, forward: 0 };
 
 /** One piece of a template before colours are put on it. */
-type Piece = { kit: string; anchor: 'head' | 'back' | 'tail' } | { wear: Garment; role: ColorRole };
+type Piece = { kit: string; anchor: keyof typeof ANCHORS; mirror?: boolean } | { wear: Garment; role: ColorRole };
 
 export interface SkinTemplate {
   id: string;
@@ -66,6 +70,9 @@ const ANCHORS = {
   head: { position: [0, 1.485, 0] as const, bone: 'DEF-spine006' },
   back: { position: [0, 1.14, -0.115] as const, bone: 'DEF-spine003' },
   tail: { position: [0, 0.64, -0.125] as const, bone: 'DEF-spine' },
+  chest: { position: [0, 1.0, 0] as const, bone: 'DEF-spine003' },
+  handL: { position: [0.73, 1.19, 0.005] as const, bone: 'DEF-handL' },
+  handR: { position: [-0.73, 1.19, 0.005] as const, bone: 'DEF-handR' },
 };
 
 const c = (main: string, trim: string, accent: string): TemplateColors => ({ main, trim, accent });
@@ -73,6 +80,8 @@ const c = (main: string, trim: string, accent: string): TemplateColors => ({ mai
 const CATEGORY_SLOT: Record<TemplateCategory, SkinAttachSlot> = {
   head: 'hat', hair: 'hair', eyes: 'glasses', face: 'face', torso: 'torso', arms: 'addon',
   gloves: 'gloves', pants: 'pants', boots: 'boots', back: 'back', tail: 'tail',
+  // Add-on slots stack, so a boss can wear eyes, a mouth and claws at once.
+  bosseyes: 'addon', bossmouth: 'addon', bossbones: 'addon', bossclaws: 'addon',
 };
 
 /** A modelled piece on the head, back or hips. */
@@ -88,6 +97,23 @@ function model(
 ): SkinTemplate {
   const anchor = category === 'back' ? 'back' : category === 'tail' ? 'tail' : 'head';
   return { id, name, category, price, finish, colors, labels, slot: CATEGORY_SLOT[category], pieces: [{ kit: id, anchor }], ...extra };
+}
+
+/** A monster part for bosses; claws go on both hands. */
+function boss(
+  id: string,
+  name: string,
+  category: 'bosseyes' | 'bossmouth' | 'bossbones' | 'bossclaws',
+  anchor: 'head' | 'back' | 'chest' | 'hands',
+  colors: TemplateColors,
+  labels: SkinTemplate['labels'],
+  finish: TemplateFinish = 'gloss'
+): SkinTemplate {
+  const pieces: Piece[] =
+    anchor === 'hands'
+      ? [{ kit: id, anchor: 'handL' }, { kit: id, anchor: 'handR', mirror: true }]
+      : [{ kit: id, anchor }];
+  return { id, name, category, price: 500, finish, colors, labels, slot: CATEGORY_SLOT[category], pieces };
 }
 
 /** Clothing cut from the body. */
@@ -220,6 +246,27 @@ export const SKIN_TEMPLATES: SkinTemplate[] = [
   // ── Tails ──
   model('foxtail', 'Fox tail', 'tail', 250, 'fabric', c('#d9731f', '#f5efe6', '#000000'), { main: 'Fur', trim: 'Tip' }),
   model('deviltail', 'Devil tail', 'tail', 300, 'gloss', c('#8e1f22', '#000000', '#2a1012'), { main: 'Tail', accent: 'Point' }),
+  // ── Boss parts ──
+  boss('glareeyes', 'Angry glare', 'bosseyes', 'head', c('#23161c', '#000000', '#ff2b1f'), { main: 'Brows', accent: 'Eyes' }),
+  boss('cyclops', 'Cyclops eye', 'bosseyes', 'head', c('#7a3b52', '#f2eddc', '#ffb02e'), { main: 'Lid', trim: 'White', accent: 'Iris' }),
+  boss('spidereyes', 'Spider eyes', 'bosseyes', 'head', c('#000000', '#ffffff', '#b6ff2e'), { trim: 'Glints', accent: 'Eyes' }),
+  boss('stalkeyes', 'Stalk eyes', 'bosseyes', 'head', c('#5c7a2a', '#f4efd8', '#ff5a1f'), { main: 'Stalks', trim: 'White', accent: 'Iris' }),
+  boss('fanggrin', 'Fang grin', 'bossmouth', 'head', c('#000000', '#efe8d2', '#c21f2a'), { trim: 'Teeth', accent: 'Drip' }),
+  boss('gapingjaw', 'Gaping maw', 'bossmouth', 'head', c('#6d2233', '#eadfc0', '#d8456a'), { main: 'Lips', trim: 'Teeth', accent: 'Tongue' }),
+  boss('tusks', 'War tusks', 'bossmouth', 'head', c('#4d5a2b', '#efe6c8', '#c9a227'), { main: 'Lip', trim: 'Tusks', accent: 'Rings' }),
+  boss('tentaclemaw', 'Tentacle beard', 'bossmouth', 'head', c('#3f8f7d', '#000000', '#c6f36a'), { main: 'Tentacles', accent: 'Suckers' }),
+  boss('skullmask', 'Skull face', 'bossbones', 'head', c('#e6dfca', '#cfc6ab', '#ff3b2f'), { main: 'Skull', trim: 'Teeth', accent: 'Eyes' }, 'fabric'),
+  boss('beastskull', 'Beast skull', 'bossbones', 'head', c('#ded5bb', '#5b4a37', '#ff7a1f'), { main: 'Skull', trim: 'Horns & teeth', accent: 'Eyes' }, 'fabric'),
+  boss('antlers', 'Dead antlers', 'bossbones', 'head', c('#c9bd9c', '#3b2a1c', '#000000'), { main: 'Antlers', trim: 'Bands' }, 'fabric'),
+  boss('openbrain', 'Open brain', 'bossbones', 'head', c('#d9758a', '#8a8f99', '#8dff4a'), { main: 'Brain', trim: 'Rim', accent: 'Needle' }),
+  boss('ribcage', 'Rib cage', 'bossbones', 'chest', c('#e4dcc4', '#000000', '#41e8ff'), { main: 'Bones', accent: 'Heart' }, 'fabric'),
+  boss('spineridge', 'Spine ridge', 'bossbones', 'back', c('#cfc5a8', '#efe7cf', '#000000'), { main: 'Spine', trim: 'Spikes' }, 'fabric'),
+  boss('bonewings', 'Bone wings', 'bossbones', 'back', c('#d8cfb4', '#8a7a5c', '#4a1420'), { main: 'Bones', trim: 'Claws', accent: 'Torn skin' }, 'fabric'),
+  boss('skullbelt', 'Trophy skulls', 'bossbones', 'chest', c('#e2d9be', '#3a2a1c', '#ff3b2f'), { main: 'Skulls', trim: 'Cord', accent: 'Eyes' }, 'fabric'),
+  boss('boneclaws', 'Bone claws', 'bossclaws', 'hands', c('#e8dfc6', '#4a1c22', '#000000'), { main: 'Claws', trim: 'Palm' }),
+  boss('bladeclaws', 'Blade claws', 'bossclaws', 'hands', c('#cdd3dc', '#2b2f38', '#c9a227'), { main: 'Blades', trim: 'Glove', accent: 'Cuff' }, 'metal'),
+  boss('pincers', 'Crab pincers', 'bossclaws', 'hands', c('#b8321f', '#7c1d12', '#f2d9a0'), { main: 'Upper claw', trim: 'Lower claw', accent: 'Teeth' }),
+  boss('spikedfists', 'Spiked fists', 'bossclaws', 'hands', c('#3d434d', '#1d2026', '#d8d2c2'), { main: 'Fist', trim: 'Cuff', accent: 'Spikes' }, 'metal'),
 ];
 
 export function skinTemplate(id: string): SkinTemplate | undefined {
@@ -258,7 +305,7 @@ export function templateAttachments(
           bone: anchor.bone,
           position: [anchor.position[0], anchor.position[1] + fit.up, anchor.position[2] + fit.forward],
           rotation: [0, 0, 0],
-          scale: [fit.size, fit.size, fit.size],
+          scale: [piece.mirror ? -fit.size : fit.size, fit.size, fit.size],
         },
       ];
     }

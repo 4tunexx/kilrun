@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { flattenEquippedSkinsMap, type SkinAttachment } from '@/lib/player-skins';
+import { SKIN_TEMPLATES, templateAttachments } from '@/components/game/editor/skin-templates';
 
 export interface HordeSkin {
   id: string;
@@ -7,14 +8,23 @@ export interface HordeSkin {
   attachments: SkinAttachment[];
 }
 
-/** Shop skins a boss can wear: everything with body parts (not guns or finishes). */
+/** The built-in monster parts, wearable without publishing anything first. */
+const BUILT_IN: HordeSkin[] = SKIN_TEMPLATES.filter((t) => t.category.startsWith('boss')).map((t) => ({
+  id: `tpl_${t.id}`,
+  name: t.name,
+  attachments: templateAttachments(t),
+}));
+
+/** What a boss can wear: built-in monster parts, then shop skins with body parts (not guns or finishes). */
 export async function loadHordeSkins(ids?: string[]): Promise<HordeSkin[]> {
+  const builtIn = BUILT_IN.filter((s) => !ids || ids.includes(s.id));
+  const shopIds = ids?.filter((id) => !id.startsWith('tpl_'));
   const rows = await prisma.storeItem.findMany({
-    where: ids ? { id: { in: ids } } : { cosmeticSlot: { startsWith: 'skin' } },
+    where: shopIds ? { id: { in: shopIds } } : { cosmeticSlot: { startsWith: 'skin' } },
     select: { id: true, itemName: true, cosmeticSlot: true, cosmeticConfig: true },
     orderBy: { itemName: 'asc' },
   });
-  return rows
+  const shop = rows
     .map((r) => ({
       id: r.id,
       name: r.itemName,
@@ -23,4 +33,5 @@ export async function loadHordeSkins(ids?: string[]): Promise<HordeSkin[]> {
       ),
     }))
     .filter((s) => s.attachments.length > 0);
+  return [...builtIn, ...shop];
 }

@@ -21,7 +21,7 @@ export interface HordeRules {
 }
 
 export const DEFAULT_HORDE_RULES: HordeRules = {
-  bossEvery: 0, introSeconds: 5.5, bossCrowd: 0.35, slamRadius: 5.5, fireRadius: 2.4,
+  bossEvery: 0, introSeconds: 6.5, bossCrowd: 0.35, slamRadius: 5.5, fireRadius: 2.4,
   acidRadius: 1.7, summonCount: 3, roarSeconds: 1.2, huntSeconds: 9,
 };
 
@@ -144,11 +144,13 @@ export interface BossLook {
   pose: number;
   slamRadius: number;
   skins: string[];
+  /** How long the introduction holds the fight. */
+  seconds: number;
 }
 
 export const bossLookJson = (def: BossDef, rules: HordeRules): string =>
   JSON.stringify({
-    title: def.title, story: def.story, color: def.color, spikes: def.spikes, pose: def.pose, slamRadius: rules.slamRadius, skins: def.skins,
+    title: def.title, story: def.story, color: def.color, spikes: def.spikes, pose: def.pose, slamRadius: rules.slamRadius, skins: def.skins, seconds: rules.introSeconds,
   } satisfies BossLook);
 
 export function parseBossLook(json: string | undefined): BossLook | null {

@@ -1,4 +1,8 @@
-/** The camera for a boss's introduction: low, in front, pushing in. */
+/**
+ * The camera for a boss's introduction. It eases out of the player's view, swoops
+ * to the boss, pushes it to the front beside its name, then hands the view back
+ * before the fight resumes.
+ */
 import * as THREE from 'three';
 import { parseBossLook } from '@shared/horde-config';
 import type { NetObstacleState } from '../net/types';
@@ -8,17 +12,32 @@ export interface BossIntroInfo {
   title: string;
   story: string;
   color: number;
+  seconds: number;
 }
 
 const DEFAULT_HEIGHT = 3.2;
+const DEFAULT_SECONDS = 6.5;
+/** Seconds: easing to the boss, when it steps forward, and easing back. */
+const ENTER = 0.8;
+export const BARS_AT = 0.7;
+export const SLIDE_AT = 1.2;
+const LEAVE = 0.7;
+
+const smooth = (t: number) => {
+  const c = Math.min(1, Math.max(0, t));
+  return c * c * (3 - 2 * c);
+};
+
 const aimAt = new THREE.Vector3();
 const eye = new THREE.Vector3();
+const shot = new THREE.PerspectiveCamera();
 
 export class BossIntroDirector {
   private id = '';
-  private age = 0;
+  /** Wall clock, like the title animations: a slow machine must not fall behind them. */
+  private startedAt = 0;
   private side = 1;
-
+  private seconds = DEFAULT_SECONDS;
   /** Fills the boss's face so dark ones still read. Always in the scene (no shader rebuild), lit only for the shot. */
   private readonly key = new THREE.PointLight(0xfff1de, 0, 0, 0);
 
@@ -34,12 +53,8 @@ export class BossIntroDirector {
     this.key.dispose();
   }
 
-  get active(): boolean {
-    return this.id !== '';
-  }
-
   /** Takes over the camera while the server holds a boss in its introduction. */
-  update(obstacles: Iterable<NetObstacleState>, camera: THREE.PerspectiveCamera, dt: number): boolean {
+  update(obstacles: Iterable<NetObstacleState>, camera: THREE.PerspectiveCamera, now = performance.now()): boolean {
     let boss: NetObstacleState | null = null;
     for (const o of obstacles) if (o.monsterKind === 'boss' && o.power === 'intro') boss = o;
     if (!boss) {
@@ -52,31 +67,42 @@ export class BossIntroDirector {
     }
     if (boss.id !== this.id) {
       this.id = boss.id;
-      this.age = 0;
+      this.startedAt = now;
       const look = parseBossLook(boss.bossLook);
       this.side = (look?.pose ?? 0) % 2 ? -1 : 1;
+      this.seconds = Math.max(3.5, look?.seconds ?? DEFAULT_SECONDS);
       this.onChange({
         name: boss.displayName || 'Boss',
         title: look?.title ?? '',
         story: look?.story ?? '',
         color: look?.color ?? 0x7e22ce,
+        seconds: this.seconds,
       });
     }
-    this.age += dt;
+    const age = (now - this.startedAt) / 1000;
     const height = boss.height || DEFAULT_HEIGHT;
-    // Quick swoop in, then a slow creep closer.
-    const swoop = 1 - (1 - Math.min(1, this.age / 0.9)) ** 3;
-    const distance = height * (2.6 - 1.3 * swoop - 0.02 * this.age);
-    const heading = (boss.facing ?? 0) + this.side * (0.75 - 0.5 * swoop);
+    const swoop = smooth(age / 1.1);
+    // The boss steps to the front, off to the right of its name.
+    const slide = smooth((age - SLIDE_AT) / 0.45);
+    const distance = height * (2.7 - 0.8 * swoop - 0.55 * slide - 0.02 * age);
+    const heading = (boss.facing ?? 0) + this.side * (0.7 - 0.5 * swoop);
     // Same swizzle as toThree(): sim (x, y, z) -> three (y, z, x).
     const x = boss.y;
     const y = boss.z ?? 0;
     const z = boss.x;
-    eye.set(x + Math.sin(heading) * distance, y + height * (0.38 + 0.12 * (1 - swoop)), z + Math.cos(heading) * distance);
-    this.key.intensity = 1.6 * swoop;
+    eye.set(x + Math.sin(heading) * distance, y + height * (0.45 - 0.1 * slide), z + Math.cos(heading) * distance);
+    // Aim to the boss's side so it sits right of centre.
+    const shift = distance * 0.2 * slide;
+    aimAt.set(x - Math.cos(heading) * shift, y + height * 0.56, z + Math.sin(heading) * shift);
+    shot.position.copy(eye);
+    shot.lookAt(aimAt);
+
+    // 0 = the player's own view, 1 = the shot; eases in, and back out at the end.
+    const weight = Math.min(smooth(age / ENTER), smooth((this.seconds - age) / LEAVE));
+    camera.position.lerp(shot.position, weight);
+    camera.quaternion.slerp(shot.quaternion, weight);
+    this.key.intensity = 1.8 * weight;
     this.key.position.set(eye.x, eye.y + height * 0.5, eye.z);
-    camera.position.copy(eye);
-    camera.lookAt(aimAt.set(x, y + height * 0.56, z));
     return true;
   }
 }
