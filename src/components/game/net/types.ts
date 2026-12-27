@@ -277,6 +277,10 @@ export interface NetRoomState {
   /** Battle Royale: Team C win flag and teams still standing. */
   scoreC?: number;
   teamsAlive?: number;
+  /** Horde level, and the place being played (with ':dark' for its finale). */
+  level?: number;
+  wavesPerLevel?: number;
+  placeKey?: string;
   /** Remaining buy-phase ms (0 = closed). */
   buyPhaseMs?: number;
   /** Server-authored match id for reward idempotency. */

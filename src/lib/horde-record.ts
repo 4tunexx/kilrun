@@ -1,3 +1,5 @@
+import { HORDE_PLACES, LEVELS_PER_PLACE } from '@shared/horde-levels';
+
 /** What a player's Horde match history adds up to: waves and bosses. */
 export interface HordeRecord {
   bestWave: number;
@@ -20,6 +22,11 @@ export function hordeRecord(statsRows: unknown[]): HordeRecord {
 
 export function hordeRecordValue(record: HordeRecord, metric: string): number {
   if (metric === 'horde_best_wave') return record.bestWave;
+  if (metric === 'horde_level') return Math.max(0, ...record.defeats.keys());
+  if (metric.startsWith('horde_place_')) {
+    const at = HORDE_PLACES.findIndex((p) => metric === `horde_place_${p.id}`);
+    return at >= 0 && Math.max(0, ...record.defeats.keys()) >= (at + 1) * LEVELS_PER_PLACE ? 1 : 0;
+  }
   if (metric === 'boss_final_blows') return record.finalBlows;
   if (metric === 'boss_unique') return record.defeats.size;
   if (metric === 'boss_highest') return Math.max(0, ...record.defeats.keys());

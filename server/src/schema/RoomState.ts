@@ -405,6 +405,10 @@ export class RoomState extends Schema {
   @type('number') countdownMs = 0;
   /** Horde: how many survivors this room is looking for (1-4). */
   @type('uint8') squadSize = 0;
+  /** Horde: the level being fought, and the place (and lights) to draw. */
+  @type('uint16') level = 0;
+  @type('uint8') wavesPerLevel = 0;
+  @type('string') placeKey = '';
   @type('number') matchTimeRemainingMs = 0;
   @type('string') trapperSessionId = '';
   @type('string') winnerRole = '';

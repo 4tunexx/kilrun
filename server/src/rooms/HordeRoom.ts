@@ -30,6 +30,8 @@ import { fetchHordeConfig } from '../lib/horde-config.js';
 import { huntTarget, newBossMind, SLAM_DODGE_HEIGHT, tickBoss, type BossMind } from '../sim/boss-powers.js';
 import { avoidHazards, type BotSkill } from '../sim/bot-brain.js';
 import { CAMP_MS, leapAt, newLeap, ROPE_EVERY_MS, ROPE_REACH, type Leap } from '../sim/horde-climb.js';
+import { checkpoints, CREDITS_PER_SKIPPED_WAVE, firstWaveOfLevel, isDarkLevel, LEVEL_BREAK_MS, levelOfWave, MAX_LEVEL, PLACE_SWAP_AT_MS, placeKeyOf, placeOfLevel } from '../../../shared/horde-levels.js';
+import { fetchHighestLevel, fetchHordePlace } from '../lib/horde-places.js';
 import { hordeSmarts, isAimedAt } from '../sim/horde-smarts.js';
 import {
   createFromBlueprints,
@@ -333,6 +335,14 @@ export class HordeRoom extends Room<RoomState> {
   protected minPlayersToStart = HORDE_MIN_PLAYERS_TO_START;
   private padIndex = new PadSpatialIndex<PlatformState>();
   private monsterNav: NavGraph | null = null;
+  /** Matchmade Horde plays through levels and places; test play and plugin modes keep their own map. */
+  private levelMode = false;
+  private startLevel = 1;
+  /** Set between a cleared level and the next wave. */
+  private levelBreak = false;
+  /** The next place's map, once fetched, waiting for its moment. */
+  private nextPlace: { id: string; data: Record<string, unknown> } | null = null;
+  private placeId = '';
   private navShape = 0;
   private navBuiltAtMs = 0;
   private bossEvery = DEFAULT_BOSS_EVERY;
@@ -499,8 +509,13 @@ export class HordeRoom extends Room<RoomState> {
     return this.bossEvery > 0 ? this.config.rules.bossEvery || this.bossEvery : 0;
   }
 
-  onCreate(options?: { squadSize?: unknown }) {
+  onCreate(options?: { squadSize?: unknown; startLevel?: unknown }) {
     this.setState(new RoomState());
+    this.levelMode = this.roomName === 'horde';
+    const level = Math.floor(Number(options?.startLevel));
+    this.startLevel = this.levelMode && checkpoints(MAX_LEVEL).includes(level) ? level : 1;
+    this.state.level = this.startLevel;
+    if (this.levelMode) this.usePublishedActiveMap = false;
     const asked = Math.floor(Number(options?.squadSize));
     this.squadSize = asked >= 1 && asked <= 4 ? asked : 4;
     this.state.squadSize = this.capacity;
@@ -569,6 +584,7 @@ export class HordeRoom extends Room<RoomState> {
       // Allowed during lobby countdown or between-waves intermission (playing + betweenWavesMs > 0).
       const canBuy =
         this.state.phase === 'countdown' ||
+        this.levelBreak ||
         (this.state.phase === 'playing' && this.betweenWavesMs > 0 && this.waveBuyTimeMs > 0 &&
           this.betweenWavesMs <= this.waveBuyTimeMs);
       if (!canBuy && !this.freeShop) return;
@@ -804,6 +820,8 @@ export class HordeRoom extends Room<RoomState> {
       const isStaffOrHost =
         this.adminSessions.has(client.sessionId) || client.sessionId === this.hostSessionId;
       if (this.customMapLoaded && !isStaffOrHost) return;
+      // The places decide the map here, not whoever joined first.
+      if (this.levelMode) return;
 
       const platforms = data?.platforms as PlatformBlueprint[] | undefined;
       if (!Array.isArray(platforms) || platforms.length === 0) return;
@@ -908,6 +926,7 @@ export class HordeRoom extends Room<RoomState> {
     void ensurePowerDefinitionsLoaded();
 
     this.syncActiveMapFromCloud();
+          if (this.levelMode) void this.showPlace(this.startLevel, !this.placeId);
 
     // Defense-in-depth alongside sanitizeInput above: no code path in the sim
     // should be able to throw here anymore, but there's no process-level
@@ -1028,18 +1047,49 @@ export class HordeRoom extends Room<RoomState> {
    * mid-session (taller walls, moved spawns) never reaches players until an
    * admin manually restarts Colyseus.
    */
+  /** Fetch a place and show it: walls, spawns and routes change under everyone's feet. */
+  protected async showPlace(level: number, withSettings = false): Promise<void> {
+    const { id } = placeOfLevel(level);
+    const data = id === this.placeId ? null : await fetchHordePlace(id);
+    if (data) this.applyPlace(id, data, withSettings);
+    this.state.placeKey = placeKeyOf(level);
+  }
+
+  private applyPlace(id: string, data: Record<string, unknown>, withSettings: boolean) {
+    if (!this.applyMapGeometry(data)) return;
+    this.placeId = id;
+    if (withSettings) this.applyMapSettings(data);
+  }
+
+  /** The published map's waves, economy and shop. */
+  private applyMapSettings(data: Record<string, unknown>) {
+    this.applyModeSettings(data);
+    this.applyShopSettings(data);
+    this.mapPlugins.load(data);
+    this.shopItems = mergeShopPool(
+      this.shopItems,
+      this.mapPlugins.shopPool() as any
+    );
+  }
+
   private syncActiveMapFromCloud(force = false) {
     if (!this.usePublishedActiveMap) return;
     void fetchActiveMapPayload(publishedMapModeKey(this.roomName)).then((active) => {
       if (!active) return;
       if (this.customMapLoaded && !force) return;
-      const pads = active.payload.platforms as PlatformBlueprint[] | undefined;
-      if (!Array.isArray(pads) || pads.length === 0) return;
-      const data = active.payload;
+      if (!this.applyMapGeometry(active.payload)) return;
+      console.log(`[HordeRoom] MAIN map loaded from server (${active.name})`);
+      this.applyMapSettings(active.payload as Record<string, unknown>);
+    });
+  }
+
+  private applyMapGeometry(data: Record<string, any>): boolean {
+      const pads = data.platforms as PlatformBlueprint[] | undefined;
+      if (!Array.isArray(pads) || pads.length === 0) return false;
       while (this.state.platforms.length > 0) this.state.platforms.pop();
       this.state.platforms.push(...createFromBlueprints(pads));
       this.padIndex.rebuild(this.state.platforms);
-    this.monsterNav = buildPadNavGraph(Array.from(this.state.platforms));
+      this.monsterNav = buildPadNavGraph(Array.from(this.state.platforms));
       this.solidFx.load(pads);
       this.reactive.load(pads, this.state);
       this.platformMotion.clear();
@@ -1114,16 +1164,7 @@ export class HordeRoom extends Room<RoomState> {
         this.applySpawnPosition(player, index);
         player.vz = 0;
       });
-      console.log(`[HordeRoom] MAIN map loaded from server (${active.name}): ${pads.length} pads`);
-      // The published map's waves, economy and shop apply here too.
-      this.applyModeSettings(data as Record<string, unknown>);
-      this.applyShopSettings(data as Record<string, unknown>);
-      this.mapPlugins.load(data as Record<string, unknown>);
-      this.shopItems = mergeShopPool(
-        this.shopItems,
-        this.mapPlugins.shopPool() as any
-      );
-    });
+      return true;
   }
 
   /**
@@ -1142,6 +1183,11 @@ export class HordeRoom extends Room<RoomState> {
 
   async onJoin(client: Client, options: JoinOptions) {
     const claims = claimsFromAuth(client.auth, options);
+
+    if (this.levelMode && this.startLevel > 1) {
+      const highest = await fetchHighestLevel(claims.userId);
+      if (highest !== null && !checkpoints(highest).includes(this.startLevel)) throw new Error('You have not reached that level yet');
+    }
 
     await this.heldSeats.release(claims.userId);
 
@@ -1174,7 +1220,7 @@ export class HordeRoom extends Room<RoomState> {
     this.applySpawnPosition(player, this.state.players.size);
     const usedColors = Array.from(this.state.players.values()).map((p) => p.bodyColorIndex);
     player.bodyColorIndex = nextHordeColor(usedColors);
-    player.credits = this.startingCredits;
+    player.credits = this.openingCredits;
     rememberWeapon(player);
 
     this.state.players.set(client.sessionId, player);
@@ -1336,15 +1382,22 @@ export class HordeRoom extends Room<RoomState> {
             player.isAlive = true;
             player.health = getMaxHealth(player);
             player.vz = 0;
-            player.credits = this.startingCredits;
+            player.credits = this.openingCredits;
             player.shieldHp = 0;
             restoreWeapon(player);
             this.applySpawnPosition(player, i);
           });
           this.syncActiveMapFromCloud(true);
+          if (this.levelMode) void this.showPlace(this.startLevel, !this.placeId);
         }
         break;
     }
+  }
+
+  /** A later checkpoint comes with money for the waves it skipped, spendable before the start. */
+  private get openingCredits() {
+    const skipped = this.levelMode ? firstWaveOfLevel(this.startLevel, this.bossSpacing() || 5) - 1 : 0;
+    return this.startingCredits + skipped * CREDITS_PER_SKIPPED_WAVE;
   }
 
   private startMatch() {
@@ -1375,7 +1428,14 @@ export class HordeRoom extends Room<RoomState> {
     });
 
     this.state.phase = 'playing';
-    this.state.matchTimeRemainingMs = this.matchDurationMs;
+    this.state.matchTimeRemainingMs = -1;
+    this.levelBreak = false;
+    this.nextPlace = null;
+    if (this.levelMode) {
+      const every = this.bossSpacing() || 5;
+      this.startingWave = firstWaveOfLevel(this.startLevel, every);
+      this.maxWaves = MAX_LEVEL * every;
+    }
     this.matchElapsedMs = 0;
     for (const p of this.state.players.values()) {
       void startRoundPowerups(p, this.state.matchId, this.powerupWorld());
@@ -1397,6 +1457,10 @@ export class HordeRoom extends Room<RoomState> {
   }
 
   protected beginWave(wave: number) {
+    this.levelBreak = false;
+    this.state.wavesPerLevel = this.bossSpacing() || 5;
+    this.state.level = levelOfWave(wave, this.state.wavesPerLevel);
+    if (this.levelMode) this.state.placeKey = placeKeyOf(this.state.level);
     if (wave <= this.startingWave) {
       this.bossesBeaten = [];
       this.bossFinalBlows.clear();
@@ -1588,12 +1652,7 @@ export class HordeRoom extends Room<RoomState> {
   }
 
   private tickPlaying(dtMs: number) {
-    this.state.matchTimeRemainingMs -= dtMs;
     this.matchElapsedMs += dtMs;
-    if (this.state.matchTimeRemainingMs <= 0) {
-      this.endMatch('survivor');
-      return;
-    }
 
     this.state.motionElapsedMs = this.matchElapsedMs;
     const platformDeltas = tickMovingPlatforms(
@@ -1639,7 +1698,8 @@ export class HordeRoom extends Room<RoomState> {
     // and falling into the shared block below fixes that while keeping the
     // "time's up, move on regardless of what's left alive" behavior.
     let waveClearedByTimer = false;
-    if (this.waveTimeMs > 0) {
+    const bossWave = this.bossSpacing() > 0 && this.state.wave % this.bossSpacing() === 0;
+    if (!bossWave && this.waveTimeMs > 0) {
       this.waveElapsedMs += dtMs;
       if (this.waveElapsedMs >= this.waveTimeMs) {
         if (this.state.wave >= this.maxWaves) {
@@ -1661,12 +1721,24 @@ export class HordeRoom extends Room<RoomState> {
         this.endMatch('survivor');
         return;
       }
+      if (this.betweenWavesMs <= 0 && bossWave && !waveClearedByTimer) this.clearLevel();
       if (this.betweenWavesMs <= 0 && this.creditsPerWaveClear > 0) {
         for (const p of this.state.players.values()) {
           if (p.isAlive) p.credits = (p.credits || 0) + this.creditsPerWaveClear;
         }
       }
       this.betweenWavesMs += dtMs;
+      if (this.levelBreak) {
+        // The whole break is for shopping; a new place arrives part of the way in.
+        this.state.buyPhaseMs = Math.max(0, LEVEL_BREAK_MS - this.betweenWavesMs);
+        if (this.nextPlace && this.betweenWavesMs >= PLACE_SWAP_AT_MS) {
+          this.applyPlace(this.nextPlace.id, this.nextPlace.data, false);
+          this.state.placeKey = placeKeyOf(levelOfWave(this.state.wave + 1, this.bossSpacing() || 5));
+          this.nextPlace = null;
+        }
+        if (this.betweenWavesMs >= LEVEL_BREAK_MS) this.beginWave(this.state.wave + 1);
+        return;
+      }
       // Buy window = first waveBuyTimeMs of intermission
       if (this.waveBuyTimeMs > 0 && this.betweenWavesMs <= this.waveBuyTimeMs) {
         this.state.buyPhaseMs = Math.max(0, this.waveBuyTimeMs - this.betweenWavesMs);
@@ -1676,6 +1748,37 @@ export class HordeRoom extends Room<RoomState> {
       if (this.betweenWavesMs >= this.waveClearPauseMs) {
         this.beginWave(this.state.wave + 1);
       }
+    }
+  }
+
+  /** The boss is down: heal and revive everyone, and get the next level ready. */
+  private clearLevel() {
+    const every = this.bossSpacing() || 5;
+    const level = levelOfWave(this.state.wave, every);
+    this.levelBreak = true;
+    const next = placeOfLevel(level + 1);
+    const moving = this.levelMode && next.id !== this.placeId;
+    Array.from(this.state.players.values()).forEach((player, index) => {
+      player.health = getMaxHealth(player);
+      if (!player.isAlive) {
+        player.isAlive = true;
+        this.applySpawnPosition(player, index);
+      }
+    });
+    this.broadcast('levelCleared', {
+      level,
+      place: this.config.places[placeOfLevel(level).id]?.name || placeOfLevel(level).name,
+      nextPlace: moving ? this.config.places[next.id]?.name || next.name : '',
+      dark: isDarkLevel(level + 1),
+      seconds: Math.round(LEVEL_BREAK_MS / 1000),
+    });
+    if (!this.levelMode) return;
+    if (moving) {
+      void fetchHordePlace(next.id).then((data) => {
+        if (data && this.levelBreak) this.nextPlace = { id: next.id, data };
+      });
+    } else {
+      this.state.placeKey = placeKeyOf(level + 1);
     }
   }
 

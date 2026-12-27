@@ -80,6 +80,9 @@ export interface PlanWaveInput<P> {
   bossCrowd?: number;
 }
 
+export const MAX_CROWD_SCALE = 7;
+const MAX_DAMAGE_GROWTH = 4;
+
 /** 4 survivors face 1.5x the enemies, a lone one 0.75x. */
 export function playerFactor(players: number): number {
   return 0.5 + 0.25 * squadOf(players);
@@ -116,7 +119,8 @@ export function planWave<P extends WaveSpawnPoint>(input: PlanWaveInput<P>): Wav
   const points = eligiblePoints(input.points, wave);
   // A boss wave is about the boss: far fewer others, so it can be seen and dodged.
   const crowd = isBossWave(wave, input.maxWaves, input.bossEvery) ? input.bossCrowd ?? 0.35 : 1;
-  const scale = (1 + (wave - 1) * 0.35 * difficultyScale) * waveMult * playerFactor(input.players) * crowd;
+  // Capped, so late levels get tougher enemies instead of an ever bigger crowd.
+  const scale = Math.min(MAX_CROWD_SCALE, (1 + (wave - 1) * 0.35 * difficultyScale) * waveMult * playerFactor(input.players)) * crowd;
   const groups: WaveGroup<P>[] = points.map((point, i) => {
     // A plain spawner sends a mix; one with its own look or numbers sends exactly that.
     const plain = !point.modelId && !point.modelUrl && !point.hp && !point.speed && !point.damage && !point.size;
@@ -233,7 +237,7 @@ export function buildMonster(input: BuildMonsterInput): BuiltMonster {
       own.damage && own.damage > 0
         ? own.damage
         : Math.round(
-            base.damage * levelScale * (1 + (wave - 1) * 0.08 * difficultyScale) * waveMult * (elite ? 1.25 : 1) *
+            base.damage * levelScale * Math.min(MAX_DAMAGE_GROWTH, 1 + (wave - 1) * 0.08 * difficultyScale) * waveMult * (elite ? 1.25 : 1) *
               squad.damage
           ),
     radius: own.radius && own.radius > 0 ? own.radius : (base.radius * size) / base.size,

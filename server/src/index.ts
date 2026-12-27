@@ -361,7 +361,7 @@ gameServer.define('deathrun', DeathrunRoom);
 // "Play Test" — same sim/HUD/chat/admin-panel code as a real match, but
 // never appears in normal matchmaking (setPrivate) and never grants XP/VP.
 gameServer.define('deathrun_practice', DeathrunPracticeRoom);
-gameServer.define('horde', HordeRoom).filterBy(['squadSize']);
+gameServer.define('horde', HordeRoom).filterBy(['squadSize', 'startLevel']);
 gameServer.define('horde_practice', HordePracticeRoom);
 gameServer.define('competitive', CompetitiveRoom);
 gameServer.define('competitive_practice', CompetitivePracticeRoom);

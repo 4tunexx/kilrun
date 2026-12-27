@@ -16,6 +16,7 @@ import { canAccessAdmin, isAdminRole } from '@/lib/roles';
 import { isVipActive } from '@/lib/vip';
 import { isTrustedServerContext } from '@/lib/trusted-server';
 import { hordeRecord, hordeRecordValue } from '@/lib/horde-record';
+import { HORDE_PLACES } from '@shared/horde-levels';
 import { getGameLevelFromXp, parseAbilityLevels } from '@shared/ability-progression';
 import { serializeThemePalette } from '@/lib/theme-palette';
 
@@ -734,6 +735,7 @@ async function metricCount(userId: string, metric: string): Promise<number> {
       return (u as { clanWarsWonCount?: number } | null)?.clanWarsWonCount ?? 0;
     }
     case 'horde_best_wave':
+    case 'horde_level':
     case 'boss_kills':
     case 'boss_unique':
     case 'boss_highest':
@@ -778,6 +780,7 @@ async function metricCount(userId: string, metric: string): Promise<number> {
       return u?.equippedSkins && typeof u.equippedSkins === 'object' ? Object.keys(u.equippedSkins).length : 0;
     }
     default: {
+      if (metric.startsWith('horde_place_')) return hordeRecordValue(await loadHordeRecord(userId), metric);
       const boss = /^boss_(\d+)$/.exec(metric);
       if (boss) return (await loadHordeRecord(userId)).defeats.get(Number(boss[1])) ?? 0;
       const slot = /^skin_(\w+)_owned$/.exec(metric);
@@ -1013,7 +1016,9 @@ export async function processMatchProgression(input: {
     extra.push('battleroyale_runs', 'battleroyale_wins', 'battleroyale_ranked_wins', 'battleroyale_kills');
   }
   if (mode === 'horde') {
-    extra.push('horde_best_wave');
+    const places = HORDE_PLACES.map((p) => `horde_place_${p.id}`);
+    extra.push('horde_best_wave', 'horde_level', ...places);
+    for (const metric of ['horde_level', ...places]) await syncMissionProgressFromCount(input.userId, metric);
     await syncMissionProgressFromCount(input.userId, 'horde_best_wave');
     const bosses = input.bosses ?? [];
     if (bosses.length) {

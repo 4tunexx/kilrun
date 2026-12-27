@@ -11,7 +11,12 @@ export class HordePracticeRoom extends HordeRoom {
   onCreate() {
     super.onCreate({ squadSize: 1 });
     this.setPrivate(true);
-    this.onMessage('botOptions', (_client, d: { god?: unknown; skill?: unknown; wave?: unknown; soloBoss?: unknown; squad?: unknown } | undefined) => {
+    this.onMessage('botOptions', (_client, d: { god?: unknown; skill?: unknown; wave?: unknown; soloBoss?: unknown; squad?: unknown; level?: unknown } | undefined) => {
+      // Try a level and its place.
+      if (typeof d?.level === 'number' && this.state.phase === 'playing') {
+        const level = Math.max(1, Math.min(50, Math.floor(d.level)));
+        void this.showPlace(level).then(() => this.beginWave((level - 1) * 5 + 1));
+      }
       // Applies from the next wave: enemies are built as if this many played.
       if (typeof d?.squad === 'number') this.squadOverride = Math.max(1, Math.min(4, Math.floor(d.squad)));
       if (typeof d?.god === 'boolean') this.testerInvincible = d.god;

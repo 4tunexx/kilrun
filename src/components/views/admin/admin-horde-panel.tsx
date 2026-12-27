@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { BOSSES, BOSS_ATTACKS, type BossAttack } from '@shared/horde-bosses';
+import { HORDE_PLACES, LEVELS_PER_PLACE } from '@shared/horde-levels';
+import { listCloudMaps } from '@/lib/game-map-actions';
 import {
   BOSS_NUMBER_LIMITS,
   DEFAULT_HORDE_RULES,
@@ -139,6 +141,10 @@ function SkinPicker({ worn, onChange }: { worn: string[]; onChange: (ids: string
 }
 
 export function AdminHordePanel() {
+  const [maps, setMaps] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    void listCloudMaps('horde').then(setMaps).catch(() => {});
+  }, []);
   const { toast } = useToast();
   const [config, setConfig] = useState<HordeConfig | null>(null);
   const [number, setNumber] = useState(1);
@@ -182,6 +188,9 @@ export function AdminHordePanel() {
     }
   };
 
+  const setPlace = (id: string, patch: { name?: string; mapId?: string }) =>
+    change({ ...config, places: { ...config.places, [id]: { ...config.places[id], ...patch } } });
+
   return (
     <div className="space-y-4" data-testid="admin-horde">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -198,6 +207,31 @@ export function AdminHordePanel() {
           </Button>
         </div>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Places</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Five levels are fought in each place, in this order. Pick one of your own published Horde maps to replace the built-in one.
+          </p>
+          {HORDE_PLACES.map((place, i) => (
+            <div key={place.id} className="grid items-center gap-2 sm:grid-cols-[120px_1fr_1fr]">
+              <span className="text-sm text-muted-foreground">
+                Levels {i * LEVELS_PER_PLACE + 1}–{(i + 1) * LEVELS_PER_PLACE}
+              </span>
+              <input className={FIELD} maxLength={32} aria-label={`${place.name} name`} value={config.places[place.id]?.name ?? place.name} onChange={(e) => setPlace(place.id, { name: e.target.value })} />
+              <select className={FIELD} aria-label={`${place.name} map`} value={config.places[place.id]?.mapId ?? ''} onChange={(e) => setPlace(place.id, { mapId: e.target.value })}>
+                <option value="">Built-in map</option>
+                {maps.map((m) => (
+                  <option key={m.id} value={m.id}>{m.name}</option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

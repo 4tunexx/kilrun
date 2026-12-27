@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Skull, Trophy, Star, Coins } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { NetPlayerState, NetRoomState } from '../../net/types';
+import { levelLabel } from '@shared/horde-levels';
 import { notifyProgressionChanged } from '@/lib/game-progression-client';
 import {
   getRewardDisplayValue,
@@ -94,7 +95,7 @@ export const HordeResultsScreen: React.FC<Props> = ({ room, player, onContinue }
         {survived ? 'Waves Cleared' : 'Squad Wiped'}
       </h2>
       <p className="text-slate-400 uppercase font-bold tracking-widest mb-6">
-        Wave {room.wave ?? 0} · {room.teamKills ?? 0} kills
+        {levelLabel(room.wave ?? 0, room.wavesPerLevel || undefined)} · {room.teamKills ?? 0} kills
       </p>
       <div className="bg-slate-900/60 p-6 rounded-2xl border border-white/5 mb-10 flex gap-10">
         <div className="text-center">

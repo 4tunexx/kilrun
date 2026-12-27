@@ -3,6 +3,7 @@
 import React from 'react';
 import { ArrowLeft, User, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { checkpoints, placeOfLevel } from '@shared/horde-levels';
 
 const SIZES = [
   { size: 1, label: 'Solo', note: 'Just you' },
@@ -14,12 +15,27 @@ const SIZES = [
 /** Asked before a Horde match: how many survivors to play with. */
 export const HordeSquadPicker: React.FC<{
   partySize: number;
+  highestLevel: number;
+  startLevel: number;
+  onStartLevel: (level: number) => void;
   onPick: (size: number) => void;
   onCancel: () => void;
-}> = ({ partySize, onPick, onCancel }) => (
+}> = ({ partySize, highestLevel, startLevel, onStartLevel, onPick, onCancel }) => (
   <div className="fixed inset-0 z-[200] bg-[#0a1220] flex items-center justify-center p-4">
     <div className="w-full max-w-lg bg-slate-900/90 border border-white/10 rounded-3xl p-6 sm:p-8 flex flex-col items-center gap-5">
       <h3 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tight">Choose your squad</h3>
+      {checkpoints(highestLevel).length > 1 && (
+        <div className="flex flex-col items-center gap-2 w-full">
+          <span className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Start from</span>
+          <div className="flex flex-wrap justify-center gap-2">
+            {checkpoints(highestLevel).map((level) => (
+              <Button key={level} size="sm" variant={level === startLevel ? 'default' : 'outline'} onClick={() => onStartLevel(level)}>
+                Level {level} · {placeOfLevel(level).name}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full">
         {SIZES.map(({ size, label, note }) => {
           const Icon = size === 1 ? User : Users;

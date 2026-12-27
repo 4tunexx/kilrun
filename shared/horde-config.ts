@@ -3,6 +3,7 @@
  * changed is stored, so built-in defaults still apply to everything else.
  */
 import { BOSSES, BOSS_ATTACKS, type BossDef } from './horde-bosses.js';
+import { HORDE_PLACES } from './horde-levels.js';
 import { MONSTER_STATS, type MonsterBaseStats, type MonsterKind } from './horde-waves.js';
 
 export interface HordeRules {
@@ -50,13 +51,15 @@ export const MONSTER_NUMBER_LIMITS = {
 export type MonsterTuning = Partial<Record<keyof typeof MONSTER_NUMBER_LIMITS, number>>;
 
 export interface HordeConfig {
+  /** Per place: a new name, or one of the admin's own Horde maps. */
+  places: Record<string, { name?: string; mapId?: string }>;
   rules: HordeRules;
   /** Keyed by boss number, 1 - 50. */
   bosses: Record<string, Partial<BossSettings>>;
   monsters: Partial<Record<MonsterKind, MonsterTuning>>;
 }
 
-export const emptyHordeConfig = (): HordeConfig => ({ rules: { ...DEFAULT_HORDE_RULES }, bosses: {}, monsters: {} });
+export const emptyHordeConfig = (): HordeConfig => ({ rules: { ...DEFAULT_HORDE_RULES }, bosses: {}, places: {}, monsters: {} });
 
 const object = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -107,6 +110,12 @@ export function parseHordeConfig(input: unknown): HordeConfig {
     if (!Number.isInteger(n) || n < 1 || n > BOSSES.length) continue;
     const boss = parseBoss(value);
     if (Object.keys(boss).length) config.bosses[n] = boss;
+  }
+  for (const { id } of HORDE_PLACES) {
+    const place = object(object(root.places)[id]);
+    const name = text(place.name, 32);
+    const mapId = text(place.mapId, 40);
+    if (name || mapId) config.places[id] = { ...(name ? { name } : {}), ...(mapId ? { mapId } : {}) };
   }
   for (const kind of Object.keys(MONSTER_STATS) as MonsterKind[]) {
     const stats = object(object(root.monsters)[kind]);

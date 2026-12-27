@@ -96,6 +96,7 @@ export const WIRED_METRIC_KEYS: readonly string[] = [
   'clan_wars_played',
   'clan_wars_won',
   'horde_best_wave',
+  'horde_level',
   'boss_kills',
   'boss_unique',
   'boss_highest',
@@ -114,7 +115,7 @@ export const WIRED_METRIC_KEYS: readonly string[] = [
   'skins_equipped',
   'daily_battleroyale',
   // Generated families: one per boss, one per skin slot.
-  ...REQUIREMENT_TYPES.map((t) => t.value).filter((v) => /^boss_\d+$|^skin_\w+_owned$/.test(v)),
+  ...REQUIREMENT_TYPES.map((t) => t.value).filter((v) => /^boss_\d+$|^skin_\w+_owned$|^horde_place_\w+$/.test(v)),
 ];
 
 export const DEFAULT_UNLOCK_CHANNELS: UnlockChannel[] = [

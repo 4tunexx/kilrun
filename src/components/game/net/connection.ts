@@ -1,5 +1,6 @@
 import type { HillMessage } from '../ui/hill-hud';
 import type { BossZoneMessage } from '../entities/boss-zones';
+import type { LevelClearedMessage } from '../ui/level-cleared';
 import type { CtfEventMessage, CtfMessage } from '../ui/ctf-hud';
 import { Client, Room, getStateCallbacks } from 'colyseus.js';
 import type {
@@ -64,6 +65,8 @@ export interface JoinOptions {
   clanLobbyId?: string;
   /** Party id — Battle Royale keeps party members on one team. */
   partyId?: string;
+  /** Horde checkpoint to start from. */
+  startLevel?: number;
   /** Horde: 1 solo, 2 duo, 3 trio, 4 squad. */
   squadSize?: number;
 }
@@ -266,6 +269,7 @@ export class GameConnection {
   private killFeedCallback: ((msg: KillFeedMessage) => void) | null = null;
   private bossZoneCallback: ((msg: BossZoneMessage) => void) | null = null;
   private acidHitCallback: (() => void) | null = null;
+  private levelClearedCallback: ((msg: LevelClearedMessage) => void) | null = null;
   private hillCallback: ((msg: HillMessage) => void) | null = null;
   private zoneMessageCallback: ((text: string) => void) | null = null;
   private ctfCallback: ((msg: CtfMessage) => void) | null = null;
@@ -509,6 +513,7 @@ export class GameConnection {
     if (this.hitFxCallback) this.room.onMessage('hitFx', this.hitFxCallback);
     if (this.killFeedCallback) this.room.onMessage('killFeed', this.killFeedCallback);
     if (this.bossZoneCallback) this.room.onMessage('bossZone', this.bossZoneCallback);
+    if (this.levelClearedCallback) this.room.onMessage('levelCleared', this.levelClearedCallback);
     if (this.acidHitCallback) this.room.onMessage('acidHit', this.acidHitCallback);
     if (this.hillCallback) this.room.onMessage('hill', this.hillCallback);
     if (this.ctfCallback) this.room.onMessage('ctf', this.ctfCallback);
@@ -615,6 +620,9 @@ export class GameConnection {
         scoreB: s.scoreB,
         scoreC: s.scoreC,
         teamsAlive: s.teamsAlive,
+        level: s.level,
+        wavesPerLevel: s.wavesPerLevel,
+        placeKey: s.placeKey,
         buyPhaseMs: (s as { buyPhaseMs?: number }).buyPhaseMs ?? 0,
         matchId: s.matchId,
         rewardsReady: s.rewardsReady,
@@ -643,6 +651,9 @@ export class GameConnection {
       'scoreB',
       'scoreC',
       'teamsAlive',
+      'level',
+      'wavesPerLevel',
+      'placeKey',
       'buyPhaseMs',
       'matchId',
       'rewardsReady',
@@ -882,6 +893,12 @@ export class GameConnection {
   public onZoneMessage(callback: (text: string) => void): void {
     this.zoneMessageCallback = callback;
     this.room?.onMessage('zoneMessage', (m: { text?: string }) => m?.text && callback(String(m.text)));
+  }
+
+  /** Horde: a level's boss is down. */
+  public onLevelCleared(callback: (msg: LevelClearedMessage) => void): void {
+    this.levelClearedCallback = callback;
+    this.room?.onMessage('levelCleared', callback);
   }
 
   /** Capture the Flag state and events (only on maps with one flag per team). */

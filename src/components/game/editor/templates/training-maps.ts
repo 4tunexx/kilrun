@@ -24,7 +24,7 @@ const spin = (speed: number, size: Vec3, damage = 20): Partial<EditorEntity> => 
   spinHazard: { enabled: true, speed, axis: 'y', shape: 'blade', size, damageOnTouch: true, damage, intervalMs: 450, instantKill: false },
 });
 
-const jumpPad = (kit: Kit, x: number, z: number, boost: number, top = 0, yaw = 0) => {
+export const jumpPad = (kit: Kit, x: number, z: number, boost: number, top = 0, yaw = 0) => {
   for (let i = 0; i < 2; i += 1) {
     const plate = kit.neon('Jump pad lift', [x, top + 0.25, z], [2.4, 0.03, 2.4], ACCENT, yaw);
     plate.opacity = 0.1;
@@ -255,7 +255,7 @@ const arenaColumns = (kit: Kit, halfX: number, halfZ: number) => {
 };
 
 /** Perimeter walls around a rectangular arena. */
-const arenaWalls = (kit: Kit, halfX: number, halfZ: number, height: number) => {
+export const arenaWalls = (kit: Kit, halfX: number, halfZ: number, height: number) => {
   arenaColumns(kit, halfX, halfZ);
   for (const z of [-halfZ - 0.25, halfZ + 0.25]) {
     kit.box('Arena wall', [0, 0, z], [halfX * 2 + 1, height, 0.5], 'white');

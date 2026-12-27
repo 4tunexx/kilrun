@@ -6,6 +6,7 @@
  */
 
 import { BOSSES } from '@shared/horde-bosses';
+import { HORDE_PLACES } from '@shared/horde-levels';
 import { SKIN_ATTACH_SLOTS } from '@/lib/player-skins';
 
 export type RequirementCategory =
@@ -419,6 +420,12 @@ export const bossRequirement = (n: number, name: string): RequirementType => ({
 REQUIREMENT_TYPES.push(
   ...rows('horde', [
     ['horde_best_wave', 'Highest Horde wave reached', 'Best wave reached in any single Horde match.'],
+    ['horde_level', 'Highest Horde level cleared', 'A level is five waves and its boss.'],
+    ...HORDE_PLACES.map((p): Row => [
+      `horde_place_${p.id}`,
+      `${p.name} completed`,
+      `1 once all five levels of the ${p.name} are cleared.`,
+    ]),
   ]),
   ...rows('bosses', [
     ['boss_kills', 'Bosses defeated', 'Total Horde bosses defeated, repeats included.'],

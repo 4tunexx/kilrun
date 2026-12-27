@@ -3,6 +3,7 @@
 import React from 'react';
 import type { NetRoomState } from '../net/types';
 import type { KilrunMode } from '@/lib/game-modes';
+import { levelLabel } from '@shared/horde-levels';
 
 /** Compact in-match status for Horde waves / Competitive score. */
 export const ModeStatusHud: React.FC<{ mode: KilrunMode; room: NetRoomState }> = ({
@@ -17,7 +18,7 @@ export const ModeStatusHud: React.FC<{ mode: KilrunMode; room: NetRoomState }> =
             Horde
           </p>
           <p className="text-lg font-black text-white tabular-nums">
-            Wave {room.wave ?? 0}
+            {levelLabel(room.wave ?? 0, room.wavesPerLevel || undefined)}
             <span className="text-sm font-bold text-slate-400 ml-2">
               · {room.monstersAlive ?? 0} left · {room.teamKills ?? 0} kills
             </span>

@@ -23,6 +23,7 @@ import {
 } from '@/lib/clan-lobby-actions';
 import { hasRankedQueue, resolveModeBase } from '@/lib/game-modes';
 import { HordeSquadPicker } from './horde-squad-picker';
+import { getMyHordeLevel } from '@/lib/horde-progress-actions';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 
 interface LobbyViewProps {
@@ -275,6 +276,11 @@ const LobbyView: React.FC<LobbyViewProps> = ({
   // Horde: solo, duo, trio or squad, chosen before looking for a room.
   const isHorde = resolveModeBase(mode) === 'horde';
   const [squadSize, setSquadSize] = useState<number | null>(null);
+  const [startLevel, setStartLevel] = useState(1);
+  const [highestLevel, setHighestLevel] = useState(0);
+  useEffect(() => {
+    if (isHorde) void getMyHordeLevel().then(setHighestLevel).catch(() => {});
+  }, [isHorde]);
 
   const canRanked = rankedAccess ?? isPremium;
   const loadout = useMemo(() => packMatchLoadout(equippedSkins), [equippedSkins]);
@@ -295,7 +301,7 @@ const LobbyView: React.FC<LobbyViewProps> = ({
       weaponCombat: loadout.weaponCombat,
       ...(loadoutToken ? { loadoutToken } : {}),
       ...(joinByRoomId ? { joinByRoomId } : {}),
-      ...(squadSize ? { squadSize } : {}),
+      ...(squadSize ? { squadSize, startLevel } : {}),
       // Party members stay on the same Battle Royale team.
       ...(party?.id ? { partyId: party.id } : {}),
       ...(hasRankedQueue(mode) && competitiveQueue === 'ranked'
@@ -331,6 +337,7 @@ const LobbyView: React.FC<LobbyViewProps> = ({
       loadout,
       joinByRoomId,
       squadSize,
+      startLevel,
       party?.id,
       clanLobby,
     ]
@@ -378,7 +385,14 @@ const LobbyView: React.FC<LobbyViewProps> = ({
 
   // Followers go wherever their leader went; everyone else picks a size.
   if (isHorde && !joinByRoomId && !squadSize) {
-    return <HordeSquadPicker partySize={party?.memberIds.length ?? 1} onPick={setSquadSize} onCancel={handleExit} />;
+    return <HordeSquadPicker
+        partySize={party?.memberIds.length ?? 1}
+        highestLevel={highestLevel}
+        startLevel={startLevel}
+        onStartLevel={setStartLevel}
+        onPick={setSquadSize}
+        onCancel={handleExit}
+      />;
   }
 
   return (

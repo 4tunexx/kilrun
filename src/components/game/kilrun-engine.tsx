@@ -199,6 +199,8 @@ import { loadMapEmbeddedPlugins } from '@/lib/engine/plugin-loader';
 import { getActiveCloudMapDocument } from '@/lib/game-map-actions';
 import { getMyMetricCounts } from '@/lib/actions';
 import { HordeLobbyOverlay } from './modes/horde/lobby-overlay';
+import { LevelCleared, type LevelClearedMessage } from './ui/level-cleared';
+import { parsePlaceKey } from '@shared/horde-levels';
 import { HordeResultsScreen } from './modes/horde/results-screen';
 import { CompetitiveLobbyOverlay } from './modes/competitive/lobby-overlay';
 import { CompetitiveResultsScreen } from './modes/competitive/results-screen';
@@ -575,6 +577,11 @@ export default function KilrunEngine({
     };
   }, [mode, simMode, cloudReady, room.buyPhaseMs]);
 
+  const [levelCleared, setLevelCleared] = useState<LevelClearedMessage | null>(null);
+  const closeLevelCleared = useCallback(() => setLevelCleared(null), []);
+  /** Draws another Horde place without reconnecting; set by the scene. */
+  const swapPlaceRef = useRef<((key: string) => void) | null>(null);
+
   // Push Active editor map for this mode to the server when lobby is ready
   useEffect(() => {
     const sessionId = connectionRef.current?.sessionId ?? null;
@@ -589,6 +596,8 @@ export default function KilrunEngine({
       return;
     }
     if (room.phase !== 'lobby' && room.phase !== 'countdown') return;
+    // Horde places are chosen by the server.
+    if (room.placeKey) return;
     if (customLoadedRef.current) return;
     if (!sessionId) return;
 
@@ -911,6 +920,7 @@ export default function KilrunEngine({
       atmosphere: !hasCustomMap,
     });
     const overlay = new CustomMapOverlay(world.scene);
+    connectionRef.current?.onLevelCleared((msg) => setLevelCleared(msg));
     const monsterLayer = new HordeMonsterLayer(world.scene);
     const bossZones = new BossZoneLayer(world.scene);
     const bossIntroDirector = new BossIntroDirector(world.scene, setBossIntro);
@@ -1115,8 +1125,8 @@ export default function KilrunEngine({
     const movementSounds = new MovementSounds();
     const remoteSfxPrev = new Map<string, RemoteSfxPrev>();
     const monsterSfxPrev = new Map<string, MonsterSfxPrev>();
-    const liveButtons = playDoc ? mapDocToSimButtons(playDoc) : [];
-    const liveActions = playDoc ? mapDocToSimActions(playDoc) : [];
+    let liveButtons = playDoc ? mapDocToSimButtons(playDoc) : [];
+    let liveActions = playDoc ? mapDocToSimActions(playDoc) : [];
     let insideButtonIds = new Set<string>();
     let lastCheckpointId = '';
     let wasFinishedForSound = false;
@@ -1161,59 +1171,102 @@ export default function KilrunEngine({
     let predictedPads: SimPad[] = [];
     let predictedBounds: SimWorldBounds = { minX: -200, maxX: 200, minY: -200, maxY: 200 };
     let predictedPhysOpts: SimPhysicsOpts = {};
-    try {
-      if (playDoc) {
-        // Match map-play-preview.tsx's pad shape: stamp id/home* so moving
-        // platforms have a stable identity for stepPlatformer's carry logic
-        // (`supportPadId`) and a fixed origin for the motion wave.
-        predictedPads = mapDocToSimPlatforms(playDoc).map((p, i) => ({
-          ...p,
-          id: p.entityId || `pad_${i}`,
-          homeX: p.x,
-          homeY: p.y,
-          homeZ: p.z,
-          fxHidden: !!(p.fx?.enabled && p.fx.mode === 'appear'),
-        }));
-        const finishes = mapDocToSimFinishes(playDoc);
-        predictedBounds = mapDocToWorldBounds(playDoc, predictedPads, finishes);
-        const cs = ensureCombatSettings(playDoc);
-        predictedPhysOpts = {
-          gravity: cs.gravity,
-          jumpVelocity: cs.jumpVelocity,
-          doubleJumpVelocity: cs.doubleJumpVelocity,
-          doubleJumpEnabled: cs.doubleJumpEnabled,
-          jumpCutMult: cs.jumpCutMult,
-          coyoteMs: cs.coyoteMs,
-          jumpBufferMs: cs.jumpBufferMs,
-          walkSpeed: cs.walkSpeed,
-          sprintMult: cs.sprintMult,
-          crouchMult: cs.crouchMult,
-          maxFallSpeed: cs.maxFallSpeed,
-          apexGravMult: cs.apexGravMult,
-          slideEnabled: cs.slideEnabled,
-          slideMult: cs.slideMult,
-          slideDurationMs: cs.slideDurationMs,
-          slideCooldownMs: cs.slideCooldownMs,
-          wallJumpEnabled: resolveWallJumpEnabled(cs),
-          wallJumpHorizVel: cs.wallJumpHorizVel,
-          wallJumpVertVel: cs.wallJumpVertVel,
-          wallSlideGravMult: cs.wallSlideGravMult,
-          // Without this, stepPlatformer's whole custom-move block is a no-op
-          // client-side (it's gated on physOpts.customMoves.length) — Play
-          // Test previews Custom Moves smoothly since it always passes this,
-          // but live only applied them after server reconciliation, so any
-          // map using Custom Moves stuttered/rubber-banded for the local
-          // player despite looking fine in the exact tool meant to preview it.
-          customMoves: playDoc.customMoves,
-        };
+    const buildPrediction = (doc: MapDocument | null) => {
+      try {
+        if (doc) {
+          // Match map-play-preview.tsx's pad shape: stamp id/home* so moving
+          // platforms have a stable identity for stepPlatformer's carry logic
+          // (`supportPadId`) and a fixed origin for the motion wave.
+          predictedPads = mapDocToSimPlatforms(doc).map((p, i) => ({
+            ...p,
+            id: p.entityId || `pad_${i}`,
+            homeX: p.x,
+            homeY: p.y,
+            homeZ: p.z,
+            fxHidden: !!(p.fx?.enabled && p.fx.mode === 'appear'),
+          }));
+          const finishes = mapDocToSimFinishes(doc);
+          predictedBounds = mapDocToWorldBounds(doc, predictedPads, finishes);
+          const cs = ensureCombatSettings(doc);
+          predictedPhysOpts = {
+            gravity: cs.gravity,
+            jumpVelocity: cs.jumpVelocity,
+            doubleJumpVelocity: cs.doubleJumpVelocity,
+            doubleJumpEnabled: cs.doubleJumpEnabled,
+            jumpCutMult: cs.jumpCutMult,
+            coyoteMs: cs.coyoteMs,
+            jumpBufferMs: cs.jumpBufferMs,
+            walkSpeed: cs.walkSpeed,
+            sprintMult: cs.sprintMult,
+            crouchMult: cs.crouchMult,
+            maxFallSpeed: cs.maxFallSpeed,
+            apexGravMult: cs.apexGravMult,
+            slideEnabled: cs.slideEnabled,
+            slideMult: cs.slideMult,
+            slideDurationMs: cs.slideDurationMs,
+            slideCooldownMs: cs.slideCooldownMs,
+            wallJumpEnabled: resolveWallJumpEnabled(cs),
+            wallJumpHorizVel: cs.wallJumpHorizVel,
+            wallJumpVertVel: cs.wallJumpVertVel,
+            wallSlideGravMult: cs.wallSlideGravMult,
+            // Without this, stepPlatformer's whole custom-move block is a no-op
+            // client-side (it's gated on physOpts.customMoves.length) — Play
+            // Test previews Custom Moves smoothly since it always passes this,
+            // but live only applied them after server reconciliation, so any
+            // map using Custom Moves stuttered/rubber-banded for the local
+            // player despite looking fine in the exact tool meant to preview it.
+            customMoves: doc.customMoves,
+          };
+        }
+      } catch (err) {
+        console.warn('[kilrun-engine] prediction pad/bounds setup failed — falling back to server-only movement', err);
+        predictedPads = [];
       }
-    } catch (err) {
-      console.warn('[kilrun-engine] prediction pad/bounds setup failed — falling back to server-only movement', err);
-      predictedPads = [];
-    }
+    };
+    buildPrediction(playDoc);
     let predictedBody: SimBody | null = null;
     const predictedScratch: SimScratch = createSimScratch();
     let predictionFailed = false;
+
+    let shownPlace = '';
+    let shownKey = '';
+    swapPlaceRef.current = (key: string) => {
+      if (key === shownKey) return;
+      shownKey = key;
+      const { id, dark } = parsePlaceKey(key);
+      void fetch(`/api/game/horde-place?place=${encodeURIComponent(id)}`)
+        .then((res) => res.json())
+        .then((data: { ok?: boolean; document?: MapDocument }) => {
+          if (disposed || shownKey !== key || !data.ok || !data.document) return;
+          const doc = data.document;
+          const env = ensureEnvironment(doc);
+          // A place's last level is fought by its own lamps.
+          const lit = dark
+            ? { ...env, ambientIntensity: (env.ambientIntensity ?? 0.8) * 0.4, sunIntensity: (env.sunIntensity ?? 1) * 0.25, fogDensity: (env.fogDensity ?? 0.01) * 1.8 }
+            : env;
+          customDocRef.current = doc;
+          envHandle?.dispose();
+          envHandle = applyAuthoredEnvironment(world.scene, lit, {
+            lights: { ambient: world.ambient, sun: world.sun, hemi: world.hemi },
+            floorMesh: envFloor ?? undefined,
+            maxFogDensity: lit.floor === 'void' ? undefined : 0.014,
+          });
+          if (shownPlace === id) return;
+          shownPlace = id;
+          map.clearHardcodedDecor();
+          liveButtons = mapDocToSimButtons(doc);
+          liveActions = mapDocToSimActions(doc);
+          buildPrediction(doc);
+          predictedBody = null;
+          return overlay.load(doc).then(() => {
+            if (!disposed) cameraCollidables = [map.root, ...overlay.getCollidableRoots()];
+          });
+        })
+        .catch((err: unknown) => {
+          shownKey = '';
+          console.error('[KilrunEngine] could not load the Horde place', err);
+        });
+    };
 
     const spawnCharacter = (sessionId: string, username: string) => {
       if (characters.has(sessionId)) return;
@@ -2515,6 +2568,7 @@ export default function KilrunEngine({
       ctfLayer.dispose();
       map.destroy();
       monsterLayer.destroy();
+      swapPlaceRef.current = null;
       hitFxConnection?.offBossFx();
       bossZones.destroy();
       bossIntroDirector.dispose();
@@ -2534,6 +2588,10 @@ export default function KilrunEngine({
     // Wait for Active cloud map so live play uses the same document as editor Play Test.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cloudReady, mode, isMobile]);
+
+  useEffect(() => {
+    if (room.placeKey) swapPlaceRef.current?.(room.placeKey);
+  }, [room.placeKey, cloudReady]);
 
   const runnersLeft = useMemo(() => {
     let n = 0;
@@ -2700,6 +2758,7 @@ export default function KilrunEngine({
             <MultiKillCounter killStreak={localPlayer.killStreak ?? 0} />
           </>
         )}
+        {room.phase === 'playing' && levelCleared && <LevelCleared msg={levelCleared} onDone={closeLevelCleared} />}
         {room.phase === 'lobby' &&
           (simMode === 'horde' ? (
             <HordeLobbyOverlay

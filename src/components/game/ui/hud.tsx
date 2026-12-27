@@ -101,10 +101,10 @@ export const HUD: React.FC<{
         </div>
         <div className="w-[140px] h-[72px] flex flex-col items-center justify-center">
           <span className="text-white text-[10px] font-bold tracking-[0.22em] uppercase leading-none opacity-95">
-            TIME
+            {room.matchTimeRemainingMs < 0 ? 'HORDE LEVEL' : 'TIME'}
           </span>
           <span className="text-white text-[34px] font-black tabular-nums leading-none mt-0.5">
-            {formatClock(room.matchTimeRemainingMs)}
+            {room.matchTimeRemainingMs < 0 ? room.level || 1 : formatClock(room.matchTimeRemainingMs)}
           </span>
         </div>
         <div className="mt-2.5 w-[150px] h-10 flex items-center justify-center">
@@ -257,7 +257,7 @@ export const HUD: React.FC<{
             avatarUrl: player.avatarUrl,
             username: player.username,
             roleLabel: roleName,
-            timeLabel: formatClock(room.matchTimeRemainingMs),
+            timeLabel: room.matchTimeRemainingMs < 0 ? `LEVEL ${room.level || 1}` : formatClock(room.matchTimeRemainingMs),
             aliveLabel: isTrapper
               ? 'HUNT'
               : player.role === 'survivor'
