@@ -15,6 +15,10 @@ import { BattleRoyaleRoom } from './rooms/BattleRoyaleRoom.js';
 import { BattleRoyalePracticeRoom } from './rooms/BattleRoyalePracticeRoom.js';
 import { syncPluginRooms } from './plugin-rooms.js';
 import { isJoinTokenRequired } from './join-token.js';
+import { Encoder } from '@colyseus/schema';
+
+// A full match no longer fits the 8 KB default state buffer.
+Encoder.BUFFER_SIZE = 256 * 1024;
 
 /** The 3 room classes all expose this same admin control surface (kept as
  * plain duck-typing rather than a shared base class, matching how the rest

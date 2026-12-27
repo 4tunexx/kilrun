@@ -287,6 +287,8 @@ export function useGameFullscreen(rootRef: React.RefObject<HTMLElement | null>, 
     if (!enabled) return;
     const el = rootRef.current;
     if (!el || document.fullscreenElement) return;
+    // Without a fresh click the browser refuses and logs an error.
+    if (navigator.userActivation && !navigator.userActivation.isActive) return;
     // Browsers require a user gesture; lobby Play click often still counts briefly
     el.requestFullscreen?.().catch(() => {});
   }, [enabled, rootRef]);

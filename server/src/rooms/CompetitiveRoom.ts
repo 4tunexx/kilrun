@@ -18,7 +18,6 @@ import {
   OBSTACLE_DAMAGE,
   OBSTACLE_HIT_COOLDOWN_MS,
   PLAYER_RADIUS,
-  SPAWN_X,
   SPAWN_Z,
   TICK_DT_MS,
   VOID_Z,
@@ -641,7 +640,7 @@ export class CompetitiveRoom extends Room<RoomState> {
       let price = 0;
       let weaponId = typeof preset.itemId === 'string' ? preset.itemId : '';
       let modelUrl = '';
-      const pool: typeof this.shopItems = this.freeShop ? testShopPool(this.shopItems) : this.shopItems;
+      const pool: CompetitiveRoom['shopItems'] = this.freeShop ? testShopPool(this.shopItems) : this.shopItems;
       if (pool.length > 0) {
         const hit = weaponId
           ? pool.find((it) => it.id === weaponId && it.enabled !== false)
@@ -995,25 +994,22 @@ export class CompetitiveRoom extends Room<RoomState> {
         creditsPerKill?: number;
       } | undefined;
       if (shopRaw?.items && Array.isArray(shopRaw.items)) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         this.shopItems = shopRaw.items.filter(
           (it) =>
             !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
-        ) as any;
+        ) as CompetitiveRoom['shopItems'];
       }
       if (shopRaw?.powerUps && Array.isArray(shopRaw.powerUps)) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         this.shopPowerUps = shopRaw.powerUps.filter(
           (it) =>
             !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
-        ) as any;
+        ) as CompetitiveRoom['shopPowerUps'];
       }
       if (shopRaw?.skins && Array.isArray(shopRaw.skins)) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         this.shopSkins = shopRaw.skins.filter(
           (it) =>
             !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
-        ) as any;
+        ) as CompetitiveRoom['shopSkins'];
       }
       const previousCredits = this.startingCredits;
       if (typeof shopRaw?.startingCredits === 'number' && Number.isFinite(shopRaw.startingCredits)) {
@@ -1116,7 +1112,7 @@ export class CompetitiveRoom extends Room<RoomState> {
       this.mapPlugins.load(data);
       this.shopItems = mergeShopPool(
         this.shopItems,
-        this.mapPlugins.shopPool() as any
+        this.mapPlugins.shopPool() as Parameters<typeof mergeShopPool>[1]
       );
     });
 
@@ -1236,16 +1232,15 @@ export class CompetitiveRoom extends Room<RoomState> {
       );
       const shopRaw = data.shopSettings as { items?: unknown[] } | undefined;
       if (shopRaw?.items && Array.isArray(shopRaw.items)) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         this.shopItems = shopRaw.items.filter(
           (it) =>
             !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
-        ) as any;
+        ) as CompetitiveRoom['shopItems'];
       }
       this.mapPlugins.load(data as Record<string, unknown>);
       this.shopItems = mergeShopPool(
         this.shopItems,
-        this.mapPlugins.shopPool() as any
+        this.mapPlugins.shopPool() as Parameters<typeof mergeShopPool>[1]
       );
     });
   }

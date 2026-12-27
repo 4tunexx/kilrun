@@ -31,7 +31,7 @@ export class HordePracticeRoom extends HordeRoom {
     });
   }
 
-  async onLeave(client: Client, consented: boolean) {
+  async onLeave(client: Client, _consented: boolean) {
     await super.onLeave(client, true);
     if (this.state.players.size === 0) {
       void this.disconnect();

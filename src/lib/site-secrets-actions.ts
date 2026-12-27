@@ -20,8 +20,9 @@ import {
 import type {
   RegistrationResponseJSON,
   AuthenticationResponseJSON,
-  AuthenticatorDevice,
-} from '@simplewebauthn/types';
+  AuthenticatorTransport,
+  WebAuthnCredential,
+} from '@simplewebauthn/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { isAdminRole } from '@/lib/roles';
@@ -235,7 +236,7 @@ export async function startPasskeyRegistration() {
   const options = await generateRegistrationOptions({
     rpName: 'Kilrun Admin Vault',
     rpID,
-    userID: actor.id,
+    userID: new TextEncoder().encode(actor.id),
     userName: actor.username,
     userDisplayName: actor.username,
     attestationType: 'none',
@@ -244,9 +245,8 @@ export async function startPasskeyRegistration() {
       userVerification: 'required',
     },
     excludeCredentials: storedPasskeys(vault).map((p) => ({
-      id: Buffer.from(p.credentialId, 'base64url'),
-      type: 'public-key' as const,
-      transports: p.transports as AuthenticatorDevice['transports'],
+      id: p.credentialId,
+      transports: p.transports as AuthenticatorTransport[],
     })),
   });
   await stashChallenge(actor.id, options.challenge, 'register');
@@ -281,13 +281,13 @@ export async function finishPasskeyRegistration(
     return { ok: false, error: 'Passkey could not be verified.' };
   }
 
-  const { credentialID, credentialPublicKey, counter, credentialDeviceType } =
-    verification.registrationInfo;
+  const { credential, credentialDeviceType } = verification.registrationInfo;
+  const { id, publicKey, counter } = credential;
   const vault = await getOrCreateVault(actor.id);
   const passkeys = storedPasskeys(vault);
   passkeys.push({
-    credentialId: Buffer.from(credentialID).toString('base64url'),
-    publicKey: Buffer.from(credentialPublicKey).toString('base64'),
+    credentialId: id,
+    publicKey: Buffer.from(publicKey).toString('base64'),
     counter,
     transports: (response.response.transports as string[] | undefined) ?? [],
     label: label.trim().slice(0, 60) || (credentialDeviceType === 'multiDevice' ? 'Passkey' : 'Device passkey'),
@@ -349,9 +349,8 @@ export async function startPasskeyLogin() {
     rpID,
     userVerification: 'required',
     allowCredentials: passkeys.map((p) => ({
-      id: Buffer.from(p.credentialId, 'base64url'),
-      type: 'public-key' as const,
-      transports: p.transports as AuthenticatorDevice['transports'],
+      id: p.credentialId,
+      transports: p.transports as AuthenticatorTransport[],
     })),
   });
   await stashChallenge(actor.id, options.challenge, 'authenticate');
@@ -375,11 +374,11 @@ export async function finishPasskeyLogin(
   const stored = passkeys.find((p) => p.credentialId === response.id);
   if (!stored) return { ok: false, error: 'Unknown passkey.' };
 
-  const authenticator: AuthenticatorDevice = {
-    credentialID: new Uint8Array(Buffer.from(stored.credentialId, 'base64url')),
-    credentialPublicKey: new Uint8Array(Buffer.from(stored.publicKey, 'base64')),
+  const credential: WebAuthnCredential = {
+    id: stored.credentialId,
+    publicKey: new Uint8Array(Buffer.from(stored.publicKey, 'base64')),
     counter: stored.counter,
-    transports: stored.transports as AuthenticatorDevice['transports'],
+    transports: stored.transports as AuthenticatorTransport[],
   };
 
   let verification;
@@ -389,7 +388,7 @@ export async function finishPasskeyLogin(
       expectedChallenge,
       expectedOrigin: origin,
       expectedRPID: rpID,
-      authenticator,
+      credential,
     });
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Verification failed' };

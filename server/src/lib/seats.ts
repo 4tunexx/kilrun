@@ -16,6 +16,8 @@ export function listWhileSeatsFree(room: Listable, players: number, seats: numbe
   void room.setPrivate(full);
 }
 
+// Colyseus types Deferred.reject as a bare Function.
+// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 type Held = { reject: Function };
 
 /**

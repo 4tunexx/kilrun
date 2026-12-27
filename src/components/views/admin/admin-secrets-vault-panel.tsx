@@ -81,7 +81,7 @@ export function AdminSecretsVaultPanel() {
     setBusy(true);
     try {
       const options = await startPasskeyLogin();
-      const response = await startAuthentication(options);
+      const response = await startAuthentication({ optionsJSON: options });
       const result = await finishPasskeyLogin(response);
       if (!result.ok) {
         toast({ title: result.error || 'Passkey verification failed', variant: 'destructive' });
@@ -140,7 +140,7 @@ export function AdminSecretsVaultPanel() {
     setBusy(true);
     try {
       const options = await startPasskeyRegistration();
-      const response = await startRegistration(options);
+      const response = await startRegistration({ optionsJSON: options });
       const result = await finishPasskeyRegistration(response, label);
       if (!result.ok) {
         toast({ title: result.error || 'Could not register passkey', variant: 'destructive' });

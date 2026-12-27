@@ -10,6 +10,9 @@ import { CompetitivePracticeRoom } from '../rooms/CompetitivePracticeRoom.js';
 import { BattleRoyalePracticeRoom } from '../rooms/BattleRoyalePracticeRoom.js';
 import { wireCopy, type Client, type Room } from './colyseus-shim.js';
 
+// Same buffer as the live server (server/src/index.ts).
+Encoder.BUFFER_SIZE = 256 * 1024;
+
 const ROOMS: Record<string, new () => unknown> = {
   deathrun_practice: DeathrunPracticeRoom,
   horde_practice: HordePracticeRoom,

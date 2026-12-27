@@ -182,6 +182,7 @@ import { getInspectorPlugins, getSidebarPlugin, getSidebarPlugins, isStudioPlugi
 import type { MapEditorBrains, MapEditorStudioOptions } from './engine/types';
 import { hydrateWeaponCatalogFromApi } from '@/lib/weapon-catalog';
 import { listCloudMapDocuments, publishCloudMap } from '@/lib/game-map-actions';
+import { fitMapUpload } from '@/lib/map-publish-limits';
 import { attachPluginRuntimeToDoc } from '@/lib/engine/plugin-runtime-store';
 import { loadMapEmbeddedPlugins } from '@/lib/engine/plugin-loader';
 import {
@@ -249,6 +250,9 @@ const HISTORY_MAX_STEPS = 60;
 const HISTORY_MAX_BYTES = 48 * 1024 * 1024;
 
 export type MapEditorVariant = 'overlay' | 'engine';
+
+const sendMapToCloud = async (input: Parameters<typeof publishCloudMap>[0]) =>
+  publishCloudMap(fitMapUpload(input));
 
 export function MapEditor({
   onClose,
@@ -1018,7 +1022,7 @@ export function MapEditor({
     setActivePlayMapIdForMode(gameMode, mapId);
     setActivePlayId(mapId);
     const published = workingDoc();
-    void publishCloudMap({
+    void sendMapToCloud({
       localId: mapId,
       name: published.name,
       mode: gameMode,
@@ -1099,7 +1103,7 @@ export function MapEditor({
       // silently flipped the just-published MAIN map back to inactive.
       if (opts?.skipCloudSync) return true;
       // Keep cloud draft in sync so other devices see the same map.
-      void publishCloudMap({
+      void sendMapToCloud({
         localId: mapId,
         name: next.name,
         mode: gameMode,
@@ -1217,7 +1221,7 @@ export function MapEditor({
       docRef.current = next;
       markClean(next);
       setMapListTick((t) => t + 1);
-      void publishCloudMap({
+      void sendMapToCloud({
         localId: mapId,
         name: next.name,
         mode: gameMode,

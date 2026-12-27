@@ -602,7 +602,7 @@ export class HordeRoom extends Room<RoomState> {
       let price = 0;
       let weaponId = typeof preset.itemId === 'string' ? preset.itemId : '';
       let modelUrl = '';
-      const pool: typeof this.shopItems = this.freeShop ? testShopPool(this.shopItems) : this.shopItems;
+      const pool: HordeRoom['shopItems'] = this.freeShop ? testShopPool(this.shopItems) : this.shopItems;
       if (pool.length > 0) {
         const hit = weaponId
           ? pool.find((it) => it.id === weaponId && it.enabled !== false)
@@ -927,7 +927,7 @@ export class HordeRoom extends Room<RoomState> {
       this.mapPlugins.load(data);
       this.shopItems = mergeShopPool(
         this.shopItems,
-        this.mapPlugins.shopPool() as any
+        this.mapPlugins.shopPool() as Parameters<typeof mergeShopPool>[1]
       );
     });
 
@@ -1012,25 +1012,22 @@ export class HordeRoom extends Room<RoomState> {
       creditsPerWaveClear?: number;
     } | undefined;
     if (shopRaw?.items && Array.isArray(shopRaw.items)) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       this.shopItems = shopRaw.items.filter(
         (it) =>
           !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
-      ) as any;
+      ) as HordeRoom['shopItems'];
     }
     if (shopRaw?.powerUps && Array.isArray(shopRaw.powerUps)) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       this.shopPowerUps = shopRaw.powerUps.filter(
         (it) =>
           !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
-      ) as any;
+      ) as HordeRoom['shopPowerUps'];
     }
     if (shopRaw?.skins && Array.isArray(shopRaw.skins)) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       this.shopSkins = shopRaw.skins.filter(
         (it) =>
           !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
-      ) as any;
+      ) as HordeRoom['shopSkins'];
     }
     const previousCredits = this.startingCredits;
     if (typeof shopRaw?.startingCredits === 'number' && Number.isFinite(shopRaw.startingCredits)) {
@@ -1076,7 +1073,7 @@ export class HordeRoom extends Room<RoomState> {
     this.mapPlugins.load(data);
     this.shopItems = mergeShopPool(
       this.shopItems,
-      this.mapPlugins.shopPool() as any
+      this.mapPlugins.shopPool() as Parameters<typeof mergeShopPool>[1]
     );
   }
 
@@ -1091,6 +1088,8 @@ export class HordeRoom extends Room<RoomState> {
     });
   }
 
+  // Map documents are untyped JSON.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private applyMapGeometry(data: Record<string, any>): boolean {
       const pads = data.platforms as PlatformBlueprint[] | undefined;
       if (!Array.isArray(pads) || pads.length === 0) return false;
