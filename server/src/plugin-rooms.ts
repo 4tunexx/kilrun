@@ -53,7 +53,8 @@ export function definePluginModeRooms(gameServer: Server, modes: PluginModeRow[]
     if (id && rules) setPluginModeRules(id, rules);
     if (!id || CORE.has(id) || defined.has(id)) continue;
     const { live, practice } = roomForBase(spec.base || 'deathrun');
-    gameServer.define(id, live);
+    const handler = gameServer.define(id, live);
+    if (spec.base === 'horde') handler.filterBy(['squadSize']);
     gameServer.define(`${id}_practice`, practice);
     defined.add(id);
     defined.add(`${id}_practice`);

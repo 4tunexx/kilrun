@@ -64,6 +64,8 @@ export interface JoinOptions {
   clanLobbyId?: string;
   /** Party id — Battle Royale keeps party members on one team. */
   partyId?: string;
+  /** Horde: 1 solo, 2 duo, 3 trio, 4 squad. */
+  squadSize?: number;
 }
 
 export type GameRoomName = string;
@@ -597,6 +599,7 @@ export class GameConnection {
           : undefined,
         phase: s.phase,
         countdownMs: s.countdownMs,
+        squadSize: s.squadSize,
         matchTimeRemainingMs: s.matchTimeRemainingMs,
         trapperSessionId: s.trapperSessionId,
         winnerRole: s.winnerRole,
@@ -727,6 +730,11 @@ export class GameConnection {
   }
 
   /** Admin-only: start matchmaking countdown even with 1 player (competitive / horde / deathrun). */
+  /** Horde host: stop searching and play with who is here. */
+  public sendStartNow(): void {
+    this.safeSend('startNow', {});
+  }
+
   public sendForceStart(): void {
     this.safeSend('forceStart', {});
   }

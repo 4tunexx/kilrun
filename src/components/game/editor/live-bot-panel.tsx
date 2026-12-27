@@ -56,6 +56,7 @@ export function LiveBotPanel({
   const [frozen, setFrozen] = useState(settingsRef.current.frozen);
   const [god, setGod] = useState(settingsRef.current.god);
   const [bossWave, setBossWave] = useState(1);
+  const [squad, setSquad] = useState(1);
   // The admin's own names and boss spacing, for the slider.
   const [hordeConfig, setHordeConfig] = useState(emptyHordeConfig);
   useEffect(() => {
@@ -165,6 +166,23 @@ export function LiveBotPanel({
             ))}
           </div>
           <p className="text-[9px] leading-snug text-white/40">Auto: Easy to wave 2, Normal from 3, Hard from 6, Elite from 9.</p>
+          <p className="text-[10px] font-bold uppercase tracking-wide text-white/50">Squad strength</p>
+          <div className="flex gap-1">
+            {[1, 2, 3, 4].map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={chip(squad === n)}
+                onClick={() => {
+                  setSquad(n);
+                  send('botOptions', { squad: n });
+                }}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+          <p className="text-[9px] leading-snug text-white/40">Enemies from the next wave are as tough as for this many players.</p>
           <p className="text-[10px] font-bold uppercase tracking-wide text-white/50">Try a boss</p>
           {slider(`Boss ${bossWave}: ${bossByNumber(hordeConfig, bossWave).name}`, bossWave, 1, BOSSES.length, setBossWave)}
           <button type="button" className={`w-full ${chip(false)}`} onClick={() => send('botOptions', { wave: bossWave * bossEvery })}>

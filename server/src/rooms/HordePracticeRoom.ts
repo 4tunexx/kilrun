@@ -9,9 +9,11 @@ export class HordePracticeRoom extends HordeRoom {
   protected freeShop = true;
 
   onCreate() {
-    super.onCreate();
+    super.onCreate({ squadSize: 1 });
     this.setPrivate(true);
-    this.onMessage('botOptions', (_client, d: { god?: unknown; skill?: unknown; wave?: unknown; soloBoss?: unknown } | undefined) => {
+    this.onMessage('botOptions', (_client, d: { god?: unknown; skill?: unknown; wave?: unknown; soloBoss?: unknown; squad?: unknown } | undefined) => {
+      // Applies from the next wave: enemies are built as if this many played.
+      if (typeof d?.squad === 'number') this.squadOverride = Math.max(1, Math.min(4, Math.floor(d.squad)));
       if (typeof d?.god === 'boolean') this.testerInvincible = d.god;
       if (d?.skill === 'auto' || d?.skill === 'easy' || d?.skill === 'normal' || d?.skill === 'hard' || d?.skill === 'elite') {
         this.enemySkill = d.skill;

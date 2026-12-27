@@ -2704,12 +2704,10 @@ export default function KilrunEngine({
           (simMode === 'horde' ? (
             <HordeLobbyOverlay
               playerCount={playerCount}
-              isAdmin={isAdmin}
-              onForceStart={
-                isAdmin
-                  ? () => connectionRef.current?.sendForceStart()
-                  : undefined
-              }
+              squadSize={room.squadSize}
+              searchMs={room.countdownMs}
+              testPlay={isTestPlay}
+              onStartNow={() => connectionRef.current?.sendStartNow()}
             />
           ) : simMode === 'competitive' ? (
             <CompetitiveLobbyOverlay

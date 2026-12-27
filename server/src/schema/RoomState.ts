@@ -403,6 +403,8 @@ export class RoomState extends Schema {
 
   @type('string') phase: MatchPhase = 'lobby';
   @type('number') countdownMs = 0;
+  /** Horde: how many survivors this room is looking for (1-4). */
+  @type('uint8') squadSize = 0;
   @type('number') matchTimeRemainingMs = 0;
   @type('string') trapperSessionId = '';
   @type('string') winnerRole = '';

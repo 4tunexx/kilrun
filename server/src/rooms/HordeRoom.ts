@@ -40,6 +40,7 @@ import { SolidFxHost } from '../sim/solid-fx-host.js';
 import { ReactiveHost } from '../sim/reactive-host.js';
 import {
   HORDE_MIN_PLAYERS_TO_START,
+  HORDE_SEARCH_MS,
   LOBBY_COUNTDOWN_MS,
   OBSTACLE_DAMAGE,
   OBSTACLE_HIT_COOLDOWN_MS,
@@ -311,6 +312,19 @@ export class HordeRoom extends Room<RoomState> {
    * `claims.isStaff` guard in onJoin. */
   maxClients = 5;
   private baseCapacity = 4;
+  /** Solo, duo, trio or squad, as picked by whoever opened the room. */
+  private squadSize = 4;
+  private searchLeftMs = HORDE_SEARCH_MS;
+  /** Test play only: pretend this many survivors, to try the difficulty. */
+  protected squadOverride = 0;
+
+  private get capacity() {
+    return Math.min(this.baseCapacity, this.squadSize);
+  }
+
+  private get squadCount() {
+    return this.squadOverride || this.state.players.size;
+  }
   protected minPlayersToStart = HORDE_MIN_PLAYERS_TO_START;
   private padIndex = new PadSpatialIndex<PlatformState>();
   private monsterNav: NavGraph | null = null;
@@ -479,8 +493,12 @@ export class HordeRoom extends Room<RoomState> {
     return this.bossEvery > 0 ? this.config.rules.bossEvery || this.bossEvery : 0;
   }
 
-  onCreate() {
+  onCreate(options?: { squadSize?: unknown }) {
     this.setState(new RoomState());
+    const asked = Math.floor(Number(options?.squadSize));
+    this.squadSize = asked >= 1 && asked <= 4 ? asked : 4;
+    this.state.squadSize = this.capacity;
+    this.maxClients = this.capacity + 1;
     this.refreshConfig();
     // Match state stream to the sim tick (30 Hz) for smooth movement.
     this.setPatchRate(TICK_DT_MS);
@@ -526,6 +544,11 @@ export class HordeRoom extends Room<RoomState> {
       console.log(
         `[HordeRoom] admin forceStart (${this.state.players.size} player(s))`
       );
+    });
+
+    this.onMessage('startNow', (client) => {
+      if (this.state.phase !== 'lobby' || !this.state.players.get(client.sessionId)) return;
+      this.beginCountdown();
     });
 
     this.onMessage('buyWeapon', (client, preset: {
@@ -913,7 +936,8 @@ export class HordeRoom extends Room<RoomState> {
       if (typeof settings.maxPlayers === 'number' && Number.isFinite(settings.maxPlayers)) {
         this.baseCapacity = Math.max(1, Math.min(4, Math.floor(settings.maxPlayers)));
         // +1 reserved staff-only seat — see the claims.isStaff guard in onJoin.
-        this.maxClients = this.baseCapacity + 1;
+        this.maxClients = this.capacity + 1;
+        this.state.squadSize = this.capacity;
       }
       if (
         typeof settings.startingWave === 'number' &&
@@ -1117,7 +1141,7 @@ export class HordeRoom extends Room<RoomState> {
 
     // The last seat (maxClients = baseCapacity + 1) is reserved for staff —
     // regular players cap out at baseCapacity even though maxClients is higher.
-    if (!claims.isStaff && this.state.players.size - this.staffSessions.size >= this.baseCapacity) {
+    if (!claims.isStaff && this.state.players.size - this.staffSessions.size >= this.capacity) {
       throw new Error('Room is full');
     }
 
@@ -1153,7 +1177,7 @@ export class HordeRoom extends Room<RoomState> {
     }
     this.latestInputs.set(client.sessionId, defaultInput());
     this.simScratch.set(client.sessionId, createSimScratch());
-    listWhileSeatsFree(this, this.state.players.size - this.staffSessions.size, this.baseCapacity);
+    listWhileSeatsFree(this, this.state.players.size - this.staffSessions.size, this.capacity);
   }
 
   async onLeave(client: Client, consented: boolean) {
@@ -1190,7 +1214,7 @@ export class HordeRoom extends Room<RoomState> {
     this.wasShootHeld.delete(client.sessionId);
     this.adminSessions.delete(client.sessionId);
     this.staffSessions.delete(client.sessionId);
-    listWhileSeatsFree(this, this.state.players.size - this.staffSessions.size, this.baseCapacity);
+    listWhileSeatsFree(this, this.state.players.size - this.staffSessions.size, this.capacity);
     this.lastChatAt.delete(client.sessionId);
     this.mutedUntil.delete(client.sessionId);
     this.steamIdBySession.delete(client.sessionId);
@@ -1241,6 +1265,12 @@ export class HordeRoom extends Room<RoomState> {
     }
   }
 
+  private beginCountdown() {
+    this.searchLeftMs = HORDE_SEARCH_MS;
+    this.state.phase = 'countdown';
+    this.state.countdownMs = this.lobbyCountdownMs;
+  }
+
   private update(dtMs: number) {
     if (this.state.adminPaused) {
       if (this.squadTimeoutResumeAt !== null && Date.now() >= this.squadTimeoutResumeAt) {
@@ -1259,12 +1289,17 @@ export class HordeRoom extends Room<RoomState> {
       this.surrenderVote = null;
     }
     switch (this.state.phase) {
-      case 'lobby':
-        if (this.state.players.size >= this.minPlayersToStart) {
-          this.state.phase = 'countdown';
-          this.state.countdownMs = this.lobbyCountdownMs;
+      case 'lobby': {
+        if (this.state.players.size === 0) {
+          this.searchLeftMs = HORDE_SEARCH_MS;
+          break;
         }
+        this.searchLeftMs -= dtMs;
+        this.state.countdownMs = Math.max(0, this.searchLeftMs);
+        const full = this.state.players.size >= Math.min(this.minPlayersToStart, this.capacity);
+        if (full || this.searchLeftMs <= 0) this.beginCountdown();
         break;
+      }
       case 'countdown':
         this.state.countdownMs -= dtMs;
         this.state.buyPhaseMs = Math.max(0, this.state.countdownMs);
@@ -1389,7 +1424,7 @@ export class HordeRoom extends Room<RoomState> {
       points,
       difficultyScale: this.difficultyScale,
       waveMult: this.waveDifficultyMult(wave),
-      players: this.state.players.size,
+      players: this.squadCount,
       bossEvery: this.bossSpacing(),
       bossCrowd: this.config.rules.bossCrowd,
     }).map((g) => ({
@@ -1473,7 +1508,7 @@ export class HordeRoom extends Room<RoomState> {
       wave: this.state.wave,
       difficultyScale: this.difficultyScale,
       waveMult: this.waveDifficultyMult(this.state.wave),
-      players: this.state.players.size,
+      players: this.squadCount,
       stats: this.config.monsters,
     });
     // A spawner's own name and model don't dress up the automatic boss.

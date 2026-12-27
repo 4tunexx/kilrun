@@ -73,6 +73,8 @@ export const MIN_PLAYERS_TO_START = 1;
 export const HORDE_MIN_PLAYERS_TO_START = 4;
 export const COMPETITIVE_MIN_PLAYERS_TO_START = 2;
 export const LOBBY_COUNTDOWN_MS = 5000;
+/** How long Horde looks for more survivors before starting with whoever is in. */
+export const HORDE_SEARCH_MS = 30_000;
 export const MATCH_DURATION_MS = 180_000;
 
 export const WORLD_WIDTH = 48;

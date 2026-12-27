@@ -21,7 +21,8 @@ import {
   setClanLobbyQueueRoom,
   type ClanLobbyDto,
 } from '@/lib/clan-lobby-actions';
-import { hasRankedQueue } from '@/lib/game-modes';
+import { hasRankedQueue, resolveModeBase } from '@/lib/game-modes';
+import { HordeSquadPicker } from './horde-squad-picker';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 
 interface LobbyViewProps {
@@ -271,6 +272,10 @@ const LobbyView: React.FC<LobbyViewProps> = ({
     };
   }, [clanLobbyId]);
 
+  // Horde: solo, duo, trio or squad, chosen before looking for a room.
+  const isHorde = resolveModeBase(mode) === 'horde';
+  const [squadSize, setSquadSize] = useState<number | null>(null);
+
   const canRanked = rankedAccess ?? isPremium;
   const loadout = useMemo(() => packMatchLoadout(equippedSkins), [equippedSkins]);
   const joinOptions = useMemo(
@@ -290,6 +295,7 @@ const LobbyView: React.FC<LobbyViewProps> = ({
       weaponCombat: loadout.weaponCombat,
       ...(loadoutToken ? { loadoutToken } : {}),
       ...(joinByRoomId ? { joinByRoomId } : {}),
+      ...(squadSize ? { squadSize } : {}),
       // Party members stay on the same Battle Royale team.
       ...(party?.id ? { partyId: party.id } : {}),
       ...(hasRankedQueue(mode) && competitiveQueue === 'ranked'
@@ -324,6 +330,7 @@ const LobbyView: React.FC<LobbyViewProps> = ({
       minSameRankPlayers,
       loadout,
       joinByRoomId,
+      squadSize,
       party?.id,
       clanLobby,
     ]
@@ -367,6 +374,11 @@ const LobbyView: React.FC<LobbyViewProps> = ({
         />
       </div>
     );
+  }
+
+  // Followers go wherever their leader went; everyone else picks a size.
+  if (isHorde && !joinByRoomId && !squadSize) {
+    return <HordeSquadPicker partySize={party?.memberIds.length ?? 1} onPick={setSquadSize} onCancel={handleExit} />;
   }
 
   return (

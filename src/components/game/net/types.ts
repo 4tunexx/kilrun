@@ -260,6 +260,7 @@ export interface NetRoomState {
   hunt?: NetHuntState;
   phase: MatchPhase;
   countdownMs: number;
+  squadSize?: number;
   matchTimeRemainingMs: number;
   trapperSessionId: string;
   winnerRole: string;

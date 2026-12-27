@@ -82,7 +82,20 @@ export interface PlanWaveInput<P> {
 
 /** 4 survivors face 1.5x the enemies, a lone one 0.75x. */
 export function playerFactor(players: number): number {
-  return 0.5 + 0.25 * Math.min(8, Math.max(1, players));
+  return 0.5 + 0.25 * squadOf(players);
+}
+
+const squadOf = (players: number) => Math.min(8, Math.max(1, Math.floor(players) || 1));
+
+/** How hard one enemy is for this many survivors (a full squad of 4 is the toughest). */
+export function squadStrength(players: number): { hp: number; damage: number; bossHp: number } {
+  const n = squadOf(players);
+  return {
+    hp: 0.85 + 0.1 * (n - 1),
+    damage: 0.8 + 0.1 * (n - 1),
+    // Bosses grow faster than anything else: four guns melt them otherwise.
+    bossHp: 0.6 + 0.45 * (n - 1),
+  };
 }
 
 export function isBossWave(wave: number, maxWaves: number, bossEvery = DEFAULT_BOSS_EVERY): boolean {
@@ -201,11 +214,12 @@ export function buildMonster(input: BuildMonsterInput): BuiltMonster {
     (1 + 0.24 * bulk) *
     (elite ? 1.22 : 1);
   const size = Math.min(MONSTER_MAX_SIZE, Math.max(MONSTER_MIN_SIZE, authoredSize || grown));
+  const squad = squadStrength(input.players);
   const toughness =
     (1 + (wave - 1) * 0.12 * difficultyScale) *
     waveMult *
     (elite ? 1.7 : 1) *
-    (kind === 'boss' ? playerFactor(input.players) : 1);
+    (kind === 'boss' ? squad.bossHp : squad.hp);
   return {
     kind,
     elite,
@@ -219,7 +233,8 @@ export function buildMonster(input: BuildMonsterInput): BuiltMonster {
       own.damage && own.damage > 0
         ? own.damage
         : Math.round(
-            base.damage * levelScale * (1 + (wave - 1) * 0.08 * difficultyScale) * waveMult * (elite ? 1.25 : 1)
+            base.damage * levelScale * (1 + (wave - 1) * 0.08 * difficultyScale) * waveMult * (elite ? 1.25 : 1) *
+              squad.damage
           ),
     radius: own.radius && own.radius > 0 ? own.radius : (base.radius * size) / base.size,
     size,

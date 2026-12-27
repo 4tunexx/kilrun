@@ -22,6 +22,16 @@ describe('waves', () => {
     expect(plan(6, 4)[0]!.count).toBeGreaterThan(plan(6, 1)[0]!.count);
   });
 
+  it('make every enemy, and bosses most of all, harder for a bigger squad', () => {
+    const solo = build({ players: 1 });
+    const four = build({ players: 4 });
+    expect(four.hp).toBeGreaterThan(solo.hp);
+    expect(four.damage).toBeGreaterThan(solo.damage);
+    const boss = (players: number) => build({ players, point: { monsterType: 'boss' } }).hp;
+    expect(boss(4) / boss(1)).toBeGreaterThan(four.hp / solo.hp);
+    expect(boss(2)).toBeGreaterThan(boss(1));
+  });
+
   it('send a boss every fifth wave and on the last', () => {
     expect(plan(4).some((g) => g.kind === 'boss')).toBe(false);
     expect(plan(5).filter((g) => g.kind === 'boss')).toHaveLength(1);
