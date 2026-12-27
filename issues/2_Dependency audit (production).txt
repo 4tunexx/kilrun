@@ -1,0 +1,237 @@
+﻿2026-12-26T20:05:26.9640454Z Current runner version: '2.338.2'
+2026-12-26T20:05:26.9658082Z ##[group]Runner Image Provisioner
+2026-12-26T20:05:26.9658798Z Hosted Compute Agent
+2026-12-26T20:05:26.9659209Z Version: 20261207.648
+2026-12-26T20:05:26.9659654Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+2026-12-26T20:05:26.9660342Z Build Date: 2026-12-07T12:11:09Z
+2026-12-26T20:05:26.9660826Z Worker ID: {4cb21dbf-60e8-45c5-a935-a0f638444d88}
+2026-12-26T20:05:26.9661354Z Region: us-west-2
+2026-12-26T20:05:26.9661786Z Cloud: AWS
+2026-12-26T20:05:26.9662156Z ##[endgroup]
+2026-12-26T20:05:26.9663128Z ##[group]Operating System
+2026-12-26T20:05:26.9663557Z Ubuntu
+2026-12-26T20:05:26.9663978Z 26.04.1
+2026-12-26T20:05:26.9664341Z LTS
+2026-12-26T20:05:26.9664685Z ##[endgroup]
+2026-12-26T20:05:26.9665101Z ##[group]Runner Image
+2026-12-26T20:05:26.9665510Z Image: ubuntu-26.04
+2026-12-26T20:05:26.9665900Z Version: 20261214.36.1
+2026-12-26T20:05:26.9666785Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-26T20:05:26.9668082Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+2026-12-26T20:05:26.9668752Z ##[endgroup]
+2026-12-26T20:05:26.9669551Z ##[group]GITHUB_TOKEN Permissions
+2026-12-26T20:05:26.9671099Z Contents: read
+2026-12-26T20:05:26.9671791Z Metadata: read
+2026-12-26T20:05:26.9672177Z ##[endgroup]
+2026-12-26T20:05:26.9673645Z Secret source: Actions
+2026-12-26T20:05:26.9674326Z Cache mode: write
+2026-12-26T20:05:26.9674809Z Prepare workflow directory
+2026-12-26T20:05:26.9939216Z Prepare all required actions
+2026-12-26T20:05:26.9990462Z Getting action download info
+2026-12-26T20:05:27.4040672Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-26T20:05:28.2555871Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-26T20:05:28.4746886Z Complete job name: Dependency audit (production)
+2026-12-26T20:05:28.5491297Z ##[group]Run actions/checkout@v4
+2026-12-26T20:05:28.5492468Z with:
+2026-12-26T20:05:28.5493211Z   repository: 4tunexx/kilrun
+2026-12-26T20:05:28.5500062Z   token: ***
+2026-12-26T20:05:28.5500878Z   ssh-strict: true
+2026-12-26T20:05:28.5501670Z   ssh-user: git
+2026-12-26T20:05:28.5502468Z   persist-credentials: true
+2026-12-26T20:05:28.5503305Z   clean: true
+2026-12-26T20:05:28.5504112Z   sparse-checkout-cone-mode: true
+2026-12-26T20:05:28.5505014Z   fetch-depth: 1
+2026-12-26T20:05:28.5505753Z   fetch-tags: false
+2026-12-26T20:05:28.5506740Z   show-progress: true
+2026-12-26T20:05:28.5507778Z   lfs: false
+2026-12-26T20:05:28.5508536Z   submodules: false
+2026-12-26T20:05:28.5509323Z   set-safe-directory: true
+2026-12-26T20:05:28.5510184Z   allow-unsafe-pr-checkout: false
+2026-12-26T20:05:28.5511333Z env:
+2026-12-26T20:05:28.5512150Z   DATABASE_URL: mongodb://localhost:27017/ci
+2026-12-26T20:05:28.5513159Z ##[endgroup]
+2026-12-26T20:05:28.6292237Z Syncing repository: 4tunexx/kilrun
+2026-12-26T20:05:28.6294879Z ##[group]Getting Git version info
+2026-12-26T20:05:28.6296092Z Working directory is '/home/runner/work/kilrun/kilrun'
+2026-12-26T20:05:28.6297973Z [command]/usr/bin/git version
+2026-12-26T20:05:28.6298870Z git version 2.56.1
+2026-12-26T20:05:28.6301831Z ##[endgroup]
+2026-12-26T20:05:28.6306805Z Temporarily overriding HOME='/home/runner/work/_temp/03b76d23-ffcc-456a-8998-a7e57c2ec1a0' before making global git config changes
+2026-12-26T20:05:28.6309174Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-26T20:05:28.6310963Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/kilrun/kilrun
+2026-12-26T20:05:28.6673115Z Deleting the contents of '/home/runner/work/kilrun/kilrun'
+2026-12-26T20:05:28.6675374Z ##[group]Initializing the repository
+2026-12-26T20:05:28.6678961Z [command]/usr/bin/git init /home/runner/work/kilrun/kilrun
+2026-12-26T20:05:28.7576185Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-26T20:05:28.7578349Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-26T20:05:28.7580022Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-26T20:05:28.7581344Z hint: call:
+2026-12-26T20:05:28.7582105Z hint:
+2026-12-26T20:05:28.7583009Z hint: 	git config --global init.defaultBranch <name>
+2026-12-26T20:05:28.7584045Z hint:
+2026-12-26T20:05:28.7585034Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-26T20:05:28.7586604Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-26T20:05:28.7588006Z hint:
+2026-12-26T20:05:28.7588749Z hint: 	git branch -m <name>
+2026-12-26T20:05:28.7589576Z hint:
+2026-12-26T20:05:28.7590787Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-26T20:05:28.7592476Z Initialized empty Git repository in /home/runner/work/kilrun/kilrun/.git/
+2026-12-26T20:05:28.7600015Z [command]/usr/bin/git remote add origin https://github.com/4tunexx/kilrun
+2026-12-26T20:05:28.7649329Z ##[endgroup]
+2026-12-26T20:05:28.7650906Z ##[group]Disabling automatic garbage collection
+2026-12-26T20:05:28.7652063Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-26T20:05:28.7673411Z ##[endgroup]
+2026-12-26T20:05:28.7674753Z ##[group]Setting up auth
+2026-12-26T20:05:28.7678313Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-26T20:05:28.7701215Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-26T20:05:28.9948868Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-26T20:05:28.9972589Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-26T20:05:29.0148471Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-26T20:05:29.0169994Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-26T20:05:29.0340969Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-26T20:05:29.0365562Z ##[endgroup]
+2026-12-26T20:05:29.0366334Z ##[group]Fetching the repository
+2026-12-26T20:05:29.0371678Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +2cdfeb1baf05a45ad4f9d2573c757f339fa61679:refs/remotes/origin/main
+2026-12-26T20:05:32.3810604Z From https://github.com/4tunexx/kilrun
+2026-12-26T20:05:32.3811414Z  * [new ref]         2cdfeb1baf05a45ad4f9d2573c757f339fa61679 -> origin/main
+2026-12-26T20:05:32.3813719Z ##[endgroup]
+2026-12-26T20:05:32.3814216Z ##[group]Determining the checkout info
+2026-12-26T20:05:32.3815659Z ##[endgroup]
+2026-12-26T20:05:32.3820912Z [command]/usr/bin/git sparse-checkout disable
+2026-12-26T20:05:32.3868729Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-26T20:05:32.3888830Z ##[group]Checking out the ref
+2026-12-26T20:05:32.3891661Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-12-26T20:05:33.3783662Z Switched to a new branch 'main'
+2026-12-26T20:05:33.3788220Z branch 'main' set up to track 'origin/main'.
+2026-12-26T20:05:33.3825538Z ##[endgroup]
+2026-12-26T20:05:33.3860220Z [command]/usr/bin/git log -1 --format=%H
+2026-12-26T20:05:33.3878488Z 2cdfeb1baf05a45ad4f9d2573c757f339fa61679
+2026-12-26T20:05:33.4064424Z ##[group]Run actions/setup-node@v4
+2026-12-26T20:05:33.4064741Z with:
+2026-12-26T20:05:33.4064957Z   node-version: 20
+2026-12-26T20:05:33.4065209Z   always-auth: false
+2026-12-26T20:05:33.4065460Z   check-latest: false
+2026-12-26T20:05:33.4067407Z   token: ***
+2026-12-26T20:05:33.4067641Z env:
+2026-12-26T20:05:33.4067936Z   DATABASE_URL: mongodb://localhost:27017/ci
+2026-12-26T20:05:33.4068374Z ##[endgroup]
+2026-12-26T20:05:33.6066373Z Attempting to download 20...
+2026-12-26T20:05:33.6183239Z (node:2293) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-26T20:05:33.6184233Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-26T20:05:34.2409073Z Acquiring 20.20.2 - x64 from https://github.com/actions/node-versions/releases/download/20.20.2-23521894959/node-20.20.2-linux-x64.tar.gz
+2026-12-26T20:05:34.5979626Z Extracting ...
+2026-12-26T20:05:34.6076457Z [command]/usr/bin/tar xz --strip 1 --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/40e53de1-114e-4952-ad39-1818c43137a6 -f /home/runner/work/_temp/893e6834-58a9-4b50-b19a-ddf12660742a
+2026-12-26T20:05:35.1090493Z Adding to the cache ...
+2026-12-26T20:05:35.9581527Z ##[group]Environment details
+2026-12-26T20:05:36.5236524Z node: v20.20.2
+2026-12-26T20:05:36.5236815Z npm: 10.8.2
+2026-12-26T20:05:36.5237386Z yarn: 1.22.22
+2026-12-26T20:05:36.5237958Z ##[endgroup]
+2026-12-26T20:05:36.5355474Z ##[group]Run npm audit --omit=dev --audit-level=high
+2026-12-26T20:05:36.5355925Z [36;1mnpm audit --omit=dev --audit-level=high[0m
+2026-12-26T20:05:36.8815042Z shell: /usr/bin/bash -e {0}
+2026-12-26T20:05:36.8815380Z env:
+2026-12-26T20:05:36.8815812Z   DATABASE_URL: mongodb://localhost:27017/ci
+2026-12-26T20:05:36.8816129Z ##[endgroup]
+2026-12-26T20:05:41.7027572Z # npm audit report
+2026-12-26T20:05:41.7027930Z 
+2026-12-26T20:05:41.7028138Z @simplewebauthn/server  <=13.3.1
+2026-12-26T20:05:41.7029302Z SimpleWebAuthn: Registration verification does not sufficiently ensure that attestation certificates chain to a trust anchor - https://github.com/advisories/GHSA-6hxq-p678-4hr2
+2026-12-26T20:05:41.7030185Z fix available via `npm audit fix --force`
+2026-12-26T20:05:41.7030714Z Will install @simplewebauthn/server@14.0.3, which is a breaking change
+2026-12-26T20:05:41.7031093Z node_modules/@simplewebauthn/server
+2026-12-26T20:05:41.7031663Z   @auth/core  <=0.0.0-manual.fdbc96ab || >=0.26.0
+2026-12-26T20:05:41.7032041Z   Depends on vulnerable versions of @simplewebauthn/server
+2026-12-26T20:05:41.7032344Z   node_modules/@auth/core
+2026-12-26T20:05:41.7032689Z     next-auth  <=0.0.0-pr.11562.ed0fce23 || >=4.24.8
+2026-12-26T20:05:41.7033018Z     Depends on vulnerable versions of @auth/core
+2026-12-26T20:05:41.7033398Z     Depends on vulnerable versions of @simplewebauthn/server
+2026-12-26T20:05:41.7033703Z     node_modules/next-auth
+2026-12-26T20:05:41.7033863Z 
+2026-12-26T20:05:41.7033954Z deepmerge-ts  <8.0.0
+2026-12-26T20:05:41.7034227Z Severity: high
+2026-12-26T20:05:41.7034722Z DeepmergeTS has stack exhaustion when merging recursive object graphs - https://github.com/advisories/GHSA-ggr8-5vv4-36mx
+2026-12-26T20:05:41.7035244Z fix available via `npm audit fix --force`
+2026-12-26T20:05:41.7035576Z Will install prisma@7.10.1, which is a breaking change
+2026-12-26T20:05:41.7035866Z node_modules/deepmerge-ts
+2026-12-26T20:05:41.7036188Z   @prisma/config  >=6.13.0-dev.1
+2026-12-26T20:05:41.7036502Z   Depends on vulnerable versions of deepmerge-ts
+2026-12-26T20:05:41.7036832Z   Depends on vulnerable versions of effect
+2026-12-26T20:05:41.7037359Z   node_modules/@prisma/config
+2026-12-26T20:05:41.7037717Z     prisma  6.13.0-dev.1 - 7.10.0 || 8.1.0-dev.1 - 8.1.0-dev.4
+2026-12-26T20:05:41.7038231Z     Depends on vulnerable versions of @prisma/config
+2026-12-26T20:05:41.7038593Z     node_modules/prisma
+2026-12-26T20:05:41.7038753Z 
+2026-12-26T20:05:41.7039008Z effect  <=3.22.0
+2026-12-26T20:05:41.7039293Z Severity: high
+2026-12-26T20:05:41.7039952Z Effect: ReDoS in Schema.TemplateLiteral compiled regex - https://github.com/advisories/GHSA-7589-6fvf-x4pw
+2026-12-26T20:05:41.7040659Z fix available via `npm audit fix --force`
+2026-12-26T20:05:41.7041195Z Will install prisma@7.10.1, which is a breaking change
+2026-12-26T20:05:41.7041679Z node_modules/effect
+2026-12-26T20:05:41.7041837Z 
+2026-12-26T20:05:41.7041994Z postcss  <=8.5.22
+2026-12-26T20:05:41.7042634Z Severity: high
+2026-12-26T20:05:41.7043475Z PostCSS has XSS via Unescaped </style> in its CSS Stringify Output - https://github.com/advisories/GHSA-qx2v-qp2m-jg93
+2026-12-26T20:05:41.7044555Z PostCSS: Arbitrary file read and information disclosure via attacker-controlled sourceMappingURL in CSS comments - https://github.com/advisories/GHSA-6g55-p6wh-862q
+2026-12-26T20:05:41.7045893Z PostCSS: incomplete fix of GHSA-6g55-p6wh-862q — attacker-controlled sourceMappingURL reads arbitrary .map files when `from` is unset - https://github.com/advisories/GHSA-fxqj-rqcc-2cmp
+2026-12-26T20:05:41.7046869Z PostCSS: Path Traversal in Previous Source Map Auto-Loading (sourceMappingURL) leads to Arbitrary .map File Disclosure - https://github.com/advisories/GHSA-r28c-9q8g-f849
+2026-12-26T20:05:41.7047725Z fix available via `npm audit fix --force`
+2026-12-26T20:05:41.7048094Z Will install next@16.5.3, which is a breaking change
+2026-12-26T20:05:41.7048428Z node_modules/next/node_modules/postcss
+2026-12-26T20:05:41.7048752Z   next  9.3.4-canary.0 - 16.3.0-preview.10
+2026-12-26T20:05:41.7049204Z   Depends on vulnerable versions of postcss
+2026-12-26T20:05:41.7049804Z   node_modules/next
+2026-12-26T20:05:41.7049937Z 
+2026-12-26T20:05:41.7050125Z postcss-selector-parser  4.0.0-rc.0 - 6.1.5
+2026-12-26T20:05:41.7050409Z Severity: moderate
+2026-12-26T20:05:41.7050979Z postcss-selector-parser: Quadratic complexity in selector parsing allows CPU exhaustion - https://github.com/advisories/GHSA-67xj-gfww-g738
+2026-12-26T20:05:41.7051507Z fix available via `npm audit fix`
+2026-12-26T20:05:41.7051856Z node_modules/postcss-selector-parser
+2026-12-26T20:05:41.7052049Z 
+2026-12-26T20:05:41.7052174Z semver  7.0.0 - 7.8.5
+2026-12-26T20:05:41.7052425Z Severity: moderate
+2026-12-26T20:05:41.7052940Z node-semver has Regular Expression Denial of Service (ReDoS) in range parsing - https://github.com/advisories/GHSA-rfgr-cjwv-66j6
+2026-12-26T20:05:41.7053426Z fix available via `npm audit fix`
+2026-12-26T20:05:41.7053716Z node_modules/semver
+2026-12-26T20:05:41.7053867Z 
+2026-12-26T20:05:41.7053981Z zod  <4.6.6
+2026-12-26T20:05:41.7054197Z Severity: high
+2026-12-26T20:05:41.7054713Z Zod can exhaust memory while validating oversized constrained collections - https://github.com/advisories/GHSA-mrhx-c7xc-m3w5
+2026-12-26T20:05:41.7055209Z fix available via `npm audit fix --force`
+2026-12-26T20:05:41.7055528Z Will install zod@4.6.7, which is a breaking change
+2026-12-26T20:05:41.7055930Z node_modules/@vercel/cli-config/node_modules/zod
+2026-12-26T20:05:41.7056213Z node_modules/zod
+2026-12-26T20:05:41.7056462Z   @vercel/cli-config  <=0.3.5
+2026-12-26T20:05:41.7056738Z   Depends on vulnerable versions of zod
+2026-12-26T20:05:41.7057167Z   node_modules/@vercel/cli-config
+2026-12-26T20:05:41.7057536Z     @vercel/oidc  3.6.0 - 4.0.5
+2026-12-26T20:05:41.7057847Z     Depends on vulnerable versions of @vercel/cli-config
+2026-12-26T20:05:41.7058157Z     node_modules/@vercel/oidc
+2026-12-26T20:05:41.7058453Z       @vercel/blob  2.4.1-b7027de-20260616193056 - 2.9.0
+2026-12-26T20:05:41.7058781Z       Depends on vulnerable versions of @vercel/oidc
+2026-12-26T20:05:41.7059160Z       node_modules/@vercel/blob
+2026-12-26T20:05:41.7059296Z 
+2026-12-26T20:05:41.7059475Z 15 vulnerabilities (3 low, 3 moderate, 9 high)
+2026-12-26T20:05:41.7059632Z 
+2026-12-26T20:05:41.7059845Z To address issues that do not require attention, run:
+2026-12-26T20:05:41.7060239Z   npm audit fix
+2026-12-26T20:05:41.7060391Z 
+2026-12-26T20:05:41.7060571Z To address all issues (including breaking changes), run:
+2026-12-26T20:05:41.7060943Z   npm audit fix --force
+2026-12-26T20:05:41.7165631Z ##[error]Process completed with exit code 1.
+2026-12-26T20:05:41.7283670Z Post job cleanup.
+2026-12-26T20:05:41.7902525Z [command]/usr/bin/git version
+2026-12-26T20:05:41.7929973Z git version 2.56.1
+2026-12-26T20:05:41.7955117Z Temporarily overriding HOME='/home/runner/work/_temp/6c3c4fac-4ff0-482f-8b9f-c917d1326ec5' before making global git config changes
+2026-12-26T20:05:41.7956858Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-26T20:05:41.7959993Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/kilrun/kilrun
+2026-12-26T20:05:41.7985817Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-26T20:05:41.8008511Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-26T20:05:41.8193319Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-26T20:05:41.8209915Z http.https://github.com/.extraheader
+2026-12-26T20:05:41.8216167Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-26T20:05:41.8237467Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-26T20:05:41.8409320Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-26T20:05:41.8429919Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-26T20:05:41.8700821Z Cleaning up orphan processes
+2026-12-26T20:05:41.8963404Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

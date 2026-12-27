@@ -1,0 +1,653 @@
+﻿2026-12-26T20:05:13.9627941Z Current runner version: '2.338.2'
+2026-12-26T20:05:13.9653007Z ##[group]Runner Image Provisioner
+2026-12-26T20:05:13.9654293Z Hosted Compute Agent
+2026-12-26T20:05:13.9654984Z Version: 20261207.648
+2026-12-26T20:05:13.9655636Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+2026-12-26T20:05:13.9656432Z Build Date: 2026-12-07T12:11:09Z
+2026-12-26T20:05:13.9657165Z Worker ID: {dc6385bd-70f0-4ff5-9a55-ea02e676368f}
+2026-12-26T20:05:13.9657881Z Region: northcentralus
+2026-12-26T20:05:13.9658541Z Cloud: Azure
+2026-12-26T20:05:13.9659111Z ##[endgroup]
+2026-12-26T20:05:13.9661512Z ##[group]Operating System
+2026-12-26T20:05:13.9662220Z Ubuntu
+2026-12-26T20:05:13.9662742Z 26.04.1
+2026-12-26T20:05:13.9663652Z LTS
+2026-12-26T20:05:13.9664196Z ##[endgroup]
+2026-12-26T20:05:13.9664803Z ##[group]Runner Image
+2026-12-26T20:05:13.9665466Z Image: ubuntu-26.04
+2026-12-26T20:05:13.9666033Z Version: 20261214.36.1
+2026-12-26T20:05:13.9667380Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-26T20:05:13.9668960Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+2026-12-26T20:05:13.9670004Z ##[endgroup]
+2026-12-26T20:05:13.9671579Z ##[group]GITHUB_TOKEN Permissions
+2026-12-26T20:05:13.9674066Z Contents: read
+2026-12-26T20:05:13.9674677Z Metadata: read
+2026-12-26T20:05:13.9675390Z ##[endgroup]
+2026-12-26T20:05:13.9677476Z Secret source: Actions
+2026-12-26T20:05:13.9678711Z Cache mode: write
+2026-12-26T20:05:13.9679937Z Prepare workflow directory
+2026-12-26T20:05:14.0178628Z Prepare all required actions
+2026-12-26T20:05:14.0286755Z Getting action download info
+2026-12-26T20:05:14.3011868Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-26T20:05:14.4965749Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-26T20:05:14.6645402Z Complete job name: Web (typecheck, lint, test)
+2026-12-26T20:05:14.7526674Z ##[group]Run actions/checkout@v4
+2026-12-26T20:05:14.7527729Z with:
+2026-12-26T20:05:14.7528184Z   repository: 4tunexx/kilrun
+2026-12-26T20:05:14.7532119Z   token: ***
+2026-12-26T20:05:14.7532555Z   ssh-strict: true
+2026-12-26T20:05:14.7532998Z   ssh-user: git
+2026-12-26T20:05:14.7533621Z   persist-credentials: true
+2026-12-26T20:05:14.7534114Z   clean: true
+2026-12-26T20:05:14.7534560Z   sparse-checkout-cone-mode: true
+2026-12-26T20:05:14.7535083Z   fetch-depth: 1
+2026-12-26T20:05:14.7535563Z   fetch-tags: false
+2026-12-26T20:05:14.7536015Z   show-progress: true
+2026-12-26T20:05:14.7536455Z   lfs: false
+2026-12-26T20:05:14.7536867Z   submodules: false
+2026-12-26T20:05:14.7537321Z   set-safe-directory: true
+2026-12-26T20:05:14.7537829Z   allow-unsafe-pr-checkout: false
+2026-12-26T20:05:14.7538614Z env:
+2026-12-26T20:05:14.7539087Z   DATABASE_URL: mongodb://localhost:27017/ci
+2026-12-26T20:05:14.7539664Z ##[endgroup]
+2026-12-26T20:05:14.8620823Z Syncing repository: 4tunexx/kilrun
+2026-12-26T20:05:14.8624158Z ##[group]Getting Git version info
+2026-12-26T20:05:14.8625109Z Working directory is '/home/runner/work/kilrun/kilrun'
+2026-12-26T20:05:14.8626630Z [command]/usr/bin/git version
+2026-12-26T20:05:14.8627328Z git version 2.56.1
+2026-12-26T20:05:14.8647909Z ##[endgroup]
+2026-12-26T20:05:14.8663475Z Temporarily overriding HOME='/home/runner/work/_temp/e2be0f5e-850d-40d7-b1cc-b829736725a9' before making global git config changes
+2026-12-26T20:05:14.8666049Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-26T20:05:14.8668828Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/kilrun/kilrun
+2026-12-26T20:05:14.8734408Z Deleting the contents of '/home/runner/work/kilrun/kilrun'
+2026-12-26T20:05:14.8738268Z ##[group]Initializing the repository
+2026-12-26T20:05:14.8742832Z [command]/usr/bin/git init /home/runner/work/kilrun/kilrun
+2026-12-26T20:05:14.8850280Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-26T20:05:14.8852285Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-26T20:05:14.8853720Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-26T20:05:14.8854932Z hint: call:
+2026-12-26T20:05:14.8855361Z hint:
+2026-12-26T20:05:14.8855877Z hint: 	git config --global init.defaultBranch <name>
+2026-12-26T20:05:14.8856837Z hint:
+2026-12-26T20:05:14.8857451Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-26T20:05:14.8858814Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-26T20:05:14.8860151Z hint:
+2026-12-26T20:05:14.8860865Z hint: 	git branch -m <name>
+2026-12-26T20:05:14.8861674Z hint:
+2026-12-26T20:05:14.8862641Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-26T20:05:14.8863905Z Initialized empty Git repository in /home/runner/work/kilrun/kilrun/.git/
+2026-12-26T20:05:14.8872066Z [command]/usr/bin/git remote add origin https://github.com/4tunexx/kilrun
+2026-12-26T20:05:14.8917587Z ##[endgroup]
+2026-12-26T20:05:14.8918373Z ##[group]Disabling automatic garbage collection
+2026-12-26T20:05:14.8921049Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-26T20:05:14.8952126Z ##[endgroup]
+2026-12-26T20:05:14.8952868Z ##[group]Setting up auth
+2026-12-26T20:05:14.8959025Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-26T20:05:14.8990012Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-26T20:05:14.9380728Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-26T20:05:14.9414565Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-26T20:05:14.9687721Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-26T20:05:14.9722501Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-26T20:05:15.0000212Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-26T20:05:15.0041166Z ##[endgroup]
+2026-12-26T20:05:15.0042019Z ##[group]Fetching the repository
+2026-12-26T20:05:15.0054955Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +2cdfeb1baf05a45ad4f9d2573c757f339fa61679:refs/remotes/origin/main
+2026-12-26T20:05:18.3677807Z From https://github.com/4tunexx/kilrun
+2026-12-26T20:05:18.3679841Z  * [new ref]         2cdfeb1baf05a45ad4f9d2573c757f339fa61679 -> origin/main
+2026-12-26T20:05:18.3685020Z ##[endgroup]
+2026-12-26T20:05:18.3686828Z ##[group]Determining the checkout info
+2026-12-26T20:05:18.3688828Z ##[endgroup]
+2026-12-26T20:05:18.3692349Z [command]/usr/bin/git sparse-checkout disable
+2026-12-26T20:05:18.3752063Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-26T20:05:18.3790279Z ##[group]Checking out the ref
+2026-12-26T20:05:18.3795043Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-12-26T20:05:19.4044045Z Updating files:  68% (2424/3530)
+2026-12-26T20:05:19.4735014Z Updating files:  69% (2436/3530)
+2026-12-26T20:05:19.5318256Z Updating files:  70% (2471/3530)
+2026-12-26T20:05:19.5868559Z Updating files:  71% (2507/3530)
+2026-12-26T20:05:19.5928834Z Updating files:  72% (2542/3530)
+2026-12-26T20:05:19.5963842Z Updating files:  73% (2577/3530)
+2026-12-26T20:05:19.5992361Z Updating files:  74% (2613/3530)
+2026-12-26T20:05:19.6011538Z Updating files:  75% (2648/3530)
+2026-12-26T20:05:19.6040967Z Updating files:  76% (2683/3530)
+2026-12-26T20:05:19.6064246Z Updating files:  77% (2719/3530)
+2026-12-26T20:05:19.6090273Z Updating files:  78% (2754/3530)
+2026-12-26T20:05:19.6136681Z Updating files:  79% (2789/3530)
+2026-12-26T20:05:19.6169112Z Updating files:  80% (2824/3530)
+2026-12-26T20:05:19.6201532Z Updating files:  81% (2860/3530)
+2026-12-26T20:05:19.6229763Z Updating files:  82% (2895/3530)
+2026-12-26T20:05:19.6258643Z Updating files:  83% (2930/3530)
+2026-12-26T20:05:19.6289860Z Updating files:  84% (2966/3530)
+2026-12-26T20:05:19.6312277Z Updating files:  85% (3001/3530)
+2026-12-26T20:05:19.6334224Z Updating files:  86% (3036/3530)
+2026-12-26T20:05:19.6355396Z Updating files:  87% (3072/3530)
+2026-12-26T20:05:19.6372443Z Updating files:  88% (3107/3530)
+2026-12-26T20:05:19.6408057Z Updating files:  89% (3142/3530)
+2026-12-26T20:05:19.6439067Z Updating files:  90% (3177/3530)
+2026-12-26T20:05:19.6459940Z Updating files:  91% (3213/3530)
+2026-12-26T20:05:19.6477748Z Updating files:  92% (3248/3530)
+2026-12-26T20:05:19.6497723Z Updating files:  93% (3283/3530)
+2026-12-26T20:05:19.6515468Z Updating files:  94% (3319/3530)
+2026-12-26T20:05:19.6533601Z Updating files:  95% (3354/3530)
+2026-12-26T20:05:19.6555493Z Updating files:  96% (3389/3530)
+2026-12-26T20:05:19.6577961Z Updating files:  97% (3425/3530)
+2026-12-26T20:05:19.6600999Z Updating files:  98% (3460/3530)
+2026-12-26T20:05:19.6621231Z Updating files:  99% (3495/3530)
+2026-12-26T20:05:19.6621669Z Updating files: 100% (3530/3530)
+2026-12-26T20:05:19.6622089Z Updating files: 100% (3530/3530), done.
+2026-12-26T20:05:19.6663352Z Switched to a new branch 'main'
+2026-12-26T20:05:19.6668704Z branch 'main' set up to track 'origin/main'.
+2026-12-26T20:05:19.6724270Z ##[endgroup]
+2026-12-26T20:05:19.6773025Z [command]/usr/bin/git log -1 --format=%H
+2026-12-26T20:05:19.6797963Z 2cdfeb1baf05a45ad4f9d2573c757f339fa61679
+2026-12-26T20:05:19.7058460Z ##[group]Run actions/setup-node@v4
+2026-12-26T20:05:19.7058818Z with:
+2026-12-26T20:05:19.7059064Z   node-version: 20
+2026-12-26T20:05:19.7059314Z   cache: npm
+2026-12-26T20:05:19.7059561Z   always-auth: false
+2026-12-26T20:05:19.7059826Z   check-latest: false
+2026-12-26T20:05:19.7062818Z   token: ***
+2026-12-26T20:05:19.7063069Z env:
+2026-12-26T20:05:19.7063548Z   DATABASE_URL: mongodb://localhost:27017/ci
+2026-12-26T20:05:19.7063888Z ##[endgroup]
+2026-12-26T20:05:19.8578904Z Attempting to download 20...
+2026-12-26T20:05:19.8689327Z (node:2329) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-26T20:05:19.8690338Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-26T20:05:20.5109730Z Acquiring 20.20.2 - x64 from https://github.com/actions/node-versions/releases/download/20.20.2-23521894959/node-20.20.2-linux-x64.tar.gz
+2026-12-26T20:05:20.9294734Z Extracting ...
+2026-12-26T20:05:20.9412579Z [command]/usr/bin/tar xz --strip 1 --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/00010104-4b7a-4cb9-9f38-e8f40946fd10 -f /home/runner/work/_temp/8db73097-1398-428d-b434-327df411ff3a
+2026-12-26T20:05:21.5888049Z Adding to the cache ...
+2026-12-26T20:05:23.2271562Z ##[group]Environment details
+2026-12-26T20:05:23.4603533Z node: v20.20.2
+2026-12-26T20:05:23.4603976Z npm: 10.8.2
+2026-12-26T20:05:23.4604300Z yarn: 1.22.22
+2026-12-26T20:05:23.4614307Z ##[endgroup]
+2026-12-26T20:05:23.4631084Z [command]/opt/hostedtoolcache/node/20.20.2/x64/bin/npm config get cache
+2026-12-26T20:05:23.5655562Z /home/runner/.npm
+2026-12-26T20:05:23.6817561Z Cache hit for: node-cache-Linux-x64-npm-6af216d5e2c9cc0a2c0cdfc655a957694eef493a4471a3b9bfc87fef121f1a90
+2026-12-26T20:05:23.6943641Z (node:2329) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-26T20:05:24.7844403Z Received 159383552 of 411685305 (38.7%), 151.5 MBs/sec
+2026-12-26T20:05:25.8144483Z Received 402653184 of 411685305 (97.8%), 188.9 MBs/sec
+2026-12-26T20:05:25.9036297Z Received 411685305 of 411685305 (100.0%), 184.9 MBs/sec
+2026-12-26T20:05:25.9037552Z Cache Size: ~393 MB (411685305 B)
+2026-12-26T20:05:25.9158844Z [command]/usr/bin/tar -xf /home/runner/work/_temp/14235853-fc37-4095-9b3e-1e09a51d9178/cache.tzst -P -C /home/runner/work/kilrun/kilrun --use-compress-program unzstd
+2026-12-26T20:05:26.7996259Z Cache restored successfully
+2026-12-26T20:05:26.8192020Z Cache restored from key: node-cache-Linux-x64-npm-6af216d5e2c9cc0a2c0cdfc655a957694eef493a4471a3b9bfc87fef121f1a90
+2026-12-26T20:05:26.8523549Z ##[group]Run npm ci
+2026-12-26T20:05:26.8523857Z [36;1mnpm ci[0m
+2026-12-26T20:05:26.8566079Z shell: /usr/bin/bash -e {0}
+2026-12-26T20:05:26.8566363Z env:
+2026-12-26T20:05:26.8566617Z   DATABASE_URL: mongodb://localhost:27017/ci
+2026-12-26T20:05:26.8566929Z ##[endgroup]
+2026-12-26T20:05:33.0842172Z npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
+2026-12-26T20:05:33.2204598Z npm warn deprecated @humanwhocodes/config-array@0.13.0: Use @eslint/config-array instead
+2026-12-26T20:05:33.2285515Z npm warn deprecated rimraf@3.0.2: Rimraf versions prior to v4 are no longer supported
+2026-12-26T20:05:33.3323105Z npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+2026-12-26T20:05:33.3453635Z npm warn deprecated @humanwhocodes/object-schema@2.0.3: Use @eslint/object-schema instead
+2026-12-26T20:05:33.5474036Z npm warn deprecated @simplewebauthn/types@9.0.1: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
+2026-12-26T20:05:34.6345278Z npm warn deprecated rcedit@4.0.1: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
+2026-12-26T20:05:36.4441956Z npm warn deprecated eslint@8.57.1: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+2026-12-26T20:05:36.4496951Z npm warn deprecated recharts@2.15.4: 1.x and 2.x branches are no longer active. Bump to Recharts v3 to receive latest features and bugfixes. See https://github.com/recharts/recharts/wiki/3.0-migration-guide
+2026-12-26T20:05:50.8449188Z 
+2026-12-26T20:05:50.8449911Z > kilrun@0.1.14 postinstall
+2026-12-26T20:05:50.8450516Z > prisma generate
+2026-12-26T20:05:50.8450755Z 
+2026-12-26T20:05:51.5799062Z Loaded Prisma config from prisma.config.ts.
+2026-12-26T20:05:51.5799519Z 
+2026-12-26T20:05:51.7523993Z Prisma config detected, skipping environment variable loading.
+2026-12-26T20:05:51.7530812Z Prisma schema loaded from prisma/schema.prisma
+2026-12-26T20:05:52.5178705Z ┌─────────────────────────────────────────────────────────┐
+2026-12-26T20:05:52.5180139Z │  Update available 6.19.3 -> 8.0.1                       │
+2026-12-26T20:05:52.5181249Z │                                                         │
+2026-12-26T20:05:52.5182269Z │  This is a major update - please follow the guide at    │
+2026-12-26T20:05:52.5183604Z │  https://pris.ly/d/major-version-upgrade                │
+2026-12-26T20:05:52.5184092Z 
+2026-12-26T20:05:52.5184836Z ✔ Generated Prisma Client (v6.19.3) to ./src/generated/prisma in 404ms
+2026-12-26T20:05:52.5186286Z │                                                         │
+2026-12-26T20:05:52.5186684Z 
+2026-12-26T20:05:52.5187605Z │  Run the following to update                            │
+2026-12-26T20:05:52.5188674Z Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+2026-12-26T20:05:52.5190039Z │    npm i --save-dev prisma@latest                       │
+2026-12-26T20:05:52.5190449Z 
+2026-12-26T20:05:52.5191120Z │    npm i @prisma/client@latest                          │
+2026-12-26T20:05:52.5192390Z Tip: Interested in query caching in just a few lines of code? Try Accelerate today! https://pris.ly/tip-3-accelerate
+2026-12-26T20:05:52.5194598Z └─────────────────────────────────────────────────────────┘
+2026-12-26T20:05:52.5194982Z 
+2026-12-26T20:05:52.5553061Z 
+2026-12-26T20:05:52.5554045Z added 702 packages, and audited 703 packages in 26s
+2026-12-26T20:05:52.5554538Z 
+2026-12-26T20:05:52.5554815Z 191 packages are looking for funding
+2026-12-26T20:05:52.5555333Z   run `npm fund` for details
+2026-12-26T20:05:52.7350577Z 
+2026-12-26T20:05:52.7351985Z 19 vulnerabilities (3 low, 4 moderate, 10 high, 2 critical)
+2026-12-26T20:05:52.7352402Z 
+2026-12-26T20:05:52.7352693Z To address issues that do not require attention, run:
+2026-12-26T20:05:52.7353536Z   npm audit fix
+2026-12-26T20:05:52.7353761Z 
+2026-12-26T20:05:52.7354163Z To address all issues (including breaking changes), run:
+2026-12-26T20:05:52.7354928Z   npm audit fix --force
+2026-12-26T20:05:52.7355240Z 
+2026-12-26T20:05:52.7355497Z Run `npm audit` for details.
+2026-12-26T20:05:52.8630861Z ##[group]Run npm ci --prefix server
+2026-12-26T20:05:52.8631221Z [36;1mnpm ci --prefix server[0m
+2026-12-26T20:05:52.8669562Z shell: /usr/bin/bash -e {0}
+2026-12-26T20:05:52.8669823Z env:
+2026-12-26T20:05:52.8670078Z   DATABASE_URL: mongodb://localhost:27017/ci
+2026-12-26T20:05:52.8670389Z ##[endgroup]
+2026-12-26T20:05:54.1646091Z npm warn deprecated uuid@8.3.2: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+2026-12-26T20:06:03.6494872Z 
+2026-12-26T20:06:03.6495729Z added 200 packages, and audited 201 packages in 11s
+2026-12-26T20:06:03.6496482Z 
+2026-12-26T20:06:03.6497104Z 39 packages are looking for funding
+2026-12-26T20:06:03.6497553Z   run `npm fund` for details
+2026-12-26T20:06:03.6697020Z 
+2026-12-26T20:06:03.6699738Z 15 vulnerabilities (2 low, 12 moderate, 1 high)
+2026-12-26T20:06:03.6700218Z 
+2026-12-26T20:06:03.6700670Z To address issues that do not require attention, run:
+2026-12-26T20:06:03.6701242Z   npm audit fix
+2026-12-26T20:06:03.6701453Z 
+2026-12-26T20:06:03.6701859Z To address all issues (including breaking changes), run:
+2026-12-26T20:06:03.6702444Z   npm audit fix --force
+2026-12-26T20:06:03.6702718Z 
+2026-12-26T20:06:03.6702935Z Run `npm audit` for details.
+2026-12-26T20:06:03.6977490Z ##[group]Run npx prisma generate
+2026-12-26T20:06:03.6977831Z [36;1mnpx prisma generate[0m
+2026-12-26T20:06:03.7014728Z shell: /usr/bin/bash -e {0}
+2026-12-26T20:06:03.7014996Z env:
+2026-12-26T20:06:03.7015247Z   DATABASE_URL: mongodb://localhost:27017/ci
+2026-12-26T20:06:03.7015563Z ##[endgroup]
+2026-12-26T20:06:04.7011813Z Loaded Prisma config from prisma.config.ts.
+2026-12-26T20:06:04.7012349Z 
+2026-12-26T20:06:04.8702132Z Prisma config detected, skipping environment variable loading.
+2026-12-26T20:06:04.8708029Z Prisma schema loaded from prisma/schema.prisma
+2026-12-26T20:06:05.6406565Z 
+2026-12-26T20:06:05.6408309Z ✔ Generated Prisma Client (v6.19.3) to ./src/generated/prisma in 426ms
+2026-12-26T20:06:05.6408752Z 
+2026-12-26T20:06:05.6409225Z Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+2026-12-26T20:06:05.6409730Z 
+2026-12-26T20:06:05.6410493Z Tip: Need your database queries to be 1000x faster? Accelerate offers you that and more: https://pris.ly/tip-2-accelerate
+2026-12-26T20:06:05.6411112Z 
+2026-12-26T20:06:05.6750675Z ##[group]Run npm run typecheck
+2026-12-26T20:06:05.6751009Z [36;1mnpm run typecheck[0m
+2026-12-26T20:06:05.6788558Z shell: /usr/bin/bash -e {0}
+2026-12-26T20:06:05.6788819Z env:
+2026-12-26T20:06:05.6789072Z   DATABASE_URL: mongodb://localhost:27017/ci
+2026-12-26T20:06:05.6789378Z ##[endgroup]
+2026-12-26T20:06:05.7931413Z 
+2026-12-26T20:06:05.7931845Z > kilrun@0.1.14 typecheck
+2026-12-26T20:06:05.7932229Z > tsc --noEmit
+2026-12-26T20:06:05.7932397Z 
+2026-12-26T20:06:40.6835619Z ##[group]Run npm run lint
+2026-12-26T20:06:40.6835926Z [36;1mnpm run lint[0m
+2026-12-26T20:06:40.6871765Z shell: /usr/bin/bash -e {0}
+2026-12-26T20:06:40.6872034Z env:
+2026-12-26T20:06:40.6872290Z   DATABASE_URL: mongodb://localhost:27017/ci
+2026-12-26T20:06:40.6872804Z ##[endgroup]
+2026-12-26T20:06:40.8040128Z 
+2026-12-26T20:06:40.8040759Z > kilrun@0.1.14 lint
+2026-12-26T20:06:40.8041260Z > next lint
+2026-12-26T20:06:40.8041438Z 
+2026-12-26T20:06:40.9736028Z `next lint` is deprecated and will be removed in Next.js 16.
+2026-12-26T20:06:40.9736669Z For new projects, use create-next-app to choose your preferred linter.
+2026-12-26T20:06:40.9737195Z For existing projects, migrate to the ESLint CLI:
+2026-12-26T20:06:40.9737622Z npx @next/codemod@canary next-lint-to-eslint-cli .
+2026-12-26T20:06:40.9737860Z 
+2026-12-26T20:06:59.5481325Z Attention: Next.js now collects completely anonymous telemetry regarding usage.
+2026-12-26T20:06:59.5485448Z This information is used to shape Next.js' roadmap and prioritize features.
+2026-12-26T20:06:59.5487087Z You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+2026-12-26T20:06:59.5488226Z https://nextjs.org/telemetry
+2026-12-26T20:06:59.5488580Z 
+2026-12-26T20:06:59.7617515Z 
+2026-12-26T20:06:59.7618231Z ./src/components/game/editor/map-editor.tsx
+2026-12-26T20:06:59.7620047Z 567:6  Warning: React Hook useMemo has a missing dependency: 'mapId'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+2026-12-26T20:06:59.7621056Z 
+2026-12-26T20:06:59.7621365Z ./src/components/game/effects/powerup-fx.ts
+2026-12-26T20:06:59.7622176Z 734:9  Warning: 'gravity' is never reassigned. Use 'const' instead.  prefer-const
+2026-12-26T20:06:59.7622722Z 
+2026-12-26T20:06:59.7623322Z ./src/components/game/effects/powerup-preview-stage.ts
+2026-12-26T20:06:59.7624684Z 65:10  Warning: 'ringRadius' is defined but never used. Allowed unused vars must match /^_/u.  @typescript-eslint/no-unused-vars
+2026-12-26T20:06:59.7626509Z 185:7  Warning: 'ringAge' is assigned a value but never used. Allowed unused vars must match /^_/u.  @typescript-eslint/no-unused-vars
+2026-12-26T20:06:59.7627417Z 
+2026-12-26T20:06:59.7627731Z ./src/components/game/kilrun-engine.tsx
+2026-12-26T20:06:59.7629256Z 691:6  Warning: React Hook useEffect has a missing dependency: 'simMode'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+2026-12-26T20:06:59.7630223Z 
+2026-12-26T20:06:59.7630505Z ./src/components/game/net/connection.ts
+2026-12-26T20:06:59.7631378Z 903:11  Warning: 'timer' is never reassigned. Use 'const' instead.  prefer-const
+2026-12-26T20:06:59.7631923Z 
+2026-12-26T20:06:59.7632133Z ./src/lib/ramp-smooth.test.ts
+2026-12-26T20:06:59.7633652Z 4:10  Warning: 'mapDocToSimPlatforms' is defined but never used. Allowed unused vars must match /^_/u.  @typescript-eslint/no-unused-vars
+2026-12-26T20:06:59.7634662Z 
+2026-12-26T20:06:59.7635764Z info  - Need to disable some ESLint rules? Learn more here: https://nextjs.org/docs/app/api-reference/config/eslint#disabling-rules
+2026-12-26T20:06:59.9122416Z ##[group]Run npm test
+2026-12-26T20:06:59.9122705Z [36;1mnpm test[0m
+2026-12-26T20:06:59.9161273Z shell: /usr/bin/bash -e {0}
+2026-12-26T20:06:59.9161551Z env:
+2026-12-26T20:06:59.9161805Z   DATABASE_URL: mongodb://localhost:27017/ci
+2026-12-26T20:06:59.9162112Z ##[endgroup]
+2026-12-26T20:07:00.0371706Z 
+2026-12-26T20:07:00.0372330Z > kilrun@0.1.14 test
+2026-12-26T20:07:00.0372791Z > vitest run
+2026-12-26T20:07:00.0372979Z 
+2026-12-26T20:07:00.3703616Z 
+2026-12-26T20:07:00.3706506Z [1m[46m RUN [49m[22m [36mv3.2.7 [39m[90m/home/runner/work/kilrun/kilrun[39m
+2026-12-26T20:07:00.3707226Z 
+2026-12-26T20:07:01.0938732Z  [32m✓[39m src/lib/platformer-sim.test.ts [2m([22m[2m31 tests[22m[2m)[22m[32m 127[2mms[22m[39m
+2026-12-26T20:07:01.1955308Z  [32m✓[39m src/lib/sim-parity.test.ts [2m([22m[2m51 tests[22m[2m)[22m[32m 196[2mms[22m[39m
+2026-12-26T20:07:01.5185977Z  [32m✓[39m src/components/game/editor/prefab-storage.test.ts [2m([22m[2m31 tests[22m[2m)[22m[32m 44[2mms[22m[39m
+2026-12-26T20:07:01.5826449Z  [32m✓[39m src/components/game/editor/map-document.test.ts [2m([22m[2m38 tests[22m[2m)[22m[32m 59[2mms[22m[39m
+2026-12-26T20:07:01.8455129Z  [32m✓[39m src/lib/vip.test.ts [2m([22m[2m33 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+2026-12-26T20:07:01.9255784Z  [32m✓[39m shared/powerups.test.ts [2m([22m[2m24 tests[22m[2m)[22m[32m 30[2mms[22m[39m
+2026-12-26T20:07:01.9318784Z  [32m✓[39m src/components/game/entities/player-anim-select.test.ts [2m([22m[2m34 tests[22m[2m)[22m[32m 40[2mms[22m[39m
+2026-12-26T20:07:02.3155461Z  [32m✓[39m src/components/game/editor/bulk-ops.test.ts [2m([22m[2m27 tests[22m[2m)[22m[32m 21[2mms[22m[39m
+2026-12-26T20:07:02.4901278Z  [32m✓[39m src/components/game/editor/map-validate.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 87[2mms[22m[39m
+2026-12-26T20:07:02.6150496Z [90mstderr[2m | src/components/game/editor/csg-tools.test.ts[2m > [22m[2msubtractEntities[2m > [22m[2mcarves an exact doorway out of an aligned wall (box minus box)
+2026-12-26T20:07:02.6152917Z [22m[39mBVH: "maxLeafSize" option has been deprecated. Use "targetLeafSize", instead.
+2026-12-26T20:07:02.6154602Z BVH: "maxLeafSize" option has been deprecated. Use "targetLeafSize", instead.
+2026-12-26T20:07:02.6155501Z 
+2026-12-26T20:07:02.6356071Z [90mstderr[2m | src/components/game/editor/csg-tools.test.ts[2m > [22m[2msubtractEntities[2m > [22m[2mdeletes the base entirely when the cutter fully covers it
+2026-12-26T20:07:02.6358171Z [22m[39mBVH: "maxLeafSize" option has been deprecated. Use "targetLeafSize", instead.
+2026-12-26T20:07:02.6359501Z BVH: "maxLeafSize" option has been deprecated. Use "targetLeafSize", instead.
+2026-12-26T20:07:02.6360192Z 
+2026-12-26T20:07:02.7496408Z [90mstderr[2m | src/components/game/editor/csg-tools.test.ts[2m > [22m[2msubtractEntities[2m > [22m[2mmesh-fits the cut when yaws do not match, or warns if bake finds no volume
+2026-12-26T20:07:02.7498964Z [22m[39mBVH: "maxLeafSize" option has been deprecated. Use "targetLeafSize", instead.
+2026-12-26T20:07:02.7500702Z BVH: "maxLeafSize" option has been deprecated. Use "targetLeafSize", instead.
+2026-12-26T20:07:02.7501569Z 
+2026-12-26T20:07:02.7610660Z [90mstderr[2m | src/components/game/editor/csg-tools.test.ts[2m > [22m[2munionEntities[2m > [22m[2mmerges two separate boxes into one entity with both collision pieces preserved
+2026-12-26T20:07:02.7624965Z [22m[39mBVH: "maxLeafSize" option has been deprecated. Use "targetLeafSize", instead.
+2026-12-26T20:07:02.7627028Z BVH: "maxLeafSize" option has been deprecated. Use "targetLeafSize", instead.
+2026-12-26T20:07:02.7627617Z 
+2026-12-26T20:07:02.7739992Z [90mstderr[2m | src/components/game/editor/csg-tools.test.ts[2m > [22m[2mintersectEntities[2m > [22m[2mkeeps only the overlapping volume of two aligned boxes and records source brushes
+2026-12-26T20:07:02.7799923Z [22m[39mBVH: "maxLeafSize" option has been deprecated. Use "targetLeafSize", instead.
+2026-12-26T20:07:02.7814937Z BVH: "maxLeafSize" option has been deprecated. Use "targetLeafSize", instead.
+2026-12-26T20:07:02.7816582Z  [32m✓[39m src/components/game/editor/csg-tools.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 214[2mms[22m[39m
+2026-12-26T20:07:02.7817581Z 
+2026-12-26T20:07:02.7840836Z [90mstderr[2m | src/components/game/editor/csg-tools.test.ts[2m > [22m[2mintersectEntities[2m > [22m[2mreports deleted when the solids do not overlap
+2026-12-26T20:07:02.7843732Z [22m[39mBVH: "maxLeafSize" option has been deprecated. Use "targetLeafSize", instead.
+2026-12-26T20:07:02.7845515Z BVH: "maxLeafSize" option has been deprecated. Use "targetLeafSize", instead.
+2026-12-26T20:07:02.7846288Z 
+2026-12-26T20:07:02.9046833Z  [32m✓[39m src/components/game/entities/arm-pose.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 67[2mms[22m[39m
+2026-12-26T20:07:02.9655125Z  [32m✓[39m src/lib/body-shell.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 30[2mms[22m[39m
+2026-12-26T20:07:03.1945317Z  [32m✓[39m shared/solid-fx.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+2026-12-26T20:07:03.3170498Z [90mstderr[2m | src/lib/engine/plugin-runtime.test.ts[2m > [22m[2mplugin permissions[2m > [22m[2mreports invalid catalog manifest JSON instead of failing silently
+2026-12-26T20:07:03.3174621Z [22m[39m[kilrun-engine] plugin-catalog: Expected property name or '}' in JSON at position 1 SyntaxError: Expected property name or '}' in JSON at position 1
+2026-12-26T20:07:03.3176043Z     at JSON.parse (<anonymous>)
+2026-12-26T20:07:03.3204548Z     at parseCatalogManifestJson [90m(/home/runner/work/kilrun/kilrun/[39msrc/lib/engine/plugin-catalog.ts:41:22[90m)[39m
+2026-12-26T20:07:03.3215073Z     at [90m/home/runner/work/kilrun/kilrun/[39msrc/lib/engine/plugin-runtime.test.ts:57:12
+2026-12-26T20:07:03.3235685Z     at [90mfile:///home/runner/work/kilrun/kilrun/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:155:11
+2026-12-26T20:07:03.3238129Z     at [90mfile:///home/runner/work/kilrun/kilrun/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:752:26
+2026-12-26T20:07:03.3240483Z     at [90mfile:///home/runner/work/kilrun/kilrun/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1897:20
+2026-12-26T20:07:03.3241871Z     at new Promise (<anonymous>)
+2026-12-26T20:07:03.3243757Z     at runWithTimeout [90m(file:///home/runner/work/kilrun/kilrun/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1863:10[90m)[39m
+2026-12-26T20:07:03.3245629Z     at runTest [90m(file:///home/runner/work/kilrun/kilrun/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1574:12[90m)[39m
+2026-12-26T20:07:03.3247311Z [90m    at processTicksAndRejections (node:internal/process/task_queues:95:5)[39m
+2026-12-26T20:07:03.3248111Z 
+2026-12-26T20:07:03.3340417Z  [32m✓[39m src/lib/engine/plugin-runtime.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 28[2mms[22m[39m
+2026-12-26T20:07:03.5065479Z  [32m✓[39m shared/reactive-material.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+2026-12-26T20:07:03.7652880Z  [32m✓[39m src/components/game/effects/spatial-sfx.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+2026-12-26T20:07:03.8975835Z  [32m✓[39m src/components/game/entities/weapon-moves-rig.test.ts [2m([22m[2m15 tests[22m[2m)[22m[33m 727[2mms[22m[39m
+2026-12-26T20:07:04.1785711Z  [32m✓[39m src/components/game/editor/mesh-ramps.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 74[2mms[22m[39m
+2026-12-26T20:07:04.5955886Z  [32m✓[39m src/components/game/editor/collision-fit.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 348[2mms[22m[39m
+2026-12-26T20:07:04.6251612Z  [32m✓[39m server/src/rooms/deathrun-hunt-controller.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 39[2mms[22m[39m
+2026-12-26T20:07:05.0905925Z  [32m✓[39m src/components/game/editor/map-scene-visuals.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+2026-12-26T20:07:05.2662021Z  [32m✓[39m src/components/game/editor/map-storage.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 197[2mms[22m[39m
+2026-12-26T20:07:05.3990053Z  [32m✓[39m shared/deathrun-hunt.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+2026-12-26T20:07:05.5699902Z  [32m✓[39m src/components/game/editor/selection-transform.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+2026-12-26T20:07:05.7130659Z  [32m✓[39m src/lib/game-map-core-publish.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 41[2mms[22m[39m
+2026-12-26T20:07:05.9216005Z  [32m✓[39m src/lib/active-abilities.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+2026-12-26T20:07:05.9928743Z  [32m✓[39m src/lib/prefab-library-core.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 24[2mms[22m[39m
+2026-12-26T20:07:06.2044282Z  [32m✓[39m src/components/game/editor/templates/training-maps.playthrough.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 1726[2mms[22m[39m
+2026-12-26T20:07:06.2058761Z    [33m[2m✓[22m[39m training courses can be traversed[2m > [22mbattle royale: roofs to the crown, and the four lookouts [33m 676[2mms[22m[39m
+2026-12-26T20:07:06.2061486Z    [33m[2m✓[22m[39m training courses can be traversed[2m > [22mbattle royale: tower from four sides and every roof [33m 349[2mms[22m[39m
+2026-12-26T20:07:06.2921707Z  [32m✓[39m src/lib/powerup-rules.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+2026-12-26T20:07:06.2943564Z  [32m✓[39m src/components/game/editor/hammer-shapes.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+2026-12-26T20:07:06.6341489Z  [32m✓[39m src/lib/vip-expiry.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+2026-12-26T20:07:06.7103640Z  [32m✓[39m src/lib/engine-loop.smoke.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+2026-12-26T20:07:06.8207063Z  [32m✓[39m src/lib/match-rewards-claim.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 111[2mms[22m[39m
+2026-12-26T20:07:06.9258545Z  [32m✓[39m src/components/game/effects/soundboard.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 40[2mms[22m[39m
+2026-12-26T20:07:07.0587773Z  [32m✓[39m src/components/game/editor/mixamo-import.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+2026-12-26T20:07:07.1970564Z  [32m✓[39m src/components/game/editor/model-studio/model-studio.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+2026-12-26T20:07:07.4371654Z  [32m✓[39m src/components/game/editor/prototype-footprints.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 87[2mms[22m[39m
+2026-12-26T20:07:07.7824184Z [90mstderr[2m | src/components/game/editor/mesh-voxelize.test.ts[2m > [22m[2mvoxelizeGeometryToPads[2m > [22m[2mleaves a hollow interior empty instead of filling it as one big box
+2026-12-26T20:07:07.7826800Z [22m[39mBVH: "maxLeafSize" option has been deprecated. Use "targetLeafSize", instead.
+2026-12-26T20:07:07.7828163Z BVH: "maxLeafSize" option has been deprecated. Use "targetLeafSize", instead.
+2026-12-26T20:07:07.7828839Z 
+2026-12-26T20:07:07.7854820Z  [32m✓[39m src/components/game/editor/mesh-voxelize.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 138[2mms[22m[39m
+2026-12-26T20:07:07.8127409Z  [32m✓[39m src/lib/boosters.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 68[2mms[22m[39m
+2026-12-26T20:07:07.8684997Z  [32m✓[39m src/components/game/editor/weapon-rig.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+2026-12-26T20:07:08.0905217Z  [32m✓[39m src/lib/vip-config.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+2026-12-26T20:07:08.1891078Z  [32m✓[39m src/components/game/entities/weapon-moves.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 33[2mms[22m[39m
+2026-12-26T20:07:08.2755796Z  [32m✓[39m src/components/game/editor/map-modes.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+2026-12-26T20:07:08.3844242Z  [32m✓[39m src/lib/store-item-core.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 28[2mms[22m[39m
+2026-12-26T20:07:08.6422287Z  [32m✓[39m src/components/game/editor/templates/deathrun-hunt-map.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 34[2mms[22m[39m
+2026-12-26T20:07:08.6613559Z  [32m✓[39m src/lib/model-asset-core.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+2026-12-26T20:07:08.7608992Z  [32m✓[39m src/components/game/editor/mesh-voxelize-bake-key.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+2026-12-26T20:07:08.9543792Z  [32m✓[39m shared/horde-waves.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+2026-12-26T20:07:09.1102993Z  [32m✓[39m src/components/game/editor/structure-builders.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+2026-12-26T20:07:09.2386814Z  [32m✓[39m src/lib/key-bindings.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+2026-12-26T20:07:09.5371308Z  [32m✓[39m src/lib/weapon-skin-slots.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 25[2mms[22m[39m
+2026-12-26T20:07:09.6405454Z  [32m✓[39m src/components/game/editor/editor-viewport-gizmo.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 110[2mms[22m[39m
+2026-12-26T20:07:09.6451666Z  [32m✓[39m src/lib/weapon-pack-only.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+2026-12-26T20:07:09.8466450Z  [32m✓[39m src/lib/recoil-pattern.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+2026-12-26T20:07:09.9655875Z  [32m✓[39m src/lib/sound-event-key.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+2026-12-26T20:07:09.9871080Z  [32m✓[39m src/lib/powerup-sim.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 44[2mms[22m[39m
+2026-12-26T20:07:10.3005560Z  [32m✓[39m src/lib/engine/runtime.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+2026-12-26T20:07:10.3772366Z  [32m✓[39m src/lib/weapon-skin-design.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+2026-12-26T20:07:10.6317726Z  [32m✓[39m src/components/game/editor/engine/registry.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+2026-12-26T20:07:10.6724363Z  [32m✓[39m src/lib/stripe.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+2026-12-26T20:07:10.9443958Z  [32m✓[39m src/lib/vip-grandfather.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+2026-12-26T20:07:10.9965083Z  [32m✓[39m shared/ctf.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+2026-12-26T20:07:11.2944991Z  [32m✓[39m src/lib/power-sweep.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 22[2mms[22m[39m
+2026-12-26T20:07:11.3886227Z  [32m✓[39m src/lib/economy-safety.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 878[2mms[22m[39m
+2026-12-26T20:07:11.3905015Z    [33m[2m✓[22m[39m game rooms[2m > [22mDeathrunRoom catches errors from player messages instead of stopping the server [33m 640[2mms[22m[39m
+2026-12-26T20:07:11.6277022Z  [32m✓[39m src/components/game/editor/templates/training-maps.test.ts [2m([22m[2m36 tests[22m[2m)[22m[32m 209[2mms[22m[39m
+2026-12-26T20:07:11.8290648Z  [32m✓[39m src/components/game/editor/editor-clipboard.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+2026-12-26T20:07:11.9815670Z  [32m✓[39m src/lib/test-bots.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 56[2mms[22m[39m
+2026-12-26T20:07:12.0135597Z  [32m✓[39m src/components/game/entities/shot-fx.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 48[2mms[22m[39m
+2026-12-26T20:07:12.2805347Z  [32m✓[39m src/components/game/editor/map-reachability-sim.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 166[2mms[22m[39m
+2026-12-26T20:07:12.2920085Z  [32m✓[39m src/components/game/editor/map-reachability.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+2026-12-26T20:07:12.3199447Z  [32m✓[39m src/lib/client-prediction.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+2026-12-26T20:07:12.6486234Z  [32m✓[39m src/components/game/editor/solid-fx-director.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+2026-12-26T20:07:12.6511735Z  [32m✓[39m src/lib/api-routes/engine/join-token.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 76[2mms[22m[39m
+2026-12-26T20:07:12.7499191Z  [32m✓[39m src/lib/fx-style.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+2026-12-26T20:07:12.9235503Z  [32m✓[39m src/lib/theme-palette.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+2026-12-26T20:07:13.0595074Z  [32m✓[39m src/components/game/editor/texture-world-scale.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+2026-12-26T20:07:13.1012681Z  [32m✓[39m src/lib/engine/platform-client.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 38[2mms[22m[39m
+2026-12-26T20:07:13.2715292Z  [32m✓[39m src/components/game/effects/powerup-trail.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 17[2mms[22m[39m
+2026-12-26T20:07:13.3509329Z  [32m✓[39m shared/trigger-zone.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+2026-12-26T20:07:13.5335417Z  [32m✓[39m src/lib/ramp-smooth.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 36[2mms[22m[39m
+2026-12-26T20:07:13.6376338Z  [32m✓[39m src/lib/api-route-dispatcher.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+2026-12-26T20:07:13.7803914Z  [32m✓[39m src/lib/battle-royale.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+2026-12-26T20:07:13.8248909Z  [32m✓[39m src/lib/kp.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-12-26T20:07:13.9100800Z  [32m✓[39m src/components/game/effects/impact-sfx.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-12-26T20:07:14.0742196Z  [32m✓[39m shared/control-point.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-12-26T20:07:14.2625692Z  [32m✓[39m src/components/game/renderer/static-batch.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 30[2mms[22m[39m
+2026-12-26T20:07:14.2725236Z  [32m✓[39m src/components/game/editor/grid-snap.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-12-26T20:07:14.3341941Z  [32m✓[39m src/lib/engine/engine-invite.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+2026-12-26T20:07:14.5694814Z  [32m✓[39m src/components/game/editor/editor-preferences.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-12-26T20:07:14.5837032Z  [32m✓[39m src/lib/game-map-actions.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 39[2mms[22m[39m
+2026-12-26T20:07:14.6133807Z  [32m✓[39m src/components/game/entities/weapon-procedural-anim.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+2026-12-26T20:07:14.8609098Z  [32m✓[39m src/lib/daily-missions.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+2026-12-26T20:07:14.8744789Z  [32m✓[39m src/lib/pulsar.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+2026-12-26T20:07:14.9185557Z  [32m✓[39m src/lib/powerup-validate.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+2026-12-26T20:07:15.1132389Z  [32m✓[39m server/src/lib/match-log.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+2026-12-26T20:07:15.2051784Z  [32m✓[39m src/lib/horde-nav.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+2026-12-26T20:07:15.3547756Z  [32m✓[39m src/lib/game-map-core.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+2026-12-26T20:07:15.3925609Z  [32m✓[39m src/components/game/effects/kill-streak-tiers.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-12-26T20:07:15.5092588Z  [32m✓[39m src/lib/power-rules.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 30[2mms[22m[39m
+2026-12-26T20:07:15.6762970Z  [32m✓[39m src/lib/engine/plugin-sandbox.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+2026-12-26T20:07:15.8709491Z  [32m✓[39m src/lib/power-anim-bindings.test.ts [2m([22m[2m24 tests[22m[2m)[22m[32m 31[2mms[22m[39m
+2026-12-26T20:07:15.8804734Z  [32m✓[39m src/components/game/editor/deathrun-feel.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+2026-12-26T20:07:15.9315119Z  [32m✓[39m src/lib/ability-progression.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-12-26T20:07:16.1442921Z  [32m✓[39m src/lib/powerup-local.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+2026-12-26T20:07:16.1527814Z  [32m✓[39m src/lib/shop-catalog.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+2026-12-26T20:07:16.2075378Z  [32m✓[39m src/lib/bundles.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+2026-12-26T20:07:16.4262871Z  [32m✓[39m src/lib/bare-hands.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 39[2mms[22m[39m
+2026-12-26T20:07:16.5362023Z  [32m✓[39m src/lib/engine/plugin-mode-rules.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+2026-12-26T20:07:16.6160276Z  [32m✓[39m src/components/game/editor/player-avatar.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+2026-12-26T20:07:16.7611171Z  [32m✓[39m src/components/game/editor/collision-mismatch.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-12-26T20:07:16.9105274Z  [32m✓[39m src/lib/aim-sync.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 121[2mms[22m[39m
+2026-12-26T20:07:16.9275638Z  [32m✓[39m src/lib/sound-definitions-write.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+2026-12-26T20:07:17.1820387Z  [32m✓[39m src/lib/ramp-tilted.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 42[2mms[22m[39m
+2026-12-26T20:07:17.3479250Z  [32m✓[39m src/components/game/editor/templates/dustfall-outpost-map.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+2026-12-26T20:07:17.3556620Z  [32m✓[39m src/lib/secrets-crypto.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 189[2mms[22m[39m
+2026-12-26T20:07:17.4335341Z  [32m✓[39m src/lib/weapon-weight.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+2026-12-26T20:07:17.7375609Z  [32m✓[39m src/components/game/editor/ambient-fx.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+2026-12-26T20:07:17.7444796Z  [32m✓[39m src/components/game/editor/batch-edit.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-12-26T20:07:17.7898501Z  [32m✓[39m src/components/game/editor/deathrun-weapon-shop.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+2026-12-26T20:07:18.0297663Z  [32m✓[39m shared/shot-accuracy.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+2026-12-26T20:07:18.0741724Z  [32m✓[39m src/lib/match-reward-actions.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+2026-12-26T20:07:18.0768989Z  [32m✓[39m src/lib/premium.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-12-26T20:07:18.3740281Z  [32m✓[39m src/lib/engine/upload-rate-limit.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+2026-12-26T20:07:18.4013975Z  [32m✓[39m src/components/game/net/results-state.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+2026-12-26T20:07:18.7779219Z  [32m✓[39m src/components/game/editor/inherit-defaults.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+2026-12-26T20:07:18.8155735Z  [32m✓[39m src/components/game/editor/skin-wear.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+2026-12-26T20:07:18.9874859Z  [32m✓[39m src/app/api/engine/engine-preflight.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+2026-12-26T20:07:19.0488890Z  [32m✓[39m src/lib/shop-images.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-12-26T20:07:19.2455488Z  [32m✓[39m src/components/game/editor/import-hardening.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+2026-12-26T20:07:19.2747962Z  [32m✓[39m src/components/game/editor/sound-studio/sound-info.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-12-26T20:07:19.4775472Z  [32m✓[39m src/components/game/editor/publish-fixes.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+2026-12-26T20:07:19.5685932Z  [32m✓[39m src/lib/game-prefab-strip.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-12-26T20:07:19.7905474Z  [32m✓[39m src/lib/weapon-addons.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+2026-12-26T20:07:19.8820020Z  [32m✓[39m src/lib/body-colors.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-12-26T20:07:20.1925741Z  [32m✓[39m src/components/game/editor/inherit-deathrun.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+2026-12-26T20:07:20.1947385Z  [32m✓[39m src/components/game/entities/weapon-move-keys.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+2026-12-26T20:07:20.4783746Z  [32m✓[39m src/lib/game-prefab-core.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 10[2mms[22m[39m
+2026-12-26T20:07:20.4819059Z  [32m✓[39m src/components/game/ui/weapon-slots.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-12-26T20:07:20.5398304Z  [32m✓[39m src/components/game/editor/player-model-tools.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+2026-12-26T20:07:20.7725838Z  [32m✓[39m src/lib/platform-spatial.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+2026-12-26T20:07:20.8008414Z  [32m✓[39m src/components/game/entities/muzzle.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+2026-12-26T20:07:20.8155064Z  [32m✓[39m shared/kill-limit.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-12-26T20:07:21.0397935Z  [32m✓[39m src/lib/engine/plugin-source.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+2026-12-26T20:07:21.0525642Z  [32m✓[39m src/components/game/editor/live-map-identity.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+2026-12-26T20:07:21.1064809Z  [32m✓[39m src/lib/cron-auth.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+2026-12-26T20:07:21.3076932Z  [32m✓[39m src/lib/roles.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-12-26T20:07:21.3127640Z  [32m✓[39m src/lib/audio-mute.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+2026-12-26T20:07:21.3775856Z  [32m✓[39m shared/mode-rules.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-12-26T20:07:21.6115425Z  [32m✓[39m src/lib/rank-config.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-12-26T20:07:21.6539051Z  [32m✓[39m src/components/game/editor/model-studio/weapon-poses.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+2026-12-26T20:07:21.6695441Z  [32m✓[39m src/lib/game-modes.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-12-26T20:07:21.9076406Z  [32m✓[39m src/lib/engine/engine-cors.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 35[2mms[22m[39m
+2026-12-26T20:07:21.9450124Z  [32m✓[39m src/lib/premium-config.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+2026-12-26T20:07:21.9595241Z  [32m✓[39m src/lib/skin-view.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+2026-12-26T20:07:22.1975357Z  [32m✓[39m src/lib/match-loadout.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+2026-12-26T20:07:22.2315802Z  [32m✓[39m src/lib/engine/staff-token.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-12-26T20:07:22.2342939Z  [32m✓[39m src/components/game/input/gait.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-12-26T20:07:22.4986850Z  [32m✓[39m shared/hitscan.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+2026-12-26T20:07:22.5106413Z  [32m✓[39m src/lib/power-definitions-validate.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-12-26T20:07:22.5595928Z  [32m✓[39m src/components/game/renderer/bloom-composer.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-12-26T20:07:22.7817409Z  [32m✓[39m src/lib/engine/module-kind.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-12-26T20:07:22.8023647Z  [32m✓[39m src/components/game/ui/hud-settings.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+2026-12-26T20:07:22.9244059Z  [32m✓[39m src/components/game/editor/editor-history.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-12-26T20:07:23.0413086Z  [32m✓[39m src/lib/power-stat-bonuses.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 4[2mms[22m[39m
+2026-12-26T20:07:23.1196772Z  [32m✓[39m src/components/game/editor/texture-atlas-picker.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-12-26T20:07:23.1981435Z  [32m✓[39m src/components/game/player-match-settings.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-12-26T20:07:23.3480937Z  [32m✓[39m src/lib/engine/engine-fetch-headers.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 29[2mms[22m[39m
+2026-12-26T20:07:23.4925264Z  [32m✓[39m shared/signed-loadout.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-12-26T20:07:23.5161634Z  [32m✓[39m src/components/game/net/connection.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+2026-12-26T20:07:23.6192735Z  [32m✓[39m src/lib/engine/staff-extra-handlers.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+2026-12-26T20:07:23.7475085Z  [32m✓[39m server/src/lib/pulsar-watch.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+2026-12-26T20:07:23.7875603Z  [32m✓[39m src/lib/hub-url.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+2026-12-26T20:07:23.8945726Z  [32m✓[39m src/lib/test-shop.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-12-26T20:07:23.9991033Z [90mstderr[2m | src/lib/engine/engine-errors.test.ts[2m > [22m[2mengine-errors[2m > [22m[2mrecords and notifies issues
+2026-12-26T20:07:23.9993556Z [22m[39m[kilrun-engine] list_projects: disk full Error: disk full
+2026-12-26T20:07:23.9995134Z     at [90m/home/runner/work/kilrun/kilrun/[39msrc/lib/engine/engine-errors.test.ts:15:40
+2026-12-26T20:07:23.9997030Z     at [90mfile:///home/runner/work/kilrun/kilrun/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:155:11
+2026-12-26T20:07:23.9999057Z     at [90mfile:///home/runner/work/kilrun/kilrun/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:752:26
+2026-12-26T20:07:24.0001107Z     at [90mfile:///home/runner/work/kilrun/kilrun/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1897:20
+2026-12-26T20:07:24.0002404Z     at new Promise (<anonymous>)
+2026-12-26T20:07:24.0004364Z     at runWithTimeout [90m(file:///home/runner/work/kilrun/kilrun/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1863:10[90m)[39m
+2026-12-26T20:07:24.0006753Z     at runTest [90m(file:///home/runner/work/kilrun/kilrun/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1574:12[90m)[39m
+2026-12-26T20:07:24.0008770Z [90m    at processTicksAndRejections (node:internal/process/task_queues:95:5)[39m
+2026-12-26T20:07:24.0010723Z     at runSuite [90m(file:///home/runner/work/kilrun/kilrun/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1729:8[90m)[39m
+2026-12-26T20:07:24.0012897Z     at runSuite [90m(file:///home/runner/work/kilrun/kilrun/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:1729:8[90m)[39m
+2026-12-26T20:07:24.0014280Z 
+2026-12-26T20:07:24.0029632Z  [32m✓[39m src/lib/engine/engine-errors.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 9[2mms[22m[39m
+2026-12-26T20:07:24.0695290Z  [32m✓[39m src/lib/story.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+2026-12-26T20:07:24.1902887Z  [32m✓[39m src/lib/weapon-catalog.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 3[2mms[22m[39m
+2026-12-26T20:07:24.3183481Z  [32m✓[39m src/lib/body-paint.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+2026-12-26T20:07:24.3432063Z  [32m✓[39m src/lib/engine/desktop-bridge.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 4[2mms[22m[39m
+2026-12-26T20:07:24.5739445Z  [32m✓[39m src/components/game/editor/templates/template-reachability.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 24[2mms[22m[39m
+2026-12-26T20:07:24.5794724Z  [32m✓[39m src/lib/announcement-carousel-utils.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 3[2mms[22m[39m
+2026-12-26T20:07:24.6135746Z  [32m✓[39m src/components/game/editor/play-test-bake.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 3[2mms[22m[39m
+2026-12-26T20:07:24.8329559Z  [32m✓[39m server/src/sim/fixed-step.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+2026-12-26T20:07:24.9046393Z  [32m✓[39m src/components/game/effects/scope.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 6[2mms[22m[39m
+2026-12-26T20:07:25.0923992Z  [32m✓[39m src/lib/deathrun-practice-room.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 227[2mms[22m[39m
+2026-12-26T20:07:25.1120173Z 
+2026-12-26T20:07:25.1132479Z [2m Test Files [22m [1m[32m184 passed[39m[22m[90m (184)[39m
+2026-12-26T20:07:25.1174874Z [2m      Tests [22m [1m[32m1278 passed[39m[22m[90m (1278)[39m
+2026-12-26T20:07:25.1204183Z [2m   Start at [22m 20:07:00
+2026-12-26T20:07:25.1205846Z [2m   Duration [22m 24.74s[2m (transform 5.41s, setup 0ms, collect 18.31s, tests 8.37s, environment 46ms, prepare 16.80s)[22m
+2026-12-26T20:07:25.1206663Z 
+2026-12-26T20:07:25.2508587Z ##[group]Run npm run test:setup
+2026-12-26T20:07:25.2508933Z [36;1mnpm run test:setup[0m
+2026-12-26T20:07:25.2545133Z shell: /usr/bin/bash -e {0}
+2026-12-26T20:07:25.2545405Z env:
+2026-12-26T20:07:25.2545671Z   DATABASE_URL: mongodb://localhost:27017/ci
+2026-12-26T20:07:25.2545991Z ##[endgroup]
+2026-12-26T20:07:25.3696746Z 
+2026-12-26T20:07:25.3697539Z > kilrun@0.1.14 test:setup
+2026-12-26T20:07:25.3698272Z > node --test scripts/kilrunp-setup.test.mjs
+2026-12-26T20:07:25.3698623Z 
+2026-12-26T20:07:25.4095884Z TAP version 13
+2026-12-26T20:07:25.4611425Z # Subtest: configuration validates origins, credentials and dedicated database consent
+2026-12-26T20:07:25.4621464Z ok 1 - configuration validates origins, credentials and dedicated database consent
+2026-12-26T20:07:25.4622478Z   ---
+2026-12-26T20:07:25.4622810Z   duration_ms: 2.625074
+2026-12-26T20:07:25.4623050Z   ...
+2026-12-26T20:07:25.5203475Z # [KilrunP setup] Error: adminSteamId must be a 17-digit SteamID64.
+2026-12-26T20:07:25.5205224Z #     at makeConfiguration (file:///home/runner/work/kilrun/kilrun/scripts/kilrunp-setup.mjs:51:38)
+2026-12-26T20:07:25.5207135Z #     at Server.<anonymous> (file:///home/runner/work/kilrun/kilrun/scripts/kilrunp-setup.mjs:248:26)
+2026-12-26T20:07:25.5209261Z #     at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+2026-12-26T20:07:25.5289238Z # Installation is still running. Wait for it to finish before stopping setup.
+2026-12-26T20:07:25.5970914Z # Subtest: private wizard rejects unauthorized requests and creates configuration once
+2026-12-26T20:07:25.5973377Z ok 2 - private wizard rejects unauthorized requests and creates configuration once
+2026-12-26T20:07:25.5975117Z   ---
+2026-12-26T20:07:25.5975558Z   duration_ms: 139.38768
+2026-12-26T20:07:25.5976076Z   ...
+2026-12-26T20:07:25.6238312Z # Subtest: installation executes the expected commands in order with the generated configuration
+2026-12-26T20:07:25.6239811Z ok 3 - installation executes the expected commands in order with the generated configuration
+2026-12-26T20:07:25.6240850Z   ---
+2026-12-26T20:07:25.6241506Z   duration_ms: 26.595671
+2026-12-26T20:07:25.6242195Z   ...
+2026-12-26T20:07:25.6286850Z # Subtest: existing configuration and completed installs cannot be overwritten
+2026-12-26T20:07:25.6293075Z ok 4 - existing configuration and completed installs cannot be overwritten
+2026-12-26T20:07:25.6294069Z   ---
+2026-12-26T20:07:25.6294469Z   duration_ms: 5.150881
+2026-12-26T20:07:25.6294891Z   ...
+2026-12-26T20:07:25.6338107Z # [KilrunP setup] Error: test failure
+2026-12-26T20:07:25.6339856Z #     at install (file:///home/runner/work/kilrun/kilrun/scripts/kilrunp-setup.test.mjs:174:80)
+2026-12-26T20:07:25.6341321Z #     at Server.<anonymous> (file:///home/runner/work/kilrun/kilrun/scripts/kilrunp-setup.mjs:257:17)
+2026-12-26T20:07:25.6665923Z # Subtest: failed installation can resume without changing existing secrets
+2026-12-26T20:07:25.6666985Z ok 5 - failed installation can resume without changing existing secrets
+2026-12-26T20:07:25.6667654Z   ---
+2026-12-26T20:07:25.6668024Z   duration_ms: 37.84725
+2026-12-26T20:07:25.6668455Z   ...
+2026-12-26T20:07:25.6780173Z 1..5
+2026-12-26T20:07:25.6780501Z # tests 5
+2026-12-26T20:07:25.6781043Z # suites 0
+2026-12-26T20:07:25.6781600Z # pass 5
+2026-12-26T20:07:25.6782276Z # fail 0
+2026-12-26T20:07:25.6782880Z # cancelled 0
+2026-12-26T20:07:25.6786430Z # skipped 0
+2026-12-26T20:07:25.6786885Z # todo 0
+2026-12-26T20:07:25.6789319Z # duration_ms 278.20174
+2026-12-26T20:07:25.6990425Z Post job cleanup.
+2026-12-26T20:07:25.8270000Z (node:8999) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-26T20:07:25.8271093Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-26T20:07:25.8274489Z Cache hit occurred on the primary key node-cache-Linux-x64-npm-6af216d5e2c9cc0a2c0cdfc655a957694eef493a4471a3b9bfc87fef121f1a90, not saving cache.
+2026-12-26T20:07:25.8436530Z Post job cleanup.
+2026-12-26T20:07:25.9328332Z [command]/usr/bin/git version
+2026-12-26T20:07:25.9369483Z git version 2.56.1
+2026-12-26T20:07:25.9407831Z Temporarily overriding HOME='/home/runner/work/_temp/876c3b4d-2dd9-48a4-af58-4cf867d19664' before making global git config changes
+2026-12-26T20:07:25.9409624Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-26T20:07:25.9412520Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/kilrun/kilrun
+2026-12-26T20:07:25.9456825Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-26T20:07:25.9493680Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-26T20:07:25.9792199Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-26T20:07:25.9818756Z http.https://github.com/.extraheader
+2026-12-26T20:07:25.9831674Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-26T20:07:25.9871818Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-26T20:07:26.0185637Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-26T20:07:26.0227442Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-26T20:07:26.0676263Z Cleaning up orphan processes
+2026-12-26T20:07:26.1044659Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

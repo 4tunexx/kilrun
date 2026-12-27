@@ -1,0 +1,8 @@
+2026-12-26T20:05:06.2810000Z Requested labels: ubuntu-latest
+2026-12-26T20:05:06.2810000Z Job defined at: 4tunexx/kilrun/.github/workflows/ci.yml@refs/heads/main
+2026-12-26T20:05:06.2810000Z Waiting for a runner to pick up this job...
+2026-12-26T20:05:06.2770000Z Evaluating web.if
+2026-12-26T20:05:06.2770000Z Evaluating: success()
+2026-12-26T20:05:06.2770000Z Result: true
+2026-12-26T20:05:06.4060000Z Job is waiting for a hosted runner to come online.
+2026-12-26T20:05:06.4060000Z Job is about to start running on the hosted runner: GitHub Actions 1000000850
