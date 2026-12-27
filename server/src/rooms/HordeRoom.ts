@@ -26,7 +26,7 @@ import {
   type MonsterSpawnType,
 } from '../../../shared/horde-waves.js';
 import { bossForWave } from '../../../shared/horde-bosses.js';
-import { newBossMind, SLAM_DODGE_HEIGHT, SLAM_RADIUS, tickBoss, type BossMind } from '../sim/boss-powers.js';
+import { huntTarget, newBossMind, SLAM_DODGE_HEIGHT, SLAM_RADIUS, tickBoss, type BossMind } from '../sim/boss-powers.js';
 import { avoidHazards, type BotSkill } from '../sim/bot-brain.js';
 import { hordeSmarts, isAimedAt } from '../sim/horde-smarts.js';
 import {
@@ -1390,6 +1390,17 @@ export class HordeRoom extends Room<RoomState> {
     });
   }
 
+  /** Test console: drop everything but the boss, so its moves can be watched. */
+  protected keepOnlyBosses() {
+    for (const mon of this.monsters.filter((m) => m.kind !== 'boss')) {
+      const i = this.state.obstacles.indexOf(mon.net);
+      if (i >= 0) this.state.obstacles.splice(i, 1);
+    }
+    this.monsters = this.monsters.filter((m) => m.kind === 'boss');
+    for (const q of this.waveSpawnQueue) if (q.kind !== 'boss') q.remaining = 0;
+    this.state.monstersAlive = this.monsters.length;
+  }
+
   private clearMonsters() {
     this.dangerZones = [];
     // Remove monster obstacles (ids starting with mon_)
@@ -1739,19 +1750,39 @@ private tickReactive(dtMs: number) {
         }
       }
 
+      // A boss goes after its chosen quarry, not just whoever is nearest.
+      let boss: BossMind | null = null;
+      if (mon.kind === 'boss') {
+        boss = mon.boss ??= newBossMind(clock);
+        const prey = huntTarget(boss, clock, players.map((p) => p.sessionId));
+        target = players.find((p) => p.sessionId === prey) ?? target;
+        mon.net.prey = prey;
+      }
+
       const attackRange = mon.radius + PLAYER_RADIUS + mon.reach;
       const reachUp = Math.max(1.4, mon.height);
 
-      const turn = mon.kind === 'boss'
-        ? tickBoss((mon.boss ??= newBossMind(clock)), bossForWave(this.state.wave, this.bossEvery), clock, mon.hp / Math.max(1, mon.net.maxHp), mon, players)
+      const turn = boss
+        ? tickBoss(boss, bossForWave(this.state.wave, this.bossEvery), clock, mon.hp / Math.max(1, mon.net.maxHp), mon,
+            target ? [target, ...players.filter((p) => p !== target)] : players)
         : null;
+      let lift = 0;
       if (turn) {
         mon.net.power = turn.power;
+        if (turn.move) {
+          mon.x = turn.move.x;
+          mon.y = turn.move.y;
+          lift = turn.move.lift;
+          mon.z = this.monsterNav?.heightAt.get(navCellKey(mon.x, mon.y)) ?? mon.z;
+          if (target) mon.net.facing = Math.atan2(target.y - mon.y, target.x - mon.x);
+        }
         for (let i = 0; i < turn.summon; i++) summons.push(mon);
         const hit = mon.damage * bossForWave(this.state.wave, this.bossEvery).damage;
         for (const zone of turn.zones) {
           const z = this.monsterNav?.heightAt.get(navCellKey(zone.x, zone.y)) ?? mon.z;
-          this.dangerZones.push({ at: clock + zone.delayMs, x: zone.x, y: zone.y, z, radius: zone.radius, damage: Math.round(hit * zone.damage), kind: zone.kind });
+          if (zone.kind !== 'slam') {
+            this.dangerZones.push({ at: clock + zone.delayMs, x: zone.x, y: zone.y, z, radius: zone.radius, damage: Math.round(hit * zone.damage), kind: zone.kind });
+          }
           this.broadcast('bossZone', {
             kind: zone.kind, x: zone.x, y: zone.y, z, radius: zone.radius, delayMs: zone.delayMs,
             fromX: mon.x, fromY: mon.y, fromZ: mon.z + mon.height * 0.8,
@@ -1860,7 +1891,7 @@ private tickReactive(dtMs: number) {
       if (typeof cellZ === 'number') mon.z = cellZ;
       mon.net.x = mon.x;
       mon.net.y = mon.y;
-      mon.net.z = mon.z;
+      mon.net.z = mon.z + lift;
     }
     for (const boss of summons) this.spawnMonster({ id: boss.id, x: boss.x, y: boss.y, z: boss.z }, 'runt');
     this.state.monstersAlive = this.monsters.length;

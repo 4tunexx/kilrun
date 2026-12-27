@@ -91,6 +91,7 @@ class Monster {
   private readonly target = new THREE.Vector3();
   private heading = 0;
   private speed = 0;
+  private lastPower = '';
   private seenAttack: number;
   private seenHp: number;
   private barHp = -1;
@@ -209,6 +210,9 @@ class Monster {
   sync(state: NetObstacleState) {
     this.state = state;
     this.place(state);
+    // The roar before a leap: the power-up pose, arms flung wide.
+    if (state.power === 'roar' && this.lastPower !== 'roar') this.anim?.triggerPowerCast();
+    this.lastPower = state.power ?? '';
     const attack = state.attackSeq ?? 0;
     if (attack !== this.seenAttack) {
       this.seenAttack = attack;
@@ -270,6 +274,11 @@ class Monster {
       this.heading = turnToward(this.heading, this.state.facing ?? this.heading, step * 12);
       this.root.rotation.y = this.heading;
       this.applySize(Math.min(1, (now - this.bornAt) / SPAWN_MS));
+      // Head back and shaking while it roars; pitched forward as it comes down.
+      const roaring = this.state.power === 'roar';
+      this.body.rotation.x += ((roaring ? -0.28 : this.state.power === 'leap' ? 0.35 : 0) - this.body.rotation.x) * Math.min(1, step * 9);
+      this.body.position.x = roaring ? (Math.random() - 0.5) * 0.09 : 0;
+      this.body.position.z = roaring ? (Math.random() - 0.5) * 0.09 : 0;
     }
     this.updateRing();
     const moved = Math.hypot(this.root.position.x - before.x, this.root.position.z - before.z);
@@ -284,7 +293,7 @@ class Monster {
       fwd: 1,
       right: 0,
       sprint: false,
-      grounded: true,
+      grounded: this.state.power !== 'leap',
       crouch: false,
       sliding: false,
       flipping: false,
@@ -417,7 +426,7 @@ export class HordeMonsterLayer {
         }
         if (std.emissive) {
           std.emissive.setHex(elite ? ELITE_GLOW : tint ?? style.glow);
-          std.emissiveIntensity = elite ? 0.8 : tint ? 0.35 : style.glowStrength;
+          std.emissiveIntensity = elite ? 0.8 : tint ? 0.12 : style.glowStrength;
         }
         this.materials.set(key, mat);
       }

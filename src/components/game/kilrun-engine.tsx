@@ -89,6 +89,7 @@ import { KillFeed } from './ui/kill-feed';
 import { HillHud, type HillMessage } from './ui/hill-hud';
 import { BossBar } from './ui/boss-bar';
 import { AcidSplat } from './ui/acid-splat';
+import { DamageFlash } from './ui/damage-flash';
 import { BossZoneLayer } from './entities/boss-zones';
 import { CtfHud, type CtfEventMessage, type CtfMessage } from './ui/ctf-hud';
 import { CtfFlagLayer } from './entities/ctf-flags';
@@ -1649,7 +1650,7 @@ export default function KilrunEngine({
       const reactiveProps = connectionRef.current?.getReactiveProps();
       if (reactiveProps) reactiveFx.sync(reactiveProps);
       reactiveFx.update(dt, world.camera);
-      shakeAmp = Math.max(shakeAmp, powerFx.consumeShake(), powerupFx.consumeShake(), reactiveFx.consumeShake());
+      shakeAmp = Math.max(shakeAmp, powerFx.consumeShake(), powerupFx.consumeShake(), reactiveFx.consumeShake(), bossZones.consumeShake());
       damageNumbers.update(dt, world.camera, hostElement.clientWidth, hostElement.clientHeight);
       if (pendingImpactRef.current && performance.now() >= pendingImpactRef.current.at) {
         const pending = pendingImpactRef.current;
@@ -2048,7 +2049,8 @@ export default function KilrunEngine({
       map.update(dt);
       monsterLayer.sync(obstaclesRef.current.values());
       monsterLayer.update(dt, world.camera.position);
-      bossZones.update();
+      bossZones.watch(obstaclesRef.current.values());
+      bossZones.update(dt, world.camera.position);
       brLayer?.sync(connectionRef.current?.getBattleRoyaleSnapshot() ?? null, dt);
 
       if (roomPhaseRef.current === 'playing') {
@@ -2885,8 +2887,9 @@ export default function KilrunEngine({
             {scope > 0 && <SniperScope level={scope} />}
             <HitMarker token={hitMarker.token} kind={hitMarker.kind} />
             <KillFeed event={killFeedEvent} />
-            {simMode === 'horde' && <BossBar obstaclesRef={obstaclesRef} />}
+            {simMode === 'horde' && <BossBar obstaclesRef={obstaclesRef} playersRef={playersRef} localSessionIdRef={localSessionRef} />}
             <AcidSplat token={acidHit} />
+            <DamageFlash health={localPlayer?.health ?? 100} />
             {/* Side column: the top centre belongs to the clock and round score. */}
             <div className="pointer-events-none absolute left-3 top-24 z-[60] flex flex-col gap-2">
               <CtfHud ctf={ctf} event={ctfEvent} />

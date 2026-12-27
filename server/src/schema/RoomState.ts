@@ -337,6 +337,8 @@ export class ObstacleState extends Schema {
   @type('uint16') attackSeq = 0;
   /** A boss's current special move, for the warning on screen. */
   @type('string') power = '';
+  /** Session id of the player a boss is hunting. */
+  @type('string') prey = '';
 }
 
 /** Deathrun Hunt: one row of per-runner round stats (also drives the on-screen reminders). */

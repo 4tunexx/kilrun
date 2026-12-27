@@ -1,7 +1,7 @@
 /** A Horde boss's moves. All from its own body: no guns. */
 import type { BossDef } from '../../../shared/horde-bosses.js';
 
-export type BossPower = '' | 'slam' | 'charge' | 'summon' | 'storm' | 'acid' | 'fissure' | 'enraged';
+export type BossPower = '' | 'slam' | 'charge' | 'summon' | 'storm' | 'acid' | 'fissure' | 'roar' | 'leap' | 'enraged';
 
 export const SLAM_RADIUS = 5.5;
 export const SLAM_WINDUP_MS = 1100;
@@ -10,16 +10,23 @@ export const SLAM_DODGE_HEIGHT = 0.7;
 export const SUMMON_COUNT = 3;
 export const FIRE_RADIUS = 2.4;
 export const ACID_RADIUS = 1.7;
+/** Head up, arms wide, shaking: the warning before a leap. */
+export const ROAR_MS = 1200;
+export const LEAP_MS = 900;
+const LEAP_HEIGHT = 7;
+/** How long one player stays the boss's quarry. */
+export const HUNT_MS = 9000;
 const CHARGE_MS = 1300;
 /** Health fractions at which help is called. */
 const SUMMON_AT = [0.66, 0.33];
-const EVERY_MS: Record<Exclude<BossPower, '' | 'enraged' | 'summon'>, number> = {
-  slam: 9000, charge: 8000, storm: 11000, acid: 5000, fissure: 9000,
+const EVERY_MS: Record<Exclude<BossPower, '' | 'enraged' | 'summon' | 'roar'>, number> = {
+  slam: 9000, charge: 8000, storm: 11000, acid: 5000, fissure: 9000, leap: 10000,
 };
 
 /** A marked patch of floor that hurts when its time comes. */
 export interface DangerZone {
-  kind: 'fire' | 'acid';
+  /** 'slam' only marks where the boss will land. */
+  kind: 'fire' | 'acid' | 'slam';
   x: number;
   y: number;
   radius: number;
@@ -37,11 +44,26 @@ export interface BossMind {
   slamAt: number;
   chargeUntil: number;
   summons: number;
+  leap: { fromX: number; fromY: number; x: number; y: number; jumpAt: number; landAt: number } | null;
+  prey: string;
+  preyUntil: number;
 }
 
 export const newBossMind = (clock: number): BossMind => ({
-  ready: {}, nextCastAt: clock + 3000, casting: '', castUntil: 0, slamAt: 0, chargeUntil: 0, summons: 0,
+  ready: {}, nextCastAt: clock + 3000, casting: '', castUntil: 0, slamAt: 0, chargeUntil: 0, summons: 0, leap: null, prey: '', preyUntil: 0,
 });
+
+/** The player the boss is after. It tires of one and picks another, at random. */
+export function huntTarget(mind: BossMind, clock: number, ids: string[], random: () => number = Math.random): string {
+  if (!ids.length) return (mind.prey = '');
+  if (clock >= mind.preyUntil || !ids.includes(mind.prey)) {
+    const others = ids.filter((id) => id !== mind.prey);
+    const pool = others.length ? others : ids;
+    mind.prey = pool[Math.floor(random() * pool.length)]!;
+    mind.preyUntil = clock + HUNT_MS;
+  }
+  return mind.prey;
+}
 
 export interface BossTurn {
   power: BossPower;
@@ -52,6 +74,8 @@ export interface BossTurn {
   speed: number;
   cooldown: number;
   zones: DangerZone[];
+  /** Where a leaping boss is, and how high. */
+  move?: { x: number; y: number; lift: number };
 }
 
 type Point = { x: number; y: number };
@@ -75,6 +99,22 @@ export function tickBoss(
     mind.casting = 'summon';
     mind.castUntil = clock + 1500;
     turn.summon = SUMMON_COUNT;
+  }
+  if (mind.leap) {
+    const l = mind.leap;
+    turn.rooted = true;
+    if (clock < l.jumpAt) {
+      turn.power = 'roar';
+      return turn;
+    }
+    const t = Math.min(1, (clock - l.jumpAt) / (l.landAt - l.jumpAt));
+    turn.power = 'leap';
+    turn.move = { x: l.fromX + (l.x - l.fromX) * t, y: l.fromY + (l.y - l.fromY) * t, lift: Math.sin(Math.PI * t) * LEAP_HEIGHT };
+    if (t >= 1) {
+      mind.leap = null;
+      turn.slamLands = true;
+    }
+    return turn;
   }
   if (mind.slamAt) {
     turn.rooted = true;
@@ -102,11 +142,15 @@ export function tickBoss(
     }
   }
   if (!near || clock < mind.nextCastAt) return turn;
+  // Charges, leaps and fissures go for the hunted player, who is listed first.
+  const prey = targets[0]!;
+  const preyDist = Math.hypot(prey.x - self.x, prey.y - self.y);
 
   const usable = def.attacks.filter((a): a is keyof typeof EVERY_MS => {
     if (a === 'summon' || (mind.ready[a] ?? 0) > clock) return false;
     if (a === 'slam') return dist <= SLAM_RADIUS - 1;
-    if (a === 'charge') return dist > 6 && dist < 20;
+    if (a === 'charge') return preyDist > 6 && preyDist < 20;
+    if (a === 'leap') return preyDist > 3 && preyDist < 30;
     if (a === 'acid') return dist > 2 && dist < 24;
     return dist < 24;
   });
@@ -119,7 +163,12 @@ export function tickBoss(
   mind.castUntil = clock + 1500;
   turn.power = attack;
 
-  if (attack === 'slam') {
+  if (attack === 'leap') {
+    mind.leap = { fromX: self.x, fromY: self.y, x: prey.x, y: prey.y, jumpAt: clock + ROAR_MS, landAt: clock + ROAR_MS + LEAP_MS };
+    turn.rooted = true;
+    turn.power = 'roar';
+    turn.zones.push({ kind: 'slam', x: prey.x, y: prey.y, radius: SLAM_RADIUS, delayMs: ROAR_MS + LEAP_MS, damage: 0 });
+  } else if (attack === 'slam') {
     mind.slamAt = clock + SLAM_WINDUP_MS;
     turn.rooted = true;
   } else if (attack === 'charge') {
@@ -142,8 +191,8 @@ export function tickBoss(
     }
   } else {
     // A line of bursts running from the boss through its nearest target.
-    const ux = (near.x - self.x) / (dist || 1);
-    const uy = (near.y - self.y) / (dist || 1);
+    const ux = (prey.x - self.x) / (preyDist || 1);
+    const uy = (prey.y - self.y) / (preyDist || 1);
     for (let i = 1; i <= 6; i++) {
       turn.zones.push({
         kind: 'fire', x: self.x + ux * i * 3, y: self.y + uy * i * 3,

@@ -160,6 +160,9 @@ export function LiveBotPanel({
           <button type="button" className={`w-full ${chip(false)}`} onClick={() => send('botOptions', { wave: bossWave * 5 })}>
             Jump to wave {bossWave * 5}
           </button>
+          <button type="button" className={`w-full ${chip(false)}`} onClick={() => send('botOptions', { soloBoss: true })}>
+            Clear the others, keep the boss
+          </button>
           {invincible}
           <p className="text-[9px] leading-snug text-white/40">Waves start by themselves. Stay alive to watch them all, and use All weapons (I) to arm yourself.</p>
         </>

@@ -1,6 +1,6 @@
 /** The fifty Horde bosses. Boss N arrives on the Nth boss wave, each tougher than the one before. */
 
-export type BossAttack = 'slam' | 'charge' | 'summon' | 'storm' | 'acid' | 'fissure';
+export type BossAttack = 'slam' | 'charge' | 'summon' | 'storm' | 'acid' | 'fissure' | 'leap';
 
 export interface BossDef {
   name: string;
@@ -38,7 +38,8 @@ const COLORS = [0x6d28d9, 0x4d7c0f, 0xc2410c, 0x9f1239, 0x475569, 0x1d4ed8, 0x0f
 export const BOSSES: BossDef[] = NAMES.map((name, i) => ({
   name,
   color: COLORS[i % COLORS.length]!,
-  attacks: KITS[i % KITS.length]!.slice(0, Math.min(6, 2 + Math.floor(i / 8))),
+  // Every boss roars and leaps; the rest of the kit grows with its number.
+  attacks: [...KITS[i % KITS.length]!.slice(0, Math.min(6, 2 + Math.floor(i / 8))), 'leap'],
   hp: 1 + i * 0.12,
   damage: 1 + i * 0.03,
   pace: Math.max(0.5, 1 - i * 0.01),

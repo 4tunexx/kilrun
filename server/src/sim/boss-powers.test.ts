@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newBossMind, SLAM_WINDUP_MS, SUMMON_COUNT, tickBoss } from './boss-powers';
+import { HUNT_MS, huntTarget, LEAP_MS, newBossMind, ROAR_MS, SLAM_WINDUP_MS, SUMMON_COUNT, tickBoss } from './boss-powers';
 import { BOSSES, bossForWave } from '../../../shared/horde-bosses';
 
 const me = { x: 0, y: 0 };
@@ -30,6 +30,25 @@ describe('boss powers', () => {
     expect(storm.every((z) => z.delayMs >= 1500)).toBe(true);
     expect(cast(kit('acid'), 10).zones[0]).toMatchObject({ kind: 'acid', x: 10, y: 0 });
     expect(cast(kit('fissure'), 10).zones).toHaveLength(6);
+  });
+
+  it('roars, leaps to the marked spot and lands on it', () => {
+    const mind = newBossMind(0);
+    const start = cast(kit('leap'), 10, 4000, 1, mind);
+    expect(start).toMatchObject({ power: 'roar', rooted: true });
+    expect(start.zones[0]).toMatchObject({ kind: 'slam', x: 10, damage: 0 });
+    expect(cast(kit('leap'), 10, 4000 + ROAR_MS + LEAP_MS / 2, 1, mind).move!.lift).toBeGreaterThan(5);
+    const land = cast(kit('leap'), 10, 4000 + ROAR_MS + LEAP_MS, 1, mind);
+    expect(land.slamLands).toBe(true);
+    expect(land.move).toMatchObject({ x: 10, y: 0 });
+  });
+
+  it('hunts one player, then turns on another', () => {
+    const mind = newBossMind(0);
+    const first = huntTarget(mind, 0, ['a', 'b'], () => 0);
+    expect(huntTarget(mind, HUNT_MS - 1, ['a', 'b'], () => 0)).toBe(first);
+    expect(huntTarget(mind, HUNT_MS, ['a', 'b'], () => 0)).not.toBe(first);
+    expect(huntTarget(mind, HUNT_MS + 1, [], () => 0)).toBe('');
   });
 
   it('has fifty bosses, each tougher than the last', () => {

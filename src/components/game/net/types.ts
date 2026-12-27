@@ -221,6 +221,7 @@ export interface NetObstacleState {
   /** Counts up on every swing. */
   attackSeq?: number;
   power?: string;
+  prey?: string;
 }
 
 export interface NetHuntStat {
