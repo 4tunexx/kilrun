@@ -5,6 +5,7 @@ import { useUnsavedGuard } from './studio-guard';
 import { findWeaponPackDef, packWeaponFor, WEAPON_PACK, weaponPackModelUrl } from '@shared/weapon-pack';
 import React, { useMemo, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { renderInked } from '@/components/game/renderer/cel-shading';
 import {
   Shirt,
   Upload,
@@ -2342,7 +2343,7 @@ class SkinPreview {
       if (this.avatar && this.showBody) {
         tickSkinAttachments(this.avatar, 1 / 60, this.skinClock);
       }
-      this.renderer.render(this.scene, this.camera);
+      renderInked(this.renderer, this.scene, this.camera);
     };
     tick();
   }
@@ -2899,7 +2900,7 @@ class SkinPreview {
 
   capture(): string | null {
     try {
-      this.renderer.render(this.scene, this.camera);
+      renderInked(this.renderer, this.scene, this.camera);
       return this.renderer.domElement.toDataURL('image/jpeg', 0.75);
     } catch {
       return null;

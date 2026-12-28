@@ -4,24 +4,28 @@
   "gameMode": "deathrun",
   "gridSize": 1,
   "environment": {
-    "sky": "cavern",
-    "skyColor": "#0a1220",
-    "fogColor": "#0c1830",
-    "fogDensity": 0.022,
-    "floor": "grid",
+    "sky": "custom",
+    "skyColor": "#1f1930",
+    "fogColor": "#1c182b",
+    "fogDensity": 0.005,
+    "floor": "void",
     "floorColor": "#1a2740",
-    "ambientIntensity": 0.55,
-    "sunIntensity": 1.15,
-    "sunColor": "#fff4e0",
+    "ambientIntensity": 1.1,
+    "sunIntensity": 1.7,
+    "sunColor": "#e6e2ff",
     "floorTextureScale": 40,
-    "gridVisible": true,
-    "voidColor": "#050810",
-    "voidFloorColor": "#0a2412",
-    "voidFloorOpacity": 0.9,
-    "voidFogColor": "#26c05d",
-    "voidFogDensity": 0.05,
-    "voidShadowIntensity": 1.1,
-    "voidShadowColor": "#65ffa9"
+    "gridVisible": false,
+    "voidColor": "#08060f",
+    "voidFloorColor": "#1c182b",
+    "voidFloorOpacity": 0,
+    "voidFogColor": "#1c182b",
+    "voidFogDensity": 0.005,
+    "voidShadowIntensity": 0,
+    "voidShadowColor": "#65ffa9",
+    "voidDepth": 0,
+    "skyTextureUrl": "/game/textures/sky/void-violet.png",
+    "particles": "motes",
+    "horizonColor": "#392c58"
   },
   "layers": [
     {
@@ -59,11 +63,11 @@
       "name": "Start Floor",
       "kind": "prop",
       "layerId": "hunt_floor",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
+        18,
         1,
-        1,
-        1
+        10
       ],
       "position": [
         0,
@@ -76,11 +80,11 @@
         0
       ],
       "scale": [
-        18,
         1,
-        10
+        1,
+        1
       ],
-      "color": "#3d5a80",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -89,7 +93,10 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_start_2",
@@ -97,7 +104,7 @@
       "kind": "start",
       "layerId": "hunt_spawns",
       "position": [
-        -7,
+        -5.6,
         0,
         0
       ],
@@ -127,7 +134,7 @@
       "kind": "start",
       "layerId": "hunt_spawns",
       "position": [
-        -5,
+        -3.9999999999999996,
         0,
         0
       ],
@@ -157,7 +164,7 @@
       "kind": "start",
       "layerId": "hunt_spawns",
       "position": [
-        -3,
+        -2.3999999999999995,
         0,
         0
       ],
@@ -187,7 +194,7 @@
       "kind": "start",
       "layerId": "hunt_spawns",
       "position": [
-        -1,
+        -0.7999999999999989,
         0,
         0
       ],
@@ -217,7 +224,7 @@
       "kind": "start",
       "layerId": "hunt_spawns",
       "position": [
-        1,
+        0.8000000000000007,
         0,
         0
       ],
@@ -247,7 +254,7 @@
       "kind": "start",
       "layerId": "hunt_spawns",
       "position": [
-        3,
+        2.4000000000000004,
         0,
         0
       ],
@@ -277,7 +284,7 @@
       "kind": "start",
       "layerId": "hunt_spawns",
       "position": [
-        5,
+        4.000000000000002,
         0,
         0
       ],
@@ -307,7 +314,7 @@
       "kind": "start",
       "layerId": "hunt_spawns",
       "position": [
-        7,
+        5.600000000000001,
         0,
         0
       ],
@@ -336,11 +343,11 @@
       "name": "Course A",
       "kind": "prop",
       "layerId": "hunt_floor",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
+        12,
         1,
-        1,
-        1
+        16
       ],
       "position": [
         0,
@@ -353,11 +360,11 @@
         0
       ],
       "scale": [
-        12,
         1,
-        16
+        1,
+        1
       ],
-      "color": "#4a6fa5",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -366,7 +373,10 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_spinner_11",
@@ -475,11 +485,11 @@
       "name": "Stone 1",
       "kind": "prop",
       "layerId": "hunt_floor",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
+        4,
         1,
-        1,
-        1
+        3
       ],
       "position": [
         -3,
@@ -492,11 +502,11 @@
         0
       ],
       "scale": [
-        4,
         1,
-        3
+        1,
+        1
       ],
-      "color": "#5b8fd1",
+      "color": "#5c6a82",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -505,18 +515,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_14",
       "name": "Stone 2",
       "kind": "prop",
       "layerId": "hunt_floor",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
+        4,
         1,
-        1,
-        1
+        3
       ],
       "position": [
         3,
@@ -529,11 +542,11 @@
         0
       ],
       "scale": [
-        4,
         1,
-        3
+        1,
+        1
       ],
-      "color": "#5b8fd1",
+      "color": "#5c6a82",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -542,18 +555,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_15",
       "name": "Stone 3",
       "kind": "prop",
       "layerId": "hunt_floor",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
+        4,
         1,
-        1,
-        1
+        3
       ],
       "position": [
         -2,
@@ -566,11 +582,11 @@
         0
       ],
       "scale": [
-        4,
         1,
-        3
+        1,
+        1
       ],
-      "color": "#5b8fd1",
+      "color": "#5c6a82",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -579,18 +595,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_16",
       "name": "Course B",
       "kind": "prop",
       "layerId": "hunt_floor",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
+        12,
         1,
-        1,
-        1
+        6
       ],
       "position": [
         0,
@@ -603,11 +622,11 @@
         0
       ],
       "scale": [
-        12,
         1,
-        6
+        1,
+        1
       ],
-      "color": "#4a6fa5",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -616,7 +635,10 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_jump_pad_17",
@@ -663,11 +685,11 @@
       "name": "Moving Platform",
       "kind": "prop",
       "layerId": "hunt_floor",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
+        5,
         1,
-        1,
-        1
+        4
       ],
       "position": [
         0,
@@ -680,11 +702,11 @@
         0
       ],
       "scale": [
-        5,
         1,
-        4
+        1,
+        1
       ],
-      "color": "#fbbf24",
+      "color": "#66748c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -703,18 +725,21 @@
         ],
         "periodMs": 4200,
         "phaseMs": 0
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_19",
       "name": "Course C",
       "kind": "prop",
       "layerId": "hunt_floor",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
+        12,
         1,
-        1,
-        1
+        20
       ],
       "position": [
         0,
@@ -727,11 +752,11 @@
         0
       ],
       "scale": [
-        12,
         1,
-        20
+        1,
+        1
       ],
-      "color": "#4a6fa5",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -740,18 +765,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_20",
       "name": "Beam",
       "kind": "prop",
       "layerId": "hunt_floor",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
+        3,
         1,
-        1,
-        1
+        8
       ],
       "position": [
         0,
@@ -764,11 +792,11 @@
         0
       ],
       "scale": [
-        3,
         1,
-        8
+        1,
+        1
       ],
-      "color": "#5b8fd1",
+      "color": "#5c6a82",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -777,7 +805,10 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_spinner_21",
@@ -835,11 +866,11 @@
       "name": "Course D",
       "kind": "prop",
       "layerId": "hunt_floor",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
+        12,
         1,
-        1,
-        1
+        14
       ],
       "position": [
         0,
@@ -852,11 +883,11 @@
         0
       ],
       "scale": [
-        12,
         1,
-        14
+        1,
+        1
       ],
-      "color": "#4a6fa5",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -865,18 +896,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_23",
       "name": "Last Stone",
       "kind": "prop",
       "layerId": "hunt_floor",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
+        4,
         1,
-        1,
-        1
+        3
       ],
       "position": [
         0,
@@ -889,11 +923,11 @@
         0
       ],
       "scale": [
-        4,
         1,
-        3
+        1,
+        1
       ],
-      "color": "#5b8fd1",
+      "color": "#5c6a82",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -902,7 +936,10 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_trap_24",
@@ -1134,11 +1171,11 @@
       "name": "Finish Platform",
       "kind": "prop",
       "layerId": "hunt_floor",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
+        16,
         1,
-        1,
-        1
+        14
       ],
       "position": [
         0,
@@ -1151,11 +1188,11 @@
         0
       ],
       "scale": [
-        16,
         1,
-        14
+        1,
+        1
       ],
-      "color": "#fbbf24",
+      "color": "#66748c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -1164,7 +1201,10 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_door_30",
@@ -1242,11 +1282,11 @@
       "name": "Pod Floor",
       "kind": "prop",
       "layerId": "hunt_pod",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
+        4.6,
         1,
-        1,
-        1
+        104
       ],
       "position": [
         -11,
@@ -1259,11 +1299,11 @@
         0
       ],
       "scale": [
-        4.6,
         1,
-        104
+        1,
+        1
       ],
-      "color": "#334155",
+      "color": "#36404f",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -1272,18 +1312,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_33",
       "name": "Pod Back Wall",
       "kind": "prop",
       "layerId": "hunt_pod",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.5,
+        5,
+        104
       ],
       "position": [
         -13.5,
@@ -1296,11 +1339,11 @@
         0
       ],
       "scale": [
-        0.5,
-        5,
-        104
+        1,
+        1,
+        1
       ],
-      "color": "#1e293b",
+      "color": "#36404f",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -1309,7 +1352,10 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_34",
@@ -1347,7 +1393,8 @@
         "loopDefault": true,
         "activatesEntityIds": []
       },
-      "opacity": 0.35
+      "opacity": 0.35,
+      "model": "hammer-solid"
     },
     {
       "id": "hunt_box_35",
@@ -1385,7 +1432,8 @@
         "loopDefault": true,
         "activatesEntityIds": []
       },
-      "opacity": 0.22
+      "opacity": 0.22,
+      "model": "hammer-solid"
     },
     {
       "id": "hunt_spawn_trapper_36",
@@ -1456,7 +1504,8 @@
       "surface": {
         "conveyor": true,
         "conveyorSpeed": 6
-      }
+      },
+      "model": "hammer-solid"
     },
     {
       "id": "hunt_box_38",
@@ -1497,7 +1546,8 @@
       "surface": {
         "conveyor": true,
         "conveyorSpeed": 3.5
-      }
+      },
+      "model": "hammer-solid"
     },
     {
       "id": "hunt_button_39",
@@ -1669,11 +1719,11 @@
       "name": "Maze Floor",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
+        37,
         1,
-        1,
-        1
+        47
       ],
       "position": [
         0,
@@ -1686,11 +1736,11 @@
         0
       ],
       "scale": [
-        37,
         1,
-        47
+        1,
+        1
       ],
-      "color": "#3b3f5c",
+      "color": "#36404f",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -1699,18 +1749,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_45",
       "name": "Maze Wall S 0",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         -15,
@@ -1723,11 +1776,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -1736,18 +1789,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_46",
       "name": "Maze Wall N 0",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         -15,
@@ -1760,11 +1816,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -1773,18 +1829,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_47",
       "name": "Maze Wall S 1",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         -10,
@@ -1797,11 +1856,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -1810,18 +1869,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_48",
       "name": "Maze Wall N 1",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         -10,
@@ -1834,11 +1896,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -1847,18 +1909,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_49",
       "name": "Maze Wall S 2",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         -5,
@@ -1871,11 +1936,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -1884,18 +1949,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_50",
       "name": "Maze Wall N 2",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         -5,
@@ -1908,11 +1976,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -1921,18 +1989,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_51",
       "name": "Maze Wall S 4",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         5,
@@ -1945,11 +2016,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -1958,18 +2029,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_52",
       "name": "Maze Wall N 4",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         5,
@@ -1982,11 +2056,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -1995,18 +2069,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_53",
       "name": "Maze Wall S 5",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         10,
@@ -2019,11 +2096,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2032,18 +2109,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_54",
       "name": "Maze Wall N 5",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         10,
@@ -2056,11 +2136,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2069,18 +2149,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_55",
       "name": "Maze Wall S 6",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         15,
@@ -2093,11 +2176,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2106,18 +2189,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_56",
       "name": "Maze Wall N 6",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         15,
@@ -2130,11 +2216,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2143,18 +2229,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_57",
       "name": "Maze Wall W 0",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -17.5,
@@ -2167,11 +2256,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2180,18 +2269,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_58",
       "name": "Maze Wall E 0",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         17.5,
@@ -2204,11 +2296,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2217,18 +2309,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_59",
       "name": "Maze Wall W 1",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -17.5,
@@ -2241,11 +2336,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2254,18 +2349,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_60",
       "name": "Maze Wall E 1",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         17.5,
@@ -2278,11 +2376,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2291,18 +2389,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_61",
       "name": "Maze Wall W 2",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -17.5,
@@ -2315,11 +2416,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2328,18 +2429,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_62",
       "name": "Maze Wall E 2",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         17.5,
@@ -2352,11 +2456,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2365,18 +2469,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_63",
       "name": "Maze Wall W 3",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -17.5,
@@ -2389,11 +2496,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2402,18 +2509,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_64",
       "name": "Maze Wall E 3",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         17.5,
@@ -2426,11 +2536,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2439,18 +2549,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_65",
       "name": "Maze Wall W 4",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -17.5,
@@ -2463,11 +2576,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2476,18 +2589,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_66",
       "name": "Maze Wall E 4",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         17.5,
@@ -2500,11 +2616,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2513,18 +2629,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_67",
       "name": "Maze Wall W 5",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -17.5,
@@ -2537,11 +2656,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2550,18 +2669,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_68",
       "name": "Maze Wall E 5",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         17.5,
@@ -2574,11 +2696,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2587,18 +2709,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_69",
       "name": "Maze Wall W 6",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -17.5,
@@ -2611,11 +2736,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2624,18 +2749,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_70",
       "name": "Maze Wall E 6",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         17.5,
@@ -2648,11 +2776,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2661,18 +2789,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_71",
       "name": "Maze Wall W 7",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -17.5,
@@ -2685,11 +2816,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2698,18 +2829,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_72",
       "name": "Maze Wall E 7",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         17.5,
@@ -2722,11 +2856,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2735,18 +2869,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_73",
       "name": "Maze Wall W 8",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -17.5,
@@ -2759,11 +2896,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2772,18 +2909,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_74",
       "name": "Maze Wall E 8",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         17.5,
@@ -2796,11 +2936,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2809,18 +2949,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_75",
       "name": "Maze Wall H 0-1",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         -10,
@@ -2833,11 +2976,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2846,18 +2989,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_76",
       "name": "Maze Wall V 0-2",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -2.5,
@@ -2870,11 +3016,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2883,18 +3029,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_77",
       "name": "Maze Wall H 0-3",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         0,
@@ -2907,11 +3056,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2920,18 +3069,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_78",
       "name": "Maze Wall H 0-4",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         5,
@@ -2944,11 +3096,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2957,18 +3109,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_79",
       "name": "Maze Wall H 0-5",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         10,
@@ -2981,11 +3136,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -2994,18 +3149,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_80",
       "name": "Maze Wall V 1-0",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -12.5,
@@ -3018,11 +3176,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3031,18 +3189,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_81",
       "name": "Maze Wall V 1-1",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -7.5,
@@ -3055,11 +3216,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3068,18 +3229,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_82",
       "name": "Maze Wall H 1-3",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         0,
@@ -3092,11 +3256,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3105,18 +3269,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_83",
       "name": "Maze Wall H 1-4",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         5,
@@ -3129,11 +3296,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3142,18 +3309,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_84",
       "name": "Maze Wall V 1-5",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         12.5,
@@ -3166,11 +3336,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3179,18 +3349,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_85",
       "name": "Maze Wall V 2-0",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -12.5,
@@ -3203,11 +3376,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3216,18 +3389,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_86",
       "name": "Maze Wall V 2-1",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -7.5,
@@ -3240,11 +3416,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3253,18 +3429,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_87",
       "name": "Maze Wall V 2-2",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -2.5,
@@ -3277,11 +3456,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3290,18 +3469,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_88",
       "name": "Maze Wall V 2-4",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         7.5,
@@ -3314,11 +3496,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3327,18 +3509,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_89",
       "name": "Maze Wall V 2-5",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         12.5,
@@ -3351,11 +3536,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3364,18 +3549,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_90",
       "name": "Maze Wall H 2-5",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         10,
@@ -3388,11 +3576,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3401,18 +3589,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_91",
       "name": "Maze Wall V 3-0",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -12.5,
@@ -3425,11 +3616,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3438,18 +3629,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_92",
       "name": "Maze Wall V 3-1",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -7.5,
@@ -3462,11 +3656,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3475,18 +3669,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_93",
       "name": "Maze Wall H 3-2",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         -5,
@@ -3499,11 +3696,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3512,18 +3709,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_94",
       "name": "Maze Wall V 3-3",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         2.5,
@@ -3536,11 +3736,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3549,18 +3749,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_95",
       "name": "Maze Wall H 3-3",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         0,
@@ -3573,11 +3776,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3586,18 +3789,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_96",
       "name": "Maze Wall H 3-4",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         5,
@@ -3610,11 +3816,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3623,18 +3829,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_97",
       "name": "Maze Wall V 3-5",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         12.5,
@@ -3647,11 +3856,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3660,18 +3869,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_98",
       "name": "Maze Wall V 4-0",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -12.5,
@@ -3684,11 +3896,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3697,18 +3909,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_99",
       "name": "Maze Wall H 4-2",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         -5,
@@ -3721,11 +3936,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3734,18 +3949,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_100",
       "name": "Maze Wall V 4-4",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         7.5,
@@ -3758,11 +3976,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3771,18 +3989,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_101",
       "name": "Maze Wall H 4-5",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         10,
@@ -3795,11 +4016,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3808,18 +4029,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_102",
       "name": "Maze Wall H 4-6",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         15,
@@ -3832,11 +4056,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3845,18 +4069,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_103",
       "name": "Maze Wall V 5-0",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -12.5,
@@ -3869,11 +4096,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3882,18 +4109,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_104",
       "name": "Maze Wall V 5-1",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -7.5,
@@ -3906,11 +4136,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3919,18 +4149,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_105",
       "name": "Maze Wall H 5-1",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         -10,
@@ -3943,11 +4176,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3956,18 +4189,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_106",
       "name": "Maze Wall V 5-3",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         2.5,
@@ -3980,11 +4216,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -3993,18 +4229,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_107",
       "name": "Maze Wall H 5-3",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         0,
@@ -4017,11 +4256,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -4030,18 +4269,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_108",
       "name": "Maze Wall H 5-4",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         5,
@@ -4054,11 +4296,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -4067,18 +4309,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_109",
       "name": "Maze Wall H 5-5",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         10,
@@ -4091,11 +4336,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -4104,18 +4349,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_110",
       "name": "Maze Wall V 6-0",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -12.5,
@@ -4128,11 +4376,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -4141,18 +4389,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_111",
       "name": "Maze Wall V 6-2",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -2.5,
@@ -4165,11 +4416,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -4178,18 +4429,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_112",
       "name": "Maze Wall H 6-2",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         -5,
@@ -4202,11 +4456,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -4215,18 +4469,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_113",
       "name": "Maze Wall V 6-3",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         2.5,
@@ -4239,11 +4496,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -4252,18 +4509,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_114",
       "name": "Maze Wall H 6-5",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         10,
@@ -4276,11 +4536,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -4289,18 +4549,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_115",
       "name": "Maze Wall H 6-6",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         15,
@@ -4313,11 +4576,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -4326,18 +4589,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_116",
       "name": "Maze Wall V 7-0",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -12.5,
@@ -4350,11 +4616,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -4363,18 +4629,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_117",
       "name": "Maze Wall H 7-1",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         -10,
@@ -4387,11 +4656,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -4400,18 +4669,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_118",
       "name": "Maze Wall V 7-2",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -2.5,
@@ -4424,11 +4696,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -4437,18 +4709,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_119",
       "name": "Maze Wall V 7-3",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         2.5,
@@ -4461,11 +4736,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -4474,18 +4749,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_120",
       "name": "Maze Wall V 7-4",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         7.5,
@@ -4498,11 +4776,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -4511,18 +4789,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_121",
       "name": "Maze Wall H 7-5",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        5.6,
+        3.4,
+        0.6
       ],
       "position": [
         10,
@@ -4535,11 +4816,11 @@
         0
       ],
       "scale": [
-        5.6,
-        3.4,
-        0.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -4548,18 +4829,21 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_box_122",
       "name": "Maze Wall V 8-2",
       "kind": "prop",
       "layerId": "hunt_maze",
-      "primitive": "box",
+      "primitive": "slab",
       "collisionSize": [
-        1,
-        1,
-        1
+        0.6,
+        3.4,
+        5.6
       ],
       "position": [
         -2.5,
@@ -4572,11 +4856,11 @@
         0
       ],
       "scale": [
-        0.6,
-        3.4,
-        5.6
+        1,
+        1,
+        1
       ],
-      "color": "#64748b",
+      "color": "#4a566c",
       "solid": true,
       "animation": {
         "availableClips": [],
@@ -4585,7 +4869,10 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
-      }
+      },
+      "model": "hammer-solid",
+      "textureUrl": "/game/textures/material/slate.webp",
+      "textureWorldScale": 5
     },
     {
       "id": "hunt_finish_123",
@@ -4663,7 +4950,8 @@
       "surface": {
         "conveyor": true,
         "conveyorSpeed": 6
-      }
+      },
+      "model": "hammer-solid"
     },
     {
       "id": "hunt_box_125",
@@ -4704,7 +4992,8 @@
       "surface": {
         "conveyor": true,
         "conveyorSpeed": 3.5
-      }
+      },
+      "model": "hammer-solid"
     },
     {
       "id": "hunt_box_126",
@@ -4742,7 +5031,8 @@
         "loopDefault": true,
         "activatesEntityIds": []
       },
-      "opacity": 0.22
+      "opacity": 0.22,
+      "model": "hammer-solid"
     },
     {
       "id": "hunt_box_127",
@@ -4780,7 +5070,8 @@
         "loopDefault": true,
         "activatesEntityIds": []
       },
-      "opacity": 0.18
+      "opacity": 0.18,
+      "model": "hammer-solid"
     },
     {
       "id": "hunt_box_128",
@@ -4818,7 +5109,8 @@
         "loopDefault": true,
         "activatesEntityIds": []
       },
-      "opacity": 0.18
+      "opacity": 0.18,
+      "model": "hammer-solid"
     },
     {
       "id": "hunt_light_129",
@@ -4968,6 +5260,1612 @@
         "loopActive": false,
         "loopDefault": true,
         "activatesEntityIds": []
+      }
+    },
+    {
+      "id": "hunt_scenery_134",
+      "name": "Viewers",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        35.32050807568878,
+        -8,
+        137.6521231503078
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-water-tower",
+      "customModelUrl": "/game/props/trial/water-tower.glb",
+      "collisionSize": [
+        12.84,
+        27.43,
+        12.84
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "hunt_scenery_135",
+      "name": "Viewers",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        2.326828918379971e-15,
+        -8,
+        184
+      ],
+      "rotation": [
+        0,
+        60,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-water-tower",
+      "customModelUrl": "/game/props/trial/water-tower.glb",
+      "collisionSize": [
+        12.84,
+        27.43,
+        12.84
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "hunt_scenery_136",
+      "name": "Viewers",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -35.32050807568878,
+        -8,
+        137.6521231503078
+      ],
+      "rotation": [
+        0,
+        120,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-water-tower",
+      "customModelUrl": "/game/props/trial/water-tower.glb",
+      "collisionSize": [
+        12.84,
+        27.43,
+        12.84
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "hunt_scenery_137",
+      "name": "Viewers",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -35.32050807568877,
+        -8,
+        18.347876849692163
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-water-tower",
+      "customModelUrl": "/game/props/trial/water-tower.glb",
+      "collisionSize": [
+        12.84,
+        27.43,
+        12.84
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "hunt_scenery_138",
+      "name": "Viewers",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -6.980486755139913e-15,
+        -8,
+        -28
+      ],
+      "rotation": [
+        0,
+        240,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-water-tower",
+      "customModelUrl": "/game/props/trial/water-tower.glb",
+      "collisionSize": [
+        12.84,
+        27.43,
+        12.84
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "hunt_scenery_139",
+      "name": "Viewers",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        35.32050807568877,
+        -8,
+        18.34787684969212
+      ],
+      "rotation": [
+        0,
+        300,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-water-tower",
+      "customModelUrl": "/game/props/trial/water-tower.glb",
+      "collisionSize": [
+        12.84,
+        27.43,
+        12.84
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough"
+    },
+    {
+      "id": "hunt_scenery_140",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        32,
+        -9,
+        78
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-a",
+      "customModelUrl": "/game/props/trial/shard-a.glb",
+      "collisionSize": [
+        7,
+        5,
+        6
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 0.8,
+        "periodMs": 9000,
+        "phase": 0
+      }
+    },
+    {
+      "id": "hunt_scenery_141",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        48.02607799498756,
+        2,
+        107.79043349373501
+      ],
+      "rotation": [
+        0,
+        53,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-b",
+      "customModelUrl": "/game/props/trial/shard-b.glb",
+      "collisionSize": [
+        4,
+        6,
+        4.4
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.2000000000000002,
+        "periodMs": 10700,
+        "phase": 0.1
+      }
+    },
+    {
+      "id": "hunt_scenery_142",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        33.773520240789544,
+        13,
+        133.95046622240912
+      ],
+      "rotation": [
+        0,
+        106,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.3999999999999997,
+        1.4
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-c",
+      "customModelUrl": "/game/props/trial/shard-c.glb",
+      "collisionSize": [
+        10,
+        6,
+        8
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.6,
+        "periodMs": 12400,
+        "phase": 0.2
+      }
+    },
+    {
+      "id": "hunt_scenery_143",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        46.23196836958691,
+        0,
+        161.70396718908347
+      ],
+      "rotation": [
+        0,
+        159,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.8,
+        0.8000000000000002
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-a",
+      "customModelUrl": "/game/props/trial/shard-a.glb",
+      "collisionSize": [
+        7,
+        5,
+        6
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 0.8,
+        "periodMs": 14100,
+        "phase": 0.3
+      }
+    },
+    {
+      "id": "hunt_scenery_144",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        28.722900544730585,
+        11,
+        181.00799782608095
+      ],
+      "rotation": [
+        0,
+        212,
+        0
+      ],
+      "scale": [
+        1.2000000000000002,
+        1.2000000000000002,
+        1.2000000000000002
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-b",
+      "customModelUrl": "/game/props/trial/shard-b.glb",
+      "collisionSize": [
+        4,
+        6,
+        4.4
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.2000000000000002,
+        "periodMs": 15800,
+        "phase": 0.4
+      }
+    },
+    {
+      "id": "hunt_scenery_145",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        31.84908219058085,
+        -2,
+        197.09712604229526
+      ],
+      "rotation": [
+        0,
+        265,
+        0
+      ],
+      "scale": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-c",
+      "customModelUrl": "/game/props/trial/shard-c.glb",
+      "collisionSize": [
+        10,
+        6,
+        8
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.6,
+        "periodMs": 9000,
+        "phase": 0.5
+      }
+    },
+    {
+      "id": "hunt_scenery_146",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        13.52134250430711,
+        9,
+        188.7917939786506
+      ],
+      "rotation": [
+        0,
+        318,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-a",
+      "customModelUrl": "/game/props/trial/shard-a.glb",
+      "collisionSize": [
+        7,
+        5,
+        6
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 0.8,
+        "periodMs": 10700,
+        "phase": 0.6
+      }
+    },
+    {
+      "id": "hunt_scenery_147",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        3.338005701831465,
+        -4,
+        206.93562845244261
+      ],
+      "rotation": [
+        0,
+        11,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.3999999999999997,
+        1.4
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-b",
+      "customModelUrl": "/game/props/trial/shard-b.glb",
+      "collisionSize": [
+        4,
+        6,
+        4.4
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.2000000000000002,
+        "periodMs": 12400,
+        "phase": 0.7
+      }
+    },
+    {
+      "id": "hunt_scenery_148",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -3.6000851837830967,
+        7,
+        193.91568059953244
+      ],
+      "rotation": [
+        0,
+        64,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.8000000000000002,
+        0.8
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-c",
+      "customModelUrl": "/game/props/trial/shard-c.glb",
+      "collisionSize": [
+        10,
+        6,
+        8
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.6,
+        "periodMs": 14100,
+        "phase": 0.8
+      }
+    },
+    {
+      "id": "hunt_scenery_149",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -11.541048602612435,
+        -6,
+        180.10288155999777
+      ],
+      "rotation": [
+        0,
+        117,
+        0
+      ],
+      "scale": [
+        1.2000000000000004,
+        1.2000000000000002,
+        1.2000000000000002
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-a",
+      "customModelUrl": "/game/props/trial/shard-a.glb",
+      "collisionSize": [
+        7,
+        5,
+        6
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 0.8,
+        "periodMs": 15800,
+        "phase": 0.9
+      }
+    },
+    {
+      "id": "hunt_scenery_150",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -23.80282267919458,
+        5,
+        194.52535434540522
+      ],
+      "rotation": [
+        0,
+        170,
+        0
+      ],
+      "scale": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-b",
+      "customModelUrl": "/game/props/trial/shard-b.glb",
+      "collisionSize": [
+        4,
+        6,
+        4.4
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.2000000000000002,
+        "periodMs": 9000,
+        "phase": 0
+      }
+    },
+    {
+      "id": "hunt_scenery_151",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -29.035731741091322,
+        -8,
+        179.96161253023683
+      ],
+      "rotation": [
+        0,
+        223,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-c",
+      "customModelUrl": "/game/props/trial/shard-c.glb",
+      "collisionSize": [
+        10,
+        6,
+        8
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.6,
+        "periodMs": 10700,
+        "phase": 0.1
+      }
+    },
+    {
+      "id": "hunt_scenery_152",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -49.100756952173114,
+        3,
+        160.2111773500713
+      ],
+      "rotation": [
+        0,
+        276,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.4,
+        1.3999999999999997
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-a",
+      "customModelUrl": "/game/props/trial/shard-a.glb",
+      "collisionSize": [
+        7,
+        5,
+        6
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 0.8,
+        "periodMs": 12400,
+        "phase": 0.2
+      }
+    },
+    {
+      "id": "hunt_scenery_153",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -40.14725922383847,
+        14,
+        134.63108850121418
+      ],
+      "rotation": [
+        0,
+        329,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.8000000000000002,
+        0.8
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-b",
+      "customModelUrl": "/game/props/trial/shard-b.glb",
+      "collisionSize": [
+        4,
+        6,
+        4.4
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.2000000000000002,
+        "periodMs": 14100,
+        "phase": 0.3
+      }
+    },
+    {
+      "id": "hunt_scenery_154",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -58.883824978751775,
+        1,
+        107.85078688566475
+      ],
+      "rotation": [
+        0,
+        22,
+        0
+      ],
+      "scale": [
+        1.2000000000000002,
+        1.2000000000000002,
+        1.2000000000000002
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-c",
+      "customModelUrl": "/game/props/trial/shard-c.glb",
+      "collisionSize": [
+        10,
+        6,
+        8
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.6,
+        "periodMs": 15800,
+        "phase": 0.4
+      }
+    },
+    {
+      "id": "hunt_scenery_155",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -46.85121037836496,
+        12,
+        89.67922656675154
+      ],
+      "rotation": [
+        0,
+        75,
+        0
+      ],
+      "scale": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-a",
+      "customModelUrl": "/game/props/trial/shard-a.glb",
+      "collisionSize": [
+        7,
+        5,
+        6
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 0.8,
+        "periodMs": 9000,
+        "phase": 0.5
+      }
+    },
+    {
+      "id": "hunt_scenery_156",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -33.82037140384859,
+        -1,
+        62.612843816076094
+      ],
+      "rotation": [
+        0,
+        128,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-b",
+      "customModelUrl": "/game/props/trial/shard-b.glb",
+      "collisionSize": [
+        4,
+        6,
+        4.4
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.2000000000000002,
+        "periodMs": 10700,
+        "phase": 0.6
+      }
+    },
+    {
+      "id": "hunt_scenery_157",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -48.378111874413186,
+        10,
+        28.61588714229942
+      ],
+      "rotation": [
+        0,
+        181,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.3999999999999997,
+        1.4
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-c",
+      "customModelUrl": "/game/props/trial/shard-c.glb",
+      "collisionSize": [
+        10,
+        6,
+        8
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.6,
+        "periodMs": 12400,
+        "phase": 0.7
+      }
+    },
+    {
+      "id": "hunt_scenery_158",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -35.24571320599685,
+        -3,
+        17.363573860104353
+      ],
+      "rotation": [
+        0,
+        234,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.8,
+        0.8000000000000002
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-a",
+      "customModelUrl": "/game/props/trial/shard-a.glb",
+      "collisionSize": [
+        7,
+        5,
+        6
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 0.8,
+        "periodMs": 14100,
+        "phase": 0.8
+      }
+    },
+    {
+      "id": "hunt_scenery_159",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -44.242371804208744,
+        8,
+        -33.561948409512055
+      ],
+      "rotation": [
+        0,
+        287,
+        0
+      ],
+      "scale": [
+        1.2000000000000002,
+        1.2000000000000002,
+        1.2000000000000002
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-b",
+      "customModelUrl": "/game/props/trial/shard-b.glb",
+      "collisionSize": [
+        4,
+        6,
+        4.4
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.2000000000000002,
+        "periodMs": 15800,
+        "phase": 0.9
+      }
+    },
+    {
+      "id": "hunt_scenery_160",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -28.623580687877965,
+        -5,
+        -26.978617686504748
+      ],
+      "rotation": [
+        0,
+        340,
+        0
+      ],
+      "scale": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-c",
+      "customModelUrl": "/game/props/trial/shard-c.glb",
+      "collisionSize": [
+        10,
+        6,
+        8
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.6,
+        "periodMs": 9000,
+        "phase": 0
+      }
+    },
+    {
+      "id": "hunt_scenery_161",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -24.012569954639133,
+        6,
+        -45.64442186114563
+      ],
+      "rotation": [
+        0,
+        33,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-a",
+      "customModelUrl": "/game/props/trial/shard-a.glb",
+      "collisionSize": [
+        7,
+        5,
+        6
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 0.8,
+        "periodMs": 10700,
+        "phase": 0.1
+      }
+    },
+    {
+      "id": "hunt_scenery_162",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -7.184360267684181,
+        -7,
+        -35.659698268358554
+      ],
+      "rotation": [
+        0,
+        86,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.3999999999999997,
+        1.4
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-b",
+      "customModelUrl": "/game/props/trial/shard-b.glb",
+      "collisionSize": [
+        4,
+        6,
+        4.4
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.2000000000000002,
+        "periodMs": 12400,
+        "phase": 0.2
+      }
+    },
+    {
+      "id": "hunt_scenery_163",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        -0.8695758306790183,
+        4,
+        -22.994793340335676
+      ],
+      "rotation": [
+        0,
+        139,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.8000000000000002,
+        0.8
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-c",
+      "customModelUrl": "/game/props/trial/shard-c.glb",
+      "collisionSize": [
+        10,
+        6,
+        8
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.6,
+        "periodMs": 14100,
+        "phase": 0.3
+      }
+    },
+    {
+      "id": "hunt_scenery_164",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        11.258085864834886,
+        -9,
+        -39.1935644116335
+      ],
+      "rotation": [
+        0,
+        192,
+        0
+      ],
+      "scale": [
+        1.2000000000000004,
+        1.2000000000000002,
+        1.2000000000000002
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-a",
+      "customModelUrl": "/game/props/trial/shard-a.glb",
+      "collisionSize": [
+        7,
+        5,
+        6
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 0.8,
+        "periodMs": 15800,
+        "phase": 0.4
+      }
+    },
+    {
+      "id": "hunt_scenery_165",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        13.265267772397644,
+        2,
+        -25.817290510794535
+      ],
+      "rotation": [
+        0,
+        245,
+        0
+      ],
+      "scale": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-b",
+      "customModelUrl": "/game/props/trial/shard-b.glb",
+      "collisionSize": [
+        4,
+        6,
+        4.4
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.2000000000000002,
+        "periodMs": 9000,
+        "phase": 0.5
+      }
+    },
+    {
+      "id": "hunt_scenery_166",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        32.980014661094835,
+        13,
+        -37.58910633326218
+      ],
+      "rotation": [
+        0,
+        298,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-c",
+      "customModelUrl": "/game/props/trial/shard-c.glb",
+      "collisionSize": [
+        10,
+        6,
+        8
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.6,
+        "periodMs": 10700,
+        "phase": 0.6
+      }
+    },
+    {
+      "id": "hunt_scenery_167",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        35.39056330723868,
+        0,
+        -11.488418369860298
+      ],
+      "rotation": [
+        0,
+        351,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.4,
+        1.3999999999999997
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-a",
+      "customModelUrl": "/game/props/trial/shard-a.glb",
+      "collisionSize": [
+        7,
+        5,
+        6
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 0.8,
+        "periodMs": 12400,
+        "phase": 0.7
+      }
+    },
+    {
+      "id": "hunt_scenery_168",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        51.37654831118708,
+        11,
+        -0.8494052132783594
+      ],
+      "rotation": [
+        0,
+        44,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.8000000000000002,
+        0.8
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-b",
+      "customModelUrl": "/game/props/trial/shard-b.glb",
+      "collisionSize": [
+        4,
+        6,
+        4.4
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.2000000000000002,
+        "periodMs": 14100,
+        "phase": 0.8
+      }
+    },
+    {
+      "id": "hunt_scenery_169",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        43.52206494932178,
+        -2,
+        39.50152173705562
+      ],
+      "rotation": [
+        0,
+        97,
+        0
+      ],
+      "scale": [
+        1.2000000000000002,
+        1.2000000000000002,
+        1.2000000000000002
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-c",
+      "customModelUrl": "/game/props/trial/shard-c.glb",
+      "collisionSize": [
+        10,
+        6,
+        8
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 1.6,
+        "periodMs": 15800,
+        "phase": 0.9
+      }
+    },
+    {
+      "id": "hunt_scenery_170",
+      "name": "Drifting stone",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        31.713419177534917,
+        9,
+        57.508371446254756
+      ],
+      "rotation": [
+        0,
+        150,
+        0
+      ],
+      "scale": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "map-prop-shard-a",
+      "customModelUrl": "/game/props/trial/shard-a.glb",
+      "collisionSize": [
+        7,
+        5,
+        6
+      ],
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "ambient": {
+        "bob": 0.8,
+        "periodMs": 9000,
+        "phase": 0
+      }
+    },
+    {
+      "id": "hunt_scenery_171",
+      "name": "Runner line",
+      "kind": "prop",
+      "layerId": "hunt_floor",
+      "position": [
+        0,
+        0.005,
+        102.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.12,
+        0.025,
+        3.12
+      ],
+      "animation": {
+        "availableClips": [],
+        "trigger": "none",
+        "radius": 2.5,
+        "loopActive": false,
+        "loopDefault": true,
+        "activatesEntityIds": []
+      },
+      "model": "hammer-solid",
+      "primitive": "box",
+      "collisionSize": [
+        1,
+        1,
+        1
+      ],
+      "color": "#ffd257",
+      "solid": false,
+      "collideMaterial": "walkthrough",
+      "glow": {
+        "enabled": true,
+        "color": "#ffd257",
+        "intensity": 0.6,
+        "bloom": 0.12
       }
     }
   ],
@@ -5158,7 +7056,7 @@
     }
   },
   "meta": {
-    "createdAt": "2026-12-13T19:19:25.582Z",
-    "updatedAt": "2026-12-13T19:19:25.582Z"
+    "createdAt": "2026-12-28T00:53:23.980Z",
+    "updatedAt": "2026-12-28T00:53:23.980Z"
   }
 }

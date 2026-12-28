@@ -2,6 +2,8 @@
 
 export type PlayerMatchSettings = {
   bloom: boolean;
+  /** Kill combos: camera zoom, banner and hit counter. */
+  killEffects: boolean;
   masterVolume: number;
   sfxVolume: number;
   musicVolume: number;
@@ -10,6 +12,7 @@ export type PlayerMatchSettings = {
 
 export const DEFAULT_PLAYER_MATCH_SETTINGS: PlayerMatchSettings = {
   bloom: true,
+  killEffects: true,
   masterVolume: 1,
   sfxVolume: 1,
   musicVolume: 1,
@@ -49,6 +52,7 @@ export function sanitizePlayerMatchSettings(
   const sens = Number(raw?.mouseSensMult);
   return {
     bloom: raw?.bloom !== false,
+    killEffects: raw?.killEffects !== false,
     masterVolume: Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 1,
     sfxVolume: Number.isFinite(sfx) ? Math.max(0, Math.min(1, sfx)) : 1,
     musicVolume: Number.isFinite(music) ? Math.max(0, Math.min(1, music)) : 1,

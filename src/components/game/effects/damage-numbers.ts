@@ -47,7 +47,7 @@ export class DamageNumberFx {
     }
   }
 
-  spawn(serverX: number, serverY: number, serverZ: number, amount: number, kind: 'player' | 'monster' = 'player'): void {
+  spawn(serverX: number, serverY: number, serverZ: number, amount: number, kind: 'player' | 'monster' = 'player', hits = 1): void {
     const rounded = Math.max(1, Math.round(amount));
     const slot = this.pool.find((p) => !p.active) ?? this.pool[0];
     const [tx, ty, tz] = toThree(serverX, serverY, serverZ);
@@ -55,8 +55,11 @@ export class DamageNumberFx {
     slot.life = 0;
     slot.active = true;
     slot.el.textContent = String(rounded);
-    slot.el.style.color = kind === 'monster' ? 'rgba(255,214,110,1)' : 'rgba(255,120,110,1)';
-    slot.el.style.fontSize = rounded >= 40 ? '30px' : rounded >= 20 ? '24px' : '19px';
+    // Hits in a row run hotter and bigger.
+    slot.el.style.color =
+      hits >= 12 ? 'rgba(255,90,60,1)' : kind === 'monster' ? 'rgba(255,214,110,1)' : 'rgba(255,120,110,1)';
+    const size = rounded >= 40 ? 30 : rounded >= 20 ? 24 : 19;
+    slot.el.style.fontSize = `${size + Math.min(10, Math.max(0, hits - 1))}px`;
     slot.el.style.display = 'block';
     slot.el.style.opacity = '0';
     if (kind === 'monster') playSoundOrFallback('monster_hit', 'hit_dealt');
@@ -86,7 +89,8 @@ export class DamageNumberFx {
       const fadeIn = t < 0.1 ? t / 0.1 : 1;
       const fadeOut = t > 0.55 ? 1 - (t - 0.55) / 0.45 : 1;
       const alpha = Math.max(0, Math.min(1, fadeIn * fadeOut));
-      const scale = 0.8 + Math.min(1, t * 6) * 0.3;
+      // Slams in oversized, then settles.
+      const scale = 1.05 + Math.max(0, 1 - t * 8) * 0.75;
       p.el.style.left = `${sx}px`;
       p.el.style.top = `${sy}px`;
       p.el.style.opacity = String(alpha);

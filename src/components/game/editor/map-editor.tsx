@@ -1,8 +1,6 @@
 'use client';
 import { confirmDialog } from '@/components/ui/ask-dialog';
-import { createDeathrunHuntMap } from './templates/deathrun-hunt-map';
-import { createDustfallOutpostMap } from './templates/dustfall-outpost-map';
-import { TRAINING_MAPS } from './templates/training-maps';
+import { READY_MAPS } from './templates/ready-maps';
 
 import { copyToClipboard, nudgeOffset, prepareForPaste, readClipboard, selectableIds } from './editor-clipboard';
 import type { MonsterSpawnType } from '@shared/horde-waves';
@@ -10,6 +8,7 @@ import { CommandPalette, type PaletteItem } from './command-palette';
 import { StructureBuilderDialog } from './structure-builder-dialog';
 import type { BuildContext } from './structure-builders';
 import { PublishDialog } from './publish-dialog';
+import { MapLayoutPanel } from './map-layout-panel';
 import { buildPublishFix, type PublishFix } from './publish-fixes';
 import { batchTransform, type Axis, type TransformKey } from './batch-edit';
 import { BatchTransformFields } from './batch-transform-fields';
@@ -292,6 +291,7 @@ export function MapEditor({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [builderOpen, setBuilderOpen] = useState(false);
+  const [layoutOpen, setLayoutOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [tab, setTabRaw] = useState<SidebarTab>('assets');
   const tabRef = useRef(tab);
@@ -1947,6 +1947,7 @@ export function MapEditor({
       engine('focus', 'Frame selection or whole map', 'focus-selected'),
       engine('floor', 'Drop selection to the floor', 'snap-floor', ''),
       command('build', 'Build a room, stairs, platform run, movement course or Horde arena', () => setBuilderOpen(true), ''),
+      engine('layout-check', 'Check the layout and name areas for the minimap', 'layout-check', ''),
       engine('grid-snap', 'Toggle grid', 'toggle-grid', ''),
       engine('collision', 'Show / hide collision boxes', 'toggle-collision-gizmos', ''),
       engine('cam-top', 'Camera: top view', 'camera-top', ''),
@@ -1961,9 +1962,7 @@ export function MapEditor({
       engine('world', 'Open World settings', 'tab-world', ''),
       engine('export', 'Export map file', 'export', ''),
       engine('import', 'Import map file', 'import', ''),
-      engine('tpl-hunt', 'Load template: Deathrun Hunt', 'tpl-hunt', ''),
-      engine('tpl-isle', 'Load template: Dustfall Outpost (Synty, 4v4)', 'tpl-isle', ''),
-      ...TRAINING_MAPS.map((t) => engine(t.command, `Load template: ${t.label}`, t.command, '')),
+      ...READY_MAPS.map((t) => engine(t.command, `Load template: ${t.label}`, t.command, '')),
       engine('shortcuts', 'Keyboard shortcuts', 'shortcuts', ''),
       ...live.entities
         .filter((e) => e.kind !== 'player')
@@ -2881,10 +2880,8 @@ export function MapEditor({
     else if (type === 'upload-draft') uploadDraftToLive();
     else if (type === 'export') doExport();
     else if (type === 'import') fileRef.current?.click();
-    else if (type === 'tpl-hunt' || type === 'tpl-isle' || TRAINING_MAPS.some((t) => t.command === type)) {
-      const create =
-        TRAINING_MAPS.find((t) => t.command === type)?.create ??
-        (type === 'tpl-hunt' ? createDeathrunHuntMap : createDustfallOutpostMap);
+    else if (READY_MAPS.some((t) => t.command === type)) {
+      const create = READY_MAPS.find((t) => t.command === type)!.create;
       if (!(await confirmLeaveStudio())) return;
       if (isDirty() && !(await confirmDialog('Loading a template replaces the current map in the editor.\n\nSave first if you need this map.'))) return;
       const tpl = withDeathrunDefaults(create(), { keepEnvironment: true });
@@ -2949,6 +2946,10 @@ export function MapEditor({
     else if (type === 'camera-side') apiRef.current?.setCameraPreset('side');
     else if (type === 'camera-front') apiRef.current?.setCameraPreset('front');
     else if (type === 'focus-selected') apiRef.current?.focusSelected();
+    else if (type === 'layout-check') {
+      expandMenus();
+      setLayoutOpen(true);
+    }
     else if (type === 'layout-single') setViewLayout('single');
     else if (type === 'layout-split') setViewLayout('split');
     else if (type === 'layout-triple') setViewLayout('triple');
@@ -3690,6 +3691,20 @@ export function MapEditor({
               onClose={() => setPublishOpen(false)}
             />
           )}
+          {layoutOpen && !uiCollapsed && (
+            <MapLayoutPanel
+              key={mapId}
+              readDoc={() => apiRef.current?.getDoc() ?? docRef.current}
+              selectedIds={selectedIds}
+              onShow={(ids) => {
+                setEditTool('select');
+                selectIds(ids);
+                apiRef.current?.focusSelected();
+              }}
+              onAreas={(areas) => mutateLiveDoc((d) => ({ ...d, areas }))}
+              onClose={() => setLayoutOpen(false)}
+            />
+          )}
           {builderOpen && (
             <StructureBuilderDialog onBuild={addStructure} onClose={() => setBuilderOpen(false)} />
           )}
@@ -3707,7 +3722,7 @@ export function MapEditor({
           />
 
           {!uiCollapsed && !(isMobile && sidebarOpen) && (
-          <div className="absolute max-md:bottom-[7.25rem] md:bottom-14 left-3 text-[10px] text-white/45 bg-black/50 px-2 py-1 rounded pointer-events-none z-[40] max-w-[calc(100vw-6rem)] md:max-w-[55vw] truncate">
+          <div className="absolute max-md:bottom-[7.25rem] md:bottom-28 left-3 text-[10px] text-white/45 bg-black/50 px-2 py-1 rounded pointer-events-none z-[40] max-w-[calc(100vw-6rem)] md:max-w-[55vw] truncate">
             {doc.entities.length} entities · grid {doc.gridSize}
             {gridSnap ? ' · snap' : ''}
             {snapY ? 'Y' : ''}
@@ -3737,8 +3752,8 @@ export function MapEditor({
           {/* Quick level strip — switch / hide build levels without opening the sidebar */}
           {!uiCollapsed && sortedLayers.length > 0 && !(isMobile && sidebarOpen) && (
             <div
-              className={`absolute z-[85] flex items-center gap-1 max-md:left-3 max-md:max-w-[calc(100vw-6rem)] md:max-w-[min(70vw,22rem)] md:left-1/2 md:-translate-x-1/2 overflow-x-auto rounded-xl border border-white/15 bg-black/75 px-1.5 py-1 backdrop-blur ${
-                toolsOpen ? 'bottom-[4.25rem]' : 'bottom-14'
+              className={`absolute z-[85] flex items-center gap-1 max-md:left-3 max-md:max-w-[calc(100vw-6rem)] md:left-1/2 md:top-3 md:max-w-[min(60%,40rem)] md:-translate-x-1/2 overflow-x-auto rounded-xl border border-white/15 bg-black/75 px-1.5 py-1 backdrop-blur ${
+                toolsOpen ? 'max-md:bottom-[4.25rem]' : 'max-md:bottom-14'
               }`}
             >
               <span className="text-[9px] font-bold uppercase tracking-wide text-white/40 px-1 shrink-0">
@@ -3865,6 +3880,7 @@ export function MapEditor({
             gameMode={gameMode}
             armPlaceSpawn={armPlaceSpawn}
             openBuilder={() => setBuilderOpen(true)}
+            openLayout={() => setLayoutOpen((v) => !v)}
             armPlaceEntity={armPlaceEntity}
             allAnimStopped={allAnimStopped}
             setAllAnimStopped={setAllAnimStopped}

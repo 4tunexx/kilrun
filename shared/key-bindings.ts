@@ -26,6 +26,7 @@ export type KeyBindAction =
   | 'cameraTurnLeft'
   | 'pause'
   | 'scoreboard'
+  | 'fullMap'
   | 'freeMouse'
   | 'aim'
   | 'power_hook'
@@ -75,6 +76,7 @@ export const DEFAULT_KEY_BINDINGS: Record<KeyBindAction, string> = {
   cameraTurnLeft: 'j',
   pause: 'escape',
   scoreboard: 'tab',
+  fullMap: 'o',
   freeMouse: 'alt',
   aim: 'mouse2',
   power_hook: 'h',
@@ -108,6 +110,7 @@ export const KEY_BIND_ACTIONS: KeyBindActionMeta[] = [
   { action: 'cameraTurnLeft', label: 'Camera Turn Left (accessibility)', group: 'Actions' },
   { action: 'pause', label: 'Pause / Menu', group: 'Interface' },
   { action: 'scoreboard', label: 'Scoreboard (hold)', group: 'Interface' },
+  { action: 'fullMap', label: 'Open / close the full map', group: 'Interface' },
   { action: 'freeMouse', label: 'Free mouse cursor', group: 'Interface' },
   { action: 'aim', label: 'Aim (hold)', group: 'Interface' },
   { action: 'power_hook', label: 'Power: Grapple Hook', group: 'Powers' },

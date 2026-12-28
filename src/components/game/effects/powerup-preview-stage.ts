@@ -9,6 +9,7 @@
  * like the Skin Editor stage does.
  */
 import * as THREE from 'three';
+import { renderInked } from '@/components/game/renderer/cel-shading';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { POWERUP_ANIM_MS } from '@shared/sim-constants';
 import { powerupKind, type PowerupDef } from '@shared/powerups';
@@ -352,7 +353,7 @@ export function createPowerupStage(opts: { onFail?: (err: unknown) => void } = {
         }
       }
       fx.update(step);
-      renderer.render(scene, camera);
+      renderInked(renderer, scene, camera);
     },
     dispose() {
       disposed = true;

@@ -4,6 +4,7 @@ import { useUnsavedGuard } from './studio-guard';
 import { BackupButtons, UndoButton, useStudioUndo } from './studio-tools';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { renderInked } from '@/components/game/renderer/cel-shading';
 import {
   Camera,
   ClipboardPaste,
@@ -184,7 +185,7 @@ export function TpsViewStudio({
     try {
       window.localStorage.setItem(TPS_CLIPBOARD_KEY, JSON.stringify(settings));
       setHasClipboard(true);
-      toast({ title: 'Camera view settings copied', description: 'Switch maps/modes, then Paste + Save to map.' });
+      toast({ title: 'Camera view settings copied', description: 'Switch maps/modes, then Paste and Save.' });
     } catch {
       toast({ title: 'Could not copy settings', variant: 'destructive' });
     }
@@ -198,7 +199,7 @@ export function TpsViewStudio({
       setSettings(parsed);
       setPitch(parsed.camera?.defaultPitch ?? DEFAULT_TPS_VIEW.camera.defaultPitch);
       setDirty(true);
-      toast({ title: 'Camera view settings pasted', description: 'Click "Save to map" to keep it on this map.' });
+      toast({ title: 'Camera view settings pasted', description: 'Press Save to keep it on this map.' });
     } catch {
       toast({ title: 'Could not read copied settings', variant: 'destructive' });
     }
@@ -224,7 +225,8 @@ export function TpsViewStudio({
     if (!mapOverride) return;
     setSettings(sanitizeTpsView(mapOverride));
     setPitch(mapOverride.camera?.defaultPitch ?? DEFAULT_TPS_VIEW.camera.defaultPitch);
-    setDirty(true);
+    setDirty(false);
+    toast({ title: 'Back to the camera saved on this map' });
   };
 
   // Live Three preview
@@ -395,7 +397,7 @@ export function TpsViewStudio({
       positions.setXYZ(1, camera.position.x, camera.position.y, camera.position.z);
       positions.needsUpdate = true;
 
-      renderer.render(scene, camera);
+      renderInked(renderer, scene, camera);
     };
     tick();
 
@@ -493,7 +495,7 @@ export function TpsViewStudio({
               : 'Preview the real map + camera framing used in Play Test / match'}
           </p>
         </div>
-        <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-white/70" onClick={onClose}>
+        <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-white/70" aria-label="Close 3rd View" onClick={onClose}>
           <X className="w-4 h-4" />
         </Button>
       </div>
@@ -982,7 +984,7 @@ export function TpsViewStudio({
               setSettings(next);
               setPitch(next.camera.defaultPitch);
               setDirty(true);
-              toast({ title: 'Camera view loaded', description: 'Click "Save to map" to keep it.' });
+              toast({ title: 'Camera view loaded', description: 'Press Save to keep it.' });
             }}
           />
         </div>

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { renderInked } from '@/components/game/renderer/cel-shading';
 import { loadAnimatedPrefab } from './model-scan';
 import { isPackPreviewIconUrl } from '@/lib/asset-registry';
 import { sanitizePackSkinMaterials } from './skin-attachments';
@@ -191,9 +192,9 @@ export function createThumbnailCaptureSession(): ThumbnailCaptureSession {
       camera.far = distance + radius * 4;
       camera.updateProjectionMatrix();
 
-      renderer.render(scene, camera);
+      renderInked(renderer, scene, camera);
       await new Promise((resolve) => requestAnimationFrame(resolve));
-      renderer.render(scene, camera);
+      renderInked(renderer, scene, camera);
       return renderer.domElement.toDataURL('image/png');
     } finally {
       disposeModel(root);

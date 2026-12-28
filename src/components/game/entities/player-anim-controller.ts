@@ -8,11 +8,16 @@
 import * as THREE from 'three';
 import { INSPECT_RATE } from '../tps/inspect-camera';
 import { weaponBounds } from './muzzle';
+import { Eyelids, LifeMotion } from './character-life';
 import {
+  BLADE_HOLD_AT_MS,
+  BLADE_SETTLE_MS,
+  BLADE_SPIN_RATE,
   FLOURISH_MS,
   INSPECT_MS,
   classifyWeapon,
   flourishPose,
+  heldSpinPose,
   inspectMove,
   pivotPoint,
   type WeaponClass,
@@ -52,6 +57,7 @@ const CROUCH_TRANSITION_MS = 330;
 /** Forward tip of the torso (radians) when fully crouched: lower back, then chest. */
 const CROUCH_LEAN_BASE = 0.3;
 const CROUCH_LEAN_CHEST = 0.15;
+const HEAD_BONE = /^DEF-spine\.?006$/i;
 const HIT_MS = 450;
 const GRAPPLE_HOLD_MS = 1800;
 /** Slowest travel speed (m/s) that still plays the stop take when released. */
@@ -133,6 +139,16 @@ const SIDEWAYS = new THREE.Vector3(1, 0, 0);
 const FORWARD = new THREE.Vector3(0, 0, 1);
 const UP = new THREE.Vector3(0, 1, 0);
 
+type FingerJoint = { bone: THREE.Object3D; bind: THREE.Quaternion; axis: THREE.Vector3; angle: number };
+/** Finger, then how far its base and its tip fold for a closed fist (rad). The index rests on the trigger. */
+const FINGER_FOLD: [string, number, number][] = [
+  ['f_index', 0.95, 1.1],
+  ['f_middle', 1.3, 1.45],
+  ['f_ring', 1.35, 1.5],
+  ['f_pinky', 1.4, 1.5],
+  ['thumb', 0.45, 0.55],
+];
+
 /** Joint, bone, and which way "out" turns (the avatar faces +Z, right is -X). */
 const ARM_PARTS: [ArmPart, RegExp, 1 | -1][] = [
   ['rightUpper', /^DEF-upper_?arm\.?R$/i, -1],
@@ -201,16 +217,35 @@ export class PlayerAnimController {
   private flourishUntil = 0;
   private flourishMs = 0;
   private flourishClass: WeaponClass = 'blade';
+  private readonly life: LifeMotion | null;
+  private readonly lids: Eyelids | null;
+  private vitality = 1;
+  private frozenUntil = 0;
+  /** F is still down after F F. */
+  private flourishHeld = false;
+  /** The knife is going round for as long as F is held. */
+  private heldSpin: { start: number; from: number; stopAt: number; stopFrom: number } | null = null;
+  private readonly handClose = { R: 0, L: 0 };
+  private fingers: Record<'R' | 'L', FingerJoint[]> | null = null;
   /** Size of the drawn weapon in its own frame (+Z = barrel), measured when it is placed. */
   private weaponBox: { min: THREE.Vector3; max: THREE.Vector3 } | null = null;
   private handOffset: [number, number, number] = [0, 0, 0];
+  private supportShift: [number, number, number] | null = null;
+  /** 1 = the other hand is on its place, 0 = busy reloading or drawing. */
+  private supportOn = 0;
   /** What the weapon is doing relative to the hand this frame (twirl, roll, throw). */
   private readonly fx = {
     on: false,
     spin: 0,
+    yaw: 0,
     roll: 0,
-    tilt: 0,
     toss: 0,
+    /** 0 = rides the hand, 1 = flies from `rest` on its own. */
+    free: 0,
+    rest: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() },
+    /** 0 = fists closed, 1 = open for a throw. */
+    open: 0,
+    support: 1,
     pivot: new THREE.Vector3(),
     /** Authored moves only: shift (avatar space) and turn (weapon's frame). */
     shift: new THREE.Vector3(),
@@ -232,8 +267,11 @@ export class PlayerAnimController {
       blendSec?: number;
       customMoves?: CustomMoveDef[] | null;
       now?: () => number;
+      /** Breathe, look about, lean and blink on top of the takes. Off in the pose editors. */
+      life?: boolean;
     } = {}
   ) {
+    this.life = opts.life ? new LifeMotion() : null;
     for (const c of clips) this.clips.set(c.name || '(unnamed)', c);
     root.traverse((o) => {
       if (!o.name || this.bones.has(o.name)) return;
@@ -241,6 +279,7 @@ export class PlayerAnimController {
       this.bind.set(o, { p: o.position.clone(), q: o.quaternion.clone() });
     });
     this.mixer = new THREE.AnimationMixer(root);
+    this.lids = this.life ? new Eyelids(root, this.findBone(HEAD_BONE)) : null;
     this.playBase({ slot: 'idle', loop: true }, 0);
   }
 
@@ -387,6 +426,8 @@ export class PlayerAnimController {
     this.flourishMs = this.moves?.flourish ? moveLength(this.moves.flourish) : FLOURISH_MS[cls];
     this.flourishStart = this.now();
     this.flourishUntil = this.flourishStart + this.flourishMs;
+    this.heldSpin = null;
+    this.flourishHeld = false;
     return this.flourishMs;
   }
 
@@ -433,6 +474,40 @@ export class PlayerAnimController {
     }
   }
 
+  /**
+   * Whether F is still down after F F (call every frame). A knife that is not let
+   * go of keeps spinning in the hand instead of being thrown.
+   */
+  setFlourishHeld(held: boolean) {
+    this.flourishHeld = held;
+  }
+
+  /**
+   * What other players are told: on while the flourish plays, but for a thrown
+   * knife only at the start, so "still on" means F is being held.
+   */
+  flourishSignal(): boolean {
+    if (!this.isFlourishing()) return false;
+    if (this.flourishClass !== 'blade' || this.moves?.flourish) return true;
+    return this.heldSpin ? !this.heldSpin.stopAt : this.flourishHeld || this.now() - this.flourishStart < 130;
+  }
+
+  private tickHeldSpin(now: number) {
+    if (this.flourishClass !== 'blade' || this.moves?.flourish || now >= this.flourishUntil) return;
+    const age = now - this.flourishStart;
+    if (!this.heldSpin) {
+      // Only at the hand-over point: pressing F later does not pull the knife out of the air.
+      if (!this.flourishHeld || age < BLADE_HOLD_AT_MS || age > BLADE_HOLD_AT_MS + 120) return;
+      this.heldSpin = { start: now, from: flourishPose('blade', age / this.flourishMs).spin, stopAt: 0, stopFrom: 0 };
+    }
+    const s = this.heldSpin;
+    if (!s.stopAt && !this.flourishHeld) {
+      s.stopFrom = s.from + (now - s.start) * BLADE_SPIN_RATE;
+      s.stopAt = now;
+      this.flourishUntil = now + BLADE_SETTLE_MS;
+    } else if (!s.stopAt) this.flourishUntil = now + 1000;
+  }
+
   /** True while a flourish is playing. */
   isFlourishing(): boolean {
     return this.now() < this.flourishUntil;
@@ -440,6 +515,7 @@ export class PlayerAnimController {
 
   cancelFlourish() {
     this.flourishUntil = 0;
+    this.heldSpin = null;
     this.fx.on = false;
   }
 
@@ -483,6 +559,19 @@ export class PlayerAnimController {
     if (grip) this.reachSupportHand(grip);
   }
 
+  /** Some guns want the other hand further along than the take puts it (an SMG's magazine). */
+  private applySupportHand(dt: number) {
+    const shift = this.activeStance === 'unarmed' ? null : this.supportShift;
+    const now = this.now();
+    const on = shift && now >= this.reloadUntil && now >= this.equipUntil ? 1 : 0;
+    this.supportOn += (on - this.supportOn) * Math.min(1, dt * 14);
+    if (!shift || this.supportOn < 0.01 || !this.handL) return;
+    const frame = this.weaponFrame();
+    if (!frame) return;
+    const by = _v.set(...shift).multiplyScalar(this.supportOn).applyQuaternion(frame.quaternion);
+    this.reachLeftHandTo(this.root.localToWorld(this.root.worldToLocal(this.handL.getWorldPosition(new THREE.Vector3())).add(by)));
+  }
+
   /** Support hand's place in the trigger hand's own frame, before the aim tips. */
   private captureSupportHand() {
     const right = this.handR;
@@ -511,9 +600,14 @@ export class PlayerAnimController {
 
   /** Two-bone reach of the left hand to a world point (clamped to the arm's length). */
   private reachLeftHandTo(target: THREE.Vector3) {
-    const left = this.handL;
-    const upper = this.upperArmL;
-    const lower = this.lowerArmL;
+    this.reachHandTo('L', target);
+  }
+
+  /** Two-bone reach of a hand to a world point (clamped to the arm's length). */
+  private reachHandTo(side: 'L' | 'R', target: THREE.Vector3) {
+    const left = side === 'L' ? this.handL : this.handR;
+    const upper = side === 'L' ? this.upperArmL : this.upperArmR;
+    const lower = side === 'L' ? this.lowerArmL : this.findBone(/^DEF-forearm\.?R$/i);
     if (!left || !upper || !lower) return;
     this.root.updateWorldMatrix(true, true);
     const A = upper.getWorldPosition(new THREE.Vector3());
@@ -623,8 +717,9 @@ export class PlayerAnimController {
   }
 
   /** Brief torso flinch on taking damage; arms and legs carry on. */
-  triggerHit() {
+  triggerHit(strength = 1) {
     const now = this.now();
+    this.life?.hurt(strength);
     // Damage over time must not keep restarting it.
     if (now < this.hitUntil || !this.clipFor('hit')) return;
     this.hitUntil = now + HIT_MS;
@@ -662,8 +757,56 @@ export class PlayerAnimController {
     return clip.duration * 1000;
   }
 
+  /** Hold the pose for a moment: the freeze in a blow that lands. */
+  freeze(ms: number) {
+    this.frozenUntil = Math.max(this.frozenUntil, this.now() + ms);
+  }
+
+  /** Health 0..1: low on it, the body breathes hard and bends over. */
+  setVitality(v: number) {
+    this.vitality = Number.isFinite(v) ? THREE.MathUtils.clamp(v, 0, 1) : 1;
+  }
+
+  /** Cartoon stretch for whoever scales the body: + taller, - squashed. */
+  get squash(): number {
+    return this.life?.pose.squash ?? 0;
+  }
+
+  private applyLife(dt: number, frame: PlayerAnimFrame, now: number) {
+    if (!this.life) return;
+    const forward = _v.set(0, 0, 1).applyQuaternion(this.root.getWorldQuaternion(_qa));
+    const pose = this.life.step(dt, {
+      yaw: Math.atan2(forward.x, forward.z),
+      speed: frame.moving ? frame.speed : 0,
+      grounded: frame.grounded,
+      alive: frame.alive,
+      focused: !!frame.facingLocked || !!frame.aiming,
+      watching: now < this.flourishUntil || (now < this.inspectUntil && this.inspectKind !== 'clip'),
+      vitality: this.vitality,
+    });
+    this.lids?.set(pose.blink);
+    if (!frame.alive || frame.flipping || frame.customMoveId) return;
+    const base = this.findBone(UPPER_ROOT_BONE);
+    const chest = this.chest;
+    const head = this.findBone(HEAD_BONE);
+    if (base) {
+      this.turnBone(base, FORWARD, -pose.lean + pose.weight);
+      if (pose.hunch) this.pitchBone(base, pose.hunch);
+    }
+    if (chest) {
+      this.pitchBone(chest, pose.joltPitch * 0.6 - pose.breath);
+      if (pose.joltYaw) this.turnBone(chest, UP, pose.joltYaw * 0.5);
+    }
+    // The aim is what counts for a gun: only the chest carries it, by a hair.
+    if (head) {
+      this.turnBone(head, UP, pose.headYaw + pose.joltYaw);
+      this.pitchBone(head, pose.headPitch + pose.joltPitch + pose.breath * 0.7 - pose.hunch * 0.5);
+    }
+  }
+
   update(dt: number, frame: PlayerAnimFrame) {
     const now = this.now();
+    if (now < this.frozenUntil) dt *= 0.04;
     this.restoreUpper();
 
     // ── Air / landing ──
@@ -793,8 +936,12 @@ export class PlayerAnimController {
     this.applyShot();
     this.applyAimPitch(dt);
     this.applyCrouchLean(dt);
+    this.applyLife(dt, frame, now);
+    this.applySupportHand(dt);
     this.applyArmPose();
+    this.tickHeldSpin(now);
     this.applyInspectPose();
+    this.applyFingers(dt);
   }
 
   /**
@@ -813,7 +960,13 @@ export class PlayerAnimController {
     const fx = this.fx;
     if (!fx.on) return;
     const q0 = _qb.copy(q);
-    q.multiply(_q.setFromAxisAngle(SIDEWAYS, fx.spin + fx.tilt)).multiply(_qa.setFromAxisAngle(FORWARD, fx.roll));
+    if (fx.free > 0) {
+      p.lerp(fx.rest.position, fx.free);
+      q.slerp(fx.rest.quaternion, fx.free);
+      q0.copy(q);
+    }
+    if (fx.yaw) q.multiply(_q.setFromAxisAngle(UP, fx.yaw));
+    q.multiply(_q.setFromAxisAngle(SIDEWAYS, fx.spin)).multiply(_qa.setFromAxisAngle(FORWARD, fx.roll));
     q.multiply(fx.turn);
     p.add(fx.shift);
     // The weapon turns about its pivot, so the pivot stays put (in the hand) while the rest swings.
@@ -850,7 +1003,8 @@ export class PlayerAnimController {
   private applyInspectPose() {
     const now = this.now();
     this.fx.on = false;
-    this.fx.spin = this.fx.roll = this.fx.tilt = this.fx.toss = 0;
+    this.fx.spin = this.fx.yaw = this.fx.roll = this.fx.toss = this.fx.free = this.fx.open = 0;
+    this.fx.support = 1;
     this.fx.shift.set(0, 0, 0);
     this.fx.turn.identity();
 
@@ -893,13 +1047,13 @@ export class PlayerAnimController {
     const handR = this.findBone(/^DEF-hand\.?R$/i);
     const upperL = this.upperArmL;
     const chest = this.chest;
-    const twoHanded = cls === 'compact' || cls === 'long';
+    const twoHanded = cls === 'compact' || cls === 'long' || cls === 'sniper';
     // The support hand's place on the weapon before anything moves.
-    const grip = twoHanded ? this.captureSupportHand() : null;
+    const grip = twoHanded ? this.supportPointOnWeapon() : null;
     const free = cls === 'pistol' ? this.handL?.getWorldPosition(new THREE.Vector3()) ?? null : null;
 
     // Bigger weapons rise less, so a long barrel never meets the face or the camera.
-    const raise = deg({ blade: 40, pistol: 24, compact: 16, long: 10 }[cls]) * m.lift;
+    const raise = deg({ blade: 40, pistol: 6, compact: 2, long: -7, sniper: -7 }[cls]) * m.lift;
     if (upperR) this.pitchBone(upperR, -raise);
     if (upperR && cls === 'blade') this.turnBone(upperR, UP, deg(12) * m.lift);
     if (upperL && !grip && cls !== 'blade') this.pitchBone(upperL, -raise * 0.6);
@@ -907,15 +1061,24 @@ export class PlayerAnimController {
     if (lowerR) this.twistBone(lowerR, m.roll * 0.62);
     if (handR) this.twistBone(handR, m.roll * 0.38);
     if (chest) {
-      this.turnBone(chest, UP, deg(cls === 'long' ? 14 : 20) * m.sway);
+      this.turnBone(chest, UP, deg(cls === 'long' || cls === 'sniper' ? 14 : 20) * m.sway);
       this.pitchBone(chest, -deg(3) * m.lift);
     }
 
     if (cls === 'blade') return;
+    // The gun tips up in front of the chest and turns further than the wrist can, so each side is seen.
+    this.fx.on = true;
+    this.fx.spin = -deg({ pistol: 38, compact: 30, long: 24, sniper: 18 }[cls]) * m.lift;
+    this.fx.roll = m.roll * 0.75;
     // The free hand: back on the weapon's grip, or running along it and tapping.
     const hold = grip
       ? () => {
-          this.reachSupportHand(grip);
+          // It goes with the gun, but does not circle it.
+          const roll = this.fx.roll;
+          this.fx.roll = roll * 0.35;
+          const at = this.weaponPointWorld(grip);
+          this.fx.roll = roll;
+          if (at) this.reachLeftHandTo(at);
           return this.handL?.getWorldPosition(new THREE.Vector3()) ?? null;
         }
       : () => free;
@@ -930,6 +1093,16 @@ export class PlayerAnimController {
     const path = this.weaponPointWorld(_v3.set(flank, mid, along));
     if (!path) return;
     this.reachLeftHandTo(base.lerp(path, m.stroke));
+  }
+
+  /** The free hand's place on the weapon, in the weapon's own frame. */
+  private supportPointOnWeapon(): THREE.Vector3 | null {
+    const frame = this.weaponFrame();
+    if (!frame || !this.handL) return null;
+    return this.root
+      .worldToLocal(this.handL.getWorldPosition(new THREE.Vector3()))
+      .sub(frame.position)
+      .applyQuaternion(frame.quaternion.invert());
   }
 
   /** A Model Studio animation: the arms bend as keyed and the weapon moves from its hold. */
@@ -972,54 +1145,132 @@ export class PlayerAnimController {
   private applyFlourishPose(now: number) {
     const cls = this.flourishClass;
     const t = THREE.MathUtils.clamp((now - this.flourishStart) / Math.max(1, this.flourishMs), 0, 1);
-    const f = flourishPose(cls, t);
+    const f = this.heldSpin ? this.heldSpinNow(this.heldSpin, now) : flourishPose(cls, t);
     const deg = THREE.MathUtils.degToRad;
-    const upperR = this.findBone(/^DEF-upper_?arm\.?R$/i);
-    const lowerR = this.findBone(/^DEF-forearm\.?R$/i);
-    const handR = this.findBone(/^DEF-hand\.?R$/i);
+    const upperR = this.upperArmR;
     const upperL = this.upperArmL;
+    const lowerR = this.findBone(/^DEF-forearm\.?R$/i);
+    const handR = this.handR;
     const chest = this.chest;
     const fx = this.fx;
-    const play = () => {
-      fx.on = true;
-      fx.spin = f.spin;
-      fx.roll = f.roll;
-      fx.tilt = f.tilt;
-      fx.toss = f.toss;
-      pivotPoint(f.pivot, this.weaponBox, fx.pivot);
-    };
 
-    if (cls !== 'blade') {
-      // Guns: the arms keep their aiming pose and only the gun moves.
-      // Raising arms or re-reaching along the gun locked these short arms straight
-      // and turned the hands over.
-      const frame = this.weaponFrame();
-      let held: THREE.Vector3 | null = null;
-      if (frame && this.handL) {
-        held = this.root
-          .worldToLocal(this.handL.getWorldPosition(new THREE.Vector3()))
-          .sub(frame.position)
-          .applyQuaternion(frame.quaternion.invert());
-      }
-      play();
-      if (!held || !f.tilt) return;
-      // The free hand follows the gun tipping up, but does not circle it as it rolls.
-      fx.roll = 0;
-      const target = this.weaponPointWorld(held);
-      fx.roll = f.roll;
-      if (target) this.reachLeftHandTo(target);
-      return;
+    // A weapon that leaves the hands flies from its normal hold, not from the moving hand.
+    const rest = this.weaponFrame();
+    if (rest) {
+      fx.rest.position.copy(rest.position);
+      fx.rest.quaternion.copy(rest.quaternion);
     }
 
-    // The hand comes up to do it, the wrist flicks, and the body leans into it.
-    const raise = 38;
-    if (upperR) this.pitchBone(upperR, -deg(raise) * f.lift);
-    if (upperR) this.turnBone(upperR, UP, deg(10) * f.lift);
-    if (lowerR) this.pitchBone(lowerR, -deg(14) * f.lift + deg(9) * f.flick);
-    if (handR) this.pitchBone(handR, deg(14) * f.flick);
-    if (chest) this.turnBone(chest, UP, deg(8) * Math.sin(t * Math.PI * 2) * f.lift);
-    if (upperL) this.pitchBone(upperL, -deg(4) * f.lift);
-    play();
+    if (cls === 'blade') {
+      // The hand comes up to do it, the wrist flicks, and the body leans into it.
+      if (upperR) this.pitchBone(upperR, -deg(38) * f.lift);
+      if (upperR) this.turnBone(upperR, UP, deg(10) * f.lift);
+      if (lowerR) this.pitchBone(lowerR, -deg(14) * f.lift + deg(9) * f.flick);
+      if (handR) this.pitchBone(handR, deg(14) * f.flick);
+      if (upperL) this.pitchBone(upperL, -deg(4) * f.lift);
+      if (chest) this.turnBone(chest, UP, deg(8) * f.lift);
+    } else {
+      // Both arms swing from the shoulder by the same amount, so the hold stays as it is.
+      const swing = deg(cls === 'pistol' ? 8 : cls === 'compact' ? 20 : 17);
+      if (upperR) this.pitchBone(upperR, -swing * f.lift);
+      if (upperL) this.pitchBone(upperL, -swing * f.lift * f.support);
+      if (handR && f.flick) this.pitchBone(handR, deg(7) * f.flick);
+      if (chest) this.pitchBone(chest, -deg(4) * f.lift);
+      if (chest && f.side) this.turnBone(chest, UP, -deg(40) * f.side);
+    }
+
+    fx.on = true;
+    fx.spin = f.spin;
+    fx.yaw = f.yaw;
+    fx.roll = f.roll;
+    fx.toss = f.toss;
+    fx.free = f.free;
+    fx.open = f.open;
+    fx.support = f.support;
+    fx.shift.set(-f.side, 0, f.push);
+    pivotPoint(f.pivot, this.weaponBox, fx.pivot);
+    if (f.centre > 0 && this.weaponBox) {
+      _v.copy(this.weaponBox.min).add(this.weaponBox.max).multiplyScalar(0.5);
+      fx.pivot.lerp(_v, f.centre);
+    }
+
+    if (f.carry > 0 && handR && this.weaponBox) {
+      const middle = _v3.copy(this.weaponBox.min).add(this.weaponBox.max).multiplyScalar(0.5);
+      middle.y = this.weaponBox.min.y;
+      const at = this.weaponPointWorld(middle);
+      if (at) this.reachHandTo('R', handR.getWorldPosition(new THREE.Vector3()).lerp(at, f.carry));
+    }
+    // The free hand lets go, hangs clear of the trick, and comes back for the hold.
+    if (cls !== 'blade' && f.support < 1 && this.handL) {
+      const away = this.relaxedLeftHand();
+      if (away) this.reachLeftHandTo(this.handL.getWorldPosition(new THREE.Vector3()).lerp(away, 1 - f.support));
+    }
+  }
+
+  private heldSpinNow(s: { start: number; from: number; stopAt: number; stopFrom: number }, now: number) {
+    if (!s.stopAt) return heldSpinPose(s.from + (now - s.start) * BLADE_SPIN_RATE, now - s.start, 0);
+    // Let go: carry on round to the next whole turn, slowing down, and lower the hand.
+    const k = THREE.MathUtils.clamp((now - s.stopAt) / BLADE_SETTLE_MS, 0, 1);
+    const turn = Math.PI * 2;
+    const end = Math.ceil(s.stopFrom / turn + 0.35) * turn;
+    return heldSpinPose(s.stopFrom + (end - s.stopFrom) * (1 - (1 - k) * (1 - k)), now - s.start, k);
+  }
+
+  /**
+   * How each finger folds into the palm, worked out once from the body's own bind
+   * pose: about the line across the knuckles, towards the side the palm faces.
+   */
+  private fingerJoints(): Record<'R' | 'L', FingerJoint[]> {
+    if (this.fingers) return this.fingers;
+    const joints: Record<'R' | 'L', FingerJoint[]> = { R: [], L: [] };
+    for (const side of ['R', 'L'] as const) {
+      const find = (name: string, n: number) => this.findBone(new RegExp(`^DEF-${name}\\.?0${n}\\.?${side}$`, 'i'));
+      const hand = side === 'R' ? this.handR : this.handL;
+      const index = find('f_index', 1);
+      const middle = find('f_middle', 1);
+      const pinky = find('f_pinky', 1);
+      if (!hand || !index || !middle || !pinky) continue;
+      const wrist = this.bindTransform(hand).p;
+      const along = this.bindTransform(middle).p.sub(wrist).normalize();
+      const across = this.bindTransform(pinky).p.sub(this.bindTransform(index).p).normalize();
+      const palm = along.clone().cross(across).multiplyScalar(side === 'R' ? 1 : -1).normalize();
+      for (const [name, base, tip] of FINGER_FOLD) {
+        const towards = name === 'thumb' ? palm.clone().multiplyScalar(0.55).addScaledVector(across, 0.85).normalize() : palm;
+        for (const [n, angle] of [[1, base], [2, tip]] as const) {
+          const bone = find(name, n);
+          const bind = bone && this.bind.get(bone);
+          if (!bone || !bind || !bone.parent) continue;
+          const from = name === 'thumb' ? this.bindTransform(bone).p.sub(wrist).normalize() : along;
+          const axis = from.clone().cross(towards).normalize();
+          axis.applyQuaternion(this.bindTransform(bone.parent).q.invert());
+          joints[side].push({ bone, bind: bind.q, axis, angle });
+        }
+      }
+    }
+    return (this.fingers = joints);
+  }
+
+  /** Hands close round what they hold; the takes leave the fingers flat. */
+  private applyFingers(dt: number) {
+    const armed = this.activeStance !== 'unarmed';
+    const cls = armed ? this.weaponClass() : null;
+    const want = {
+      R: armed ? 1 : 0,
+      L: !armed ? 0 : cls === 'blade' ? 0.3 : cls === 'long' || cls === 'sniper' ? 0.62 : 0.85,
+    };
+    const ease = Math.min(1, dt * 12);
+    for (const side of ['R', 'L'] as const) {
+      this.handClose[side] += (want[side] - this.handClose[side]) * ease;
+      let close = this.handClose[side];
+      if (close < 0.01) continue;
+      if (this.fx.on) close *= 1 - this.fx.open * 0.8;
+      if (side === 'L' && this.fx.on) close *= 0.4 + 0.6 * this.fx.support;
+      const show = Math.min(1, this.handClose[side] * 4);
+      for (const j of this.fingerJoints()[side]) {
+        if (!this.upperRestore.has(j.bone)) this.upperRestore.set(j.bone, j.bone.quaternion.clone());
+        j.bone.quaternion.slerp(_q.setFromAxisAngle(j.axis, j.angle * close).multiply(j.bind), show);
+      }
+    }
   }
 
   /** Roll a bone about its own length. */
@@ -1164,9 +1415,18 @@ export class PlayerAnimController {
     return { p, q };
   }
 
+  private readonly found = new Map<string, THREE.Object3D | null>();
   private findBone(pattern: RegExp): THREE.Object3D | null {
-    for (const [name, node] of this.bones) if (pattern.test(name)) return node;
-    return null;
+    const known = this.found.get(pattern.source);
+    if (known !== undefined) return known;
+    let hit: THREE.Object3D | null = null;
+    for (const [name, node] of this.bones) {
+      if (!pattern.test(name)) continue;
+      hit = node;
+      break;
+    }
+    this.found.set(pattern.source, hit);
+    return hit;
   }
 
   private get chestRoot() {
@@ -1440,6 +1700,8 @@ export class PlayerAnimController {
       drawn: boolean;
       /** Offset from the grip when drawn. */
       handOffset?: [number, number, number];
+      /** Where the other hand goes, from where the take leaves it (weapon frame). */
+      support?: [number, number, number];
       /** Authored back-carry position (avatar space). */
       backPosition?: [number, number, number];
       proc?: WeaponProcOffsets | null;
@@ -1448,6 +1710,7 @@ export class PlayerAnimController {
   ): boolean {
     if (opts.drawn) {
       this.handOffset = opts.handOffset ?? [0, 0, 0];
+      this.supportShift = opts.support ?? null;
       this.weaponBox = weaponBounds(holder);
     }
     const t =
@@ -1474,6 +1737,7 @@ export class PlayerAnimController {
 
   dispose() {
     this.restoreUpper();
+    this.lids?.dispose();
     this.mixer.stopAllAction();
     this.actions.clear();
     this.upper = this.upperPrev = null;

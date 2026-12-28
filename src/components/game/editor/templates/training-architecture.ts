@@ -1,19 +1,43 @@
 /**
- * The buildings of the training maps: walls with windows, lofts with a floor to
- * fight from, tower cranes and the skyline that rises out of the void.
+ * What stands round a map and inside its walls: window walls, the towers the Viewers
+ * watch from, and broken stone drifting in the dark.
  */
-import { VOID_DEPTH, type Kit, type Tex, type Vec3 } from './training-kit';
+import type { EditorEntity } from '../map-document';
+import type { Kit, Tex, Vec3 } from './training-kit';
 
-/** A plain painted box: scenery detail with no light of its own. */
-const paint = (kit: Kit, name: string, pos: Vec3, size: Vec3, color: string, yaw = 0) =>
-  kit.box(name, pos, size, 'white', {
-    rotation: [0, yaw, 0],
-    textureUrl: undefined,
-    textureWorldScale: undefined,
-    color,
-    solid: false,
-    collideMaterial: 'walkthrough',
-  });
+/** An opening in a wall. `at` is measured from the middle of the wall. No sill makes it a doorway. */
+export interface Gap {
+  at: number;
+  width: number;
+  sill?: number;
+  /** Height of the opening's top; the wall goes on above it. */
+  head?: number;
+}
+
+const THICK = 0.35;
+
+/** A block in a plain colour. */
+export const solid = (kit: Kit, name: string, pos: Vec3, size: Vec3, color: string, extra: Partial<EditorEntity> = {}) =>
+  kit.box(name, pos, size, 'grey', { color, ...extra });
+
+/** A straight wall along x or z, centred on (x, z), with openings cut into it. */
+export const wall = (kit: Kit, name: string, axis: 'x' | 'z', x: number, z: number, length: number, height: number, color: string, gaps: Gap[] = [], base = 0, thick = THICK) => {
+  const piece = (from: number, to: number, low: number, high: number) => {
+    if (to - from < 0.05 || high - low < 0.05) return;
+    const mid = (from + to) / 2;
+    solid(kit, name, axis === 'x' ? [x + mid, base + low, z] : [x, base + low, z + mid], axis === 'x' ? [to - from, high - low, thick] : [thick, high - low, to - from], color);
+  };
+  let at = -length / 2;
+  for (const g of [...gaps].sort((a, b) => a.at - b.at)) {
+    piece(at, g.at - g.width / 2, 0, height);
+    piece(g.at - g.width / 2, g.at + g.width / 2, 0, g.sill ?? 0);
+    piece(g.at - g.width / 2, g.at + g.width / 2, g.head ?? height, height);
+    at = g.at + g.width / 2;
+  }
+  piece(at, length / 2, 0, height);
+};
+
+const LOOSE = { solid: false, collideMaterial: 'walkthrough' as const };
 
 /** A wall with window openings, running along x or z. Shoot through it, or vault the sill. */
 export function windowWall(kit: Kit, x: number, z: number, length: number, axis: 'x' | 'z', tex: Tex = 'white', height = 3.2, base = 0) {
@@ -24,75 +48,36 @@ export function windowWall(kit: Kit, x: number, z: number, length: number, axis:
   for (let i = 0; i <= bays; i += 1) kit.box('Wall pier', along(-length / 2 + i * step, 0), size(0.5, height, 0.5), tex);
   kit.box('Window sill', along(0, 0), size(length, 1), tex);
   kit.box('Window lintel', along(0, height - 0.55), size(length, 0.55), tex);
-  paint(kit, 'Coping', along(0, height), size(length + 0.5, 0.12, 0.62), '#3a3d42');
+  kit.box('Coping', along(0, height), size(length + 0.5, 0.12, 0.62), 'dark', LOOSE);
 }
 
-/**
- * Two storeys: an open ground floor between pillars and an upper floor reached
- * by stairs from the `side` given, with a waist-high parapet round the far edges.
- */
-export function loft(kit: Kit, x: number, z: number, side: '+x' | '-x', w = 8, d = 6) {
-  const top = 2.8;
-  const dir = side === '+x' ? 1 : -1;
-  kit.floor('Loft floor', x, z, w, d, 'grey', top);
-  for (const dx of [-w / 2 + 0.3, w / 2 - 0.3]) {
-    for (const dz of [-d / 2 + 0.3, d / 2 - 0.3]) kit.box('Loft pillar', [x + dx, 0, z + dz], [0.6, top - 0.5, 0.6], 'dark');
+/** A lit box on a mast, far above the trial, where the Viewers sit. */
+export const viewers = (kit: Kit, x: number, z: number, yaw = 0, base = -8) =>
+  kit.prop('water-tower', [x, base, z], yaw, undefined, { ...LOOSE, name: 'Viewers' });
+
+const SHARDS = [['shard-a', [7, 5, 6]], ['shard-b', [4, 6, 4.4]], ['shard-c', [10, 6, 8]]] as const;
+
+/** `out` metres outside a rectangle, in direction `a`. */
+const outside = (rx: number, rz: number, a: number, out: number, middle: number): [number, number] => {
+  const [c, s] = [Math.cos(a), Math.sin(a)];
+  const edge = 1 / Math.max(Math.abs(c), Math.abs(s));
+  return [c * (rx * edge + out), middle + s * (rz * edge + out)];
+};
+
+/** Drifting stone all round a map that reaches `rx` across and `rz` along from its middle, with `seats` towers. */
+export function darkness(kit: Kit, rx: number, rz: number, seats = 4, middle = 0) {
+  for (let i = 0; i < seats; i += 1) {
+    const a = ((i + 0.5) / seats) * Math.PI * 2;
+    viewers(kit, ...outside(rx, rz, a, 20, middle), (i * 360) / seats);
   }
-  // Ground floor: a windowed back wall, open on the other three sides.
-  windowWall(kit, x + dir * (w / 2 - 0.2), z, d - 1.2, 'z', 'brick', top - 0.5);
-  kit.stairs('Loft stairs', x - dir * (w / 2 + 8 * 0.6), z, side, 3, 8, 'grey');
-  kit.box('Parapet', [x + dir * (w / 2 - 0.15), top, z], [0.3, 1, d], 'brick');
-  for (const dz of [-d / 2 + 0.15, d / 2 - 0.15]) kit.box('Parapet', [x + dir * (w / 4), top, z + dz], [w / 2, 1, 0.3], 'brick');
-  paint(kit, 'Floor edge', [x, top - 0.58, z - d / 2 - 0.02], [w, 0.1, 0.06], '#b59a52');
-  paint(kit, 'Floor edge', [x, top - 0.58, z + d / 2 + 0.02], [w, 0.1, 0.06], '#b59a52');
-}
-
-/** A tower crane standing in the void, its jib swinging slowly round the mast. */
-export function crane(kit: Kit, x: number, z: number, height: number, yaw: number, spin = 2) {
-  const steel = '#9a8448';
-  paint(kit, 'Crane mast', [x, -VOID_DEPTH, z], [1.1, VOID_DEPTH + height, 1.1], steel);
-  const rad = (yaw * Math.PI) / 180;
-  /** A part `reach` metres out along the jib, turning with it. */
-  const part = (name: string, reach: number, y: number, size: Vec3, color: string) => {
-    const piece = paint(kit, name, [x + reach * Math.cos(rad), y, z - reach * Math.sin(rad)], size, color, yaw);
-    piece.ambient = { spin, pivot: [x, z] };
-  };
-  part('Crane jib', 7, height, [19, 0.55, 0.55], steel);
-  part('Crane counterweight', -4, height - 0.5, [2.4, 1.5, 1.4], '#3a3d42');
-  part('Crane cable', 14, height - 6, [0.07, 6, 0.07], '#22252a');
-  part('Crane load', 14, height - 7.2, [2.6, 1.2, 1.4], '#6d4a3c');
-  part('Crane cab', 0.9, height - 1.2, [1.5, 1.2, 1.3], '#c3c6c8');
-}
-
-/** One building of the skyline: a block with rows of windows, a few of them lit. */
-function tower(kit: Kit, x: number, z: number, w: number, d: number, top: number, i: number) {
-  kit.box('Skyline block', [x, -VOID_DEPTH, z], [w, VOID_DEPTH + top, d], i % 3 === 0 ? 'brick' : 'dark', {
-    solid: false,
-    collideMaterial: 'walkthrough',
-  });
-  paint(kit, 'Skyline roof', [x, top, z], [w + 0.4, 0.3, d + 0.4], '#2c2f34');
-  for (let row = 0; row < 3; row += 1) {
-    const y = top - 1.6 - row * 2.4;
-    const lit = (i + row) % 4 === 0;
-    paint(kit, 'Skyline windows', [x, y, z], [w + 0.06, 0.8, d + 0.06], lit ? '#a8966f' : '#1b2129');
-  }
-}
-
-/** Buildings all round a `halfX` × `halfZ` map, `gap` metres out from its edge. */
-export function skyline(kit: Kit, halfX: number, halfZ: number, gap = 14) {
-  let i = 0;
-  const place = (x: number, z: number) => {
-    i += 1;
-    tower(kit, x, z, 6 + (i % 3) * 2.5, 6 + ((i + 1) % 3) * 2.5, 3 + ((i * 7) % 11), i);
-  };
-  const stepX = Math.max(14, halfX / 2);
-  const stepZ = Math.max(14, halfZ / 3);
-  for (let x = -halfX; x <= halfX + 0.1; x += stepX) {
-    place(x, -halfZ - gap - (i % 3) * 3);
-    place(x, halfZ + gap + (i % 3) * 3);
-  }
-  for (let z = -halfZ + stepZ / 2; z <= halfZ - stepZ / 2 + 0.1; z += stepZ) {
-    place(-halfX - gap - (i % 3) * 3, z);
-    place(halfX + gap + (i % 3) * 3, z);
+  const count = Math.round(14 + (rx + rz) / 6);
+  for (let i = 0; i < count; i += 1) {
+    const a = ((i + ((i * 7) % 5) * 0.12) / count) * Math.PI * 2;
+    const [x, z] = outside(rx, rz, a, 14 + ((i * 17) % 30), middle);
+    const [name, native] = SHARDS[i % 3]!;
+    const grow = 0.6 + ((i * 7) % 5) * 0.2;
+    kit.prop(name, [x, -9 + ((i * 11) % 24), z], (i * 53) % 360, native.map((v) => v * grow) as Vec3, {
+      ...LOOSE, name: 'Drifting stone', ambient: { bob: 0.8 + (i % 3) * 0.4, periodMs: 9000 + (i % 5) * 1700, phase: (i % 10) / 10 },
+    });
   }
 }

@@ -1,4 +1,5 @@
 import { CompetitiveRoom } from './CompetitiveRoom.js';
+import { firstZone } from '../sim/br-zone.js';
 import { LootCrateState, type PlayerState } from '../schema/RoomState.js';
 import {
   applyAwardsByUserId,
@@ -222,11 +223,11 @@ export class BattleRoyaleRoom extends CompetitiveRoom {
   }
 
   private initZone() {
-    const b = this.worldBounds;
-    this.state.zoneX = (b.minX + b.maxX) / 2;
-    this.state.zoneY = (b.minY + b.maxY) / 2;
-    // Cover the whole arena at the start, like the first Warzone circle.
-    this.zoneStartRadius = Math.max(4, Math.max(b.maxX - b.minX, b.maxY - b.minY) / 2);
+    // Cover the arena and every team's spawn at the start, like the first Warzone circle.
+    const first = firstZone(this.worldBounds, [...this.teamASpawns, ...this.teamBSpawns, ...this.teamCSpawns]);
+    this.state.zoneX = first.x;
+    this.state.zoneY = first.y;
+    this.zoneStartRadius = first.radius;
     this.state.zoneRadius = this.zoneStartRadius;
     this.state.zoneTargetRadius = this.zoneStartRadius;
     this.zoneFromRadius = this.zoneStartRadius;
@@ -363,7 +364,10 @@ export class BattleRoyaleRoom extends CompetitiveRoom {
         if (!p.isAlive) continue;
         const dx = p.x - c.x;
         const dy = p.y - c.y;
-        if (dx * dx + dy * dy > pickRadius2 || Math.abs(p.z - c.z) > 3) continue;
+        // The case sits 0.6 below its stored height; never reach through a floor.
+        if (dx * dx + dy * dy > pickRadius2 || Math.abs(p.z - (c.z - 0.6)) > 2.2) continue;
+        // Players open cases with the interact key; bots have no key to press.
+        if (this.clients.getById(p.sessionId) && !this.latestInputs.get(p.sessionId)?.interactPressed) continue;
         if (c.kind === 'credits') p.credits = (p.credits || 0) + c.amount;
         else if (c.kind === 'armor') p.shieldHp = Math.min(150, (p.shieldHp || 0) + c.amount);
         else p.health = Math.min(p.health + c.amount, this.maxHealthOf(p));

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { FLOURISH_MS, INSPECT_MS, classifyWeapon, flourishPose, inspectMove, pivotPoint, type WeaponClass } from './weapon-moves';
 
-const CLASSES: WeaponClass[] = ['blade', 'pistol', 'compact', 'long'];
+const CLASSES: WeaponClass[] = ['blade', 'pistol', 'compact', 'long', 'sniper'];
 const TAU = Math.PI * 2;
 
 describe('classifyWeapon', () => {
@@ -12,6 +12,11 @@ describe('classifyWeapon', () => {
     expect(classifyWeapon('rifle', 0.45)).toBe('compact');
     expect(classifyWeapon('rifle', 0.95)).toBe('long');
     expect(classifyWeapon('rifle', null)).toBe('long');
+    // SMGs are held like a pistol but thrown like an SMG.
+    expect(classifyWeapon('pistol', 0.69)).toBe('compact');
+    expect(classifyWeapon('pistol', 0.42)).toBe('pistol');
+    expect(classifyWeapon('rifle', 1.08)).toBe('sniper');
+    expect(classifyWeapon('rifle', 0.98)).toBe('long');
     expect(classifyWeapon('unarmed', 0.5)).toBeNull();
   });
 });
@@ -25,6 +30,9 @@ describe('flourishPose', () => {
       // Whole turns only: the weapon lands back the way it started.
       expect(Math.abs(Math.sin(f.spin / 2))).toBeLessThan(1e-6);
       expect(Math.abs(Math.sin(f.roll / 2))).toBeLessThan(1e-6);
+      expect(Math.abs(Math.sin(f.yaw / 2))).toBeLessThan(1e-6);
+      expect([f.free, f.open, f.carry, f.centre, f.push, Math.abs(f.side)].every((v) => v < 1e-6)).toBe(true);
+      expect(f.support).toBeCloseTo(1, 5);
     }
   });
 
@@ -33,28 +41,39 @@ describe('flourishPose', () => {
     expect(flourishPose('pistol', 0.5).pivot).toBe('finger');
     // The pistol turns back on itself at the end.
     const peak = Math.max(...Array.from({ length: 51 }, (_, i) => flourishPose('pistol', i / 50).spin));
-    expect(peak).toBeGreaterThan(TAU * 1.9);
-    expect(flourishPose('pistol', 1).spin).toBeCloseTo(TAU, 5);
+    expect(peak).toBeGreaterThan(TAU * 2.9);
+    expect(flourishPose('pistol', 1).spin).toBeCloseTo(TAU * 2, 5);
   });
 
-  it('never takes a two-hand gun out of the hands', () => {
-    for (const cls of ['compact', 'long'] as const) {
-      for (let i = 0; i <= 50; i++) {
-        const f = flourishPose(cls, i / 50);
-        expect([f.toss, f.spin, f.support, f.pivot]).toEqual([0, 0, 1, 'grip']);
-        expect(Math.abs(f.roll)).toBeLessThanOrEqual(1);
-      }
+  const at = (cls: WeaponClass) => Array.from({ length: 101 }, (_, i) => flourishPose(cls, i / 100));
+  const peakOf = (cls: WeaponClass, key: 'toss' | 'yaw' | 'side') => Math.max(...at(cls).map((f) => f[key]));
+
+  it('throws knives, SMGs and rifles up, but never a pistol or a sniper', () => {
+    for (const cls of ['blade', 'compact', 'long'] as const) expect(peakOf(cls, 'toss')).toBeGreaterThan(0.4);
+    for (const cls of ['pistol', 'sniper'] as const) expect(peakOf(cls, 'toss')).toBeLessThan(0.06);
+  });
+
+  it('opens the hand only while the weapon is up', () => {
+    for (const cls of ['blade', 'compact', 'long'] as const) {
+      for (const f of at(cls)) if (f.toss === 0) expect(f.open).toBeLessThan(0.02);
     }
-    expect(Math.abs(flourishPose('long', 0.3).roll)).toBeGreaterThan(0.5);
   });
 
-  it('keeps the free hand on a two-hand gun through the move', () => {
-    expect(flourishPose('compact', 0.5).support).toBe(1);
+  it('flips the rifle flat with both hands, spins the SMG end over end with one', () => {
+    expect(peakOf('long', 'yaw')).toBeCloseTo(TAU, 5);
+    expect(at('long').every((f) => f.support === 1)).toBe(true);
+    expect(Math.abs(flourishPose('compact', 1).spin)).toBeCloseTo(TAU * 2, 5);
+    expect(flourishPose('compact', 0.5).support).toBe(0);
     expect(flourishPose('pistol', 0.5).support).toBe(0);
   });
 
-  it('is quick: under two seconds each', () => {
-    for (const cls of CLASSES) expect(FLOURISH_MS[cls]).toBeLessThan(2000);
+  it('swings the sniper out to the side, clear of the head', () => {
+    expect(peakOf('sniper', 'side')).toBeGreaterThan(0.25);
+  });
+
+  it('is quick, and slower for a heavy sniper', () => {
+    for (const cls of CLASSES) expect(FLOURISH_MS[cls]).toBeLessThan(2500);
+    expect(FLOURISH_MS.sniper).toBeGreaterThan(FLOURISH_MS.long);
   });
 });
 
@@ -85,9 +104,8 @@ describe('inspectMove', () => {
 
 describe('pivotPoint', () => {
   const bounds = { min: new THREE.Vector3(-0.02, -0.1, -0.05), max: new THREE.Vector3(0.02, 0.05, 0.25) };
-  it('uses the grip, the trigger guard or the middle', () => {
+  it('uses the grip or the trigger guard', () => {
     expect(pivotPoint('grip', bounds).length()).toBe(0);
-    expect(pivotPoint('centre', bounds).z).toBeCloseTo(0.1, 5);
     const finger = pivotPoint('finger', bounds);
     expect(finger.z).toBeGreaterThan(-0.05);
     expect(finger.z).toBeLessThan(0.1);

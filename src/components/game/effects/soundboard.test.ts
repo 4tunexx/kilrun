@@ -148,4 +148,13 @@ describe('soundboard cadence one-shots (footstep/jump/land/etc.)', () => {
     expect(sources[0].stopCalls).toHaveLength(0);
     expect(sources[1].stopCalls).toHaveLength(0);
   });
+
+  it('plays the clips that ship with the game when the website cannot be reached', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
+    const { playSound } = await import('./soundboard');
+    playSound('ui_click');
+    await flush();
+    expect(sources).toHaveLength(1);
+    expect(getProcessedBuffer).toHaveBeenLastCalledWith(expect.stringContaining('/game/sounds/'), expect.anything());
+  });
 });

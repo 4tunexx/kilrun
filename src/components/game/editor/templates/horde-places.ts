@@ -7,11 +7,11 @@ import { finishPlace, playable } from './horde-kit';
 import { createHordeHospitalMap, createHordeMallMap, createHordeSewersMap, createHordeSubwayMap } from './horde-places-city';
 import { createHordeDockyardMap, createHordeFactoryMap, createHordeGraveyardMap, createHordeLabMap } from './horde-places-yards';
 import type { MapDocument } from '../map-document';
-import { crane, skyline, windowWall } from './training-architecture';
-import { ACCENT, createKit, facing, type Kit, type Vec3 } from './training-kit';
+import { darkness, windowWall } from './training-architecture';
+import { ACCENT, createKit, facing, type Vec3 } from './training-kit';
 import { arenaWalls, jumpPad } from './training-maps';
 
-/** Prison: two cell blocks facing a yard, walkways over the cells, a guard post in the middle. */
+/** Cell Block: two cell blocks facing a yard, walkways over the cells, a guard post in the middle. */
 export function createHordePrisonMap(): MapDocument {
   const kit = createKit();
   const { box, floor, stairs, neon, lamp, perch, prop } = kit;
@@ -65,22 +65,21 @@ export function createHordePrisonMap(): MapDocument {
   stairs('Gate stairs', -9.9, 22, '+x', 2.4, 9, 'grey');
 
   playable(kit, [[-12.5, 19.5, 1], [12.5, 19.5, 1], [-13, -4, 3], [13, 4, 5]], -16);
-  skyline(kit, HALF_X, HALF_Z, 14);
+  darkness(kit, HALF_X, HALF_Z);
   for (const z of [-HALF_Z, HALF_Z]) for (const x of [-HALF_X, HALF_X]) lamp([x * 0.9, 7, z * 0.9], '#aab8c8', 0.8, 18);
 
-  return finishPlace('Prison', kit, 'moonlit', {
-    skyColor: '#1c2633', fogColor: '#1d242d', fogDensity: 0.012, horizonColor: '#2b3a4c', voidColor: '#0a0e14',
-    ambientIntensity: 0.8, sunIntensity: 0.9, sunColor: '#cdd9ea',
+  return finishPlace('Cell Block', kit, 'void-blue', {
+    fogDensity: 0.006, ambientIntensity: 1, sunIntensity: 1.3, sunColor: '#cdd9ea',
   });
 }
 
-/** Construction site: a half-built frame with three storeys, containers and a crane. */
+/** Unfinished Level: a half-built frame with three storeys, and containers to climb. */
 export function createHordeConstructionMap(): MapDocument {
   const kit = createKit();
   const { box, floor, stairs, neon, lamp, perch, prop } = kit;
   const HALF = 24;
   floor('Site ground', 0, 0, HALF * 2, HALF * 2, 'grey');
-  arenaWalls(kit, HALF, HALF, 3);
+  arenaWalls(kit, HALF, HALF, 4);
   const steel = (pos: Vec3, size: Vec3) => box('Steel', pos, size, 'dark');
 
   // The frame: first floor at 2.8 m, a smaller second floor at 5.6 m.
@@ -88,6 +87,7 @@ export function createHordeConstructionMap(): MapDocument {
   for (const z of [-1, 9]) for (const y of [2.3, 5.1, 7.6]) steel([0, y, z], [14.4, 0.35, 0.35]);
   floor('First floor', 0, 4, 14, 8, 'white', 2.8);
   floor('Second floor', 4, 4, 6, 8, 'white', 5.6);
+  for (const x of [1.6, 6.6]) steel([x, 4.8, 4], [0.3, 0.3, 10]);
   stairs('Stairs up', -11.8, 2, '+x', 2.6, 8, 'grey');
   jumpPad(kit, -2, 4, 13, 2.8);
   jumpPad(kit, 10.6, 4, 13);
@@ -109,13 +109,10 @@ export function createHordeConstructionMap(): MapDocument {
   for (const [x, z] of [[18, 3], [18.6, 4.6], [-19, -12], [3, -9]] as const) prop('drum', [x, 0, z]);
   for (const x of [-4, 4]) prop('barrier-traffic', [x, 0, -13], facing(x, -13));
   prop('sandbags', [13, 0, 4], 0);
-  prop('water-tower', [33, 0, 30], 0, undefined, { solid: false, collideMaterial: 'walkthrough' });
   perch('Hoist platform', -18, -3, 5, 5, 3.2, ACCENT);
   stairs('Hoist stairs', -18, -10.9, '+z', 2.4, 9, 'grey');
 
-  crane(kit, -30, 22, 20, -35, 2);
-  crane(kit, 31, -24, 17, 140, -1.6);
-  skyline(kit, HALF, HALF, 15);
+  darkness(kit, HALF, HALF);
 
   // Work lights.
   for (const [x, z] of [[-12, -12], [12, -12], [-12, 18], [12, 18]] as const) {
@@ -126,9 +123,8 @@ export function createHordeConstructionMap(): MapDocument {
 
   playable(kit, [[-20, 20, 1], [20, 20, 1], [-20, -18, 3], [20, -18, 5]], -17);
 
-  return finishPlace('Construction Site', kit, 'sunset', {
-    particles: 'motes', skyColor: '#6b5242', fogColor: '#4a3d36', fogDensity: 0.008, horizonColor: '#9a7256', voidColor: '#17100d',
-    ambientIntensity: 0.85, sunIntensity: 1.2, sunColor: '#ffd2a8',
+  return finishPlace('Unfinished Level', kit, 'void-amber', {
+    fogDensity: 0.006, ambientIntensity: 1, sunIntensity: 1.3, sunColor: '#ffd2a8',
   });
 }
 

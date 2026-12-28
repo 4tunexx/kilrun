@@ -57,6 +57,7 @@ const RIGS: { name: string; cls: WeaponClass; stance: 'pistol' | 'rifle' | 'mele
   { name: 'pistol', cls: 'pistol', stance: 'pistol', length: 0.2 },
   { name: 'smg', cls: 'compact', stance: 'rifle', length: 0.45 },
   { name: 'rifle', cls: 'long', stance: 'rifle', length: 0.95 },
+  { name: 'sniper', cls: 'sniper', stance: 'rifle', length: 1.2 },
 ];
 
 afterEach(() => vi.restoreAllMocks());
@@ -128,31 +129,91 @@ describe('weapon size decides the trick', () => {
     const smg = person('rifle', 0.45);
     smg.step();
     smg.step();
-    const rifle = person('rifle', 1.0);
+    const rifle = person('rifle', 0.95);
     rifle.step();
     rifle.step();
     expect(smg.anim.weaponClass()).toBe('compact');
     expect(rifle.anim.weaponClass()).toBe('long');
   });
 
-  it('keeps a big gun in the hand through the whole move', () => {
-    const r = person('rifle', 1.0);
+  it('throws a rifle up and lands it back in the hands', () => {
+    const r = person('rifle', 0.95);
     r.step();
     r.step();
     const rest = r.holder.position.clone();
+    const turn = r.holder.quaternion.clone();
     const ms = r.anim.triggerFlourish();
     const start = performance.now();
     const spy = vi.spyOn(performance, 'now');
     let peak = 0;
-    for (let i = 0; i <= 40; i++) {
-      spy.mockReturnValue(start + (ms * i) / 40);
+    let last = rest.clone();
+    let jump = 0;
+    for (let i = 0; i <= 120; i++) {
+      spy.mockReturnValue(start + (ms * i) / 120);
       r.step();
       peak = Math.max(peak, r.holder.position.y - rest.y);
+      jump = Math.max(jump, r.holder.position.distanceTo(last));
+      last = r.holder.position.clone();
     }
-        expect(peak).toBeLessThan(0.15);
+    expect(peak).toBeGreaterThan(0.45);
+    // No teleporting between hand and air.
+    expect(jump).toBeLessThan(0.12);
     spy.mockReturnValue(start + ms + 300);
     r.step();
     expect(r.holder.position.distanceTo(rest)).toBeLessThan(0.05);
+    expect(r.holder.quaternion.angleTo(turn)).toBeLessThan(0.05);
+  });
+
+  it('F F with F held keeps the knife spinning in the hand, and letting go puts it back', () => {
+    const r = person('melee', 0.3);
+    r.step();
+    r.step();
+    const rest = r.holder.position.clone();
+    const turn = r.holder.quaternion.clone();
+    r.anim.triggerFlourish();
+    const start = performance.now();
+    const spy = vi.spyOn(performance, 'now');
+    let peak = 0;
+    let turned = 0;
+    let before = r.holder.quaternion.clone();
+    for (let ms = 0; ms <= 6000; ms += 16) {
+      spy.mockReturnValue(start + ms);
+      r.anim.setFlourishHeld(true);
+      r.step();
+      peak = Math.max(peak, r.holder.position.y - rest.y);
+      turned += r.holder.quaternion.angleTo(before);
+      before = r.holder.quaternion.clone();
+    }
+    expect(r.anim.isFlourishing()).toBe(true);
+    expect(r.anim.flourishSignal()).toBe(true);
+    expect(turned).toBeGreaterThan(Math.PI * 2 * 9);
+    expect(peak).toBeLessThan(0.4);
+    r.anim.setFlourishHeld(false);
+    for (let ms = 6016; ms <= 6800; ms += 16) {
+      spy.mockReturnValue(start + ms);
+      r.step();
+    }
+    expect(r.anim.isFlourishing()).toBe(false);
+    expect(r.holder.quaternion.angleTo(turn)).toBeLessThan(0.05);
+  });
+
+  it('F F and let go throws the knife, and tells others so only at the start', () => {
+    const r = person('melee', 0.3);
+    r.step();
+    r.step();
+    const rest = r.holder.position.y;
+    const ms = r.anim.triggerFlourish();
+    const start = performance.now();
+    const spy = vi.spyOn(performance, 'now');
+    let peak = 0;
+    for (let i = 0; i < 60; i++) {
+      spy.mockReturnValue(start + (ms * i) / 60);
+      r.step();
+      if (i === 2) expect(r.anim.flourishSignal()).toBe(true);
+      if (i > 8) expect(r.anim.flourishSignal()).toBe(false);
+      peak = Math.max(peak, r.holder.position.y - rest);
+    }
+    expect(peak).toBeGreaterThan(0.35);
   });
 
   it('plays an authored flourish instead of the built-in one, for its own length', () => {

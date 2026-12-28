@@ -260,11 +260,21 @@ export function CombatEditor({
       }
     >
       {/* ── Top bar ──────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-3 px-4 py-2.5 border-b border-white/10 bg-slate-900/60 shrink-0">
-        <Settings2 className="w-4 h-4 text-sky-300" />
-        <span className="text-sm font-black text-white tracking-tight">Combat Editor</span>
-        <div className="flex-1" />
-        <div className="flex items-center gap-1.5">
+      <div className="px-4 py-2.5 space-y-2 border-b border-white/10 bg-slate-900/60 shrink-0">
+        <div className="flex items-center gap-3">
+          <Settings2 className="w-4 h-4 text-sky-300" />
+          <span className="flex-1 text-sm font-black text-white tracking-tight">Combat Editor</span>
+          <button
+            type="button"
+            aria-label="Close Combat Editor"
+            onClick={onClose}
+            className="rounded-lg p-1.5 hover:bg-white/10 text-white/60"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        {/* A row of its own: next to the title, Save ended up outside a narrow panel. */}
+        <div className="flex flex-wrap items-center gap-1.5">
           <UndoButton {...history} />
           <BackupButtons
             kind="combat"
@@ -289,23 +299,16 @@ export function CombatEditor({
             size="sm"
             onClick={save}
             disabled={!dirty}
-            className={`gap-1 text-xs ${dirty ? 'bg-sky-500 hover:bg-sky-400 text-white' : ''}`}
+            className={`flex-1 gap-1 text-xs ${dirty ? 'bg-sky-500 hover:bg-sky-400 text-white' : ''}`}
           >
             <Save className="w-3.5 h-3.5" />
             {dirty ? 'Save to Map •' : 'Saved'}
           </Button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 hover:bg-white/10 text-white/60"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
       </div>
 
       {/* ── Tab strip ──────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-1 px-4 py-2 border-b border-white/10 bg-slate-900/40 shrink-0 overflow-x-auto">
+      <div className="flex flex-wrap items-center gap-1 px-4 py-2 border-b border-white/10 bg-slate-900/40 shrink-0">
         {TABS.map((t) => (
           t.id === 'deathrun' && gameMode !== 'deathrun' ? null : (
             <button

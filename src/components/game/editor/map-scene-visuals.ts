@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { slabGeometry } from './slab-geometry';
 import { createAmbientParticles } from './ambient-fx';
 import type { EditorEntity, MapEnvironment, EntityGlow } from './map-document';
 import { ensureTriggerZone, ensureCtfFlag, ensureControlPoint, ensureLight, ensurePushRail, ensureSpinHazard } from './map-document';
@@ -682,12 +683,23 @@ export function makeAuthoredLight(ent: EditorEntity): THREE.Group {
 /** Gameplay placeholder when a marker has no GLB (Play Test + live overlay). */
 export function makeGameplayFallback(ent: EditorEntity): THREE.Object3D | null {
   if (ent.kind === 'button') {
-    const btn = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.45, 0.5, 0.2, 16),
-      new THREE.MeshStandardMaterial({ color: 0xfbbf24 })
-    );
-    btn.position.y = 0.1;
-    return btn;
+    // A console you walk up to: a leaning stand with a lit button on top.
+    const light = new THREE.Color(ent.color || '#ffd257');
+    const steel = new THREE.MeshStandardMaterial({ color: 0x3a4352, roughness: 0.6, metalness: 0.2, flatShading: true });
+    const lit = new THREE.MeshStandardMaterial({ color: light, emissive: light, emissiveIntensity: 0.8 });
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.14, 6), steel);
+    foot.position.y = 0.07;
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.8, 6), steel);
+    stand.position.y = 0.52;
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.26, 0.16, 6), steel);
+    head.position.y = 0.98;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.23, 0.12, 8), lit);
+    cap.position.y = 1.1;
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 6), lit);
+    ring.position.y = 0.88;
+    const console = new THREE.Group();
+    console.add(foot, stand, head, cap, ring);
+    return console;
   }
   if (ent.kind === 'hazard' || ent.kind === 'trap' || ent.kind === 'red_zone') {
     const hazard = new THREE.Mesh(
@@ -760,11 +772,10 @@ export function makeGameplayFallback(ent: EditorEntity): THREE.Object3D | null {
   if (ent.kind === 'spinner') {
     const spin = ensureSpinHazard(ent);
     const [w, h, d] = spin.size;
+    if (spin.shape === 'disc') return makeSawMesh(spin.axis, spin.size, ent.color);
+    if (spin.shape === 'blade' && spin.axis === 'y') return makeSweeperMesh(spin.size, ent.color);
     let geo: THREE.BufferGeometry;
     switch (spin.shape) {
-      case 'disc':
-        geo = new THREE.CylinderGeometry(Math.max(w, d) * 0.5, Math.max(w, d) * 0.5, Math.max(0.08, h), 24);
-        break;
       case 'cross': {
         const g = new THREE.BoxGeometry(w, h, d * 0.35);
         return (() => {
@@ -901,18 +912,101 @@ export function tickSpinHazardVisual(root: THREE.Object3D, ent: EditorEntity, dt
   else obj.rotateY(rad);
 }
 
+/** A toothed saw with a glowing rim. Upright when it turns about x or z; half sunk in the floor it reads as a slot saw. */
+function makeSawMesh(axis: 'x' | 'y' | 'z', size: [number, number, number], color?: string): THREE.Group {
+  const upright = axis !== 'y';
+  const across = axis === 'x' ? Math.max(size[1], size[2]) : axis === 'z' ? Math.max(size[0], size[1]) : Math.max(size[0], size[2]);
+  const r = across / 2;
+  const thick = Math.max(0.08, Math.min(...size));
+  const teeth = Math.max(12, Math.round(r * 14));
+  const outline = new THREE.Shape();
+  for (let i = 0; i < teeth; i += 1) {
+    const a = (i / teeth) * Math.PI * 2;
+    const tip = a + (Math.PI * 2 * 0.25) / teeth;
+    if (i) outline.lineTo(Math.cos(a) * r * 0.84, Math.sin(a) * r * 0.84);
+    else outline.moveTo(Math.cos(a) * r * 0.84, Math.sin(a) * r * 0.84);
+    outline.lineTo(Math.cos(tip) * r, Math.sin(tip) * r);
+  }
+  outline.closePath();
+  const light = new THREE.Color(color ?? '#6fd8ff');
+  const steel = new THREE.MeshStandardMaterial({ color: 0x3a4352, metalness: 0.5, roughness: 0.4, flatShading: true });
+  const edge = new THREE.MeshStandardMaterial({ color: light, emissive: light, emissiveIntensity: 0.9, roughness: 0.5 });
+  const disc = new THREE.Group();
+  const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(outline, { depth: thick * 0.5, bevelEnabled: false }).translate(0, 0, -thick * 0.25), edge);
+  const face = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.78, r * 0.78, thick * 0.8, 18).rotateX(Math.PI / 2), steel);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.2, r * 0.26, thick * 1.8, 6).rotateX(Math.PI / 2), steel);
+  const eye = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.09, r * 0.09, thick * 2, 6).rotateX(Math.PI / 2), edge);
+  // Slots cut the plain face up, so the turning can be seen.
+  for (let i = 0; i < 3; i += 1) {
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(r * 0.34, r * 0.08, thick * 0.9), edge);
+    const a = (i * Math.PI * 2) / 3;
+    slot.position.set(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5, 0);
+    slot.rotation.z = a;
+    disc.add(slot);
+  }
+  disc.add(blade, face, hub, eye);
+  // The parts are drawn facing z; the turning group must spin about the authored axis.
+  const turner = new THREE.Group();
+  disc.rotation.set(axis === 'y' ? Math.PI / 2 : 0, axis === 'x' ? Math.PI / 2 : 0, 0);
+  turner.add(disc);
+  turner.position.y = upright ? r : thick;
+  turner.userData.spinHazard = true;
+  const root = new THREE.Group();
+  root.add(turner);
+  return root;
+}
+
+/** The sweeping arm: a chipped bar on a post, its edges alight. */
+function makeSweeperMesh([w, h, d]: [number, number, number], color?: string): THREE.Group {
+  const light = new THREE.Color(color ?? '#ff4b3e');
+  const steel = new THREE.MeshStandardMaterial({ color: 0x3a4352, metalness: 0.4, roughness: 0.5 });
+  const edge = new THREE.MeshStandardMaterial({ color: light, emissive: light, emissiveIntensity: 0.9 });
+  const arm = new THREE.Group();
+  arm.add(new THREE.Mesh(slabGeometry(w, h, d * 0.8), steel));
+  for (const s of [-1, 1]) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, h * 0.22, 0.06), edge);
+    strip.position.z = s * d * 0.41;
+    arm.add(strip);
+  }
+  arm.position.y = h / 2;
+  arm.userData.spinHazard = true;
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(d * 0.7, d * 0.95, h * 2.4, 6), steel);
+  post.position.y = h * 0.2;
+  const root = new THREE.Group();
+  root.add(arm, post);
+  return root;
+}
+
 /** A team-coloured flag on a pole over a ring marking the home base. Shared by the editor and the live game. */
 export function makeCtfFlagMesh(team: 'team_a' | 'team_b'): THREE.Group {
   const color = team === 'team_a' ? 0x38bdf8 : 0xfb7185;
   const g = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 8), new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.4, roughness: 0.4 }));
-  pole.position.y = 1.3;
-  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.7), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, side: THREE.DoubleSide }));
-  cloth.position.set(0.58, 2.2, 0);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.8, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+  const steel = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.6, roughness: 0.35 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 1.7, 10), steel);
+  pole.position.y = 0.85;
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 10), steel);
+  tip.position.y = 1.77;
+  // A swallow-tailed pennant with a fold in it, about as big as a player's chest.
+  const cloth = new THREE.PlaneGeometry(0.62, 0.38, 12, 4);
+  const at = cloth.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < at.count; i += 1) {
+    const u = at.getX(i) / 0.62 + 0.5;
+    const v = at.getY(i) / 0.19;
+    at.setX(i, at.getX(i) - Math.max(0, u - 0.7) * (1 - Math.abs(v)) * 0.55);
+    at.setZ(i, Math.sin(u * Math.PI * 2) * 0.05 * u);
+  }
+  cloth.computeVertexNormals();
+  const flag = new THREE.Mesh(cloth, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.18, roughness: 0.85, side: THREE.DoubleSide }));
+  flag.name = 'flag-cloth';
+  flag.position.set(0.33, 1.44, 0);
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.08, 20), new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.6 }));
+  foot.name = 'flag-base';
+  foot.position.y = 0.04;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.48, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
+  ring.name = 'flag-base';
   ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.05;
-  g.add(pole, cloth, ring);
+  ring.position.y = 0.03;
+  g.add(pole, tip, flag, foot, ring);
   return g;
 }
 

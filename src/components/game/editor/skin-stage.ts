@@ -5,6 +5,7 @@
  * both show exactly the same thing.
  */
 import * as THREE from 'three';
+import { renderInked } from '@/components/game/renderer/cel-shading';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { SkinAttachment } from '@/lib/player-skins';
 import { skinShotFraming, type SkinShotFraming, type SkinViewMode } from '@/lib/skin-view';
@@ -260,7 +261,7 @@ export function createSkinStage(opts: { preserveDrawingBuffer?: boolean } = {}):
       subject.root.position.set(-subject.center.x, 0, -subject.center.z);
       turntable.rotation.y = yaw - subject.yaw;
       placeCamera();
-      renderer.render(scene, camera);
+      renderInked(renderer, scene, camera);
     },
     dispose: () => {
       disposed = true;

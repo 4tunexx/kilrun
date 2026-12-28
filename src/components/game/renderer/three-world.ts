@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { renderInked } from '@/components/game/renderer/cel-shading';
 import type { TpsCameraSettings } from '../tps/tps-view-settings';
 import { DEFAULT_TPS_VIEW } from '../tps/tps-view-settings';
 import { disposeRendererHard } from './dispose-renderer';
@@ -92,7 +93,7 @@ export function createThreeWorld(host: HTMLElement): ThreeWorld {
     setSize,
     render: () => {
       if (bloomEnabled) bloom.render();
-      else renderer.render(scene, camera);
+      else renderInked(renderer, scene, camera);
     },
     setBloomEnabled: (on: boolean) => {
       bloomEnabled = on;
@@ -231,6 +232,11 @@ export function updateFollowCamera(
   _lookAt.copy(camera.position).add(_forward);
   camera.up.set(0, 1, 0);
   camera.lookAt(_lookAt);
+}
+
+/** With your back to a wall the camera ends up in your own head: then your body is hidden. */
+export function cameraInsideBody(camera: THREE.Vector3, feet: THREE.Vector3): boolean {
+  return Math.hypot(camera.x - feet.x, camera.z - feet.z) < 1.15 && camera.y > feet.y - 0.2 && camera.y < feet.y + 2.4;
 }
 
 /** @deprecated Use updateFollowCamera — kept so older call sites with a style arg still compile. */

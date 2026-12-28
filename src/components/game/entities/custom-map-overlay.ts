@@ -65,12 +65,23 @@ function disposeEntityTree(root: THREE.Object3D) {
   disposeOwnedGeometry(root);
 }
 
+/**
+ * Meshes are built standing on their own origin, lifted by half their height. The
+ * entity's position goes on a group round them: set on the mesh itself, it would
+ * replace that lift and sink the piece halfway into the ground.
+ */
+function standing(mesh: THREE.Object3D): THREE.Object3D {
+  const wrap = new THREE.Group();
+  wrap.add(mesh);
+  return wrap;
+}
+
 function makeHammerSolid(ent: EditorEntity): THREE.Object3D {
   const shape = (ent.primitive as HammerPrimitive) || 'box';
   const size = ent.collisionSize ?? defaultSizeForHammer(shape);
   const obj = makeHammerSolidObject(shape, size, ent.color || '#64748b');
   markOwnsGpuResources(obj);
-  return obj;
+  return standing(obj);
 }
 
 /**
@@ -89,7 +100,7 @@ function makeGenericBoxPlaceholder(ent: EditorEntity): THREE.Object3D {
   );
   box.position.y = Math.max(0.2, size[1]) * 0.5;
   markOwnsGpuResources(box);
-  return box;
+  return standing(box);
 }
 
 /**
@@ -181,8 +192,8 @@ export class CustomMapOverlay {
             obj = makeGenericBoxPlaceholder(ent);
             textured.push(applyEntTexture(obj, ent, doc));
           } else {
-            obj = fallback;
-            markOwnsGpuResources(obj);
+            markOwnsGpuResources(fallback);
+            obj = standing(fallback);
             textured.push(applyEntTexture(obj, ent, doc));
           }
         }
@@ -223,8 +234,9 @@ export class CustomMapOverlay {
         // invisible — same class of bug as a modelless solid prop above.
         if (!shouldUseGameplayFallback(ent, 'load-failed')) continue;
         try {
-          const placeholder = makeGameplayFallback(ent) ?? makeGenericBoxPlaceholder(ent);
-          markOwnsGpuResources(placeholder);
+          const fallback = makeGameplayFallback(ent);
+          if (fallback) markOwnsGpuResources(fallback);
+          const placeholder = fallback ? standing(fallback) : makeGenericBoxPlaceholder(ent);
           textured.push(applyEntTexture(placeholder, ent, doc));
           placeholder.position.set(...ent.position);
           placeholder.rotation.set(

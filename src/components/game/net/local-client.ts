@@ -48,6 +48,7 @@ async function joinLocal(roomName: string, options: unknown): Promise<Room> {
     },
     onMessage: (type: string, handler: (message: unknown) => void) => {
       messages.set(type, [...(messages.get(type) ?? []), handler]);
+      return () => messages.set(type, (messages.get(type) ?? []).filter((h) => h !== handler));
     },
     onLeave: (handler: (code: number) => void) => {
       leaveHandlers.push(handler);

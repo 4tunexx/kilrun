@@ -38,11 +38,20 @@ export const paint = (kit: Kit, name: string, pos: Vec3, size: Vec3, color: stri
     ...(solid ? {} : { solid: false, collideMaterial: 'walkthrough' as const }),
   });
 
+/** The dark behind each sky, so the far wall fades into the same colour the sky has. */
+const AIR = {
+  'void-blue': { skyColor: '#141c2c', fogColor: '#131b29', horizonColor: '#263552', voidColor: '#05080f' },
+  'void-red': { skyColor: '#2a1519', fogColor: '#24151a', horizonColor: '#4a232b', voidColor: '#0c0507' },
+  'void-teal': { skyColor: '#13252b', fogColor: '#12222a', horizonColor: '#20434b', voidColor: '#050b0e' },
+  'void-violet': { skyColor: '#1f1930', fogColor: '#1c182b', horizonColor: '#392c58', voidColor: '#08060f' },
+  'void-amber': { skyColor: '#2a2018', fogColor: '#251d17', horizonColor: '#4c3924', voidColor: '#0d0906' },
+} as const;
+
 export function finishPlace(
   name: string,
   kit: Kit,
-  sky: Parameters<typeof skyTexture>[0],
+  sky: keyof typeof AIR,
   environment: Partial<MapEnvironment>
 ): MapDocument {
-  return finishTrainingMap(name, 'horde', kit, { sky: 'custom', skyTextureUrl: skyTexture(sky), ...environment }, HORDE_SETTINGS);
+  return finishTrainingMap(name, 'horde', kit, { sky: 'custom', skyTextureUrl: skyTexture(sky), particles: 'motes', ...AIR[sky], ...environment }, HORDE_SETTINGS);
 }

@@ -21,6 +21,15 @@ export function PlayerMatchSettingsFields({
           onChange={(e) => patch({ bloom: e.target.checked })}
         />
       </label>
+      <label className="flex items-center justify-between text-sm text-white/80">
+        Kill combos and zoom
+        <input
+          type="checkbox"
+          className="h-4 w-4 accent-cyan-400"
+          checked={value.killEffects}
+          onChange={(e) => patch({ killEffects: e.target.checked })}
+        />
+      </label>
       <label className="block text-sm text-white/80">
         Master ({Math.round(value.masterVolume * 100)}%)
         <input

@@ -261,7 +261,7 @@ export function MapEditorTopBar({
 
   return (
     <div
-      className={`h-12 border-b flex items-center gap-2 px-3 overflow-x-auto shrink-0 ${
+      className={`min-h-12 border-b flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-1.5 shrink-0 ${
         variant === 'engine'
           ? 'border-red-500/20 bg-[#0c1018] relative z-10'
           : 'border-white/10 bg-[#121a24] relative z-[60]'
@@ -281,12 +281,12 @@ export function MapEditorTopBar({
         {modeInfo.shortTitle}
       </span>
       <input
-        className="ml-2 bg-black/40 border border-white/10 rounded px-2 py-1 text-sm w-40 sm:w-56 shrink-0"
+        className="ml-2 bg-black/40 border border-white/10 rounded px-2 py-1 text-sm w-40 xl:w-44 shrink-0"
         value={mapName}
         onChange={(e) => onMapName(e.target.value)}
       />
       <select
-        className="bg-black/40 border border-white/10 rounded px-2 py-1 text-sm shrink-0"
+        className="w-40 truncate bg-black/40 border border-white/10 rounded px-2 py-1 text-sm shrink-0"
         value={mapId}
         onChange={(e) => onSwitchMap(e.target.value)}
       >
@@ -361,7 +361,7 @@ export function MapEditorTopBar({
         onClick={onFixCollision}
         title="Re-fit collision to the real mesh shape for every Solid prop, including ones with an existing bake — use this to pick up a fixed voxelizer/collision algorithm on props baked before the fix."
       >
-        {bakingAllMesh ? 'Fitting collision…' : 'Fix Solid Collision'}
+        {bakingAllMesh ? 'Fitting collision…' : 'Fix collision'}
       </Button>
 
       {!isMobile && (

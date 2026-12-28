@@ -1,3 +1,4 @@
+import { cleanAreas } from './map-areas';
 import { packWeaponDef } from './map-document';
 import type { EditorEntity, MapDocument, MapEnvironment } from './map-document';
 import { createEmptyMap, defaultAnimation, ensureEnvironment, generateId, getMapGameMode, inheritDeathrunDefaults } from './map-document';
@@ -310,6 +311,7 @@ function normalizeMapDocument(doc: MapDocument): MapDocument {
     doc.gridSize = 1;
   }
   if (!Array.isArray(doc.entities)) doc.entities = [];
+  if (doc.areas !== undefined) doc.areas = cleanAreas(doc.areas);
   if (doc.weaponDef) doc.weaponDef = packWeaponDef(doc.weaponDef);
   return doc;
 }

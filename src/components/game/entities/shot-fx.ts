@@ -3,6 +3,7 @@
  * one update call, so a firing weapon costs a handful of objects at most.
  */
 import * as THREE from 'three';
+import { AnimeFx } from '../effects/anime-fx';
 
 export interface ShotFxSettings {
   tracerEnabled: boolean;
@@ -53,7 +54,11 @@ export class ShotFx {
   private holeGroup: THREE.Group | null = null;
   private holeMaterial: THREE.MeshLambertMaterial | null = null;
 
+  /** Comic bursts, shards and puffs drawn with the shots. */
+  readonly anime: AnimeFx;
+
   constructor(private scene: THREE.Object3D) {
+    this.anime = new AnimeFx(scene);
     this.blast = new THREE.Sprite(
       new THREE.SpriteMaterial({
         color: 0xffc977,
@@ -78,6 +83,7 @@ export class ShotFx {
     this.light.position.copy(at);
     this.light.intensity = 1.8 * size;
     this.blastLeft = 0.06;
+    this.anime.muzzle(at, direction, size);
 
     const velocities: THREE.Vector3[] = [];
     const points: THREE.Vector3[] = [];
@@ -123,7 +129,12 @@ export class ShotFx {
       : undefined;
     const end = hit ? hit.point.clone() : aim.at(this.ray.far, new THREE.Vector3());
     if (settings.tracerEnabled) this.tracer(from, end, settings.tracerColor);
-    if (hit && settings.impactSize > 0) this.impact(end, aim.direction, settings);
+    if (hit && settings.impactSize > 0) {
+      this.impact(end, aim.direction, settings);
+      const back = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : aim.direction.clone().negate();
+      if (back.dot(aim.direction) > 0) back.negate();
+      this.anime.wall(end, back, Math.min(1.8, 0.8 + (shape?.pellets ?? 1) * 0.12));
+    }
     if (hit?.face && settings.bulletHoles !== false) {
       const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
       this.bulletHole(end, normal, aim.direction, 0);
@@ -229,12 +240,40 @@ export class ShotFx {
       depthWrite: false,
       side: THREE.DoubleSide,
     });
+    if (strength > 0.35) this.anime.puff(at, Math.min(2, strength));
     const object = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 32), material);
     object.position.copy(at).y += 0.03;
     object.rotation.x = -Math.PI / 2;
     const size = 0.3 + Math.min(2, strength) * 0.12;
     object.scale.setScalar(size * 0.6);
     this.add({ object, material, age: 0, life: 0.28, opacity: 0.22, grow: size * 2.5 });
+  }
+
+  /** Where an enemy fell: a flash ring and a spray of sparks, bigger in a combo. */
+  killBurst(at: THREE.Vector3, color: string, combo: number) {
+    const power = Math.min(5, Math.max(1, combo));
+    this.anime.kill(at, color, combo);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 40), ringMat);
+    ring.position.copy(at);
+    ring.rotation.x = -Math.PI / 2;
+    ring.scale.setScalar(0.3);
+    this.add({ object: ring, material: ringMat, age: 0, life: 0.42, opacity: 0.85, grow: 3.5 + power * 1.4 });
+
+    const count = 14 + power * 5;
+    const velocities: THREE.Vector3[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+      const speed = 2 + Math.random() * (2.2 + power * 0.6);
+      velocities.push(new THREE.Vector3(Math.cos(a) * speed, 1.5 + Math.random() * 3.5, Math.sin(a) * speed));
+    }
+    const sparkMat = new THREE.PointsMaterial({
+      color, size: 0.13, map: softDot(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    const sparks = new THREE.Points(new THREE.BufferGeometry().setFromPoints(velocities.map(() => at.clone())), sparkMat);
+    this.add({ object: sparks, material: sparkMat, age: 0, life: 0.6, velocities });
   }
 
   private add(entry: Live) {
@@ -245,6 +284,7 @@ export class ShotFx {
   }
 
   update(dt: number) {
+    this.anime.update(dt);
     if (this.blastLeft > 0) {
       this.blastLeft -= dt;
       this.light.intensity *= Math.max(0, 1 - dt * 25);
@@ -284,6 +324,7 @@ export class ShotFx {
   }
 
   dispose() {
+    this.anime.dispose();
     this.clearHoles();
     this.holeGroup?.removeFromParent();
     this.holeMaterial?.map?.dispose();

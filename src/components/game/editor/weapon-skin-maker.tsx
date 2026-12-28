@@ -15,6 +15,7 @@ import { useUnsavedGuard } from './studio-guard';
 import { StudioSearch, matchesSearch } from './studio-tools';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { renderInked } from '@/components/game/renderer/cel-shading';
 import { createPortal } from 'react-dom';
 import {
   Brush,
@@ -190,6 +191,8 @@ function ColorField({
   value: string;
   onChange: (v: string) => void;
 }) {
+  // A code being typed is not a colour yet: keep it here until it is.
+  const [draft, setDraft] = useState<string | null>(null);
   return (
     <Row label={label}>
       <input
@@ -201,11 +204,15 @@ function ColorField({
       />
       <input
         type="text"
-        value={value}
+        value={draft ?? value}
+        maxLength={7}
         onChange={(e) => {
           const v = e.target.value.trim();
-          if (/^#[0-9a-f]{6}$/i.test(v)) onChange(v);
+          setDraft(v);
+          const code = v.replace(/^#?/, '#');
+          if (/^#[0-9a-f]{6}$/i.test(code)) onChange(code);
         }}
+        onBlur={() => setDraft(null)}
         className="w-20 rounded bg-black/40 border border-white/10 px-1.5 py-1 text-[10px] font-mono text-white/80"
         aria-label={`${label} hex`}
       />
@@ -678,7 +685,7 @@ export function WeaponSkinMaker({
         Math.cos(o.yaw) * Math.cos(o.pitch) * o.dist
       );
       camera.lookAt(0, 0, 0);
-      renderer.render(scene, camera);
+      renderInked(renderer, scene, camera);
     };
     tick();
 
@@ -1373,13 +1380,14 @@ export function WeaponSkinMaker({
                 ))}
               </div>
               <div className="flex flex-wrap gap-1.5">
-                <Button size="sm" variant="secondary" className="h-7 gap-1 text-[11px]" onClick={addTextDecal}>
+                <Button size="sm" variant="secondary" className="h-7 gap-1 text-[11px]" disabled={stickersFull} onClick={addTextDecal}>
                   <Type className="w-3.5 h-3.5" /> Text
                 </Button>
                 <Button
                   size="sm"
                   variant="secondary"
                   className="h-7 gap-1 text-[11px]"
+                  disabled={!!busy || stickersFull}
                   onClick={() => imageInputRef.current?.click()}
                 >
                   <ImagePlus className="w-3.5 h-3.5" /> Image
@@ -1431,7 +1439,8 @@ export function WeaponSkinMaker({
                           setDesign((d) => ({ ...d, decals: [...d.decals, { ...dc, id, x: Math.min(1, dc.x + 0.08) }] }));
                           setSelectedDecal(id);
                         }}
-                        className="p-1 rounded hover:bg-white/10"
+                        disabled={stickersFull}
+                        className="p-1 rounded hover:bg-white/10 disabled:opacity-30"
                         aria-label="Duplicate sticker"
                       >
                         <Copy className="w-3.5 h-3.5" />

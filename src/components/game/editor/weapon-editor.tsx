@@ -18,6 +18,7 @@ import { useUnsavedGuard } from './studio-guard';
 import { UndoButton, useStudioUndo } from './studio-tools';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { renderInked } from '@/components/game/renderer/cel-shading';
 import {
   X,
   Save,
@@ -400,7 +401,7 @@ export function WeaponEditor({
       camera.aspect = host.clientWidth / Math.max(1, host.clientHeight);
       camera.updateProjectionMatrix();
       renderer.setSize(host.clientWidth, host.clientHeight, false);
-      renderer.render(scene, camera);
+      renderInked(renderer, scene, camera);
     };
     tick();
     rafRef.current = raf;
@@ -540,6 +541,7 @@ export function WeaponEditor({
           </div>
           <button
             type="button"
+            aria-label="Close Weapon Editor"
             onClick={onClose}
             className="rounded-lg p-1.5 hover:bg-white/10 text-white/60"
           >

@@ -55,7 +55,7 @@ export function createRankedCompetitiveMap(name = RANKED_COMPETITIVE_NAME): MapD
     name,
     'competitive',
     kit,
-    { sky: 'custom', skyTextureUrl: skyTexture('clear-day'), particles: 'motes', skyColor: '#6d8597', fogColor: '#77858f', fogDensity: 0.004, horizonColor: '#99a8b0', voidColor: '#0e1626' },
+    { sky: 'custom', skyTextureUrl: skyTexture('void-amber'), particles: 'motes', skyColor: '#2a2018', fogColor: '#251d17', fogDensity: 0.004, horizonColor: '#4c3924', voidColor: '#0d0906' },
     { competitive: { buyTimeSec: 15, flagCaptureLimit: 3, hillScoreLimit: 100, maxPlayersPerTeam: 4, roundCount: 5, roundTimeSec: 180, warmupSec: 10 } }
   );
 }

@@ -3,6 +3,7 @@
 import { useUnsavedGuard } from './studio-guard';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { renderInked } from '@/components/game/renderer/cel-shading';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import {
   PersonStanding,
@@ -681,13 +682,13 @@ export function PlayerModelStudio({
         )}
       </div>
 
-      <div className="shrink-0 flex border-b border-white/10 overflow-x-auto">
+      <div className="shrink-0 flex border-b border-white/10">
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`flex-1 min-w-[4.2rem] py-2 text-[10px] font-bold uppercase tracking-wide ${
+            className={`flex-1 min-w-0 py-2 text-[10px] font-bold uppercase tracking-wide ${
               tab === t.id
                 ? 'bg-sky-500/20 text-sky-100 border-b-2 border-sky-400'
                 : 'text-white/45 hover:bg-white/5'
@@ -1784,7 +1785,7 @@ class StudioPreview {
       const dt = Math.min(this.clock.getDelta(), 0.05);
       if (this.autoSpin && !this.transform?.dragging) this.pivot.rotation.y += dt * 0.35;
       this.mixer?.update(dt);
-      this.renderer.render(this.scene, this.camera);
+      renderInked(this.renderer, this.scene, this.camera);
     };
     this.raf = requestAnimationFrame(tick);
   }

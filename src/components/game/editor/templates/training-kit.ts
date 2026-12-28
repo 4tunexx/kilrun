@@ -12,9 +12,11 @@ import {
   HAMMER_SOLID_MODEL,
   type EditorEntity,
   type EditorLayer,
+  type MapArea,
   type MapDocument,
   type MapEnvironment,
 } from '../map-document';
+import { trialStyle } from './trial-style';
 import type { KilrunMode } from '@/lib/game-modes';
 
 export type Tex = 'white' | 'grey' | 'dark' | 'hazard' | 'brick';
@@ -35,9 +37,9 @@ export const turned = (cx: number, cz: number, yaw: number, x: number, z: number
 };
 export type Vec3 = [number, number, number];
 
-export const skyTexture = (name: 'moonlit' | 'blood-moon' | 'clear-day' | 'sunset') => `/game/textures/sky/${name}.png`;
+export const skyTexture = (name: 'moonlit' | 'blood-moon' | 'clear-day' | 'sunset' | 'void-blue' | 'void-red' | 'void-teal' | 'void-violet' | 'void-amber') => `/game/textures/sky/${name}.png`;
 
-/** Single pieces cut from public/game/Map-assets (scripts/make-map-props.mjs), with their sizes in metres. */
+/** Low-poly props of the trial maps (scripts/make-trial-props.mjs), with their sizes in metres. */
 export const PROPS = {
   'container-small': [2.19, 2.13, 2.09],
   'container-long': [4.36, 2.13, 2.09],
@@ -51,11 +53,18 @@ export const PROPS = {
   'water-tower': [12.84, 27.43, 12.84],
   sandbags: [1.15, 2.07, 6.45],
   'weapon-crate-long': [1.02, 0.39, 0.71],
+  rack: [1.4, 3.2, 0.9],
+  beacon: [0.7, 1.3, 0.7],
+  spikes: [2, 0.95, 2],
+  gate: [5, 4.6, 1.4],
+  'shard-a': [7, 5, 6],
+  'shard-b': [4, 6, 4.4],
+  'shard-c': [10, 6, 8],
 } satisfies Record<string, Vec3>;
 
 export type PropName = keyof typeof PROPS;
 
-export const propUrl = (name: PropName) => `/game/props/training/${name}.glb`;
+export const propUrl = (name: PropName) => `/game/props/trial/${name}.glb`;
 
 export const gridTexture = (tex: Tex) => `/game/textures/grid/${tex}.png`;
 
@@ -74,6 +83,7 @@ const LAYERS: EditorLayer[] = [
 
 export function createKit() {
   const entities: EditorEntity[] = [];
+  const areas: MapArea[] = [];
   let n = 0;
 
   const add = (
@@ -167,13 +177,22 @@ export function createKit() {
   const lamp = (pos: Vec3, color: string, intensity = 1.6, distance = 18) =>
     add('Lamp', 'light', pos, { color, light: { type: 'point', color, intensity, distance } });
 
-  const reactive = (name: string, kind: ReactiveKind, pos: Vec3, size: Vec3, tex: Tex, over: Partial<ReactiveConfig> = {}, yaw = 0) =>
-    box(name, pos, size, tex, {
+  const reactive = (name: string, kind: ReactiveKind, pos: Vec3, size: Vec3, tex: Tex, over: Partial<ReactiveConfig> = {}, yaw = 0) => {
+    // Crates and fuel drums are models; only glass and the like are plain blocks.
+    const model: PropName | null = kind === 'breakable' ? 'crate' : kind === 'explosive' ? 'drum' : null;
+    if (model) {
+      return prop(model, pos, yaw, size, {
+        name,
+        reactive: ensureReactive({ enabled: true, kind, respawnMs: 8000, ...over }),
+      });
+    }
+    return box(name, pos, size, tex, {
       rotation: [0, yaw, 0],
       reactive: ensureReactive({ enabled: true, kind, respawnMs: 8000, ...over }),
       ...(kind === 'glass' ? { opacity: 0.35, color: '#8fd3ee' } : {}),
       ...(kind === 'jelly' ? { opacity: 0.7, color: '#8fd3ee' } : {}),
     });
+  };
 
   /** A modelled piece, stretched to `size` metres when one is given. */
   const prop = (name: PropName, pos: Vec3, yaw = 0, size?: Vec3, extra: Partial<EditorEntity> = {}) => {
@@ -198,7 +217,10 @@ export function createKit() {
     for (const side of [-1, 1]) neon(`${name} edge`, [cx + side * (w / 2 + 0.03), top - 0.2, cz], [0.06, 0.1, d], color);
   };
 
-  return { entities, add, perch, prop, box, floor, island, column, stairs, neon, lamp, reactive };
+  /** Names a place, shown on the minimap: centre and size in metres. */
+  const area = (name: string, x: number, z: number, width: number, depth: number) => void areas.push({ name, x, z, width, depth });
+
+  return { entities, areas, area, add, perch, prop, box, floor, island, column, stairs, neon, lamp, reactive };
 }
 
 export type Kit = ReturnType<typeof createKit>;
@@ -212,7 +234,9 @@ export function finishTrainingMap(
 ): MapDocument {
   const doc = createEmptyMap(name, mode);
   doc.layers = LAYERS.map((l) => ({ ...l }));
+  trialStyle(kit.entities);
   doc.entities = kit.entities;
+  if (kit.areas.length) doc.areas = kit.areas;
   const env = { ...ensureEnvironment(doc), floor: 'void' as const, gridVisible: false, ...environment };
   // Void maps take these over the plain sky / fog fields; the engine default is a dense green.
   doc.environment = {

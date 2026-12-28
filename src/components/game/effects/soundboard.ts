@@ -12,6 +12,7 @@
 
 import { getAudioContext, getProcessedBuffer, type SoundFxParams } from '@/lib/audio-fx';
 import { absolutizeSiteAssetUrl, publicSiteUrl } from '@/lib/engine/runtime';
+import { applyPackDefaults, type PackSoundRow } from '@shared/default-sound-pack';
 
 export interface SoundEntry extends SoundFxParams {
   fileUrl: string;
@@ -196,18 +197,27 @@ export function normalizeSoundEntries<T extends { fileUrl: string }>(
   return next;
 }
 
+/** What ships with the game, for when the website's own list cannot be reached. */
+export function packSoundEntries(): Record<string, PackSoundRow> {
+  return normalizeSoundEntries(Object.fromEntries(applyPackDefaults<PackSoundRow>([]).map((row) => [row.eventKey, row])));
+}
+
+/** The clips every player hears right now. Readable without signing in. */
+export async function fetchSoundEntries(): Promise<Record<string, SoundEntry> | null> {
+  const res = await fetch(publicSiteUrl('/api/admin/sound-definitions'));
+  const data = res.ok ? ((await res.json()) as { ok?: boolean; sounds?: Record<string, SoundEntry> } | null) : null;
+  return data?.ok && data.sounds ? normalizeSoundEntries(data.sounds) : null;
+}
+
 function ensureLoaded(): Promise<void> {
   if (loaded && Date.now() - loadedAt < CACHE_TTL_MS) return Promise.resolve();
   if (loadingPromise) return loadingPromise;
-  loadingPromise = fetch(publicSiteUrl('/api/admin/sound-definitions'))
-    .then((r) => (r.ok ? r.json() : null))
-    .then((data: { ok?: boolean; sounds?: Record<string, SoundEntry> } | null) => {
-      if (data?.ok && data.sounds) cache = normalizeSoundEntries(data.sounds);
-      loaded = true;
-      loadedAt = Date.now();
-    })
-    .catch(() => {
-      // Never retry-storm on failure — just stay silent for the session.
+  loadingPromise = fetchSoundEntries()
+    .catch(() => null)
+    .then((sounds) => {
+      // Never retry-storm on failure: keep what we have, or play the clips that ship with the game.
+      if (sounds) cache = sounds;
+      else if (!Object.keys(cache).length) cache = packSoundEntries();
       loaded = true;
       loadedAt = Date.now();
     })

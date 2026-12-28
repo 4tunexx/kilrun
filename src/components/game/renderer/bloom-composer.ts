@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { createInkRenderer } from './cel-shading';
 
 export type BloomComposer = {
   setSize: (w: number, h: number) => void;
@@ -152,44 +151,13 @@ export function createBloomComposer(
   bloomComposer.addPass(renderScene);
   bloomComposer.addPass(bloomPass);
 
-  const mixPass = new ShaderPass(
-    new THREE.ShaderMaterial({
-      uniforms: {
-        baseTexture: { value: null },
-        bloomTexture: { value: bloomComposer.renderTarget2.texture },
-      },
-      vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform sampler2D baseTexture;
-        uniform sampler2D bloomTexture;
-        varying vec2 vUv;
-        void main() {
-          vec4 base = texture2D(baseTexture, vUv);
-          vec4 bloom = texture2D(bloomTexture, vUv);
-          gl_FragColor = vec4(base.rgb + bloom.rgb * 0.5, base.a);
-        }
-      `,
-    }),
-    'baseTexture'
-  );
-
-  const finalComposer = new EffectComposer(renderer);
-  finalComposer.addPass(new RenderPass(scene, camera));
-  finalComposer.addPass(mixPass);
-  finalComposer.addPass(new OutputPass());
+  const ink = createInkRenderer(renderer);
 
   return {
     setSize(nw, nh) {
       const width = Math.max(1, nw);
       const height = Math.max(1, nh);
       bloomComposer.setSize(width, height);
-      finalComposer.setSize(width, height);
     },
     render() {
       saved.clear();
@@ -212,11 +180,11 @@ export function createBloomComposer(
         tweaks.length = 0;
         scene.traverse(restore);
       }
-      finalComposer.render();
+      ink.render(scene, camera, bloomComposer.renderTarget2.texture);
     },
     dispose() {
       bloomComposer.dispose();
-      finalComposer.dispose();
+      ink.dispose();
     },
   };
 }

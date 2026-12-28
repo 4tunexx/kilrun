@@ -112,11 +112,11 @@ export const HELP_SECTIONS: { id: string; title: string; paragraphs: string[] }[
     id: 'menus',
     title: 'Menus & UI',
     paragraphs: [
-      'Top bar (Engine): File, Edit, View, Plugins, Assets, Studios (Weapon, Combat, Powers, Sound, Player Model, 3rd View, Buy Menu, Controls), Build, Play, Settings, Help.',
+      'Top bar (Engine): File, Edit, View, Modules, Assets, Studios (3rd View, Player Model, Model Studio, Skin Editor, Weapon Editor, Skin Maker, Combat, Powers, Sound, HUD, Controls, Buy Menu), Build, Play, Settings, Help.',
       'Left rail: Assets, Layers, Outliner, World, Prefabs, Textures, then the same studios, then Settings (match timings) and Help.',
-      'View → Graphics / Settings → Graphics opens bloom, pixel ratio, collision wires, and hide-floor/sky/fog. These are editor-only and never saved into the map. Play Test and live matches still render full quality.',
+      'The Settings menu has bloom, pixel ratio, collision wires, and hide floor/sky/fog. These are editor-only and never saved into the map. Play Test and live matches still render full quality.',
       'Hover any toolbar icon or Properties section header for a short explanation and its shortcut.',
-      'From Engine home, Help → Editor guide and Keyboard shortcuts open even without a map. Settings still lists Projects, Plugins, and Perf HUD. Graphics and map panels need a map open.',
+      'From Engine home, Help → Editor guide and Keyboard shortcuts open even without a map. Settings still lists the Projects folder, plugins, and Perf HUD. The switches for the map view need a map open.',
     ],
   },
   {
@@ -124,7 +124,7 @@ export const HELP_SECTIONS: { id: string; title: string; paragraphs: string[] }[
     title: 'Keyboard shortcuts',
     paragraphs: [
       'Shortcuts ignore the field you are typing in (name, numbers). During Play Test they are disabled so WASD is movement.',
-      'Help → Keyboard shortcuts (or F1 from the Help menu) shows the same list as a floating overlay.',
+      'Help → Keyboard shortcuts shows the same list as a floating overlay.',
     ],
   },
   {
@@ -142,7 +142,7 @@ export const HELP_SECTIONS: { id: string; title: string; paragraphs: string[] }[
     id: 'graphics',
     title: 'World & graphics',
     paragraphs: [
-      'World tab: sky, floor, fog, mood presets, grid overlay. Settings top menu → Graphics (or View → Graphics) toggles editor bloom, 1× pixel ratio, collision wireframes, and hiding floor/sky/fog while you edit a heavy map.',
+      'World tab: sky, floor, fog, mood presets, grid overlay. The Settings menu at the top toggles editor bloom, 1× pixel ratio, collision wireframes, and hiding floor/sky/fog while you edit a heavy map.',
       'Those performance toggles do not change Play Test, live matches, or the saved JSON.',
     ],
   },
@@ -186,7 +186,7 @@ export const HELP_SECTIONS: { id: string; title: string; paragraphs: string[] }[
     id: 'weapons-powers',
     title: 'Weapons, Powers, Sounds & Combat',
     paragraphs: [
-      'Four more tabs live in the left rail beyond the map itself — Weapon Editor, Power Editor, Sound Studio, and Combat Editor. They are not entity properties, so nothing here shows up by placing an object.',
+      'The studios live in the left rail below the map tabs — among them Weapon Editor, Power Editor, Sound Studio, and Combat Editor. They are not entity properties, so nothing here shows up by placing an object.',
       'Weapon Editor and Combat Editor (including weapon sway, under Combat → Sway) are PER-MAP — changes only affect the map currently open, and only take effect for other people once you Save/publish that map.',
       'Power Editor (skill-tree Powers) and Sound Studio are ACCOUNT-WIDE — changes apply to every map, in every mode, immediately, not just the one you have open. Both panels are labeled "Account-wide, not per-map" in their header as a reminder.',
       'If a weapon or power change "isn\'t showing up" on one map but is on another, that\'s the usual sign you changed something in the wrong scope — check which of the two categories above it falls into.',

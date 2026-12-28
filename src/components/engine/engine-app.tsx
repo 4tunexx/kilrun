@@ -20,7 +20,7 @@ import {
   type MapListItem,
 } from '@/components/game/editor/map-storage';
 import { getMapGameMode } from '@/components/game/editor/map-document';
-import { TRAINING_MAPS } from '@/components/game/editor/templates/training-maps';
+import { READY_MAPS, type ReadyMap } from '@/components/game/editor/templates/ready-maps';
 import type { EditorRenderStats, EditorViewportApi } from '@/components/game/editor/editor-viewport';
 import { setActivePlayMapIdForMode } from '@/components/game/editor/prefab-storage';
 import { getKilrunModeInfo, listKilrunModes, type KilrunMode } from '@/lib/game-modes';
@@ -553,7 +553,7 @@ export function EngineApp({
     setEditorMapId(id);
   };
 
-  const createTrainingMap = (training: (typeof TRAINING_MAPS)[number]) => {
+  const createTrainingMap = (training: ReadyMap) => {
     const doc = withDeathrunDefaults(training.create(), { keepEnvironment: true });
     const created = createNewMap(doc.name, getMapGameMode(doc));
     saveMap(created.id, { ...doc, name: created.doc.name });
@@ -574,7 +574,7 @@ export function EngineApp({
       void disconnectLiveGame();
       return;
     }
-    const training = TRAINING_MAPS.find((t) => t.command === type);
+    const training = READY_MAPS.find((t) => t.command === type);
     if (training) {
       createTrainingMap(training);
       return;
@@ -930,7 +930,7 @@ function EngineMenuBar({
               { label: 'New Competitive', onSelect: () => run('new-competitive') },
               { label: 'New Battle Royale', onSelect: () => run('new-battleroyale') },
               { separator: true },
-              ...TRAINING_MAPS.map((t) => ({ label: t.label, onSelect: () => run(t.command) })),
+              ...READY_MAPS.map((t) => ({ label: t.label, onSelect: () => run(t.command) })),
               { separator: true },
               { label: 'Open maps', onSelect: () => { setOpenMenu(null); onBack(); } },
               ...(desktop ? [{ label: 'Open Projects folder', onSelect: () => run('open-folder') }] : []),
@@ -1055,6 +1055,7 @@ function EngineMenuBar({
             onOpen={() => setOpenMenu((m) => (m === 'Build' ? null : 'Build'))}
             items={[
               { label: 'Validate map', onSelect: () => run('validate'), disabled: !inEditor },
+              { label: 'Check layout and name areas', onSelect: () => run('layout-check'), disabled: !inEditor },
               {
                 label: 'Upload draft to live',
                 onSelect: () => run('upload-draft'),

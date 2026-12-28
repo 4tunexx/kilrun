@@ -1,7 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { mapDocToSimPlatforms, mapDocToSimTeleports } from '../prefab-storage';
+import { toPadLocal } from '@shared/sim-core';
+import { checkMapLayout } from '../map-layout';
 import { validateMapForPublish } from '../map-validate';
+import { areaAt } from '../../ui/minimap-data';
 import { TRAINING_MAPS } from './training-maps';
 
 // The four training maps each have a sky of their own; maps added after them may share one.
@@ -14,6 +17,10 @@ describe.each(TRAINING_MAPS)('$label', ({ create }) => {
     expect(validateMapForPublish(doc).map((i) => i.message)).toEqual([]);
   });
 
+  it('is laid out cleanly: nothing floats, overlaps or blocks a spawn', () => {
+    expect(checkMapLayout(doc).map((i) => i.message)).toEqual([]);
+  });
+
   it('has a floor under every spawn', () => {
     const pads = mapDocToSimPlatforms(doc);
     const spawns = doc.entities.filter((e) => e.kind === 'start' || e.kind.startsWith('spawn_'));
@@ -21,9 +28,10 @@ describe.each(TRAINING_MAPS)('$label', ({ create }) => {
     for (const s of spawns) {
       const [x, y, z] = s.position;
       // Sim space: x = editor z, y = editor x, z = editor y.
-      const under = pads.some(
-        (p) => Math.abs(p.x - z) <= p.width / 2 && Math.abs(p.y - x) <= p.depth / 2 && Math.abs(p.z + (p.height ?? 0) / 2 - y) < 0.6
-      );
+      const under = pads.some((p) => {
+        const { lx, ly } = toPadLocal(z, x, p.x, p.y, p.rotYaw ?? 0);
+        return Math.abs(lx) <= p.width / 2 && Math.abs(ly) <= p.depth / 2 && Math.abs(p.z - y) < 0.6;
+      });
       expect(under, s.name).toBe(true);
     }
   });
@@ -57,5 +65,16 @@ describe.each(TRAINING_MAPS)('$label', ({ create }) => {
     const ids = new Set(doc.entities.map((e) => e.id));
     for (const e of doc.entities) for (const id of e.animation?.activatesEntityIds ?? []) expect(ids.has(id)).toBe(true);
     expect(mapDocToSimTeleports(doc).length).toBe(doc.entities.filter((e) => e.teleport?.enabled).length);
+  });
+});
+
+describe('named areas', () => {
+  it.each(TRAINING_MAPS.filter((m) => /train-(horde|comp|battle)|compound/.test(m.command)))('$label names every spawn’s surroundings', ({ create }) => {
+    const doc = create();
+    expect(doc.areas!.length).toBeGreaterThan(5);
+    expect(new Set(doc.areas!.map((a) => a.name)).size).toBe(doc.areas!.length);
+    for (const s of doc.entities.filter((e) => e.kind === 'start' || e.kind.startsWith('spawn_'))) {
+      expect(areaAt(doc.areas, s.position[2], s.position[0]), s.name).not.toBeNull();
+    }
   });
 });

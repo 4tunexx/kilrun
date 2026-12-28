@@ -1,185 +1,158 @@
 /**
- * Battle Royale compound (2v2v2), 104 x 84 m: a fenced desert yard with courtyard walls,
- * two-storey houses, a central warehouse with a roof deck, watchtowers and container cover.
- * An original layout built from editor solids, in muted colours.
+ * "The Overflow", Battle Royale (2v2v2), 116 m from corner to corner.
+ * Water from the cooling plant runs from every dock to the Spire in the middle, under an
+ * aqueduct: wade through it unseen, or run along its roof in plain sight. A second way
+ * winds round from each dock on single stones. Between the docks stand three pump
+ * stations. The Spire has three tiers and the best view of everything.
  */
-import type { EditorEntity, MapDocument } from '../map-document';
-import { createKit, facing, finishTrainingMap, skyTexture, turned, type PropName, type Vec3 } from './training-kit';
+import type { MapDocument } from '../map-document';
+import { jumpPad } from './jump-pad';
+import { darkness } from './training-architecture';
+import { ACCENT, AMBER, VIOLET, createKit, finishTrainingMap, skyTexture, turned, type Vec3 } from './training-kit';
+import { trialKit } from './trial-kit';
+import { ENERGY, LINE, STONE, VIOLET_LIGHT } from './trial-style';
 
-export const COMPOUND_ROYALE_NAME = 'Dry Yard — Battle Royale';
+export const COMPOUND_ROYALE_NAME = 'The Overflow — Battle Royale';
 
-const SAND = '#c2ae8b';
-const WALL = '#b59f7c';
-const POST = '#8a745a';
-const PLASTER = '#c9c2b4';
-const SLATE = '#59606b';
-const RUST = '#8d4f43';
-const WOOD = '#8a6b47';
-const STEEL = '#6b737d';
+const R = 58;
+const EDGE = R * Math.cos(Math.PI / 6);
+
+const TEAMS = [
+  { kind: 'spawn_team_a', team: 'Team A', color: ACCENT, light: '#4cc3ff' },
+  { kind: 'spawn_team_b', team: 'Team B', color: AMBER, light: '#ff9d3c' },
+  { kind: 'spawn_team_c', team: 'Team C', color: VIOLET, light: VIOLET_LIGHT },
+] as const;
+
+/** Stones along a spiral from a dock to the Spire: [out, round] in metres and degrees, evenly spaced. */
+export const SPIRAL: [number, number][] = (() => {
+  const out: [number, number][] = [];
+  const at = (t: number): [number, number] => [34.5 - 20.8 * t ** 0.6, 10 + 90 * t];
+  const flat = ([r, a]: [number, number]) => [r * Math.cos((a * Math.PI) / 180), r * Math.sin((a * Math.PI) / 180)] as const;
+  for (let t = 0; t <= 1; t += 0.002) {
+    const last = out[out.length - 1];
+    const [x, z] = flat(at(t));
+    if (last && Math.hypot(x - flat(last)[0], z - flat(last)[1]) < 6.6) continue;
+    out.push(at(t));
+  }
+  return out;
+})();
+export const spiralTop = (i: number) => 3.1 + (i % 2) * 0.5;
 
 export function createCompoundRoyaleMap(name = COMPOUND_ROYALE_NAME): MapDocument {
   const kit = createKit();
-  const { add, prop, box, stairs, lamp, reactive } = kit;
+  const { add, prop, neon, lamp, reactive, area } = kit;
+  const { stone, slab, hex, ramp, line, panel, saw, spikes, racks } = trialKit(kit);
 
-  const solid = (label: string, pos: Vec3, size: Vec3, color: string, extra: Partial<EditorEntity> = {}) =>
-    box(label, pos, size, 'white', { textureUrl: undefined, textureWorldScale: undefined, color, ...extra });
-  const trim = (label: string, pos: Vec3, size: Vec3, color: string, yaw = 0) =>
-    solid(label, pos, size, color, { rotation: [0, yaw, 0], solid: false, collideMaterial: 'walkthrough' });
-  /** Stairs in flat wood, matching the rest of the yard. */
-  const flight = (label: string, x: number, z: number, dir: '+x' | '-x' | '+z' | '-z', width: number, steps: number) => {
-    const from = kit.entities.length;
-    stairs(label, x, z, dir, width, steps, 'white');
-    for (const e of kit.entities.slice(from)) Object.assign(e, { textureUrl: undefined, textureWorldScale: undefined, color: WOOD });
-  };
+  hex('Plant floor', 0, 0, R, 0, { base: -0.5, yaw: 30, color: STONE.wall });
 
-  solid('Ground', [0, -0.5, 0], [104, 0.5, 84], SAND, { layerId: 'trn_floor' });
-  // Paving seams, so speed and distance read on the open sand.
-  for (let x = -48; x <= 48; x += 8) trim('Seam', [x, 0, 0], [0.08, 0.01, 84], WALL);
-  for (let z = -40; z <= 40; z += 8) trim('Seam', [0, 0.002, z], [104, 0.01, 0.08], WALL);
+  // The Spire.
+  hex('Spire, first tier', 0, 0, 10, 3, { color: STONE.block });
+  hex('Spire, second tier', 0, 0, 6.4, 6, { base: 3, color: STONE.wall });
+  hex('Spire, top', 0, 0, 3, 8.4, { base: 6, color: STONE.path });
+  neon('Spire light', [0, 8.41, 0], [2.6, 0.03, 2.6], LINE).primitive = 'hex';
+  for (const [r, y] of [[10.03, 2.5], [6.43, 5.5], [3.03, 7.9]] as const) neon('Tier light', [0, y, 0], [r * 2, 0.08, r * 2], ENERGY).primitive = 'hex';
+  lamp([0, 12, 0], '#dfeaff', 2.2, 34);
+  area('The Spire', 0, 0, 20, 20);
 
-  // Perimeter fence with posts.
-  for (const z of [-42, 42]) solid('Fence', [0, 0, z], [104.6, 3.6, 0.6], WALL);
-  for (const x of [-52, 52]) solid('Fence', [x, 0, 0], [0.6, 3.6, 84], WALL);
-  for (let x = -52; x <= 52; x += 6.5) for (const z of [-41.6, 41.6]) trim('Fence post', [x, 0, z], [0.35, 4.1, 0.35], POST);
-  for (let z = -36; z <= 36; z += 6) for (const x of [-51.6, 51.6]) trim('Fence post', [x, 0, z], [0.35, 4.1, 0.35], POST);
+  TEAMS.forEach(({ kind, team, color, light }, k) => {
+    const turn = k * 120;
+    const inward = turn - 90;
+    const at = (u: number, v: number) => turned(0, 0, turn, u, v);
+    const on = (u: number, y: number, v: number): Vec3 => [at(u, v)[0], y, at(u, v)[1]];
 
-  /** A courtyard wall running along x (`alongX`) or z, with a darker cap. */
-  const wall = (x: number, z: number, length: number, alongX: boolean, height = 2.6) => {
-    solid('Yard wall', [x, 0, z], alongX ? [length, height, 0.5] : [0.5, height, length], WALL);
-    trim('Wall cap', [x, height, z], alongX ? [length + 0.1, 0.12, 0.6] : [0.6, 0.12, length + 0.1], POST);
-  };
-
-  /** A 9 x 8 m house with a door front and back, windows, an upper floor and outside stairs. */
-  const house = (cx: number, cz: number, yaw: number, color: string) => {
-    const at = (x: number, y: number, z: number): Vec3 => {
-      const [wx, wz] = turned(cx, cz, yaw, x, z);
-      return [wx, y, wz];
-    };
-    const spun: Partial<EditorEntity> = { rotation: [0, yaw, 0] };
-    // Front and back: two leaves round a doorway, a lintel above it.
-    for (const z of [-4, 4]) {
-      for (const x of [-2.9, 2.9]) solid('House wall', at(x, 0, z), [3.2, 3.15, 0.35], color, spun);
-      solid('Lintel', at(0, 2.4, z), [2.6, 0.75, 0.35], color, spun);
+    // The dock, with shields that hide it from the other two.
+    hex(`${team} dock`, ...at(45, 0), 9, 3, { yaw: turn, color: STONE.block });
+    slab('Dock shield', ...at(41, 0), 0.7, 3.8, 5.6, { base: 3, yaw: turn, color: STONE.wall });
+    for (const s of [-1, 1]) {
+      slab('Dock shield', ...at(41, s * 5.4), 0.7, 3.8, 5.6, { base: 3, yaw: turn, color: STONE.wall });
+      neon('Shield light', on(41, 5.6, s * 5.4), [0.3, 0.06, 3.4], light, turn);
+      add(`${team} spawn ${s > 0 ? 2 : 1}`, kind, on(47.4, 3, s * 2.5), { color, rotation: [0, inward, 0] });
+      prop('crate', on(50.4, 3, s * 1.4), inward + s * 12, [0.95, 0.95, 0.95]);
+      const [rx, rz] = at(45, s * 11.4);
+      ramp('Dock ramp', rx, rz, turn + (s > 0 ? 180 : 0), 4.4, 8, 3);
     }
-    // Left side has a window: sill, header and two jambs.
-    solid('Sill', at(-4.35, 0, 0), [0.35, 1.1, 7.65], color, spun);
-    solid('Header', at(-4.35, 2.3, 0), [0.35, 0.85, 7.65], color, spun);
-    for (const z of [-2.8, 2.8]) solid('Jamb', at(-4.35, 1.1, z), [0.35, 1.2, 2.05], color, spun);
-    solid('House side', at(4.35, 0, 0), [0.35, 3.15, 7.65], color, spun);
-    solid('Upper floor', at(0, 3.15, 0), [9.05, 0.35, 8.35], SLATE, spun);
-    // Parapet, open on the stair side.
-    for (const z of [-4, 4]) solid('Parapet', at(0, 3.5, z), [9.05, 0.9, 0.3], color, spun);
-    solid('Parapet', at(-4.35, 3.5, 0), [0.3, 0.9, 7.7], color, spun);
-    solid('Parapet', at(4.35, 3.5, -2.4), [0.3, 0.9, 2.9], color, spun);
-    trim('Door step', at(0, 0, -4.4), [2.8, 0.06, 0.6], SLATE, yaw);
-    lamp([cx, 2.6, cz], '#ffe9c4', 0.8, 9);
-    reactive('Loot crate', 'breakable', at(3, 0, 2.6), [1, 1, 1], 'grey', {}, yaw);
-  };
+    lamp(on(46, 7, 0), light, 1.4, 22);
+    area(`${team} Dock`, ...at(45, 0), 20, 20);
 
-  /** Outside stairs to a house roof: the house sits square to the axes, so these do too. */
-  const houseWithStairs = (cx: number, cz: number, side: 1 | -1, color: string) => {
-    house(cx, cz, side > 0 ? 0 : 180, color);
-    // Ten treads of 0.35 reach the 3.5 m upper floor, ending at the gap in the parapet.
-    flight('House stairs', cx + side * 5.4, cz - side * 4.6, side > 0 ? '+z' : '-z', 1.7, 10);
-  };
+    // The aqueduct: water below, a running line above.
+    stone('Channel', 'box', on(22.6, -0.4, 0), [20.6, 0.45, 3], '#2c6f86', turn, { collideMaterial: 'water' });
+    stone('Channel surface', 'box', on(22.6, 0.12, 0), [20.6, 0.03, 3], '#5fb9d2', turn, { solid: false, collideMaterial: 'walkthrough', opacity: 0.5 });
+    slab('Aqueduct', ...at(23.1, 0), 19, 4.2, 3.2, { base: 2.6, yaw: turn, color: STONE.path });
+    for (const s of [-1, 1]) for (const u of [15.6, 23.1, 30.6]) slab('Aqueduct wall', ...at(u, s * 1.85), 4, 0.5, 2.6, { yaw: turn, color: STONE.wall });
+    for (const u of [19, 27]) neon('Channel light', on(u, 2.54, 0), [0.2, 0.04, 2.6], ENERGY, turn);
+    lamp(on(23, 1.8, 0), '#7fe0ff', 1, 13);
+    line([on(37, 3, 0), on(40, 3, 0)], light);
+    line([on(14, 3.2, 0), on(32.2, 3.2, 0)]);
+    line([on(6.8, 3, 0), on(8.4, 3, 0)]);
+    saw('Slot saw', ...at(23.1, 0), turn + 90, 1.8, 3.2, 1.2);
 
-  houseWithStairs(-32, -14, 1, PLASTER);
-  houseWithStairs(32, -14, -1, PLASTER);
-  houseWithStairs(-30, 18, 1, '#8f96a0');
-  houseWithStairs(30, 18, -1, '#9c7f72');
-  houseWithStairs(-4, -30, 1, '#9c7f72');
-  houseWithStairs(14, 24, -1, '#8f96a0');
+    // The winding way.
+    SPIRAL.forEach(([r, a], i) => {
+      const [x, z] = turned(0, 0, turn + a, r, 0);
+      hex('Winding stone', x, z, 2.3, spiralTop(i), { yaw: turn + a, color: i % 2 ? STONE.wall : STONE.block });
+      neon('Stone light', [x, spiralTop(i) + 0.005, z], [1, 0.025, 1], LINE, turn + a).primitive = 'hex';
+    });
+    const [px, pz] = turned(0, 0, turn + 34, 32.6, 0);
+    panel('Run wall', px, pz, turn + 24, 9, 6.6);
 
-  // Central warehouse, 22 x 14 m: wide openings on all four sides, a roof deck above.
-  for (const z of [-7, 7]) {
-    for (const x of [-8, 8]) solid('Warehouse wall', [x, 0, z], [6, 4.55, 0.5], STEEL);
-    solid('Warehouse beam', [0, 3.4, z], [10, 1.15, 0.5], STEEL);
-  }
-  for (const x of [-11, 11]) {
-    for (const z of [-4.75, 4.75]) solid('Warehouse end', [x, 0, z], [0.5, 4.55, 4], STEEL);
-    solid('Warehouse beam', [x, 3.4, 0], [0.5, 1.15, 5.5], STEEL);
-  }
-  solid('Warehouse roof', [0, 4.55, 0], [22.5, 0.35, 14.5], SLATE);
-  for (let x = -10; x <= 10; x += 2.5) trim('Roof rib', [x, 4.9, 0], [0.15, 0.06, 14.5], STEEL);
-  for (const x of [-11.1, 11.1]) solid('Roof parapet', [x, 4.9, 0], [0.3, 0.8, 14.5], STEEL);
-  // Fourteen treads reach the 4.9 m roof from the north and the south.
-  flight('Roof stairs south', -7, -15.65, '+z', 2.4, 14);
-  flight('Roof stairs north', 7, 15.65, '-z', 2.4, 14);
-  for (const x of [-4, 4]) prop('crate', [x, 0, 0], x * 8, [1.3, 1.3, 1.3]);
-  lamp([0, 3.8, 0], '#ffe9c4', 1.4, 18);
-  for (const x of [-5, 5]) solid('Roof cover', [x, 4.9, 0], [1.6, 1, 3], WOOD);
+    // Round the Spire: a ramp up to the first tier between two docks, then one along its face.
+    const out = turn + 60;
+    const o = (u: number, v: number) => turned(0, 0, out, u, v);
+    const oo = (u: number, y: number, v: number): Vec3 => [o(u, v)[0], y, o(u, v)[1]];
+    ramp('Spire ramp', ...o(12.4, 0), out - 90, 4, 8, 3);
+    ramp('Tier ramp', ...at(6.55, 0.4), turn, 2, 6, 3, 3);
+    slab('Tier step', ...o(3.5, 0), 1.6, 2, 7.2, { base: 6, yaw: out, color: STONE.block });
 
-  /** A watchtower: four legs, a deck at 4.2 m and a tin roof. */
-  const tower = (x: number, z: number, dir: '+x' | '-x') => {
-    const s = dir === '+x' ? 1 : -1;
-    for (const dx of [-2, 2]) for (const dz of [-2, 2]) solid('Tower leg', [x + dx, 0, z + dz], [0.35, 3.85, 0.35], WOOD);
-    solid('Tower deck', [x, 3.85, z], [4.6, 0.35, 4.6], WOOD);
-    for (const dz of [-2.2, 2.2]) solid('Tower rail', [x, 4.2, z + dz], [4.6, 0.9, 0.2], WOOD);
-    solid('Tower rail', [x + s * 2.2, 4.2, z], [0.2, 0.9, 4.2], WOOD);
-    for (const dx of [-2, 2]) for (const dz of [-2, 2]) trim('Roof post', [x + dx, 4.2, z + dz], [0.2, 2.4, 0.2], WOOD);
-    trim('Tin roof', [x, 6.6, z], [5.2, 0.25, 5.2], RUST);
-    // Twelve treads of 0.35 reach the deck from its open side.
-    flight('Tower stairs', x - s * 9.5, z, dir, 1.8, 12);
-  };
-  tower(-42, 4, '+x');
-  tower(42, 4, '-x');
-
-  // Courtyard walls, broken into lanes. Each piece has a twin across the yard.
-  for (const s of [-1, 1]) {
-    wall(s * 20, -26, 14, false);
-    wall(s * 25.5, -33, 11, true);
-    wall(s * 19, -2, 12, false);
-    wall(s * 23.5, 4, 9, true);
-    wall(s * 18, 30, 12, false);
-    wall(s * 41, -18, 12, true);
-    wall(s * 40, 27, 12, true);
-    wall(s * 8, 19, 8, true, 1.3);
-    wall(s * 11, -19, 8, false, 1.3);
-  }
-  wall(0, -16, 6, true, 1.3);
-  wall(0, 33, 10, true);
-
-  const piece = (kind: PropName, x: number, z: number, yaw: number, size?: Vec3) => prop(kind, [x, 0, z], yaw, size);
-  for (const s of [-1, 1]) {
-    piece('container-long', s * 14, -34, 0, [6, 2.6, 2.4]);
-    piece('container-long', s * 36, -28, 90, [6, 2.6, 2.4]);
-    piece('container-long', s * 12, 13, s * 35, [6, 2.6, 2.4]);
-    piece('container-long', s * 44, 34, 0, [6, 2.6, 2.4]);
-    piece('container-big', s * 46, -30, 90, [8.7, 4.2, 4.2]);
-    piece('sandbags', s * 26, -6, 90);
-    piece('sandbags', s * 6, 27, 0);
-    piece('barrier-concrete', s * 15, -9, 90);
-    piece('barrier-concrete', s * 36, 12, 0);
-    piece('drum', s * 22, 12, 0);
-    piece('pallet', s * 38, -8, s * 20);
-    for (const [x, z] of [[16, -22], [34, 30], [27, -38], [9, 37]]) {
-      // A stack you can climb: one crate, then two side by side.
-      for (const dx of [0, 1.25]) piece('crate', s * (x + dx), z, 0, [1.2, 1.2, 1.2]);
-      prop('crate', [s * x, 1.2, z], 0, [1.2, 1.2, 1.2]);
-      reactive('Loot crate', 'breakable', [s * x, 0, z + 2.4], [1, 1, 1], 'grey', {}, facing(s * x, z));
+    // The pump station: two tanks on a stone, water at its foot.
+    const pump = ['Pump One', 'Pump Two', 'Pump Three'][k]!;
+    hex(pump, ...o(38, 0), 6.6, 3.4, { yaw: out });
+    for (const s of [-1, 1]) {
+      hex('Tank', ...o(39.4, s * 3), 1.9, 6.4, { base: 3.4, yaw: out, color: STONE.deep });
+      for (const y of [4.4, 5.6]) neon('Tank light', oo(39.4, y, s * 3), [3.86, 0.1, 3.86], y < 5 ? ENERGY : LINE, out).primitive = 'hex';
+      prop('barrier-concrete', oo(27.4, 0, s * 7.6), out + 90 + s * 24);
+      prop('crate', oo(31.6, 0, s * 8.6), out + s * 30, [1.4, 1.4, 1.4]);
+      reactive('Fuel canister', 'explosive', oo(36, 0, s * 8.6), [0.9, 1.4, 0.9], 'hazard');
+      prop('container-long', oo(44.6, 0, s * 8), out + 90 + s * 30);
     }
-    reactive('Explosive barrel', 'explosive', [s * 24, 0, -20], [1, 1.3, 1], 'hazard');
-    reactive('Explosive barrel', 'explosive', [s * 10, 0, 23], [1, 1.3, 1], 'hazard');
-  }
+    ramp('Pump ramp', ...o(28.4, 0), out + 90, 4, 8.6, 3.4);
+    line([oo(24, 0, 0), oo(17, 0, 0)]);
+    jumpPad(kit, ...o(46, 0), 15, 0, out);
+    lamp(oo(38, 8, 0), ENERGY, 1.5, 22);
+    area(pump, ...o(38, 0), 15, 15);
 
-  const bases = [
-    { kind: 'spawn_team_a', label: 'Team A', x: -42, z: -36, color: '#3b82f6' },
-    { kind: 'spawn_team_b', label: 'Team B', x: 42, z: -36, color: '#f59e0b' },
-    { kind: 'spawn_team_c', label: 'Team C', x: 0, z: 38, color: '#a78bfa' },
-  ] as const;
-  for (const b of bases) {
-    for (const [i, dx] of [-1.5, 1.5].entries()) add(`${b.label} spawn ${i + 1}`, b.kind, [b.x + dx, 0.1, b.z], { color: b.color });
-    trim(`${b.label} mark`, [b.x, 0.004, b.z], [6, 0.02, 0.3], b.color);
-    lamp([b.x, 5, b.z], b.color, 1, 14);
-  }
+    // On the floor between them.
+    for (const side of [24, 96]) {
+      const f = (u: number, v: number) => turned(0, 0, turn + side, u, v);
+      racks(...f(44, 0), turn + side + 90, 4);
+      racks(...f(40, 0), turn + side + 90, 2);
+      const [lx, lz] = f(42, 0);
+      lamp([lx, 5, lz], '#8fd8ff', 0.9, 16);
+    }
+    for (const a of [18, 100]) {
+      const [x, z] = turned(0, 0, turn + a, 21, 0);
+      if (a === 18) spikes('Spike bed', x, z, 0, turn + a);
+      else prop('sandbags', [x, 0, z], turn + a + 14, [1.15, 1.7, 4.6]);
+    }
+
+    for (const side of [turn + 30, turn + 90]) {
+      const [wx, wz] = turned(0, 0, side, EDGE + 0.7, 0);
+      slab('Outer wall', wx, wz, 1.4, R - 3.4, 10, { base: -0.5, yaw: side, color: STONE.deep });
+      const [nx, nz] = turned(0, 0, side, EDGE - 0.02, 0);
+      for (const y of [3.4, 8.6]) neon('Wall light', [nx, y, nz], [0.06, 0.08, R - 4], y < 5 ? ENERGY : LINE, side);
+      const [qx, qz] = turned(0, 0, side + 30, R - 0.2, 0);
+      hex('Corner tower', qx, qz, 2, 12.5, { base: -0.5, yaw: side, color: STONE.deep });
+    }
+  });
+
+  darkness(kit, R + 4, R + 4, 6);
 
   return finishTrainingMap(
     name,
     'battleroyale',
     kit,
     {
-      sky: 'custom', skyTextureUrl: skyTexture('clear-day'), particles: 'dust', skyColor: '#7f97a8', fogColor: '#9aa4a8', fogDensity: 0.003, horizonColor: '#c6c2b4', voidColor: '#1b1712',
-      ambientIntensity: 0.9, sunIntensity: 1.6, sunColor: '#fff0d6',
+      sky: 'custom', skyTextureUrl: skyTexture('void-teal'), particles: 'motes', skyColor: '#13252b', fogColor: '#11212a', fogDensity: 0.0045, horizonColor: '#20434b', voidColor: '#050b0e',
+      ambientIntensity: 0.95, sunIntensity: 1.5, sunColor: '#e2f6ff',
     },
     {}
   );

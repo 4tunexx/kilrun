@@ -280,7 +280,7 @@ export function EditorSettingsDialog({
                 format={(v) => `${v.toFixed(2)}×`}
                 onChange={(v) => onMatchSettingsChange({ ...matchSettings, mouseSensMult: v })}
               />
-              <p className="text-[11px] text-white/45">Key bindings live in the Controls panel (Help → Controls).</p>
+              <p className="text-[11px] text-white/45">Key bindings live in the Controls panel (Studios → Controls).</p>
             </>
           )}
 

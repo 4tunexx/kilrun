@@ -24,6 +24,13 @@ describe('key-bindings', () => {
     expect(keyBindToCodes('control')).toEqual(['ControlLeft', 'ControlRight']);
   });
 
+  it('gives every action a key of its own by default', () => {
+    const keys = Object.values(DEFAULT_KEY_BINDINGS);
+    expect(new Set(keys).size).toBe(keys.length);
+    // M opens the power tree, N the test bots, I the weapons, P the test powers.
+    for (const used of ['m', 'n', 'i', 'p']) expect(keys).not.toContain(used);
+  });
+
   it('maps pause / scoreboard / free-mouse keys', () => {
     expect(keyBindToCodes('escape')).toEqual(['Escape']);
     expect(keyBindToCodes('esc')).toEqual(['Escape']);

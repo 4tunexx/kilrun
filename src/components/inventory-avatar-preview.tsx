@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { renderInked } from '@/components/game/renderer/cel-shading';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { loadPlayerAvatar } from './game/editor/player-avatar';
 import {
@@ -228,7 +229,7 @@ export function InventoryAvatarPreview({
         const wanted = defaultClipName?.trim();
         if (wanted && names.includes(wanted)) bindings.idle = wanted;
         // Built before skins attach, so the bones are still at their bind pose.
-        anim = new PlayerAnimController(loaded.scene, loaded.animations, bindings);
+        anim = new PlayerAnimController(loaded.scene, loaded.animations, bindings, { life: true });
 
         await reapplySkins([...attachmentsRef.current]);
       } catch (e) {
@@ -273,7 +274,7 @@ export function InventoryAvatarPreview({
             if (!holder && o.userData?.isWeaponSkin) holder = o;
           });
         }
-        if (holder && grip) anim.placeWeapon(holder, { drawn: true, handOffset: grip.offset });
+        if (holder && grip) anim.placeWeapon(holder, { drawn: true, handOffset: grip.offset, support: grip.support });
       }
       if (avatarScene) tickSkinAttachments(avatarScene, dt);
       const nextKey = JSON.stringify(attachmentsRef.current);
@@ -281,7 +282,7 @@ export function InventoryAvatarPreview({
         prevAttachmentsKey.v = nextKey;
         scheduleReapply();
       }
-      renderer.render(scene, camera);
+      renderInked(renderer, scene, camera);
     };
     raf = requestAnimationFrame(tick);
 

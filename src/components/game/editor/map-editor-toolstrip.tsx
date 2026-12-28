@@ -17,6 +17,7 @@ import {
   Lightbulb,
   Magnet,
   Maximize2,
+  MapPinned,
   MousePointer2,
   Move3d,
   Package,
@@ -100,6 +101,7 @@ export type MapEditorToolstripProps = {
   gameMode: string;
   armPlaceSpawn: (kind: Parameters<NonNullable<EditorViewportApi['placeSpawn']>>[0]) => void;
   openBuilder: () => void;
+  openLayout: () => void;
   armPlaceEntity: (kind: EditorEntity['kind'], model?: string) => void;
   allAnimStopped: boolean;
   setAllAnimStopped: (v: boolean) => void;
@@ -118,14 +120,14 @@ export function MapEditorToolstrip(p: MapEditorToolstripProps) {
     showAllCollisionGizmos, setShowAllCollisionGizmos, doc, setDoc, docRef, setDirty,
     scheduleHistory, bakingAllMesh, bakeMismatchedSolidCollision, snapTarget, setSnapTarget,
     pivotMode, setPivotMode, transformSpace, setTransformSpace, gameMode,
-    armPlaceSpawn, armPlaceEntity, allAnimStopped, setAllAnimStopped, setStoppedAnimIds, openBuilder,
+    armPlaceSpawn, armPlaceEntity, allAnimStopped, setAllAnimStopped, setStoppedAnimIds, openBuilder, openLayout,
   } = p;
   const switchToStandardTool = (tool: EditTool) => {
     setExtensionToolId(null);
     setEditTool(tool);
   };
   return (
-          <div className="absolute bottom-3 max-md:left-[4.75rem] max-md:right-3 md:left-1/2 md:-translate-x-1/2 flex items-center gap-1 bg-black/70 border border-white/15 rounded-xl px-2 py-1.5 backdrop-blur z-[90] md:max-w-[calc(100vw-7rem)] overflow-x-auto overscroll-x-contain touch-pan-x">
+          <div className="absolute bottom-3 max-md:left-[4.75rem] max-md:right-3 md:left-1/2 md:-translate-x-1/2 flex items-center gap-1 bg-black/70 border border-white/15 rounded-xl px-2 py-1.5 backdrop-blur z-[90] md:w-max md:max-w-[calc(100%-12rem)] md:flex-wrap md:justify-center max-md:overflow-x-auto overscroll-x-contain touch-pan-x">
             <ToolBtn
               active={editTool === 'select' && !pendingPlaceKind}
               onClick={() => {
@@ -203,6 +205,13 @@ export function MapEditorToolstrip(p: MapEditorToolstripProps) {
               title="Build — add a room, stairs, bridge, ziggurat, cover or a Horde arena"
             >
               <Blocks className="w-4 h-4 text-amber-300" />
+            </ToolBtn>
+            <ToolBtn
+              active={false}
+              onClick={openLayout}
+              title="Map layout — find floating or overlapping pieces, and name areas for the minimap"
+            >
+              <MapPinned className="w-4 h-4 text-cyan-300" />
             </ToolBtn>
             <ToolBtn
               active={editTool === 'paint'}

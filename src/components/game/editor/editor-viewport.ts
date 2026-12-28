@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { createBloomComposer } from '../renderer/bloom-composer';
+import { renderInked } from '../renderer/cel-shading';
 import type { EditorEntity, EditorLayer, MapDocument, MapEnvironment } from './map-document';
 import { expandIdsWithGroups, scrubDanglingReferences } from './map-document';
 import {
@@ -3698,7 +3699,7 @@ export function createEditorViewport(
       camera.updateProjectionMatrix();
       renderer.setScissorTest(false);
       renderer.setViewport(0, 0, w, h);
-      if (editorPerf.disableBloom) renderer.render(scene, camera);
+      if (editorPerf.disableBloom) renderInked(renderer, scene, camera);
       else bloom.render();
     } else if (viewLayout === 'split') {
       // Main perspective (left) + top ortho (right) — shared scene.

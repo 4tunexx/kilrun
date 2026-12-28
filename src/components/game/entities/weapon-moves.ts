@@ -10,23 +10,31 @@
  */
 import * as THREE from 'three';
 
-export type WeaponClass = 'blade' | 'pistol' | 'compact' | 'long';
+export type WeaponClass = 'blade' | 'pistol' | 'compact' | 'long' | 'sniper';
 
 /** Metres (pack SMG 0.69, sawed-off 0.63; short-stock shotgun 0.76, rifles 0.9+). Rifle-stance guns up to this are spun like an SMG. */
 export const COMPACT_MAX_LENGTH = 0.72;
+/** SMGs are held like a handgun but are far longer than any (pack pistols reach 0.42). */
+const PISTOL_MAX_LENGTH = 0.52;
+/** Sniper rifles are 1.08 and up, other long guns stop at 0.98. */
+const SNIPER_MIN_LENGTH = 1.04;
 
 export function classifyWeapon(stance: string, length: number | null): WeaponClass | null {
   if (stance === 'melee') return 'blade';
-  if (stance === 'pistol') return 'pistol';
-  if (stance === 'rifle') return length !== null && length > 0 && length <= COMPACT_MAX_LENGTH ? 'compact' : 'long';
+  if (stance === 'pistol') return length !== null && length > PISTOL_MAX_LENGTH ? 'compact' : 'pistol';
+  if (stance === 'rifle') {
+    if (length === null || length <= 0) return 'long';
+    return length <= COMPACT_MAX_LENGTH ? 'compact' : length >= SNIPER_MIN_LENGTH ? 'sniper' : 'long';
+  }
   return null;
 }
 
 export const FLOURISH_MS: Record<WeaponClass, number> = {
-  blade: 1050,
-  pistol: 1500,
+  blade: 1500,
+  pistol: 1700,
   compact: 1500,
-  long: 1400,
+  long: 1800,
+  sniper: 2400,
 };
 
 export const INSPECT_MS: Record<WeaponClass, number> = {
@@ -34,6 +42,7 @@ export const INSPECT_MS: Record<WeaponClass, number> = {
   pistol: 4400,
   compact: 4800,
   long: 5400,
+  sniper: 6000,
 };
 
 const TAU = Math.PI * 2;
@@ -48,76 +57,137 @@ const easeOut = (x: number) => 1 - Math.pow(1 - x, 3);
 const bump = (a: number, b: number, x: number) => Math.sin(Math.PI * clamp01((x - a) / (b - a)));
 
 export interface FlourishPose {
-  /** Twirl end over end (rad, ends on a whole turn). */
+  /** End over end about the sideways axis (rad, ends on a whole turn; - = nose up first). */
   spin: number;
+  /** Flat turn like a helicopter blade (rad, ends on a whole turn). */
+  yaw: number;
   /** Turn about the barrel (rad). */
   roll: number;
-  /** Extra nose-up/down tilt while airborne (rad). */
-  tilt: number;
   /** Metres the weapon is above the hand. */
   toss: number;
-  /** 0..1 how high the weapon arm is raised. */
+  /** Metres the weapon moves away from the chest, and out to the weapon side. */
+  push: number;
+  side: number;
+  /** Raise of the weapon arm: 1 = up for the trick, below 0 = dipping for a throw or taking the catch. */
   lift: number;
   /** -1..1 wrist flick. */
   flick: number;
-  /** 0 = the other hand is off the weapon, 1 = holding it. */
+  /** 0 = the weapon rides the hand, 1 = it flies on its own. */
+  free: number;
+  /** Free hand: 1 = where it normally holds the weapon, 0 = let go. */
   support: number;
-  /** Where the twirl turns about, in the weapon's own frame. */
-  pivot: 'grip' | 'finger' | 'centre';
+  /** Weapon hand follows the middle of the weapon (0..1), for a gun twirled at its balance point. */
+  carry: number;
+  /** 0 = fist closed on the grip, 1 = open for the throw. */
+  open: number;
+  /** 0 = turns about its pivot in the hand, 1 = about its own middle. */
+  centre: number;
+  /** Where a twirl in the hand turns about. */
+  pivot: 'grip' | 'finger';
+}
+
+const REST: FlourishPose = { spin: 0, yaw: 0, roll: 0, toss: 0, push: 0, side: 0, lift: 0, flick: 0, free: 0, support: 1, carry: 0, open: 0, centre: 0, pivot: 'grip' };
+
+/** In the air from `up` to `down`: how far through the flight, how high (0..1), and a soft-edged "airborne". */
+function flight(t: number, up: number, down: number) {
+  const u = clamp01((t - up) / (down - up));
+  return { u, height: 4 * u * (1 - u), air: smooth(t, up, up + 0.07) * (1 - smooth(t, down - 0.07, down)) };
 }
 
 export function flourishPose(cls: WeaponClass, t: number): FlourishPose {
   t = clamp01(t);
-  const env = smooth(t, 0, 0.12) * (1 - smooth(t, 0.88, 1));
+  const env = smooth(t, 0, 0.12) * (1 - smooth(t, 0.86, 1));
   switch (cls) {
     case 'blade': {
-      // Up with the hand, a quick burst of spins, a flick and a catch.
-      const u = clamp01((t - 0.06) / 0.78);
+      // One turn in the hand, then up in the air for two more, and caught.
+      const f = flight(t, 0.3, 0.7);
       return {
-        spin: TAU * 3 * easeInOut(u),
-        roll: 0,
-        tilt: 0,
-        toss: 0.05 * bump(0.1, 0.85, t),
-        lift: env,
-        flick: Math.sin(t * Math.PI * 8) * env,
-        support: 0,
-        pivot: 'grip',
+        ...REST,
+        spin: TAU * easeInOut(clamp01((t - 0.03) / 0.24)) + TAU * 2 * f.u,
+        toss: 0.42 * f.height,
+        push: 0.26 * f.air,
+        lift: env * (1 - 0.5 * bump(0.2, 0.32, t) - 0.4 * bump(0.68, 0.84, t)),
+        flick: Math.sin(t * Math.PI * 8) * env * (1 - f.air),
+        open: f.air,
+        centre: f.air,
       };
     }
     case 'pistol': {
-      // Western: round the trigger finger twice, then back once, into the palm.
+      // Western, one hand: round the trigger finger, back the other way, into the palm.
       let spin: number;
-      if (t < 0.6) spin = TAU * 2 * easeOut(clamp01((t - 0.08) / 0.52));
-      else spin = TAU * 2 - TAU * easeInOut(clamp01((t - 0.6) / 0.26));
+      if (t < 0.58) spin = TAU * 3 * easeOut(clamp01((t - 0.08) / 0.5));
+      else spin = TAU * 3 - TAU * easeInOut(clamp01((t - 0.58) / 0.26));
       return {
+        ...REST,
         spin,
-        roll: 0,
-        tilt: 0,
-        toss: 0.03 * bump(0.55, 0.9, t),
+        toss: 0.02 * bump(0.55, 0.88, t),
         lift: 0.8 * env,
         flick: Math.sin(t * Math.PI * 10) * env * 0.7,
-        support: 0,
+        support: 1 - smooth(t, 0.01, 0.12) * (1 - smooth(t, 0.84, 0.98)),
+        open: 0.55 * smooth(t, 0.06, 0.14) * (1 - smooth(t, 0.78, 0.86)),
         pivot: 'finger',
       };
     }
-    case 'compact':
-    case 'long': {
-      // A show-off turn in both hands: nose up, roll one side then the other, back to the aim.
-      // The grip never leaves the hand: throwing or spinning a two-hand gun tore it off the arms.
-      const u = clamp01((t - 0.08) / 0.84);
-      const heavy = cls === 'long';
+    case 'compact': {
+      // Thrown up with one hand, two turns in mid-air, caught by the grip.
+      const f = flight(t, 0.27, 0.72);
       return {
-        spin: 0,
-        roll: (heavy ? 0.75 : 1) * Math.sin(TAU * u),
-        tilt: -(heavy ? 0.22 : 0.3) * bump(0, 1, u),
-        toss: 0,
-        lift: 0.5 * env,
-        flick: 0,
-        support: 1,
-        pivot: 'grip',
+        ...REST,
+        spin: -TAU * 2 * f.u,
+        toss: 0.52 * f.height,
+        push: 0.1 * f.air,
+        lift: 0.9 * smooth(t, 0.16, 0.27) * (1 - smooth(t, 0.7, 0.92)) - 0.6 * bump(0.02, 0.24, t) - 0.45 * bump(0.7, 0.88, t),
+        support: 1 - smooth(t, 0.02, 0.14) * (1 - smooth(t, 0.8, 0.96)),
+        open: f.air,
+        centre: f.air,
+      };
+    }
+    case 'long': {
+      // Both hands dip, throw it flat, it flips sideways once and lands back in both hands.
+      const f = flight(t, 0.27, 0.7);
+      return {
+        ...REST,
+        yaw: TAU * f.u,
+        roll: 0.35 * Math.sin(TAU * f.u),
+        toss: 0.66 * f.height,
+        push: 0.34 * smooth(f.u, 0, 0.3) * (1 - smooth(f.u, 0.72, 1)),
+        lift: 0.8 * smooth(t, 0.16, 0.27) * (1 - smooth(t, 0.68, 0.9)) - 0.8 * bump(0.02, 0.24, t) - 0.6 * bump(0.69, 0.9, t),
+        free: f.air,
+        open: f.air,
+        centre: f.air,
+      };
+    }
+    case 'sniper': {
+      // Too heavy to throw: swung out to the side and rolled over once at its balance
+      // point, slowly, then dropped back into the other hand.
+      const out = smooth(t, 0.04, 0.2) * (1 - smooth(t, 0.76, 0.9));
+      return {
+        ...REST,
+        spin: -TAU * easeInOut(clamp01((t - 0.14) / 0.64)),
+        toss: 0.05 * bump(0.2, 0.8, t),
+        side: 0.3 * out,
+        push: 0.02 * out,
+        lift: -0.5 * bump(0.84, 1, t),
+        free: out,
+        support: 1 - smooth(t, 0.04, 0.16) * (1 - smooth(t, 0.78, 0.9)),
+        carry: out,
+        open: 0.35 * out,
+        centre: out,
       };
     }
   }
+}
+
+/** F F with F kept down: when the held spin takes over from the throw (ms after the second press). */
+export const BLADE_HOLD_AT_MS = 260;
+/** How fast it goes round while F is held (rad per ms), and how long it takes to settle after. */
+export const BLADE_SPIN_RATE = (TAU * 2.1) / 1000;
+export const BLADE_SETTLE_MS = 380;
+
+/** The knife going round and round in the hand. `settle` 0..1 runs once F is let go. */
+export function heldSpinPose(spin: number, ms: number, settle: number): FlourishPose {
+  const on = 1 - smooth(settle, 0.25, 1);
+  return { ...REST, spin, lift: on, flick: Math.sin(ms * 0.0132) * 0.55 * on, open: 0.3 * on };
 }
 
 export interface InspectMove {
@@ -139,7 +209,7 @@ export interface InspectMove {
 export function inspectMove(cls: WeaponClass, t: number): InspectMove {
   t = clamp01(t);
   const lift = smooth(t, 0, 0.14) * (1 - smooth(t, 0.9, 1));
-  const maxRoll = { blade: 1.15, pistol: 0.95, compact: 0.8, long: 0.6 }[cls];
+  const maxRoll = { blade: 1.15, pistol: 0.95, compact: 0.8, long: 0.6, sniper: 0.5 }[cls];
   // Flank A, then flank B, then level again.
   const roll =
     maxRoll *
@@ -164,7 +234,6 @@ export function pivotPoint(
 ): THREE.Vector3 {
   out.set(0, 0, 0);
   if (!bounds || pivot === 'grip') return out;
-  if (pivot === 'centre') return bounds.min.clone().add(bounds.max).multiplyScalar(0.5);
   // The trigger guard: just in front of the grip, up in the frame.
   const len = bounds.max.z - bounds.min.z;
   return out.set(0, (bounds.min.y + bounds.max.y) * 0.5 + (bounds.max.y - bounds.min.y) * 0.1, bounds.min.z + len * 0.32);

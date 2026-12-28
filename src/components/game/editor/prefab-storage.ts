@@ -1396,22 +1396,29 @@ export function mapDocToSimHazards(doc: MapDocument): SimHazardBlueprint[] {
         const spin = ensureSpinHazard(e);
         const [tx, ty, tz] = e.position;
         const [sw, sh, sd] = spin.size;
-        let width = Math.max(0.4, sw * Math.abs(e.scale[2]));
-        let depth = Math.max(0.4, sd * Math.abs(e.scale[0]));
+        // Sim x runs along editor z, so the piece's depth is its width there.
+        let width = Math.max(0.4, sd * Math.abs(e.scale[2]));
+        let depth = Math.max(0.4, sw * Math.abs(e.scale[0]));
         let height = Math.max(0.4, sh * Math.abs(e.scale[1]));
         // Sweep AABB of the spin plane so a rotating bar still hits at every angle.
         if (spin.axis === 'x') {
-          const r = Math.max(depth, height);
-          depth = r;
-          height = r;
-        } else if (spin.axis === 'z') {
           const r = Math.max(width, height);
           width = r;
+          height = r;
+        } else if (spin.axis === 'z') {
+          const r = Math.max(depth, height);
+          depth = r;
           height = r;
         } else {
           const r = Math.max(width, depth);
           width = r;
           depth = r;
+        }
+        if (spin.axis !== 'y') {
+          // Hazards have no turn of their own: take the upright box round the turned saw.
+          const yaw = ((e.rotation?.[1] ?? 0) * Math.PI) / 180;
+          const [c, s] = [Math.abs(Math.cos(yaw)), Math.abs(Math.sin(yaw))];
+          [width, depth] = [width * c + depth * s, width * s + depth * c];
         }
         return {
           id: e.id,

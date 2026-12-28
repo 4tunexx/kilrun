@@ -28,6 +28,7 @@ import {
 import { weaponIconModel } from '../ui/weapon-icon';
 import { catalogWeaponLabel } from '@/lib/weapon-catalog';
 import * as THREE from 'three';
+import { renderInked } from '@/components/game/renderer/cel-shading';
 import { Button } from '@/components/ui/button';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { X } from 'lucide-react';
@@ -191,6 +192,9 @@ import {
 } from '@/lib/weapons';
 import { Crosshair, kickCrosshair } from '../ui/crosshair';
 import { HitMarker } from '../ui/hit-marker';
+import { DamageFlash } from '../ui/damage-flash';
+import { ImpactLines, type ImpactKind } from '../ui/impact-lines';
+import { hitPower } from '../effects/anime-fx';
 import { ShotFx } from '../entities/shot-fx';
 import {
   activateAbility,
@@ -563,6 +567,7 @@ export function MapPlayPreview({
   const onCloseRef = useRef(onClose);
   const [hp, setHp] = useState(100);
   const [zoneMsg, setZoneMsg] = useState<string | null>(null);
+  const [impact, setImpact] = useState<{ token: number; kind: ImpactKind; strength: number }>({ token: 0, kind: 'heavy', strength: 0 });
   const [hitMarker, setHitMarker] = useState<{ token: number; kind: 'player' | 'monster' }>({ token: 0, kind: 'player' });
   const [powerupNet, setPowerupNet] = useState<ReturnType<LocalPowerups['asNet']> | null>(null);
   // Power-up picker (P): five slots and a trail, free to swap while testing.
@@ -1070,6 +1075,18 @@ export function MapPlayPreview({
     let lastAmmoLabel = '';
     const impactRay = new THREE.Raycaster();
     const shotFx = new ShotFx(scene);
+    const lines = (kind: ImpactKind, strength: number) => setImpact((i) => ({ token: i.token + 1, kind, strength }));
+    /** The same impact a match shows, for a hit on a practice bot. */
+    const strike = (at: THREE.Vector3, damage: number, melee: boolean, head: boolean, died: boolean) => {
+      const power = head ? Math.max(0.7, hitPower(damage)) : hitPower(damage);
+      shotFx.anime.hit(at, { damage, melee, strong: head });
+      if (melee) playAnim?.freeze(50 + power * 50);
+      shakeAmp = Math.max(shakeAmp, (melee ? 0.02 : 0.006) + power * 0.03);
+      if (died) {
+        shotFx.killBurst(at, '#ffd23f', 1);
+        lines('kill', 0.7);
+      } else if (power >= 0.55 || (melee && power >= 0.35)) lines('heavy', 0.35 + power * 0.35);
+    };
     const powerFx = new PowerFx(scene);
     const powerupFx = new PowerupFx(scene);
     // Sprint streaks hang off the camera, so it has to be in the scene.
@@ -1283,6 +1300,7 @@ export function MapPlayPreview({
         // Built before skins attach, so the bones are still at their bind pose.
         playAnim = new PlayerAnimController(loaded.scene, loaded.animations, avatarBindings, {
           customMoves: playDoc.customMoves,
+          life: true,
         });
         const weaponIndex = previewAttachments.findIndex((a) => a.slot === 'weapon');
         if (weaponIndex >= 0) {
@@ -1674,7 +1692,7 @@ export function MapPlayPreview({
       const now = performance.now();
       if (pausedRef.current) {
         if (matchSettingsRef.current.bloom) bloom.render();
-        else renderer.render(scene, camera);
+        else renderInked(renderer, scene, camera);
         return;
       }
 
@@ -1807,6 +1825,7 @@ export function MapPlayPreview({
         const held = keyBindToCodes(bindingsRef.current.inspect).some((c) => keys.has(c));
         const pulse = held && !inspectWasHeld;
         inspectWasHeld = held;
+        playAnim?.setFlourishHeld(held && hpLocal > 0);
         const acting =
           wishFwd !== 0 ||
           wishStrafe !== 0 ||
@@ -2435,7 +2454,12 @@ export function MapPlayPreview({
         airFallSpeed = 0;
       }
       landDip *= Math.max(0, 1 - frameDt * 9);
-      if (hpLocal < lastHpForShake) shakeAmp = Math.max(shakeAmp, combatFeel.shakeOnHit ?? 0);
+      if (hpLocal < lastHpForShake) {
+        const lost = lastHpForShake - hpLocal;
+        shakeAmp = Math.max(shakeAmp, combatFeel.shakeOnHit ?? 0);
+        if (lost > 0.5) lines('hurt', Math.min(0.95, 0.4 + lost / 60));
+        if (lost >= 3 && playerRoot) shotFx.anime.hurt(playerRoot.position.clone().setY(playerRoot.position.y + 1.25), lost);
+      }
       lastHpForShake = hpLocal;
       const recover = (combatFeel.recoilRecoverySpeed * Math.PI) / 180;
       // Eases back, so a big kick stays up long enough to be felt.
@@ -2528,10 +2552,11 @@ export function MapPlayPreview({
         const raging = abilityHost.ability.berserkEndsAt > Date.now() && hpLocal > 0;
         berserkGrowth += ((raging ? 1.55 : 1) - berserkGrowth) * Math.min(1, frameDt * 7);
         const tpsScale = (liveTps.player.scale || 1) * berserkGrowth;
+        const squash = playAnim?.squash ?? 0;
         playerRoot.scale.set(
-          playerBaseScale[0] * tpsScale,
-          playerBaseScale[1] * tpsScale,
-          playerBaseScale[2] * tpsScale
+          playerBaseScale[0] * tpsScale * (1 - squash * 0.6),
+          playerBaseScale[1] * tpsScale * (1 + squash),
+          playerBaseScale[2] * tpsScale * (1 - squash * 0.6)
         );
         // GTA: RMB aim = face camera + strafe; free = face walk direction
         // A flip keeps its facing, so the camera can look around mid-air.
@@ -2780,6 +2805,7 @@ export function MapPlayPreview({
                   // Hit tag: floating number (gold on a headshot), marker, sounds.
                   damageFx.spawn(hit.point.z, hit.point.x, hit.point.y, dmg, hit.head ? 'monster' : 'player');
                   setHitMarker((h) => ({ token: h.token + 1, kind: hit.head ? 'monster' : 'player' }));
+                  strike(hit.point, dmg, false, hit.head, died);
                   if (hit.head) playSound('hit_metal');
                   if (died) playSound('player_death', { volume: 0.7 });
                 }
@@ -2791,6 +2817,7 @@ export function MapPlayPreview({
                   const at = bots.positionOf(id);
                   const died = bots.damage(id, combat.damage, nowT);
                   if (at) damageFx.spawn(at.z, at.x, at.y + 1.5, combat.damage, 'player');
+                  if (at) strike(at.clone().setY(at.y + 1.25), combat.damage, true, false, died);
                   if (died) playSound('player_death', { volume: 0.7 });
                 });
                 botHit = ids.length > 0;
@@ -2857,7 +2884,7 @@ export function MapPlayPreview({
         const locked = aimNow || performance.now() < drawnUntil;
         const gait = playMotion.gait(bodyYaw, locked, wishFwd, wishStrafe);
         if (playAnim) {
-          if (animHp !== null && hpLocal < animHp && hpLocal > 0) playAnim.triggerHit();
+          if (animHp !== null && hpLocal < animHp && hpLocal > 0) playAnim.triggerHit(Math.min(1.4, 0.5 + (animHp - hpLocal) / 40));
           animHp = hpLocal;
           playAnim.setStance(drawn || !playGrip ? playStance : 'unarmed');
           playAnim.setArmPose(playGrip?.arms);
@@ -2865,6 +2892,7 @@ export function MapPlayPreview({
           camera.getWorldDirection(aimDir);
           aimPitchNow = Math.asin(THREE.MathUtils.clamp(aimDir.y, -1, 1));
           playAnim.setAimPitch(locked ? aimPitchNow : 0);
+          playAnim.setVitality(hpLocal / 100);
           playAnim.update(frameDt, {
             alive: hpLocal > 0,
             ...gait,
@@ -2894,6 +2922,7 @@ export function MapPlayPreview({
             playAnim.placeWeapon(holder, {
               drawn,
               handOffset: playGrip.offset,
+              support: playGrip.support,
               backPosition: playAuthoredGrip ? playAuthoredGrip.backPosition : wepDef?.backPosition,
               proc: { ...proc, pz: proc.pz + weaponKick },
               sway: weaponSwayAngles(now * 0.001, {
@@ -2930,7 +2959,7 @@ export function MapPlayPreview({
       damageFx.update(frameDt, camera, host.clientWidth, host.clientHeight);
 
       if (matchSettingsRef.current.bloom) bloom.render();
-      else renderer.render(scene, camera);
+      else renderInked(renderer, scene, camera);
     };
     raf = requestAnimationFrame(tick);
 
@@ -3114,6 +3143,8 @@ export function MapPlayPreview({
         )}
         <Crosshair visible={aimingHud && !scopeHud} style={tpsHud.crosshair} />
         <HitMarker token={hitMarker.token} kind={hitMarker.kind} />
+        <DamageFlash health={hp} />
+        <ImpactLines token={impact.token} kind={impact.kind} strength={impact.strength} />
         {scopeHud > 0 && <SniperScope level={scopeHud} />}
         {!loading && (
           <CustomHud

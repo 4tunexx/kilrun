@@ -206,7 +206,7 @@ export function ControlsPanel({
             <Save className="w-3.5 h-3.5" />
             Save
           </Button>
-          <button type="button" onClick={onClose} className="rounded-lg p-1.5 hover:bg-white/10 text-white/60">
+          <button type="button" aria-label="Close Controls" onClick={onClose} className="rounded-lg p-1.5 hover:bg-white/10 text-white/60">
             <X className="w-4 h-4" />
           </button>
         </div>

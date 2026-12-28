@@ -257,6 +257,7 @@ export class ThreeCharacter {
       );
       // Built before skins attach, so the bones are still at their bind pose.
       this.anim = new PlayerAnimController(scene, animations, bindings, {
+        life: true,
         blendSec: this.blendSec,
         customMoves: this.avatarOpts.customMoves,
       });
@@ -352,6 +353,29 @@ export class ThreeCharacter {
   /** Knife only: spin it in the hand. Returns its length (ms), 0 when not holding a blade. */
   public triggerFlourish(): number {
     return this.anim?.triggerFlourish() ?? 0;
+  }
+
+  /** F still down after F F: a knife keeps spinning in the hand. */
+  public setFlourishHeld(held: boolean) {
+    this.anim?.setFlourishHeld(held);
+  }
+
+  public flourishSignal(): boolean {
+    return this.anim?.flourishSignal() ?? false;
+  }
+
+  /** Hold the pose for a moment when a blow lands. */
+  public freeze(ms: number) {
+    this.anim?.freeze(ms);
+  }
+
+  /** Cartoon squash and stretch, on top of whatever scale the body has. Call after setting the scale. */
+  public applySquash() {
+    const s = this.anim?.squash ?? 0;
+    if (!s) return;
+    this.root.scale.x *= 1 - s * 0.6;
+    this.root.scale.y *= 1 + s;
+    this.root.scale.z *= 1 - s * 0.6;
   }
 
   public isFlourishing(): boolean {
@@ -893,6 +917,7 @@ export class ThreeCharacter {
       const inspecting = !!player.customMoves?.inspecting && !flourish;
       // A flourish starts on the flag's rising edge and runs its own length.
       if (flourish && !this.seenFlourish) this.anim?.triggerFlourish();
+      this.anim?.setFlourishHeld(flourish);
       if (inspecting && !this.seenInspecting) this.anim?.triggerInspect();
       else if (!inspecting && this.seenInspecting) this.anim?.cancelInspect();
       this.seenInspecting = inspecting;
@@ -986,7 +1011,7 @@ export class ThreeCharacter {
     }
 
     if (this.seenHealth !== null && player.health < this.seenHealth && player.isAlive) {
-      this.anim?.triggerHit();
+      this.anim?.triggerHit(Math.min(1.4, 0.5 + (this.seenHealth - player.health) / 40));
     }
     this.seenHealth = player.health;
 
@@ -996,6 +1021,7 @@ export class ThreeCharacter {
       this.anim.setArmPose(this.weaponGrip?.arms);
       this.anim.setWeaponMoves(this.weaponGrip?.moves);
       this.anim.setAimPitch(locked ? this.aimPitch : 0);
+      this.anim.setVitality(player.health / 100);
       this.anim.update(dt, {
         alive: player.isAlive,
         ...gait,
@@ -1015,6 +1041,7 @@ export class ThreeCharacter {
         customMoveId: activeCustomMoveId,
       });
     }
+    if (!this.isLocal) this.applySquash();
     this.weaponMixer?.update(dt);
     this.fadeMuzzleFlash();
     this.skinTime += dt;
@@ -1028,6 +1055,7 @@ export class ThreeCharacter {
       this.anim.placeWeapon(holder, {
         drawn,
         handOffset: this.weaponGrip.offset,
+        support: this.weaponGrip.support,
         backPosition: this.weaponBackPosition,
         proc: this.proceduralOffsets(),
         sway: sway ? weaponSwayAngles(this.skinTime, sway) : null,

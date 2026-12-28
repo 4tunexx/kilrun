@@ -3,6 +3,7 @@
 import { confirmDialog } from '@/components/ui/ask-dialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { renderInked } from '@/components/game/renderer/cel-shading';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Box, ImagePlus, Loader2, Package, Trash2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -238,7 +239,7 @@ function PreviewCanvas({
       const dt = timer.getDelta();
       if (playingRef.current) mixer?.update(dt);
       controls.update();
-      renderer.render(scene, camera);
+      renderInked(renderer, scene, camera);
     };
     tick();
 

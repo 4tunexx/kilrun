@@ -6,16 +6,16 @@ export interface HordePlace {
 
 /** In play order. After the last one they come round again. */
 export const HORDE_PLACES: readonly HordePlace[] = [
-  { id: 'prison', name: 'Prison' },
-  { id: 'construction', name: 'Construction Site' },
-  { id: 'mall', name: 'Shopping Mall' },
-  { id: 'hospital', name: 'Hospital' },
-  { id: 'subway', name: 'Subway' },
-  { id: 'sewers', name: 'Sewers' },
-  { id: 'factory', name: 'Factory' },
-  { id: 'dockyard', name: 'Dockyard' },
-  { id: 'graveyard', name: 'Graveyard' },
-  { id: 'lab', name: 'Secret Lab' },
+  { id: 'prison', name: 'Cell Block' },
+  { id: 'construction', name: 'Unfinished Level' },
+  { id: 'mall', name: 'Viewers’ Atrium' },
+  { id: 'hospital', name: 'Donor Ward' },
+  { id: 'subway', name: 'Transit Line' },
+  { id: 'sewers', name: 'Coolant Drains' },
+  { id: 'factory', name: 'Assembly Line' },
+  { id: 'dockyard', name: 'Cargo Bay' },
+  { id: 'graveyard', name: 'Decommission Yard' },
+  { id: 'lab', name: 'Prisma Core' },
 ];
 
 export const LEVELS_PER_PLACE = 5;

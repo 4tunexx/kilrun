@@ -82,8 +82,8 @@ export class WeaponPreviewRig {
       return false;
     }
 
-    const grip = resolveWeaponGrip(def.holdPosition, stance, this.anim.bindPalm());
-    const seatKey = `${model?.uuid}|${def.holdRotation}|${def.holdScale}|${grip.seatInPalm}|${grip.along}`;
+    const grip = resolveWeaponGrip(def.holdPosition, stance, this.anim.bindPalm(), modelUrl);
+    const seatKey = `${model?.uuid}|${def.holdRotation}|${def.holdScale}|${grip.seatInPalm}|${grip.along}|${grip.up}`;
     if (seatKey !== this.seatKey) {
       this.seatKey = seatKey;
       this.seat.set(0, 0, 0);
@@ -94,7 +94,9 @@ export class WeaponPreviewRig {
         this.weapon.updateMatrixWorld(true);
         const b = new THREE.Box3().setFromObject(this.weapon);
         if (!b.isEmpty()) {
-          this.seat.set(0, -(b.min.y + (b.max.y - b.min.y) * 0.3), (b.max.z - b.min.z) * grip.along);
+          const length = (b.max.z - b.min.z) * grip.along;
+          this.seat.set(0, -(b.min.y + (b.max.y - b.min.y) * (grip.up ?? 0.3)), grip.up === undefined ? length : -b.min.z - length);
+          if (grip.fist) this.seat.add(new THREE.Vector3(...grip.fist));
         }
       }
     }
@@ -109,6 +111,7 @@ export class WeaponPreviewRig {
     this.anim.placeWeapon(this.holder, {
       drawn: !holstered,
       handOffset: grip.offset,
+      support: grip.support,
       backPosition: def.backPosition,
       proc,
     });

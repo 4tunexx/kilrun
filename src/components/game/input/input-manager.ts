@@ -186,6 +186,10 @@ export class InputManager {
     return dbl;
   }
 
+  public isInspectHeld(): boolean {
+    return this.keyboard.isPressed(this.bindings.inspect);
+  }
+
   public consumeInspectPulse(): boolean {
     const down = this.keyboard.isPressed(this.bindings.inspect);
     const edge = down && !this.inspectWasDown;

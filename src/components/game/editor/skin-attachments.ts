@@ -9,6 +9,7 @@ import { buildKitModel, KIT_PREFIX } from './skin-kit';
 import { attachGarment, parseGarment } from './skin-wear';
 import { textTexture } from './skin-decal';
 import * as THREE from 'three';
+import { renderInked } from '@/components/game/renderer/cel-shading';
 import type {
   SkinAttachment,
   SkinBondedPart,
@@ -914,8 +915,10 @@ async function attachOne(
     root.updateMatrixWorld(true);
     const b = new THREE.Box3().setFromObject(root);
     if (!b.isEmpty()) {
-      root.position.y -= b.min.y + (b.max.y - b.min.y) * 0.3;
-      root.position.z += (b.max.z - b.min.z) * (att.gripAlong ?? 0);
+      root.position.y -= b.min.y + (b.max.y - b.min.y) * (att.gripUp ?? 0.3);
+      // With a known grip the length is measured from the rear end itself.
+      root.position.z -= att.gripUp === undefined ? -(b.max.z - b.min.z) * (att.gripAlong ?? 0) : b.min.z + (b.max.z - b.min.z) * (att.gripAlong ?? 0);
+      if (att.gripShift) root.position.add(new THREE.Vector3(...att.gripShift));
     }
   }
   holder.add(root);
@@ -1139,7 +1142,7 @@ export async function captureSkinPartThumbnail(
     });
     renderer.setSize(size, size, false);
     renderer.setPixelRatio(1);
-    renderer.render(scene, camera);
+    renderInked(renderer, scene, camera);
     const url = renderer.domElement.toDataURL('image/jpeg', 0.82);
     // part's material is always this call's own clone (buildSkinPartMesh);
     // its geometry may be cache-shared for GLB-backed parts, so only the

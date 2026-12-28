@@ -311,7 +311,7 @@ export class CompetitiveRoom extends Room<RoomState> {
    * see the `claims.isStaff` guard in onJoin. */
   maxClients = 9;
 
-  private latestInputs = new Map<string, PlayerInput>();
+  protected latestInputs = new Map<string, PlayerInput>();
   private simScratch = new Map<string, PlayerSimScratch>();
   private padIndex = new PadSpatialIndex<PlatformState>();
   private solidFx = new SolidFxHost();

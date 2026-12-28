@@ -198,6 +198,11 @@ export function retileEntityTexture(
       return;
     }
     const mats = Array.isArray(o.material) ? o.material : [o.material];
+    if (o.geometry.userData.metreUV) {
+      const tiles = 1 / ent.textureWorldScale!;
+      for (const mat of mats) (mat as THREE.MeshStandardMaterial | undefined)?.map?.repeat.set(tiles, tiles);
+      return;
+    }
     for (const mat of mats) {
       const map = (mat as THREE.MeshStandardMaterial | undefined)?.map;
       if (map && (map.repeat.x !== repeat[0] || map.repeat.y !== repeat[1])) {

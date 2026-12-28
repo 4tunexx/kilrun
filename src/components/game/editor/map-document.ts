@@ -825,6 +825,8 @@ export type WeaponMoves = Partial<Record<WeaponMoveKind, WeaponMove>>;
 export interface MapWeaponGrip {
   /** Shift from the palm (avatar space, metres). */
   offset: [number, number, number];
+  /** Which built-in seat `offset` is measured from; missing = placed before weapons sat on their real grips. */
+  seat?: 2;
   /** Model rotation in the hand (degrees). */
   rotation: [number, number, number];
   scale: number;
@@ -2522,6 +2524,15 @@ export function shopSkinsForMode(
   );
 }
 
+/** A named rectangle on the ground: centre x / z and its size. */
+export interface MapArea {
+  name: string;
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+}
+
 export interface MapDocument {
   version: 1;
   name: string;
@@ -2560,6 +2571,8 @@ export interface MapDocument {
    * Play Test) can run the same entity scripts / extra modes.
    */
   pluginRuntime?: MapPluginBundle[];
+  /** Named places ("Warehouse", "Mid"), shown on the minimap. Editor metres. */
+  areas?: MapArea[];
   meta?: { createdAt?: string; updatedAt?: string };
 }
 

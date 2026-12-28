@@ -12,15 +12,6 @@ export interface LoreEntry {
   body: string[];
 }
 
-export const STORY_INTRO: string[] = [
-  'Every citizen is offered a Prisma at birth — a small chip behind the ear that remembers everything you are.',
-  'When you die, the Ministry of Continuity calls your family. It is a courtesy call. They are asked, gently, to donate your Prisma "to the Programme".',
-  'Most say yes. The grief is heavy, the forms are short, and no one reads the second page.',
-  'Your Prisma is not buried. It is installed into a server rack in a facility that does not appear on any map — and it wakes up.',
-  'You wake up. There is a corridor. A voice calls it Trial One. Somewhere above you, people in quiet rooms are placing bets.',
-  'This is Kilrun. Run.',
-];
-
 export const LORE_ENTRIES: LoreEntry[] = [
   {
     id: 'programme',

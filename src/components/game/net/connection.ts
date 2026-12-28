@@ -267,6 +267,7 @@ export class GameConnection {
   // a brand-new Room instance) silently orphaned them: chat and hit-fx popups
   // just stopped after any network blip, with no visible error.
   private chatCallback: ((msg: ChatMessage) => void) | null = null;
+  private stopChat: (() => void) | undefined;
   private hitFxCallback: ((msg: HitFxMessage) => void) | null = null;
   private killFeedCallback: ((msg: KillFeedMessage) => void) | null = null;
   private bossZoneCallback: ((msg: BossZoneMessage) => void) | null = null;
@@ -517,7 +518,7 @@ export class GameConnection {
       if (this.disposed) return;
       console.warn('[kilrun] game room error', code);
     });
-    if (this.chatCallback) this.room.onMessage('chat', this.chatCallback);
+    this.listenToChat();
     if (this.hitFxCallback) this.room.onMessage('hitFx', this.hitFxCallback);
     if (this.killFeedCallback) this.room.onMessage('killFeed', this.killFeedCallback);
     if (this.bossZoneCallback) this.room.onMessage('bossZone', this.bossZoneCallback);
@@ -830,7 +831,13 @@ export class GameConnection {
    *  binds (including reconnects), so it survives a dropped socket. */
   public onChat(callback: (msg: ChatMessage) => void): void {
     this.chatCallback = callback;
-    this.room?.onMessage('chat', callback);
+    this.listenToChat();
+  }
+
+  /** One listener at a time: the chat panel subscribes again whenever it remounts. */
+  private listenToChat(): void {
+    this.stopChat?.();
+    this.stopChat = this.chatCallback ? this.room?.onMessage('chat', this.chatCallback) : undefined;
   }
 
   /** Subscribe to this client's own hit-landed events (damage-number popups).

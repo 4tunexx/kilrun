@@ -437,8 +437,8 @@ export function PowerEditor({ onClose, embedded }: { onClose: () => void; embedd
           : 'fixed inset-0 z-[3000] flex flex-col bg-slate-950/95 backdrop-blur-md'
       }
     >
-      <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-y-2 px-4 py-3 border-b border-white/10 shrink-0">
+        <div className="flex items-center gap-2 whitespace-nowrap">
           <Sparkles className="w-4 h-4 text-amber-300" />
           <span className="text-sm font-black text-white tracking-tight">Power Editor</span>
           <span className="text-[10px] text-white/40 font-bold">
@@ -512,7 +512,7 @@ export function PowerEditor({ onClose, embedded }: { onClose: () => void; embedd
             <Plus className="w-3.5 h-3.5" />
             New Power
           </Button>
-          <button type="button" onClick={onClose} className="rounded-lg p-1.5 hover:bg-white/10 text-white/60">
+          <button type="button" aria-label="Close Power Editor" onClick={onClose} className="rounded-lg p-1.5 hover:bg-white/10 text-white/60">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -1027,7 +1027,7 @@ function StatBonusEditor({
       {bonuses.map((b, i) => (
         <div key={i} className="flex items-center gap-1.5">
           <select
-            className={inputCls + ' flex-1'}
+            className={inputCls + ' min-w-0 flex-1'}
             value={b.stat}
             onChange={(e) => setBonus(i, { stat: e.target.value as StatBonusStat })}
           >
@@ -1038,7 +1038,7 @@ function StatBonusEditor({
             ))}
           </select>
           <select
-            className={inputCls + ' w-24'}
+            className={inputCls + ' !w-24 shrink-0'}
             value={b.mode}
             onChange={(e) => setBonus(i, { mode: e.target.value as 'additive' | 'multiplicative' })}
           >
@@ -1048,7 +1048,7 @@ function StatBonusEditor({
           <input
             type="number"
             step={0.01}
-            className={inputCls + ' w-16'}
+            className={inputCls + ' !w-16 shrink-0'}
             value={b.perLevel}
             onChange={(e) => setBonus(i, { perLevel: Number(e.target.value) || 0 })}
             title="Amount per level"

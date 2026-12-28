@@ -94,6 +94,8 @@ export const DEFAULT_SOUND_BINDINGS: DefaultSoundBinding[] = [
   bind('monster_hit', 'some-monsters-cry.mp3'),
   bind('monster_death', 'Large-beast-monster-growling.mp3'),
   bind('monster_footstep', 'Large-beast-monster-footsteps.mp3'),
+  bind('boss_land', 'trap-crush-player.mp3'),
+  bind('boss_roar', 'Large-beast-monster-growling.mp3'),
   bind('monster_fly', 'Insect-little-monster-flying-wings.mp3'),
 
   bind('purchase', 'pick-coins.mp3'),
@@ -125,6 +127,7 @@ export const DEFAULT_SOUND_BINDINGS: DefaultSoundBinding[] = [
   bind('streak_multi_kill', 'level-up.mp3'),
   bind('streak_mega_kill', 'level-up.mp3'),
   bind('streak_monster_kill', 'level-up.mp3'),
+  bind('streak_on_fire', 'level-up.mp3'),
   bind('streak_unstoppable', 'level-up.mp3'),
   bind('streak_rampage', 'level-up.mp3'),
   bind('multi_kill_combo', 'level-up.mp3'),

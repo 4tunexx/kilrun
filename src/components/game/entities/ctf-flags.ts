@@ -20,9 +20,11 @@ export class CtfFlagLayer {
         this.meshes.set(f.id, m);
       }
       m.position.set(f.y, f.z, f.x);
-      m.scale.setScalar(f.status === 'carried' ? 0.6 : 1);
-      // A carried flag floats above the carrier's head.
-      if (f.status === 'carried') m.position.y += 1.2;
+      // Carried, it stands up from the carrier's back; its base stays at home.
+      const carried = f.status === 'carried';
+      m.scale.setScalar(carried ? 0.85 : 1);
+      if (carried) m.position.y += 0.75;
+      for (const part of m.children) if (part.name === 'flag-base') part.visible = !carried;
     }
   }
 

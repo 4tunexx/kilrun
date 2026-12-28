@@ -663,6 +663,9 @@ export interface SkinAttachment {
   gripAtBone?: boolean;
   /** With gripAtBone: fraction of the model's length pushed forward of the grip. */
   gripAlong?: number;
+  /** Runtime only: height of the grip on the model (0..1), and a last shift into the fist (metres). */
+  gripUp?: number;
+  gripShift?: [number, number, number];
   /** ZBrush-style blob sculpt vertex dump (primitives). */
   sculpt?: SkinSculptData;
   /** Extra shapes bonded onto this part (compound skin). */

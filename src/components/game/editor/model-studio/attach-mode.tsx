@@ -161,7 +161,7 @@ export function AttachMode({ ctx }: { ctx: StudioContext }) {
   const mapStance = weapon ? mapStanceFor(doc.weaponDef, weapon.url) : undefined;
   const defaults = (): MapWeaponGrip => {
     const att = weapon ? weaponAttachment(doc, weapon) : null;
-    return { offset: [0, 0, 0], rotation: att?.rotation ?? [0, 0, 0], scale: att?.scale[0] ?? 1 };
+    return { offset: [0, 0, 0], seat: 2, rotation: att?.rotation ?? [0, 0, 0], scale: att?.scale[0] ?? 1 };
   };
   const grip = draft ?? saved ?? null;
   const values = grip ?? defaults();

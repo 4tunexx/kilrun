@@ -6,6 +6,7 @@
  *          the weapon inspector, so what you see is what the match does).
  */
 import * as THREE from 'three';
+import { renderInked } from '@/components/game/renderer/cel-shading';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import type {
@@ -1104,6 +1105,7 @@ export class StudioViewport {
         this.controller.placeWeapon(holder, {
           drawn,
           handOffset: this.grip.offset,
+          support: this.grip.support,
           backPosition: this.authored?.backPosition,
         });
         if (dragWeapon) holder.position.copy(this.proxy.position);
@@ -1111,14 +1113,14 @@ export class StudioViewport {
     }
     if (this.prop && !this.sim) {
       const holder = this.weaponHolder();
-      if (holder) this.prop.controller.placeWeapon(holder, { drawn: true, handOffset: this.prop.grip.offset });
+      if (holder) this.prop.controller.placeWeapon(holder, { drawn: true, handOffset: this.prop.grip.offset, support: this.prop.grip.support });
     }
     this.followProxy();
     this.attachGizmo();
     this.updateMarkers();
     this.updateJointMarkers();
     this.orbit.update();
-    this.renderer.render(this.scene, this.camera);
+    renderInked(this.renderer, this.scene, this.camera);
   };
 
   dispose() {

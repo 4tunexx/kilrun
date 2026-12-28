@@ -76,6 +76,7 @@ import {
 } from '@/components/profile-hero-banner';
 import { getRoleTextColorClass } from '@/lib/role-colors';
 import { ShowcaseEditor } from '@/components/views/profile/showcase-editor';
+import { StoryBook } from '@/components/story/story-book';
 import { GameProgressionCard } from '@/components/game-progression-card';
 import { PowerSkillTreeLauncher } from '@/components/power-skill-tree-launcher';
 import { useToast } from '@/hooks/use-toast';
@@ -367,6 +368,9 @@ export default function ProfileView({ userId }: { userId: string }) {
           <TabsTrigger value="showcase" className="flex-none">
             Showcase
           </TabsTrigger>
+          <TabsTrigger value="story" className="flex-none">
+            Story Book
+          </TabsTrigger>
           <TabsTrigger value="cosmetics" className="flex-none">
             Cosmetics
           </TabsTrigger>
@@ -374,6 +378,10 @@ export default function ProfileView({ userId }: { userId: string }) {
             Settings
           </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="story" className="mt-0">
+          <StoryBook userId={userId} />
+        </TabsContent>
 
         <TabsContent value="in-game" className="mt-0 space-y-4">
           <h3 className="text-sm font-semibold text-slate-200 mb-3">Progression</h3>

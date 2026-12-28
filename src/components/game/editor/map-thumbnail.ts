@@ -1,6 +1,7 @@
 'use client';
 
 import * as THREE from 'three';
+import { renderInked } from '@/components/game/renderer/cel-shading';
 import type { MapDocument } from './map-document';
 import { ensureEnvironment } from './map-document';
 import { getMapThumbnail, loadMapPlayable, saveMap } from './map-storage';
@@ -171,7 +172,7 @@ export async function renderMapThumbnail(
   camera.position.set(center.x + dist * 0.75, center.y + dist * 0.7, center.z + dist * 0.75);
   camera.lookAt(center);
 
-  renderer.render(scene, camera);
+  renderInked(renderer, scene, camera);
   let dataUrl: string | null = null;
   try {
     dataUrl = canvas.toDataURL('image/jpeg', 0.72);

@@ -349,7 +349,7 @@ export function AdminMapEditorPanel() {
                     toast({ title: `Added template “${doc.name}”` });
                   }}
                 >
-                  <Plus className="h-4 w-4 mr-1" /> {selectedMode === 'deathrun' ? 'Hunt template' : 'Dustfall template'}
+                  <Plus className="h-4 w-4 mr-1" /> {selectedMode === 'deathrun' ? 'Hunt template' : 'The Loop template'}
                 </Button>
               )}
               <Button

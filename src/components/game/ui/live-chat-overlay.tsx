@@ -128,7 +128,7 @@ export const LiveChatOverlay: React.FC<{
   };
 
   return (
-    <div className="absolute top-4 left-4 z-[110] w-[min(360px,80vw)] pointer-events-none select-none">
+    <div className="absolute left-[7.75rem] top-14 z-[110] w-[min(320px,55vw)] md:left-[12.25rem] pointer-events-none select-none">
       <div className="space-y-1 mb-1">
         {feed.map((m) =>
           m.isAdminBroadcast ? (

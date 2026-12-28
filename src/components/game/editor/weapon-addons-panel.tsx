@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Copy, Trash2 } from 'lucide-react';
 import * as THREE from 'three';
+import { renderInked } from '@/components/game/renderer/cel-shading';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   addAddon,
@@ -55,7 +56,7 @@ function drawPictures() {
     const distance = radius / Math.sin(THREE.MathUtils.degToRad(12));
     camera.position.set(centre.x + distance * 0.62, centre.y + distance * 0.3, centre.z + distance * 0.72);
     camera.lookAt(centre);
-    renderer.render(scene, camera);
+    renderInked(renderer, scene, camera);
     pictures.set(def.type, renderer.domElement.toDataURL('image/png'));
     removeAddonModels(holder);
     piece.traverse((o) => {

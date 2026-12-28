@@ -18,7 +18,9 @@ import { SOUND_EVENTS, type SoundEventDef, type SoundEventCategory } from '@shar
 import { defaultSoundFileUrl, packBindingForEvent, packClips } from '@shared/default-sound-pack';
 import { clearProcessedAudioCache, getAudioContext, getRawBuffer, playProcessedBuffer } from '@/lib/audio-fx';
 import {
+  fetchSoundEntries,
   normalizeSoundEntries,
+  packSoundEntries,
   playbackRate,
   playLoopedSound,
   playSound,
@@ -130,6 +132,13 @@ export function SoundStudio({
 
   const load = useCallback(async () => {
     if (isKilrunEngineDesktop() && !hasEngineSession()) {
+      // Not linked: still show what the game plays, just without saving.
+      const entries = (await fetchSoundEntries().catch(() => null)) ?? packSoundEntries();
+      setSounds(
+        Object.fromEntries(
+          Object.entries(entries).map(([key, e]) => [key, { ...e, fileName: packBindingForEvent(key)?.fileName ?? key }])
+        )
+      );
       setLoading(false);
       return;
     }
@@ -536,7 +545,7 @@ export function SoundStudio({
         </div>
 
         <div className="min-h-0 min-w-0 flex-1 overflow-auto p-3">
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
+          <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))]">
             <div className="min-w-0 space-y-3">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-wide text-sky-300/70">{selected.category}</p>

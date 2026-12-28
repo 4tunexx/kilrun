@@ -8,6 +8,8 @@ import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.j
 import { parseBossLook } from '@shared/horde-config';
 import { dressBoss } from './boss-skin';
 import { applyBossPose, BOSS_POSES } from './boss-poses';
+import { dropAt, SLIDE_AT } from './boss-intro';
+import { POSED_BOSS_ORDER } from './boss-poster';
 import { MONSTER_BASE_HEIGHT, MONSTER_STATS, type MonsterKind } from '@shared/horde-waves';
 import type { NetObstacleState } from '../net/types';
 import { resolvePlayerBindings } from '../editor/map-document';
@@ -94,6 +96,7 @@ class Monster {
   private speed = 0;
   private lastPower = '';
   private posed = 0;
+  private introAt = 0;
   private seenAttack: number;
   private seenHp: number;
   private barHp = -1;
@@ -156,7 +159,7 @@ class Monster {
           scene,
           clips,
           resolvePlayerBindings(undefined, clips.map((c) => c.name || '(unnamed)')),
-          { blendSec: 0.15 }
+          { blendSec: 0.15, life: true }
         );
       })
       .catch((err) => console.warn('[horde] enemy model failed to load', err));
@@ -209,10 +212,13 @@ class Monster {
   private applySize(grow: number) {
     const girth = MONSTER_STYLES[this.kind].girth;
     const s = this.size * (0.25 + 0.75 * grow);
-    this.body.scale.set(s * girth, s, s * girth);
+    const squash = this.anim?.squash ?? 0;
+    const wide = s * girth * (1 - squash * 0.6);
+    this.body.scale.set(wide, s * (1 + squash), wide);
   }
 
-  sync(state: NetObstacleState) {
+  /** Returns the health lost since the last call. */
+  sync(state: NetObstacleState): number {
     this.state = state;
     this.place(state);
     // The roar before a leap: the power-up pose, arms flung wide.
@@ -224,9 +230,25 @@ class Monster {
       this.anim?.triggerAttack('punch', state.intervalMs);
     }
     const hp = state.hp ?? 0;
-    if (hp < this.seenHp) this.anim?.triggerHit();
+    const lost = this.seenHp - hp;
     this.seenHp = hp;
+    if (lost > 0) {
+      // A boss barely feels a bullet; a small one is thrown about by it.
+      this.anim?.triggerHit(Math.min(1.3, 0.35 + (lost / Math.max(1, state.maxHp ?? 100)) * 2.5));
+      this.anim?.setVitality(hp / Math.max(1, state.maxHp ?? hp));
+      return this.updateBar(hp, state.maxHp ?? 0), lost;
+    }
     this.updateBar(hp, state.maxHp ?? 0);
+    return 0;
+  }
+
+  /** Middle of the body, for effects. */
+  chest(out = new THREE.Vector3()): THREE.Vector3 {
+    return out.copy(this.root.position).setY(this.root.position.y + MONSTER_BASE_HEIGHT * this.size * 0.66);
+  }
+
+  freeze(ms: number) {
+    this.anim?.freeze(ms);
   }
 
   /** Shown once an enemy is hurt, and always on elites and bosses. */
@@ -294,9 +316,19 @@ class Monster {
     const moved = Math.hypot(this.root.position.x - before.x, this.root.position.z - before.z);
     this.speed += (moved / Math.max(step, 1e-4) - this.speed) * Math.min(1, step * 10);
 
+    const posing = this.kind === 'boss' && !this.diedAt && this.state.power === 'intro';
+    if (posing && !this.introAt) this.introAt = now;
+    const introAge = this.introAt ? (now - this.introAt) / 1000 : 0;
+    if (this.introAt) {
+      // It crashes down from above, and is drawn over its poster.
+      this.body.position.y = posing ? dropAt(introAge) * MONSTER_BASE_HEIGHT * this.size : 0;
+      this.body.traverse((o) => (o.renderOrder = posing ? POSED_BOSS_ORDER : 0));
+      if (!posing) this.introAt = 0;
+    }
     // Big bodies take long strides: pace the legs to the body's own scale.
     const pace = this.speed / Math.max(0.6, this.size);
-    this.anim?.update(step, {
+    // The freeze frame behind its name.
+    this.anim?.update(posing && introAge > SLIDE_AT ? step * 0.04 : step, {
       alive: !this.diedAt,
       moving: pace > 0.35,
       speed: pace,
@@ -311,7 +343,6 @@ class Monster {
     });
 
     // Introduction: strike this boss's pose on top of the idle.
-    const posing = this.kind === 'boss' && !this.diedAt && this.state.power === 'intro';
     this.posed = posing ? Math.min(1, this.posed + step * 2.5) : 0;
     if (this.posed > 0 && !this.placeholder) {
       const pose = BOSS_POSES[parseBossLook(this.state.bossLook)?.pose ?? 0];
@@ -324,7 +355,7 @@ class Monster {
     if (this.label) this.label.visible = !posing;
     if (this.bar) this.bar.sprite.visible = !posing;
 
-    if (!this.hasClips && !this.diedAt && !this.placeholder) {
+    if (!this.hasClips && !this.diedAt && !this.placeholder && !posing) {
       // A model with no animations still bobs along.
       this.body.position.y = this.speed > 0.35 ? Math.abs(Math.sin(now / 110)) * 0.12 : 0;
     }
@@ -359,6 +390,9 @@ export class HordeMonsterLayer {
   /** One material per source material and look, shared by every enemy. */
   private readonly materials = new Map<string, THREE.Material>();
 
+  /** An enemy lost health, whoever did it. */
+  onHurt: ((at: THREE.Vector3, lost: number, who: { freeze(ms: number): void }) => void) | null = null;
+
   constructor(scene: THREE.Scene) {
     this.root.name = 'horde-monsters';
     scene.add(this.root);
@@ -381,7 +415,8 @@ export class HordeMonsterLayer {
         this.alive.set(o.id, monster);
         this.root.add(monster.root);
       }
-      monster.sync(o);
+      const lost = monster.sync(o);
+      if (lost > 0) this.onHurt?.(monster.chest(), lost, monster);
     }
     for (const [id, monster] of this.alive) {
       if (seen.has(id)) continue;

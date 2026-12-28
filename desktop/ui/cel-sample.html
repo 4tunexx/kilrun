@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Cel shading sample</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0b0d14; color: #fff; font: 700 15px system-ui, sans-serif; overflow: hidden; }
+      #stage { position: absolute; inset: 0; display: flex; gap: 4px; }
+      iframe { flex: 1; border: 0; height: 100%; }
+      #host { position: absolute; inset: 0; }
+      #tag { position: absolute; left: 12px; top: 12px; padding: 4px 10px; background: #fcd34d; color: #000; border: 2px solid #000; }
+    </style>
+    <script>window.__KILRUN_ENGINE__ = true;</script>
+  </head>
+  <body>
+    <script type="module" src="/src/cel-sample.ts"></script>
+  </body>
+</html>

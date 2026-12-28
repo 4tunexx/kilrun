@@ -3,6 +3,7 @@
  * cover. One renderer and one character are reused, one picture at a time.
  */
 import * as THREE from 'three';
+import { renderInked } from '@/components/game/renderer/cel-shading';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { SkinAttachment } from '@/lib/player-skins';
 import { PlayerAnimController } from '../entities/player-anim-controller';
@@ -118,7 +119,7 @@ async function shoot(attachments: SkinAttachment[], focus: TemplateFocus, size: 
     .add(target);
   r.camera.lookAt(target);
   r.renderer.setSize(size, size, false);
-  r.renderer.render(r.scene, r.camera);
+  renderInked(r.renderer, r.scene, r.camera);
   return r.renderer.domElement.toDataURL('image/jpeg', 0.9);
 }
 

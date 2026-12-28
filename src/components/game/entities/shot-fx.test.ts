@@ -18,8 +18,9 @@ describe('shot effects', () => {
     expect(tracer.geometry.getAttribute('position').getZ(1)).toBeCloseTo(4.9, 2);
     for (let i = 0; i < 30; i++) fx.update(0.02);
     expect(fx.count).toBe(0);
-    // The reusable blast light and flash stay behind, and the bullet hole.
-    expect(scene.children).toHaveLength(3);
+    // The reusable blast light and flash stay behind, the empty comic layer, and the bullet hole.
+    expect(scene.children).toHaveLength(4);
+    expect(fx.anime.count).toBe(0);
     expect(fx.holeCount).toBe(1);
   });
 

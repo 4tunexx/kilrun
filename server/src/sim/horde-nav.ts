@@ -4,6 +4,7 @@
  * standing on them; seekers follow A* waypoints around those.
  */
 import { GRAVITY, JUMP_PAD_BOOST } from './constants.js';
+import { toPadLocal } from '../../../shared/sim-core.js';
 
 export type NavPad = {
   kind?: string;
@@ -20,6 +21,8 @@ export type NavPad = {
   open?: boolean;
   slopeGradX?: number;
   slopeGradY?: number;
+  /** Turn about its centre, in radians. */
+  rotYaw?: number;
 };
 
 export type NavPoint = { x: number; y: number };
@@ -34,7 +37,7 @@ export type NavGraph = {
 };
 
 export const NAV_CELL = 1.2;
-const MAX_NODES = 6000;
+const MAX_NODES = 12000;
 /** Half a body, so enemies don't hug walls closer than they fit. */
 const WALL_MARGIN = 0.45;
 const TALL = 1.2;
@@ -67,6 +70,20 @@ export function navCellKey(x: number, y: number): string {
 function eachCell(pad: NavPad, margin: number | null, visit: (key: string) => void): void {
   const hx = Math.max(0.4, pad.width / 2) + (margin ?? 0);
   const hy = Math.max(0.4, pad.depth / 2) + (margin ?? 0);
+  const yaw = pad.rotYaw ?? 0;
+  if (Math.abs(Math.sin(yaw * 2)) > 0.01) {
+    const reach = Math.hypot(hx, hy);
+    const slack = margin === null ? NAV_CELL / 2 : 0;
+    for (let ix = Math.floor((pad.x - reach) / NAV_CELL); ix <= Math.ceil((pad.x + reach) / NAV_CELL); ix++) {
+      for (let iy = Math.floor((pad.y - reach) / NAV_CELL); iy <= Math.ceil((pad.y + reach) / NAV_CELL); iy++) {
+        const { lx, ly } = toPadLocal(ix * NAV_CELL, iy * NAV_CELL, pad.x, pad.y, yaw);
+        if (Math.abs(lx) <= hx + slack && Math.abs(ly) <= hy + slack) visit(cellKey(ix, iy));
+      }
+    }
+    return;
+  }
+  // A quarter turn swaps the sides.
+  if (Math.abs(Math.sin(yaw)) > 0.5) return eachCell({ ...pad, width: pad.depth, depth: pad.width, rotYaw: 0 }, margin, visit);
   const [low, high] = margin === null ? [Math.round, Math.round] : [Math.ceil, Math.floor];
   const minX = low((pad.x - hx) / NAV_CELL);
   const maxX = high((pad.x + hx) / NAV_CELL);
@@ -80,21 +97,33 @@ function eachCell(pad: NavPad, margin: number | null, visit: (key: string) => vo
 const isThin = (pad: NavPad) => Math.min(pad.width, pad.depth) <= NAV_CELL;
 const isSlope = (pad: NavPad) => Boolean(pad.slopeGradX || pad.slopeGradY);
 
+/** Height of a ramp in the middle of a cell. */
+function slopeTop(pad: NavPad, key: string): number {
+  const [ix, iy] = key.split(':').map(Number) as [number, number];
+  const { lx, ly } = toPadLocal(ix * NAV_CELL, iy * NAV_CELL, pad.x, pad.y, pad.rotYaw ?? 0);
+  const within = (v: number, half: number) => Math.max(-half, Math.min(half, v));
+  return pad.z + (pad.slopeGradX ?? 0) * within(lx, pad.width / 2) + (pad.slopeGradY ?? 0) * within(ly, pad.depth / 2);
+}
+
+/** Wide enough to be a place of its own, reached by a ramp or a jump pad, rather than an obstacle. */
+const PLATEAU = 3;
+
 export function buildPadNavGraph(pads: NavPad[]): NavGraph {
   const solid = pads.filter((p) => !p.open);
   const tops = new Map<string, number[]>();
   for (const pad of solid) {
     eachCell(pad, null, (key) => {
+      const top = isSlope(pad) ? slopeTop(pad, key) : pad.z;
       const list = tops.get(key);
-      if (list) list.push(pad.z);
-      else tops.set(key, [pad.z]);
+      if (list) list.push(top);
+      else tops.set(key, [top]);
     });
   }
 
   const blocked = new Set<string>();
   for (const pad of solid) {
     const height = pad.height ?? 0;
-    if (height < TALL || isSlope(pad)) continue;
+    if (height < TALL || isSlope(pad) || Math.min(pad.width, pad.depth) >= PLATEAU) continue;
     const thin = isThin(pad);
     eachCell(pad, thin ? WALL_MARGIN : 0, (key) => {
       const here = tops.get(key) ?? [];

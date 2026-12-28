@@ -23,6 +23,11 @@ import {
   type MapDocument,
 } from '../map-document';
 
+import { darkness } from './training-architecture';
+import { createKit, skyTexture, type Kit } from './training-kit';
+import { trialKit } from './trial-kit';
+import { trialStyle } from './trial-style';
+
 /** Tiny seeded PRNG so the maze is identical every time the template is built. */
 function mulberry32(seed: number) {
   let a = seed >>> 0;
@@ -121,7 +126,7 @@ export function createDeathrunHuntMap(name = HUNT_MAP_NAME): MapDocument {
   // ── Start area ──────────────────────────────────────────────────────────
   floor('Start Floor', 'hunt_floor', 0, 0, 18, 10, '#3d5a80');
   for (let i = 0; i < 8; i += 1) {
-    marker(`Runner Spawn ${i + 1}`, 'start', [-7 + i * 2, 0, 0], '#22c55e');
+    marker(`Runner Spawn ${i + 1}`, 'start', [-5.6 + i * 1.6, 0, 0], '#22c55e');
   }
 
   // ── Course (z 4..100, 12 wide) ──────────────────────────────────────────
@@ -315,13 +320,25 @@ export function createDeathrunHuntMap(name = HUNT_MAP_NAME): MapDocument {
     reminderEverySec: 5,
   };
 
+  // Plain blocks become stone. What you use or fear keeps its colour.
+  for (const e of entities) if (e.kind === 'prop' && e.primitive === 'box' && !e.customModelUrl) e.model = 'hammer-solid';
+  trialStyle(entities);
+  const kit: Kit = createKit();
+  darkness(kit, 18, 86, 6, 78);
+  const { line } = trialKit(kit);
+  line([[0, 0, 101], [0, 0, 104]]);
+  for (const e of kit.entities) entities.push({ ...e, id: id('scenery'), layerId: 'hunt_floor' });
   const now = new Date().toISOString();
   return {
     version: 1,
     name,
     gameMode: 'deathrun',
     gridSize: 1,
-    environment: { ...DEFAULT_ENVIRONMENT },
+    environment: {
+      ...DEFAULT_ENVIRONMENT,
+      sky: 'custom', skyTextureUrl: skyTexture('void-violet'), particles: 'motes', skyColor: '#1f1930', fogColor: '#1c182b', fogDensity: 0.005, horizonColor: '#392c58', voidColor: '#08060f',
+      floor: 'void', gridVisible: false, voidFogColor: '#1c182b', voidFogDensity: 0.005, voidFloorColor: '#1c182b', voidFloorOpacity: 0, voidShadowIntensity: 0, ambientIntensity: 1.1, sunIntensity: 1.7, sunColor: '#e6e2ff',
+    },
     layers,
     entities,
     modeSettings: {

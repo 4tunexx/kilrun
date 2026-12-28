@@ -18,7 +18,9 @@ import {
 } from '@shared/power-definitions';
 import { getLucideIcon } from '@/lib/move-icons';
 import type { GameProgressionSnapshot } from '@shared/ability-progression';
+import { chaptersBetween } from '@/lib/story-films';
 import { getPowerTreeConfig, type PowerTreeConfig } from '@/lib/power-tree-config';
+import { StoryEmblem } from '@/components/story/story-emblem';
 import { playSound } from '../effects/soundboard';
 import { MenuSfxRoot } from '../effects/menu-sfx';
 
@@ -672,6 +674,15 @@ export function LevelUpPopup({
             </p>
           )}
         </div>
+        {chaptersBetween(event.fromLevel, event.toLevel).map((film) => (
+          <div key={film.id} className="mx-6 mb-2 flex items-center gap-3 border-2 border-black px-3 py-2" style={{ background: `#${film.color.toString(16).padStart(6, '0')}` }}>
+            <StoryEmblem film={film} className="h-12 w-12 shrink-0" />
+            <div className="text-left text-white">
+              <p className="text-sm font-black leading-tight">New chapter: {film.title}</p>
+              <p className="text-xs">Watch it in your Profile, under Story Book.</p>
+            </div>
+          </div>
+        ))}
         {event.unlocked.length > 0 && (
           <div className="px-6 pb-2">
             <p className="text-[11px] font-black uppercase tracking-wide text-white/40 mb-2 text-center">

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { LAND_STEP_CLIMB } from '@shared/sim-constants';
 import type { CsgLocalPad } from './map-document';
+import { facetGeometry, hexGeometry, slabGeometry } from './slab-geometry';
 
 export type HammerPrimitive =
   | 'box'
@@ -16,7 +17,9 @@ export type HammerPrimitive =
   | 'wedge'
   | 'ramp'
   | 'sphere'
-  | 'pyramid';
+  | 'pyramid'
+  | 'slab'
+  | 'hex';
 
 export const HAMMER_PRIMITIVES: {
   id: HammerPrimitive;
@@ -35,6 +38,8 @@ export const HAMMER_PRIMITIVES: {
   { id: 'ramp', label: 'Ramp', hint: 'Sloped wedge for climbs', defaultSize: [2, 1, 3] },
   { id: 'sphere', label: 'Sphere', hint: 'Ball / boulder volume', defaultSize: [1.4, 1.4, 1.4] },
   { id: 'pyramid', label: 'Pyramid', hint: 'Four-sided pyramid', defaultSize: [2, 1.5, 2] },
+  { id: 'slab', label: 'Chipped slab', hint: 'Low-poly stone block with broken edges', defaultSize: [4, 1, 4] },
+  { id: 'hex', label: 'Hex platform', hint: 'Six-sided low-poly stone platform', defaultSize: [5, 1, 5] },
 ];
 
 export function isHammerPrimitive(v: unknown): v is HammerPrimitive {
@@ -68,9 +73,8 @@ export function hammerArchCollisionPads(size: [number, number, number]): CsgLoca
  * Boxes filling a round (or elliptical) footprint: one strip per pair of
  * opposite edges of a regular polygon, whose union is exactly that polygon.
  */
-function discPads(rx: number, rz: number, y0: number, y1: number): CsgLocalPad[] {
+function discPads(rx: number, rz: number, y0: number, y1: number, strips = Math.max(rx, rz) >= 1 ? 8 : 6): CsgLocalPad[] {
   const r = Math.max(rx, rz);
-  const strips = r >= 1 ? 8 : 6;
   const half = Math.PI / (strips * 2);
   const along = r * Math.cos(half);
   const across = r * Math.sin(half);
@@ -119,6 +123,8 @@ export function hammerShapeCollisionPads(
       return hammerArchCollisionPads(size);
     case 'cylinder':
       return discPads(radius, radius, 0, h);
+    case 'hex':
+      return discPads(radius, radius, 0, h, 3);
     case 'circle':
       return discPads(radius, radius, 0, Math.max(0.08, h));
     case 'oval':
@@ -211,6 +217,10 @@ export function makeHammerGeometry(
       return new THREE.SphereGeometry(Math.max(w, h, d) * 0.5, 20, 16);
     case 'pyramid':
       return new THREE.ConeGeometry(Math.max(w, d) * 0.55, h, 4);
+    case 'slab':
+      return slabGeometry(w, h, d);
+    case 'hex':
+      return hexGeometry(Math.max(w, d), h);
     case 'wedge':
     case 'ramp': {
       // Triangle prism along Z (ramp rises toward +Z).
@@ -229,11 +239,7 @@ export function makeHammerGeometry(
         0, 3, 4, // left
         1, 5, 2, // right
       ];
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      geo.setIndex(indices);
-      geo.computeVertexNormals();
-      return geo;
+      return facetGeometry(indices.flatMap((i) => [positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!]));
     }
     case 'arch': {
       // Visual is built in makeHammerSolidObject (pillars + lintel + torus).

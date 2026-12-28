@@ -1,148 +1,112 @@
 /**
- * "Dustfall Outpost" — 4v4 competitive arena built from the Synty POLYGON Starter pieces converted in
- * public/game/synty (scripts/blender/convert_synty.py). Every visible piece is a real GLB; collision comes
- * from `collisionSize` (the measured model size in public/game/synty/_sizes.json), so what you see is what
- * blocks you. Layout: Team A north, Team B south, a ruined farmhouse in the middle, two raised watchtowers
- * on the flanks reached by crate stairs, wrecks and crate stacks as cover. Editor coords: x lateral,
- * y up, z forward (models are bottom-aligned).
+ * "The Loop", Competitive 4v4, 56 x 62 m, the same for both teams.
+ * The course of the title art: a raised loop round a dark pit, a stone in the middle with
+ * a lit doorway, saws down one side of the loop and spikes down the other. The pit is
+ * the quiet way, full of cover, with ramps up at both ends.
  */
-import { createEmptyMap, defaultAnimation, generateId, type EditorEntity, type MapDocument } from '../map-document';
+import type { MapDocument } from '../map-document';
+import { jumpPad } from './jump-pad';
+import { darkness } from './training-architecture';
+import { ACCENT, AMBER, createKit, finishTrainingMap, skyTexture } from './training-kit';
+import { trialKit } from './trial-kit';
+import { ENERGY, LINE, STONE, VIOLET_LIGHT } from './trial-style';
 
-export const DUSTFALL_NAME = 'Dustfall Outpost';
-const U = (n: string) => `/game/synty/SM_${n}.glb`;
+export const DUSTFALL_NAME = 'The Loop — Competitive';
 
-/** Measured sizes [w, h, d] (metres) from the Blender conversion. */
-const SIZE: Record<string, [number, number, number]> = {
-  Generic_Ground_Flat_01: [15.85, 0.46, 14.7],
-  PolygonApocalypse_Bld_House_01: [14.17, 6.36, 11.96],
-  PolygonCity_Veh_Car_Small_01: [2.07, 1.73, 4.08],
-  PolygonPrototype_Buildings_Column_2x3_01P: [0.4, 3, 0.4],
-  PolygonPrototype_Buildings_Floor_5x5_01P: [5, 0.1, 5],
-  PolygonPrototype_Buildings_WallDoor_2x3_01P: [2, 3, 0.17],
-  PolygonPrototype_Buildings_WallWindow_2x3_01P: [2, 3, 0.17],
-  PolygonPrototype_Buildings_Block_1x1_01P: [1, 1, 1],
-  PolygonPrototype_Prop_Crate_03: [1, 1, 1],
-  PolygonPrototype_Prop_Cone_01: [0.45, 0.82, 0.45],
-  Generic_Tree_01: [1.81, 3.3, 1.7],
-  Generic_Tree_02: [1.39, 3.51, 1.47],
-  Generic_Tree_03: [1.73, 3.49, 1.54],
-  Generic_Tree_04: [1.82, 3.22, 1.54],
-  Generic_TreeDead_01: [2.03, 5.24, 3],
-  Generic_TreeStump_01: [0.78, 0.5, 0.82],
-  Generic_Small_Rocks_01: [1.31, 0.09, 1.63],
-  Generic_Small_Rocks_02: [2.04, 0.09, 1.97],
-  Generic_Mountains_Soft_01: [36.92, 2.39, 21.06],
-  Generic_Mountains_Grass_02: [14.49, 5.54, 14.48],
-};
+const HX = 28;
+const HZ = 31;
 
 export function createDustfallOutpostMap(name = DUSTFALL_NAME): MapDocument {
-  const doc = createEmptyMap(name, 'competitive');
-  const spawnLayer = doc.layers.find((l) => /spawn/i.test(l.name))?.id ?? doc.layers[0]!.id;
-  const floorLayer = doc.layers.find((l) => /floor/i.test(l.name))?.id ?? spawnLayer;
-  const propLayer = doc.layers.find((l) => /prop/i.test(l.name))?.id ?? floorLayer;
-  doc.entities = doc.entities.filter((e) => e.kind.startsWith('spawn') || e.kind === 'light');
+  const kit = createKit();
+  const { add, prop, neon, lamp, reactive, area } = kit;
+  const { slab, hex, ramp, line, panel, gateway, saw, spikes, racks, water } = trialKit(kit);
 
-  /** Place a Synty GLB. `solid` pieces get exact collision from the measured size × scale. */
-  const put = (
-    key: string,
-    pos: [number, number, number],
-    opts: { yaw?: number; s?: number | [number, number, number]; solid?: boolean; layer?: string } = {}
-  ) => {
-    const sc = opts.s === undefined ? [1, 1, 1] : typeof opts.s === 'number' ? [opts.s, opts.s, opts.s] : opts.s;
-    const solid = opts.solid ?? false;
-    const e: EditorEntity = {
-      id: generateId(), name: key.replace(/_01P?$/, ''), kind: 'prop', layerId: opts.layer ?? (solid ? floorLayer : propLayer),
-      customModelUrl: U(key), position: pos, rotation: [0, opts.yaw ?? 0, 0], scale: sc as [number, number, number],
-      solid, animation: defaultAnimation(),
-      ...(solid ? { collisionSize: SIZE[key] } : { collideMaterial: 'walkthrough' as const }),
-    };
-    doc.entities.push(e);
-  };
+  slab('Pit floor', 0, 0, HX * 2, HZ * 2, 0, { base: -0.5, color: STONE.wall });
+  for (const s of [-1, 1]) {
+    slab('Outer wall', 0, s * (HZ + 0.6), HX * 2 + 2.4, 1.2, 9, { base: -0.5, color: STONE.deep });
+    slab('Outer wall', s * (HX + 0.6), 0, 1.2, HZ * 2, 9, { base: -0.5, color: STONE.deep });
+    neon('Wall light', [0, 7.4, s * (HZ - 0.02)], [HX * 2 - 2, 0.08, 0.06], LINE);
+    neon('Wall light', [s * (HX - 0.02), 7.4, 0], [0.06, 0.08, HZ * 2 - 2], LINE);
+  }
 
-  // ── Ground: 4×4 tiles, top surface at y = 0 ─────────────────────────────
-  const GX = 15.8, GZ = 14.6;
-  for (let i = 0; i < 4; i += 1) {
-    for (let j = 0; j < 4; j += 1) {
-      put('Generic_Ground_Flat_01', [(i - 1.5) * GX, -0.46, (j - 1.5) * GZ], { solid: true, yaw: ((i + j) % 4) * 0 });
+  // The stone in the middle and its doorway of light.
+  hex('Middle stone', 0, 0, 7, 3.4, { color: STONE.path });
+  gateway('Doorway', 0, 0, 0, 2.6, 3.4);
+  for (const s of [-1, 1]) {
+    ramp('Middle ramp', s * 9.4, 0, s > 0 ? -90 : 90, 4, 7, 3.4);
+    slab('Middle cover', s * 4.6, 0, 0.7, 2.6, 4.6, { base: 3.4, color: STONE.wall });
+    line([[s * 14.6, 0, 0], [s * 13.2, 0, 0]]);
+  }
+  lamp([0, 9, 0], LINE, 2, 26);
+  area('The Doorway', 0, 0, 16, 16);
+
+  for (const s of [-1, 1]) {
+    const team = s < 0 ? 'team_a' : 'team_b';
+    const label = s < 0 ? 'Team A' : 'Team B';
+    const color = s < 0 ? ACCENT : AMBER;
+    const light = s < 0 ? '#4cc3ff' : '#ff9d3c';
+    const home = s < 0 ? 180 : 0;
+
+    slab(`${label} dock`, 0, s * 25, 24, 9.6, 3, { color: STONE.block });
+    for (const [x, w] of [[0, 6.6], [-7, 4], [7, 4]] as const) {
+      slab('Dock shield', x, s * 24.4, w, 0.7, 5.4, { base: 3, color: STONE.wall });
+      neon('Shield light', [x, 5.4, s * 24.4], [w - 0.4, 0.06, 0.3], light);
     }
-  }
+    [-6, -2, 2, 6].forEach((x, i) => add(`${label} spawn ${i + 1}`, `spawn_${team}` as const, [x, 3, s * 27], { color, rotation: [0, home + 180, 0] }));
+    for (const x of [-10, 10]) prop('crate', [x, 3, s * 28.8], 14, [0.95, 0.95, 0.95]);
+    racks(0, s * 29.2, 0, 4, 3);
+    for (const x of [-7.6, 7.6]) ramp('Pit ramp', x, s * 16.5, home, 4, 7.6, 3);
+    lamp([0, 7.6, s * 25], light, 1.5, 24);
+    area(`${label} Dock`, 0, s * 25, 26, 12);
 
-  // ── Central farmhouse (solid landmark) with a courtyard wall line ───────
-  put('PolygonApocalypse_Bld_House_01', [0, 0, 0], { solid: true });
-  const wall = (x: number, z: number, yaw: number, win = false) =>
-    put(win ? 'PolygonPrototype_Buildings_WallWindow_2x3_01P' : 'PolygonPrototype_Buildings_WallDoor_2x3_01P', [x, 0, z], { yaw, solid: true, s: [1.5, 1, 1] });
-  // Courtyard walls: broken segments leaving gaps to flow through.
-  [[-12, -9], [-9, -9], [9, -9], [12, -9], [-12, 9], [-9, 9], [9, 9], [12, 9]].forEach(([x, z], i) => wall(x!, z!, 0, i % 2 === 0));
-  [[-13.5, -6], [-13.5, 6], [13.5, -6], [13.5, 6]].forEach(([x, z]) => wall(x!, z!, 90, true));
+    // Straight ahead: one stone between the dock and the middle.
+    hex('Middle step', 0, s * 13.7, 2.8, 3.2, { yaw: 30 });
+    line([[0, 3, s * 23.6], [0, 3, s * 20.6]], light);
+    line([[0, 3.2, s * 15.6], [0, 3.2, s * 11.8]]);
 
-  // ── Watchtowers on the flanks (x = ±24): 6×6 deck at 3 m on 4 columns, crate stairs up ──
-  const tower = (sx: number) => {
-    const cx = sx * 24;
-    [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]].forEach(([dx, dz]) =>
-      put('PolygonPrototype_Buildings_Column_2x3_01P', [cx + dx!, 0, dz!], { solid: true }));
-    put('PolygonPrototype_Buildings_Floor_5x5_01P', [cx, 3, 0], { solid: true, s: [1.25, 1, 1.25] });
-    // Stairs of crates (1 m, 2 m) + a block; approach from the centre side.
-    const dir = -sx;
-    put('PolygonPrototype_Prop_Crate_03', [cx + dir * 5.2, 0, 0.6], { solid: true });
-    put('PolygonPrototype_Prop_Crate_03', [cx + dir * 4.1, 0, 0.6], { solid: true, s: [1, 2, 1] });
-    put('PolygonPrototype_Buildings_Block_1x1_01P', [cx + dir * 3.3, 0, 0.6], { solid: true, s: [1, 2.9, 1] });
-    // Low parapet on the outer edge.
-    put('PolygonPrototype_Buildings_WallWindow_2x3_01P', [cx - dir * 3.1, 3.1, 0], { solid: true, yaw: 90, s: [3, 0.45, 1] });
-  };
-  tower(-1);
-  tower(1);
-
-  // ── Cover: wrecks, crate stacks, cones ───────────────────────────────────
-  [[-10, -18, 20], [10, -18, -20], [-10, 18, -15], [10, 18, 15], [0, -13, 90], [0, 13, 90]].forEach(([x, z, yaw]) =>
-    put('PolygonCity_Veh_Car_Small_01', [x!, 0, z!], { solid: true, yaw: yaw! }));
-  const stack = (x: number, z: number, h: number) => {
-    for (let k = 0; k < h; k += 1) put('PolygonPrototype_Prop_Crate_03', [x + (k % 2) * 0.15, k, z], { solid: true, yaw: k * 11 });
-  };
-  [[-17, -14, 2], [17, -14, 2], [-17, 14, 2], [17, 14, 2], [-4, -6.5, 1], [4, 6.5, 1], [-6, 15, 2], [6, -15, 2]].forEach(([x, z, h]) =>
-    stack(x!, z!, h!));
-  [[-3, -20], [3, -20], [-3, 20], [3, 20]].forEach(([x, z]) => put('PolygonPrototype_Prop_Cone_01', [x!, 0, z!], { solid: false, s: 1.4 }));
-
-  // ── Scenery (walk-through): tree line, stumps, rocks, mountain backdrop ──
-  const trees = ['Generic_Tree_01', 'Generic_Tree_02', 'Generic_Tree_03', 'Generic_Tree_04'];
-  for (let i = 0; i < 46; i += 1) {
-    const a = (i / 46) * Math.PI * 2;
-    const rx = 36 + (i % 3) * 2.2, rz = 33 + (i % 4) * 1.6;
-    put(i % 11 === 0 ? 'Generic_TreeDead_01' : trees[i % 4]!, [Math.cos(a) * rx, 0, Math.sin(a) * rz], { yaw: i * 53, s: 1.5 + (i % 5) * 0.22 });
-  }
-  [[-28, -10], [27, 12], [-26, 14], [28, -13], [-8, 27], [9, -28]].forEach(([x, z], i) => put('Generic_TreeStump_01', [x!, 0, z!], { yaw: i * 70, s: 1.4 }));
-  [[-14, 3], [15, -4], [-5, -25], [6, 24], [-22, 20], [22, -21]].forEach(([x, z], i) =>
-    put(i % 2 ? 'Generic_Small_Rocks_01' : 'Generic_Small_Rocks_02', [x!, 0.02, z!], { yaw: i * 40, s: 1.6 }));
-  put('Generic_Mountains_Soft_01', [0, 0, -56], { s: 2.2 });
-  put('Generic_Mountains_Soft_01', [0, 0, 56], { yaw: 180, s: 2.2 });
-  put('Generic_Mountains_Soft_01', [-64, 0, 0], { yaw: 90, s: 2.2 });
-  put('Generic_Mountains_Soft_01', [64, 0, 0], { yaw: -90, s: 2.2 });
-  [[-48, -48], [48, -48], [-48, 48], [48, 48]].forEach(([x, z], i) => put('Generic_Mountains_Grass_02', [x!, 0, z!], { yaw: i * 90, s: 2.4 }));
-
-  // ── Spawns: Team A north, Team B south, on the ground ───────────────────
-  // 4v4: the blank competitive map ships 3 spawns a side, so top each team up to 4.
-  for (const kind of ['spawn_team_a', 'spawn_team_b'] as const) {
-    const own = doc.entities.filter((e) => e.kind === kind);
-    while (own.length < 4 && own.length > 0) {
-      const copy = { ...own[0]!, id: generateId(), name: `${own[0]!.name.replace(/\d+$/, '').trim()} ${own.length + 1}` };
-      doc.entities.push(copy);
-      own.push(copy);
+    // The loop: a corner each side, then the long runs.
+    for (const x of [-1, 1]) {
+      hex('Corner stone', x * 20, s * 21.4, 4.4, 3.4, { yaw: 30 });
+      line([[x * 9, 3, s * 21.4], [x * 11.6, 3, s * 21.4]]);
+      line([[x * 17.4, 3.4, s * 21.4], [x * 20, 3.4, s * 21.4], [x * 20, 3.4, s * 18.4]]);
+      slab('Loop stone', x * 20, s * 10.8, 4, 7, 3, { color: STONE.path });
+      line([[x * 20, 3, s * 14], [x * 20, 3, s * 7.6]]);
+      lamp([x * 20, 7, s * 16], x < 0 ? ENERGY : VIOLET_LIGHT, 1.1, 18);
     }
-  }
-  doc.modeSettings = { ...doc.modeSettings, competitive: { ...doc.modeSettings?.competitive, maxPlayersPerTeam: 4 } };
-  const spawns = doc.entities.filter((e) => e.kind === 'spawn_team_a' || e.kind === 'spawn_team_b');
-  const xs = [-6, -2, 2, 6];
-  let a = 0, b = 0;
-  for (const sp of spawns) {
-    if (sp.kind === 'spawn_team_a') sp.position = [xs[a++ % 4]!, 0, -26];
-    else sp.position = [xs[b++ % 4]!, 0, 26];
-  }
+    saw('Loop saw', 18.8, s * 10.8, 90, 2.2, 3, 1.1, VIOLET_LIGHT);
+    saw('Loop saw', 21.4, s * 8.6, 90, 2.2, 3, -1.1);
+    spikes('Loop spikes', -21, s * 12, 3);
+    spikes('Loop spikes', -19, s * 9, 3);
+    panel('Run wall', -23.4, s * 6.4, 0, 9, 7);
 
-  // ── Atmosphere: overcast dusk, no grid, soft fog ────────────────────────
-  doc.environment = {
-    ...doc.environment,
-    sky: 'dusk', skyColor: '#3c4654', fogColor: '#4a5360', fogDensity: 0.011,
-    floor: 'solid', floorColor: '#2c3228', gridVisible: false,
-    ambientIntensity: 0.7, sunIntensity: 0.95, sunColor: '#ffe2b8',
-  };
-  return doc;
+    // The pit.
+    water('Spill', [-13.6, -10.4, Math.min(s * 4.4, s * 13.4), Math.max(s * 4.4, s * 13.4)], 0);
+    racks(12.6, s * 9.6, 90, 4);
+    prop('container-long', [-6.2, 0, s * 9.4], 20 * s);
+    prop('container-small', [4.8, 0, s * 9.6], 70);
+    prop('barrier-concrete', [15.6, 0, s * 4.4], 90, [3, 1.3, 1]);
+    prop('crate', [-15.6, 0, s * 15.4], 15, [1.4, 1.4, 1.4]);
+    reactive('Fuel canister', 'explosive', [14.6, 0, s * 16], [0.9, 1.4, 0.9], 'hazard');
+    jumpPad(kit, s * -16, s * 7.5, 14.5);
+    lamp([-11, 3, s * 9], '#7fe0ff', 0.9, 14);
+  }
+  for (const x of [-1, 1]) {
+    hex('Loop lookout', x * 20, 0, 3.6, 3.8, { yaw: 30, color: STONE.wall });
+    line([[x * 20, 3.8, -2.4], [x * 20, 3.8, 2.4]]);
+  }
+  area('Saw Run', 20, 0, 12, 34);
+  area('Spike Run', -20, 0, 12, 34);
+
+  darkness(kit, HX, HZ, 4);
+
+  return finishTrainingMap(
+    name,
+    'competitive',
+    kit,
+    {
+      sky: 'custom', skyTextureUrl: skyTexture('void-blue'), particles: 'motes', skyColor: '#141c2c', fogColor: '#121a28', fogDensity: 0.0045, horizonColor: '#263552', voidColor: '#05080f',
+      ambientIntensity: 1, sunIntensity: 1.5, sunColor: '#e2eaff',
+    },
+    { competitive: { maxPlayersPerTeam: 4 } }
+  );
 }

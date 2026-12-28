@@ -3,13 +3,24 @@ import { HORDE_PLACES } from '@shared/horde-levels';
 import { astarPadPath, buildPadNavGraph } from '../../../../../server/src/sim/horde-nav';
 import { mapDocMonsterSpawns, mapDocPlayerSpawns, mapDocToSimPlatforms, prepareDocForPlayTest } from '../prefab-storage';
 import { validateMapForPublish } from '../map-validate';
+import { checkMapLayout } from '../map-layout';
 import { createHordePlaceMap } from './horde-places';
+import { createTrainingHordeMap } from './training-maps';
 
-describe.each(HORDE_PLACES)('$name', ({ id }) => {
-  const doc = createHordePlaceMap(id);
+const MAPS = [
+  ...HORDE_PLACES.map(({ id, name }) => ({ name, create: () => createHordePlaceMap(id) })),
+  { name: 'Containment Lab', create: () => createTrainingHordeMap() },
+];
+
+describe.each(MAPS)('$name', ({ create }) => {
+  const doc = create();
 
   it('publishes without errors or warnings', () => {
     expect(validateMapForPublish(doc).map((i) => i.message)).toEqual([]);
+  });
+
+  it('is laid out cleanly', () => {
+    expect(checkMapLayout(doc).map((i) => i.message)).toEqual([]);
   });
 
   it('keeps spawns and floors for support clear of solid pieces', () => {
