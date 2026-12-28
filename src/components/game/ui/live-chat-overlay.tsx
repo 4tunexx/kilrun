@@ -3,9 +3,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatMessage } from '../net/types';
 import { playSound } from '../effects/soundboard';
+import { detectTouchDevice } from '../utils/constants';
 
 const FADE_MS = 7000;
 const MAX_VISIBLE = 6;
+/** Kept for when the box is opened again. */
+const HISTORY = 40;
+const HISTORY_VISIBLE = 10;
+
+/** Messages on screen: the fresh ones, or the recent conversation while typing. */
+export function visibleChat<T extends { expiresAt: number }>(feed: T[], now: number, open: boolean): T[] {
+  return open ? feed.slice(-HISTORY_VISIBLE) : feed.filter((m) => m.expiresAt > now).slice(-MAX_VISIBLE);
+}
 
 interface FeedItem extends ChatMessage {
   /** Local dedupe key — server `at` alone can collide across senders. */
@@ -16,7 +25,7 @@ interface FeedItem extends ChatMessage {
 }
 
 /**
- * Enter opens the chat input (all-chat). Pressing Enter again while the box
+ * Enter opens the chat input (all-chat), Shift+Enter opens it on team chat. Pressing Enter again while the box
  * is still empty switches it to team-chat instead of submitting — matches
  * "press enter twice brings team chat" without relying on a timing window.
  * Typing then Enter submits; Escape cancels. Received messages appear
@@ -30,7 +39,11 @@ export const LiveChatOverlay: React.FC<{
   /** RoomState.adminMessage / adminMessageSeq — an admin's Live-dashboard broadcast. */
   adminMessage?: string;
   adminMessageSeq?: number;
-}> = ({ registerOnChat, sendChat, disabled = false, adminMessage, adminMessageSeq }) => {
+  /** Results screens cover the middle: sit above them, in the corner. */
+  raised?: boolean;
+}> = ({ registerOnChat, sendChat, disabled = false, adminMessage, adminMessageSeq, raised = false }) => {
+  const [touch] = useState(() => detectTouchDevice());
+  const [now, setNow] = useState(0);
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<'all' | 'team'>('all');
   const [draft, setDraft] = useState('');
@@ -48,7 +61,8 @@ export const LiveChatOverlay: React.FC<{
         expiresAt: performance.now() + FADE_MS,
       };
       playSound('chat_message');
-      setFeed((prev) => [...prev.slice(-(MAX_VISIBLE - 1)), item]);
+      setNow(performance.now());
+      setFeed((prev) => [...prev.slice(-(HISTORY - 1)), item]);
     });
   }, [registerOnChat]);
 
@@ -70,17 +84,17 @@ export const LiveChatOverlay: React.FC<{
       isAdminBroadcast: true,
     };
     playSound('chat_message');
-    setFeed((prev) => [...prev.slice(-(MAX_VISIBLE - 1)), item]);
+    setNow(performance.now());
+    setFeed((prev) => [...prev.slice(-(HISTORY - 1)), item]);
   }, [adminMessage, adminMessageSeq]);
 
-  // Sweep expired messages out of the feed.
+  // Let messages fade while there are any to fade.
+  const fading = feed.some((m) => m.expiresAt > now);
   useEffect(() => {
-    const t = setInterval(() => {
-      const now = performance.now();
-      setFeed((prev) => prev.filter((m) => m.expiresAt > now));
-    }, 500);
+    if (!fading) return;
+    const t = setInterval(() => setNow(performance.now()), 500);
     return () => clearInterval(t);
-  }, []);
+  }, [fading]);
 
   useEffect(() => {
     if (open) requestAnimationFrame(() => inputRef.current?.focus());
@@ -101,7 +115,7 @@ export const LiveChatOverlay: React.FC<{
       const tag = active?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || active?.isContentEditable) return;
       e.preventDefault();
-      setScope('all');
+      setScope(e.shiftKey ? 'team' : 'all');
       setOpen(true);
     };
     window.addEventListener('keydown', onKeyDown);
@@ -109,6 +123,13 @@ export const LiveChatOverlay: React.FC<{
   }, [open, disabled]);
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // Letters are words here, not game keys (M opened the power menu mid-sentence).
+    e.stopPropagation();
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      setScope((prev) => (prev === 'all' ? 'team' : 'all'));
+      return;
+    }
     if (e.key === 'Escape') {
       e.preventDefault();
       closeBox();
@@ -128,9 +149,13 @@ export const LiveChatOverlay: React.FC<{
   };
 
   return (
-    <div className="absolute left-[7.75rem] top-14 z-[110] w-[min(320px,55vw)] md:left-[12.25rem] pointer-events-none select-none">
-      <div className="space-y-1 mb-1">
-        {feed.map((m) =>
+    <div
+      className={`absolute w-[min(320px,55vw)] pointer-events-none select-none ${
+        raised ? 'bottom-24 left-4 z-[310]' : 'left-[7.75rem] top-14 z-[110] md:left-[12.25rem]'
+      }`}
+    >
+      <div className={`space-y-1 mb-1 ${open ? 'rounded-md bg-black/45 p-1.5' : ''}`}>
+        {visibleChat(feed, now, open).map((m) =>
           m.isAdminBroadcast ? (
             <div
               key={m.id}
@@ -164,13 +189,20 @@ export const LiveChatOverlay: React.FC<{
       </div>
       {open && (
         <div className="pointer-events-auto flex items-center gap-2 bg-black/70 rounded-md px-2 py-1.5 border border-white/20">
-          <span
-            className={`text-xs font-bold shrink-0 ${
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              // Keep the cursor in the box.
+              e.preventDefault();
+              setScope((prev) => (prev === 'all' ? 'team' : 'all'));
+            }}
+            title="Switch between everyone and your team (Tab)"
+            className={`text-xs font-bold shrink-0 rounded border border-white/25 px-1.5 py-0.5 ${
               scope === 'team' ? 'text-emerald-400' : 'text-white/70'
             }`}
           >
-            {scope === 'team' ? 'TEAM' : 'ALL'}
-          </span>
+            {scope === 'team' ? 'Team' : 'Everyone'}
+          </button>
           <input
             ref={inputRef}
             value={draft}
@@ -178,10 +210,21 @@ export const LiveChatOverlay: React.FC<{
             onKeyDown={handleInputKeyDown}
             onBlur={closeBox}
             maxLength={240}
-            placeholder="Say something…"
+            placeholder={scope === 'team' ? 'Only your team sees this' : 'Everyone sees this'}
+            aria-label="Chat message"
+            enterKeyHint="send"
             className="flex-1 bg-transparent text-sm text-white placeholder:text-white/40 outline-none min-w-0"
           />
         </div>
+      )}
+      {touch && !open && !disabled && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="pointer-events-auto rounded-md border border-white/25 bg-black/50 px-2.5 py-1.5 text-xs font-bold text-white"
+        >
+          Chat
+        </button>
       )}
     </div>
   );

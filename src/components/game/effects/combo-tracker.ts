@@ -32,7 +32,16 @@ const EMPTY: ComboSnapshot = {
   combo: 0, lastKillAt: -Infinity, streak: 0, victim: '', milestone: null,
 };
 
+/** The best of this match so far. */
+export interface ComboBests {
+  hits: number;
+  combo: number;
+  damage: number;
+}
+
 export class ComboTracker {
+  private bests: ComboBests = { hits: 0, combo: 0, damage: 0 };
+  getBests = (): ComboBests => this.bests;
   private snap = EMPTY;
   private listeners = new Set<() => void>();
   private bloodSpilled = false;
@@ -48,6 +57,11 @@ export class ComboTracker {
   hit(amount: number): ComboSnapshot {
     const now = this.clock();
     const live = now - this.snap.lastHitAt <= HIT_WINDOW_MS;
+    this.bests = {
+      ...this.bests,
+      hits: Math.max(this.bests.hits, live ? this.snap.hits + 1 : 1),
+      damage: Math.round(this.bests.damage + Math.max(0, amount)),
+    };
     return this.set({
       hits: live ? this.snap.hits + 1 : 1,
       damage: Math.round((live ? this.snap.damage : 0) + Math.max(0, amount)),
@@ -60,6 +74,7 @@ export class ComboTracker {
   kill(victim: string): { snap: ComboSnapshot; sounds: string[] } {
     const now = this.clock();
     const combo = now - this.snap.lastKillAt <= KILL_WINDOW_MS ? this.snap.combo + 1 : 1;
+    this.bests = { ...this.bests, combo: Math.max(this.bests.combo, combo) };
     const streak = this.snap.streak + 1;
     const milestone = !this.bloodSpilled ? FIRST_BLOOD : streakTier(streak);
     this.bloodSpilled = true;
@@ -88,6 +103,7 @@ export class ComboTracker {
   /** A new match: everything starts over, First Blood included. */
   reset(): void {
     this.bloodSpilled = false;
+    this.bests = { hits: 0, combo: 0, damage: 0 };
     this.died();
   }
 

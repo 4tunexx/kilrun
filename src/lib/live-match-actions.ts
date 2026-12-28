@@ -4,6 +4,7 @@ import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { canAccessAdmin } from '@/lib/roles';
 import { getSiteSecretValue } from '@/lib/site-secrets';
+import { activeGameServerUrl } from '@/lib/game-servers';
 
 async function requireStaff() {
   const session = await auth();
@@ -37,14 +38,14 @@ export type LiveMatch = {
 };
 
 /**
- * Same NEXT_PUBLIC_GAME_SERVER_URL (ws/wss) -> http/https conversion as
+ * The game server in use (Admin → Servers), same (ws/wss) -> http/https conversion as
  * adminRestartColyseus() in admin-dashboard.ts — kept local here rather
  * than factored out since it's a two-line conversion and this file already
  * mirrors that one's overall shape.
  */
 async function resolveGameServerHttpUrl(path: string): Promise<{ url: string } | { error: string }> {
-  const wsUrl = (await getSiteSecretValue('NEXT_PUBLIC_GAME_SERVER_URL')) || '';
-  if (!wsUrl) return { error: 'NEXT_PUBLIC_GAME_SERVER_URL is not set' };
+  const wsUrl = await activeGameServerUrl();
+  if (!wsUrl) return { error: 'No game server address is set (Admin → Servers)' };
   try {
     const u = new URL(wsUrl);
     u.protocol = u.protocol === 'wss:' ? 'https:' : 'http:';

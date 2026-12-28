@@ -12,6 +12,19 @@ export function PlayerMatchSettingsFields({
   const patch = (partial: Partial<PlayerMatchSettings>) => onChange({ ...value, ...partial });
   return (
     <div className="space-y-4">
+      <label className="flex items-center justify-between gap-3 text-sm text-white/80">
+        Graphics
+        <select
+          className="rounded-md border border-white/20 bg-black/60 px-2 py-1 text-sm text-white"
+          value={value.graphics}
+          onChange={(e) => patch({ graphics: e.target.value as PlayerMatchSettings['graphics'] })}
+        >
+          <option value="auto">Automatic (keeps it smooth)</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low, no shadows</option>
+        </select>
+      </label>
       <label className="flex items-center justify-between text-sm text-white/80">
         Bloom
         <input
@@ -28,6 +41,18 @@ export function PlayerMatchSettingsFields({
           className="h-4 w-4 accent-cyan-400"
           checked={value.killEffects}
           onChange={(e) => patch({ killEffects: e.target.checked })}
+        />
+      </label>
+      <label className="block text-sm text-white/80">
+        Rain, spit and splatter on screen ({value.screenSplatter > 0 ? `${Math.round(value.screenSplatter * 100)}%` : 'off'})
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          className="mt-1 w-full accent-cyan-400"
+          value={value.screenSplatter}
+          onChange={(e) => patch({ screenSplatter: Number(e.target.value) })}
         />
       </label>
       <label className="block text-sm text-white/80">

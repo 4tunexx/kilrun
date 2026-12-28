@@ -14,6 +14,7 @@ export const KIT_PREFIX = 'kit:';
 
 import { R, paint, add, rounded, taper, slab, dome, frontBand, ring, tubeWall, disc, ball, cone, type Build, type Paint } from './kit-shapes';
 import { BOSS_MODELS, BOSS_MOTION } from './boss-kit';
+import { MORE_MODELS, MORE_MOTION } from './skin-kit-more';
 
 const PI = Math.PI;
 
@@ -395,6 +396,7 @@ const MODELS: Record<string, Build> = {
   bandana: lowered(bandana, 0.24), respirator: lowered(respirator, 0.16), handlebar: lowered(handlebar, 0.15), beard: lowered(beard, 0.22),
   backpack, jetpack, cape, wings, katanas, foxtail: foxTail, deviltail: devilTail,
   ...BOSS_MODELS,
+  ...MORE_MODELS,
 };
 
 export const KIT_MODEL_IDS = Object.keys(MODELS);
@@ -403,6 +405,7 @@ export const KIT_MODEL_IDS = Object.keys(MODELS);
 /** Loose pieces move; everything else stays as built. */
 const MOTION: Record<string, (group: THREE.Group) => void> = {
   ...BOSS_MOTION,
+  ...MORE_MOTION,
   cape: (g) => addSway(g, { kind: 'trail', root: [0, 0.14, 0], length: 0.92, rate: 0.55 }),
   foxtail: (g) => addSway(g, { kind: 'trail', length: 0.5, rate: 0.8, wag: 0.14 }),
   deviltail: (g) => addSway(g, { kind: 'trail', length: 0.55, rate: 0.9, wag: 0.17 }),

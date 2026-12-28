@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { slabGeometry } from './slab-geometry';
 import { createAmbientParticles } from './ambient-fx';
+import { setCelLook, setObjectInk, type ObjectInk } from '../renderer/cel-shading';
+import { weatherDaylight, weatherEffect, weatherFor, weatherLight, type WeatherSettings } from './weather';
+import { createLensFeed, createWeatherFx, type WeatherFx } from './weather-fx';
 import type { EditorEntity, MapEnvironment, EntityGlow } from './map-document';
 import { ensureTriggerZone, ensureCtfFlag, ensureControlPoint, ensureLight, ensurePushRail, ensureSpinHazard } from './map-document';
 
@@ -138,11 +141,12 @@ export function applyEntityColor(root: THREE.Object3D, color?: string, flat?: bo
 /** Re-apply opacity, albedo, and glow after an async material clone. */
 export function applyEntitySurfaceStyle(
   root: THREE.Object3D,
-  ent: { opacity?: number; color?: string; flatColor?: boolean; glow?: EntityGlow }
+  ent: { opacity?: number; color?: string; flatColor?: boolean; glow?: EntityGlow; ink?: Partial<ObjectInk> }
 ) {
   applyEntityOpacity(root, ent.opacity);
   applyEntityColor(root, ent.color, ent.flatColor);
   applyEntityGlow(root, ent.glow, ent.color);
+  setObjectInk(root, ent.ink);
 }
 
 function clampGlow(n: number, lo: number, hi: number) {
@@ -340,9 +344,38 @@ export type ApplyAuthoredEnvironmentOpts = {
   grid?: THREE.Object3D;
   /** Cap fog density (Play Test uses a lower cap for readability). */
   maxFogDensity?: number;
+  /** Where the sun light stands without weather; left where it is when unset. */
+  sunHome?: readonly [number, number, number];
+  /** Rain, wind and thunder are heard. */
+  sound?: boolean;
   /** When false, skip equirect sky texture (faster preview). Default true. */
   loadSkyTexture?: boolean;
 };
+
+/**
+ * Dims or tints the lights for the weather, and turns the sun light to where the sun or moon stands.
+ * `home` is where the sun light is without weather.
+ */
+export function applyWeatherLights(lights: AuthoredEnvLights, weather: WeatherSettings | undefined, home: readonly [number, number, number]) {
+  const { ambient, sun, hemi } = lights;
+  const day = weatherDaylight(weather);
+  const body = weatherLight(weather);
+  ambient.intensity *= day;
+  hemi.intensity *= day;
+  sun.intensity *= day * (body?.light ?? 1);
+  if (body) sun.color.set(body.color);
+  const far = Math.hypot(...home);
+  sun.position.set(...(body ? (body.direction.map((v) => v * far) as [number, number, number]) : home));
+}
+
+/** Where the sun light stands in Play Test and matches when the weather does not say. */
+export const SUN_HOME = [10, 22, 8] as const;
+
+/** The map's fog, or the weather's in its place. */
+export function weatherFog(weather: WeatherSettings | undefined): { color: string; density: number } | null {
+  const fog = weatherEffect(weather, 'fog');
+  return fog.on ? { color: fog.color as string, density: fog.density as number } : null;
+}
 
 /** Radial gradient used by the void shadow halo planes. */
 function makeVoidShadowTexture(): THREE.CanvasTexture {
@@ -428,7 +461,9 @@ export function applyAuthoredEnvironment(
   scene: THREE.Scene,
   env: MapEnvironment,
   opts: ApplyAuthoredEnvironmentOpts = {}
-): { dispose: () => void } {
+): { tick: WeatherFx['tick']; lens: ReturnType<typeof createLensFeed>; dispose: () => void } {
+  const weather = weatherFor(env.weather, 'play');
+  setCelLook(env.look);
   const isVoid = env.floor === 'void';
   const skyHex = resolveSkyColor(env);
   // Void maps: void-specific fog override (density & color) so the abyss keeps
@@ -478,7 +513,9 @@ export function applyAuthoredEnvironment(
     setSolidSky();
   }
 
-  scene.fog = new THREE.FogExp2(fogHex, safeFogDensity);
+  // Weather fog was asked for by name, so it is not thinned like the World tab's.
+  const thick = weatherFog(weather);
+  scene.fog = new THREE.FogExp2(thick?.color ?? fogHex, thick?.density ?? safeFogDensity);
 
   if (opts.lights) {
     const { ambient, sun, hemi } = opts.lights;
@@ -488,6 +525,7 @@ export function applyAuthoredEnvironment(
     else sun.color.set(0xfff2d6);
     hemi.intensity = Math.max(0.2, (env.ambientIntensity ?? 0.55) * 0.85);
     if (env.horizonColor) hemi.groundColor.set(env.horizonColor);
+    applyWeatherLights(opts.lights, weather, opts.sunHome ?? opts.lights.sun.position.toArray());
   }
 
   if (opts.grid) {
@@ -566,6 +604,12 @@ export function applyAuthoredEnvironment(
     disposables.push(particles);
   }
 
+  const weatherFx = weather ? createWeatherFx(weather, { hemi: opts.lights?.hemi, sound: opts.sound }) : null;
+  if (weatherFx) {
+    scene.add(weatherFx.group);
+    disposables.push(weatherFx);
+  }
+
   // Void shadow / glowing fog halo under the platforms (two-stage additive
   // radial glow) — same construction as the editor viewport.
   const shadowIntensity = isVoid ? Math.max(0, Math.min(2, env.voidShadowIntensity ?? 0)) : 0;
@@ -619,8 +663,15 @@ export function applyAuthoredEnvironment(
   }
 
   return {
+    lens: createLensFeed(weather),
+    tick: (renderer, from, camera, dt) => {
+      // Every frame: the look is shared, and a studio or another view may have changed it.
+      setCelLook(env.look);
+      weatherFx?.tick(renderer, from, camera, dt);
+    },
     dispose: () => {
       cancelled = true;
+      setCelLook();
       if (skyTexture) {
         skyTexture.dispose();
         skyTexture = null;

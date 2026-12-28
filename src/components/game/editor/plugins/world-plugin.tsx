@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import type { AmbientParticles, FloorPreset, SkyPreset } from '../map-document';
 import { MOOD_PRESETS } from '../map-storage';
 import { DEFAULT_EDITOR_PERF_MODE } from '../editor-viewport';
+import { MapLookControls } from '../look-controls';
 import type { MapEditorBrains, MapEditorPlugin } from '../engine/types';
 import { hasEngineSession, uploadSiteImageFile } from '@/lib/engine/platform-client';
 import { isKilrunEngineDesktop } from '@/lib/engine/runtime';
@@ -188,6 +189,7 @@ function WorldPanel({ brains }: { brains: MapEditorBrains }) {
                   onChange={(e) => patchEnv({ sunColor: e.target.value })}
                 />
               </label>
+              <MapLookControls look={env.look} onChange={(look) => patchEnv({ look })} />
               <p className="text-[10px] tracking-widest text-white/50 uppercase pt-2">Floor type</p>
               <select
                 className="w-full bg-black/40 border border-white/10 rounded px-2 py-1.5"
@@ -250,6 +252,7 @@ function WorldPanel({ brains }: { brains: MapEditorBrains }) {
                   ['hideSkyTexture', 'Hide sky texture (solid color)'],
                   ['hideVoidEffects', 'Hide void glow / shadow'],
                   ['hideFog', 'Hide fog'],
+                  ['hideWeather', 'Hide weather'],
                 ] as const
               ).map(([key, label]) => (
                 <label

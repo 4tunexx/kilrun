@@ -197,6 +197,16 @@ export const WEAPON_SKIN_PRESETS: WeaponSkinPreset[] = [
   preset('pearl_dream', 'Pearl Dream', { mode: 'radial', colorA: '#fdf2f8', colorB: '#c7d2fe' }, { type: 'waves', color: '#ffffff', opacity: 0.3 }, 'pearl'),
   preset('galaxy_glitter', 'Galaxy Glitter', { mode: 'radial', colorA: '#312e81', colorB: '#020617' }, { type: 'dots', color: '#e0e7ff', opacity: 0.6 }, 'glitter'),
   preset('dragon_scale', 'Dragon Scale', { mode: 'gradient', colorA: '#064e3b', colorB: '#34d399' }, { type: 'scales', color: '#022c22', opacity: 0.7 }, 'foil', { iridescence: 0.7 }),
+  preset('comic_pop', 'Comic Pop', { mode: 'gradient', colorA: '#ffd23f', colorB: '#ff7a1a', angle: 90 }, { type: 'dots', color: '#d61f3a', opacity: 0.85 }, 'matte'),
+  preset('bandit_rust', 'Bandit Rust', { mode: 'gradient', colorA: '#8a5a34', colorB: '#4a2c1a' }, { type: 'camo', color: '#c96f2f', color2: '#2d1a10', opacity: 0.6 }, 'matte', { wear: 0.8 }),
+  preset('hazard', 'Hazard Stripes', { mode: 'solid', colorA: '#f2b705' }, { type: 'stripes', color: '#17181c', opacity: 0.95, rotation: 45 }, 'matte', { wear: 0.35 }),
+  preset('candy', 'Candy Cane', { mode: 'solid', colorA: '#fff5f5' }, { type: 'stripes', color: '#d6203a', opacity: 0.95, rotation: 30 }, 'gloss'),
+  preset('ocean', 'Deep Ocean', { mode: 'gradient', colorA: '#0b2a4a', colorB: '#17b3c4', angle: 90 }, { type: 'waves', color: '#bff6ff', opacity: 0.55 }, 'gloss'),
+  preset('racer', 'Racer', { mode: 'solid', colorA: '#e7eaee' }, { type: 'checker', color: '#15161a', opacity: 0.95 }, 'gloss'),
+  preset('bubblegum', 'Bubblegum', { mode: 'radial', colorA: '#ff9fce', colorB: '#ff4f9a' }, { type: 'dots', color: '#ffffff', opacity: 0.7 }, 'gloss'),
+  preset('desert', 'Desert Camo', { mode: 'solid', colorA: '#d3b483' }, { type: 'camo', color: '#a37a48', color2: '#6e5230', opacity: 0.9 }, 'matte'),
+  preset('blueprint', 'Blueprint', { mode: 'solid', colorA: '#12407a' }, { type: 'circuit', color: '#e6f2ff', opacity: 0.8 }, 'matte'),
+  preset('lava', 'Lava Rock', { mode: 'solid', colorA: '#1a1210' }, { type: 'marble', color: '#ff5a1f', opacity: 0.95, glow: true }, 'glow', { glowColor: '#ff5a1f', glowIntensity: 2, pulse: 0.6 }),
 ];
 
 type PieceTweak = [WeaponAddonType, Partial<WeaponAddon>?];
@@ -252,6 +262,36 @@ export const WEAPON_SKIN_LOOKS: WeaponSkinPreset[] = [
     preset('void', 'Void', { mode: 'radial', colorA: '#2a0a4a', colorB: '#05020c' }, { type: 'dots', color: '#c4b5fd', opacity: 0.6, glow: true }, 'holo'),
     [['aura', { size: 1.3 }], ['crystal', { color: '#a855f7', glow: 2.5, anim: 'spin' }], ['gem', { color: '#a855f7', glow: 2, anim: 'rainbow' }], ['neon', { accent: '#a855f7' }], ['moon', { glow: 1.2 }]],
     [['eye', 0.42, 0.55, 0.18]]
+  ),
+  look(
+    preset('comic_hero', 'Comic Hero', { mode: 'gradient', colorA: '#1f5fd6', colorB: '#123a8c', angle: 90 }, { type: 'dots', color: '#5aa9ff', opacity: 0.6 }, 'matte'),
+    [['star', { size: 1.2 }], ['reddot', { color: '#d6203a', accent: '#ffd23f' }], ['foregrip', { color: '#d6203a', accent: '#ffd23f' }], ['brake', { color: '#ffd23f', accent: '#d6203a' }]],
+    [['bolt', 0.4, 0.55, 0.22], ['star', 0.68, 0.55, 0.16]]
+  ),
+  look(
+    preset('bone_reaper', 'Bone Reaper', { mode: 'gradient', colorA: '#e8dfc6', colorB: '#9a8c6c' }, { type: 'marble', color: '#5a4b33', opacity: 0.55 }, 'matte', { wear: 0.4 }),
+    [['skull', { size: 1.4 }], ['spikes', { color: '#efe7cf' }], ['chain'], ['horns', { color: '#efe7cf' }], ['smoke', { color: '#3b4a3a', accent: '#121712' }]],
+    [['skull', 0.42, 0.55, 0.22], ['fangs', 0.68, 0.55, 0.18]]
+  ),
+  look(
+    preset('wasteland', 'Wasteland', { mode: 'gradient', colorA: '#a3622e', colorB: '#5b3318' }, { type: 'stripes', color: '#f2b705', opacity: 0.55, rotation: 45 }, 'matte', { wear: 0.9 }),
+    [['drum'], ['shells'], ['chain'], ['bullet'], ['dogtag'], ['flashlight']],
+    [['target', 0.4, 0.55, 0.18], ['claws', 0.7, 0.55, 0.18, 15]]
+  ),
+  look(
+    preset('sakura', 'Sakura', { mode: 'gradient', colorA: '#ffe3ee', colorB: '#ff8fb8', angle: 60 }, { type: 'waves', color: '#ffffff', opacity: 0.5 }, 'pearl'),
+    [['heart', { color: '#ff5a93' }], ['bell'], ['moon'], ['sparks', { color: '#ffc2d8', accent: '#ffffff' }], ['neon', { accent: '#ff8fb8' }]],
+    [['heart', 0.42, 0.55, 0.18]]
+  ),
+  look(
+    preset('storm', 'Stormbreaker', { mode: 'gradient', colorA: '#141c30', colorB: '#33508a', angle: 70 }, { type: 'tiger', color: '#8fe9ff', opacity: 0.8, glow: true }, 'glow', { glowColor: '#8fe9ff', glowIntensity: 1.8, pulse: 1.4 }),
+    [['sparks', { color: '#8fe9ff', accent: '#ffffff' }], ['aura', { color: '#4aa3ff', accent: '#d8f5ff' }], ['laser', { accent: '#8fe9ff' }], ['crystal', { glow: 2, anim: 'float' }]],
+    [['bolt', 0.42, 0.55, 0.24]]
+  ),
+  look(
+    preset('high_roller', 'High Roller', { mode: 'solid', colorA: '#12151c' }, { type: 'checker', color: '#8e1526', opacity: 0.8 }, 'gloss'),
+    [['dice', { size: 1.3 }], ['coin'], ['scope', { color: '#1a1c22', accent: '#f2b824' }], ['gem', { glow: 1 }], ['neon', { accent: '#f2b824' }]],
+    [['ace', 0.42, 0.55, 0.24], ['one', 0.7, 0.55, 0.14]]
   ),
 ];
 

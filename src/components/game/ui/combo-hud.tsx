@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { type ComboTracker, HIT_WINDOW_MS, KILL_WINDOW_MS } from '../effects/combo-tracker';
 import { comboTier } from '../effects/kill-streak-tiers';
+import { survivalLabel } from './mvp-show';
 
 const FONT = 'var(--font-space-grotesk), "Oswald", Impact, sans-serif';
 const SINGLE_KILL_MS = 1500;
@@ -57,11 +58,17 @@ export const ComboHud: React.FC<{ tracker: ComboTracker }> = ({ tracker }) => {
           style={{ fontFamily: FONT, textShadow: '0 2px 4px rgba(0,0,0,.9)' }}
         >
           <div key={s.hitToken} className="flex origin-left items-baseline gap-1.5" style={{ animation: 'comboPop .16s ease-out' }}>
-            <span className="text-3xl font-black italic leading-none" style={{ color: hitColor(s.hits) }}>
+            <span
+              className="inline-block font-black italic leading-none"
+              style={{ color: hitColor(s.hits), fontSize: Math.min(58, 28 + s.hits * 1.6), rotate: `${(s.hits % 2 ? -1 : 1) * Math.min(9, s.hits * 0.7)}deg`, WebkitTextStroke: '1px #0b0a10' }}
+            >
               {s.hits}
             </span>
             <span className="text-xs font-black uppercase italic tracking-wider text-white">Hits</span>
           </div>
+          {hitWord(s.hits) && (
+            <div className="text-sm font-black italic leading-none" style={{ color: hitColor(s.hits) }}>{hitWord(s.hits)}</div>
+          )}
           <div className="mt-0.5 text-[11px] font-bold tabular-nums text-white/75">{s.damage} dmg</div>
           <TimerBar key={`t${s.hitToken}`} color={hitColor(s.hits)} ms={HIT_WINDOW_MS} className="mt-1 w-16" />
         </div>
@@ -70,8 +77,42 @@ export const ComboHud: React.FC<{ tracker: ComboTracker }> = ({ tracker }) => {
   );
 };
 
+/** This match so far: damage done, best combos and time alive since the last death. */
+export function MatchTally({ tracker, alive }: { tracker: ComboTracker; alive: boolean }) {
+  useSyncExternalStore(tracker.subscribe, tracker.getSnapshot, tracker.getSnapshot);
+  const [since, setSince] = useState(() => Date.now());
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!alive) return;
+    setSince(Date.now());
+    const t = window.setInterval(() => tick((n) => n + 1), 1000);
+    return () => window.clearInterval(t);
+  }, [alive]);
+  const best = tracker.getBests();
+  const rows: [string, string][] = [
+    ['Damage', String(best.damage)],
+    ['Best hits', `×${best.hits}`],
+    ['Best kills', `×${best.combo}`],
+    ['Alive', alive ? survivalLabel(Date.now() - since) : '–'],
+  ];
+  return (
+    <dl className="grid w-max grid-cols-[auto_auto] gap-x-3 rounded border border-white/10 bg-black/45 px-2 py-1 text-[11px] font-bold leading-snug">
+      {rows.map(([label, value]) => (
+        <React.Fragment key={label}>
+          <dt className="text-white/65">{label}</dt>
+          <dd className="text-right tabular-nums text-white">{value}</dd>
+        </React.Fragment>
+      ))}
+    </dl>
+  );
+}
+
 function hitColor(hits: number): string {
   return hits >= 20 ? '#ff4d5e' : hits >= 12 ? '#ff9a3d' : hits >= 6 ? '#ffe066' : '#ffffff';
+}
+
+function hitWord(hits: number): string {
+  return hits >= 30 ? 'Untouchable!' : hits >= 20 ? 'Brutal!' : hits >= 12 ? 'Savage!' : hits >= 6 ? 'Nice!' : '';
 }
 
 function TimerBar({ color, ms, className }: { color: string; ms: number; className: string }) {

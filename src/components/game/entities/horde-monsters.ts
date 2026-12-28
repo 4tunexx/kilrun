@@ -218,6 +218,14 @@ class Monster {
   }
 
   /** Returns the health lost since the last call. */
+  get isRoaring(): boolean {
+    return this.state.power === 'roar';
+  }
+
+  get isSlowed(): boolean {
+    return !!this.state.slowed;
+  }
+
   sync(state: NetObstacleState): number {
     this.state = state;
     this.place(state);
@@ -392,6 +400,8 @@ export class HordeMonsterLayer {
 
   /** An enemy lost health, whoever did it. */
   onHurt: ((at: THREE.Vector3, lost: number, who: { freeze(ms: number): void }) => void) | null = null;
+  /** A boss opens its mouth and roars. */
+  onRoar: ((at: THREE.Vector3) => void) | null = null;
 
   constructor(scene: THREE.Scene) {
     this.root.name = 'horde-monsters';
@@ -415,7 +425,9 @@ export class HordeMonsterLayer {
         this.alive.set(o.id, monster);
         this.root.add(monster.root);
       }
+      const quiet = !monster.isRoaring;
       const lost = monster.sync(o);
+      if (quiet && monster.isRoaring) this.onRoar?.(monster.chest());
       if (lost > 0) this.onHurt?.(monster.chest(), lost, monster);
     }
     for (const [id, monster] of this.alive) {
@@ -424,6 +436,11 @@ export class HordeMonsterLayer {
       monster.die();
       this.corpses.push(monster);
     }
+  }
+
+  /** Where the enemies in a slowing power stand. */
+  slowedAt(): THREE.Vector3[] {
+    return [...this.alive.values()].filter((m) => m.isSlowed).map((m) => m.root.position);
   }
 
   update(dt: number, viewer: THREE.Vector3 | null = null) {

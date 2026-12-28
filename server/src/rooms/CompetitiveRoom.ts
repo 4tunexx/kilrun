@@ -113,6 +113,8 @@ import {
   reportChatFlag,
   sanitizeChatText,
 } from '../lib/chat.js';
+import { handleEmotes, publishSurvival, resetShowTally, tallyDamage, tallySurvival } from '../lib/match-show.js';
+import { RESULTS_MS } from '../../../shared/mvp.js';
 import { reportAdminBan } from '../lib/admin-actions.js';
 import { reportMatchAbandon } from '../lib/match-abandon.js';
 import { mergeModeRules } from '../../../shared/mode-rules.js';
@@ -291,7 +293,8 @@ interface TeleportZone {
   cooldownMs: number;
 }
 
-const RESULTS_DISPLAY_MS = 10000;
+/** The MVP show, then the results. */
+const RESULTS_DISPLAY_MS = RESULTS_MS;
 const ROUND_COUNTDOWN_MS = 4000;
 const MAX_ROUNDS = 6;
 const ROUND_TIME_MS = 120_000;
@@ -688,6 +691,7 @@ export class CompetitiveRoom extends Room<RoomState> {
       tryStartReload(player, Date.now());
     });
 
+    handleEmotes(this, (sid) => (this.mutedUntil.get(sid) ?? 0) > Date.now());
     this.onMessage(
       'chat',
       (client, payload: { text?: string; scope?: 'all' | 'team' } | undefined) => {
@@ -1605,6 +1609,7 @@ export class CompetitiveRoom extends Room<RoomState> {
           this.state.rewardsReady = false;
           for (const player of this.state.players.values()) {
             player.kills = 0; player.deaths = 0;
+            resetShowTally(player);
             player.killStreak = 0;
             player.score = 0;
             player.distance = 0;
@@ -1637,6 +1642,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     this.assignTeamsAndSpawn();
     for (const player of this.state.players.values()) {
       player.kills = 0; player.deaths = 0;
+      resetShowTally(player);
       player.killStreak = 0;
       player.score = 0;
       player.distance = 0;
@@ -1710,6 +1716,7 @@ export class CompetitiveRoom extends Room<RoomState> {
   }
 
   protected tickPlaying(dtMs: number) {
+    tallySurvival(this.state.players.values(), dtMs);
     this.state.matchTimeRemainingMs -= dtMs;
     this.matchElapsedMs += dtMs;
     this.state.motionElapsedMs = this.matchElapsedMs;
@@ -1877,6 +1884,7 @@ export class CompetitiveRoom extends Room<RoomState> {
     if (this.state.phase === 'results') return;
     this.state.adminPaused = false;
     this.state.phase = 'results';
+    publishSurvival(this.state.players.values());
     this.state.wasCancelled = true;
     this.matchStarted = false;
     this.flushMatchLog(true);
@@ -1964,6 +1972,7 @@ export class CompetitiveRoom extends Room<RoomState> {
    * an immediate conclusion regardless of current round score. */
   protected finishMatch(matchWinner: string) {
     this.state.phase = 'results';
+    publishSurvival(this.state.players.values());
     this.state.winnerRole = matchWinner;
     this.resultsElapsedMs = 0;
     this.matchStarted = false;
@@ -2387,6 +2396,7 @@ private tickReactive(dtMs: number) {
     kind: 'player' | 'monster' = 'player'
   ): void {
     if (!attackerSessionId || amount <= 0) return;
+    tallyDamage(this.state.players.get(attackerSessionId), amount);
     this.clients.getById(attackerSessionId)?.send('hitFx', { x, y, z, amount: Math.round(amount), kind });
   }
 

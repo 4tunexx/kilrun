@@ -14,6 +14,7 @@ import { prefabsPlugin } from '../plugins/prefabs-plugin';
 import { settingsPlugin } from '../plugins/settings-plugin';
 import { studioPlugins } from '../plugins/studio-plugins';
 import { texturesPlugin } from '../plugins/textures-plugin';
+import { weatherPlugin } from '../plugins/weather-plugin';
 import { worldPlugin } from '../plugins/world-plugin';
 import { solidFxPlugin } from '../plugins/solid-fx-plugin';
 import { reactiveMaterialPlugin } from '../plugins/reactive-material-plugin';
@@ -23,6 +24,7 @@ setBuiltinMapEditorPlugins([
   layersPlugin,
   outlinerPlugin,
   worldPlugin,
+  weatherPlugin,
   prefabsPlugin,
   texturesPlugin,
   settingsPlugin,

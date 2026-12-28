@@ -38,6 +38,7 @@ import {
   Flag,
   Gift, Skull,
   Hammer,
+  HardDrive,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -78,6 +79,7 @@ import { AdminBoostersPanel } from '@/components/views/admin/admin-boosters-pane
 import { AdminRequirementTypesPanel } from '@/components/views/admin/admin-requirement-types-panel';
 import { AdminInventoryPanel } from '@/components/views/admin/admin-inventory-panel';
 import { AdminWeaponCatalogPanel } from '@/components/views/admin/admin-weapon-catalog-panel';
+import { AdminServersPanel } from '@/components/views/admin/admin-servers-panel';
 import { AdminHordePanel } from '@/components/views/admin/admin-horde-panel';
 import { AdminGameBalancePanel } from '@/components/views/admin/admin-game-balance-panel';
 import { AdminLiveMatchesPanel } from '@/components/views/admin/admin-live-matches-panel';
@@ -144,6 +146,7 @@ const STORE_CATEGORIES = [
 const TAB_META: Record<string, { label: string; icon: ReactNode }> = {
   dashboard: { label: 'Dashboard', icon: <LayoutDashboard className="h-3.5 w-3.5" /> },
   live: { label: 'Live', icon: <Radio className="h-3.5 w-3.5" /> },
+  servers: { label: 'Servers', icon: <HardDrive className="h-3.5 w-3.5 text-sky-300" /> },
   secrets: { label: 'Secrets', icon: <KeyRound className="h-3.5 w-3.5" /> },
   site: { label: 'Site', icon: <Settings2 className="h-3.5 w-3.5" /> },
   theme: { label: 'Theme', icon: <Palette className="h-3.5 w-3.5" /> },
@@ -180,6 +183,7 @@ const MODERATOR_TABS = ['dashboard', 'users', 'moderation', 'audit', 'support', 
 const ADMIN_TABS = [
   'dashboard',
   'live',
+  'servers',
   'secrets',
   'site',
   'theme',
@@ -2435,6 +2439,12 @@ export default function AdminView({
         {isAdmin && (
           <TabsContent value="weapons" className="mt-4">
             <AdminWeaponCatalogPanel />
+          </TabsContent>
+        )}
+
+        {isAdmin && (
+          <TabsContent value="servers" className="mt-4">
+            <AdminServersPanel />
           </TabsContent>
         )}
 

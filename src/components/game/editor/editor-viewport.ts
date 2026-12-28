@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { createBloomComposer } from '../renderer/bloom-composer';
-import { renderInked } from '../renderer/cel-shading';
+import { renderInked, setCelLook, setObjectInk } from '../renderer/cel-shading';
 import type { EditorEntity, EditorLayer, MapDocument, MapEnvironment } from './map-document';
 import { expandIdsWithGroups, scrubDanglingReferences } from './map-document';
 import {
@@ -46,6 +46,7 @@ import {
   ensureSpinHazard,
   ensureSolidFx,
   ensureReactive,
+  resolveCollideMaterial,
 } from './map-document';
 import {
   bakeMeshCollisionForEntity,
@@ -79,7 +80,9 @@ import {
   MAX_GIZMO_DIMENSION,
 } from './editor-mesh';
 import { createAmbientParticles } from './ambient-fx';
-import { applyEntityOpacity, applyEntityColor, applyEntityGlow, applyEntitySurfaceStyle, tickEntityGlow, tickSpinHazardVisual, MAP_SKY_COLORS, makeGameplayFallback, createVoidAbyss } from './map-scene-visuals';
+import { createWeatherFx, type WeatherFx } from './weather-fx';
+import { weatherFor } from './weather';
+import { applyEntityOpacity, applyEntityColor, applyEntityGlow, applyEntitySurfaceStyle, tickEntityGlow, tickSpinHazardVisual, MAP_SKY_COLORS, makeGameplayFallback, createVoidAbyss, applyWeatherLights, weatherFog } from './map-scene-visuals';
 import {
   defaultSizeForHammer,
   hollowHammerCollisionPads,
@@ -101,6 +104,9 @@ export type EditorRenderStats = {
   webgl: 'WebGL2' | 'WebGL';
   gpu: string;
   idle: boolean;
+  entities: number;
+  /** How many of them block the player. */
+  collision: number;
 };
 
 /** Editor-only rendering shortcuts — never written into MapDocument.environment. */
@@ -113,6 +119,7 @@ export type EditorPerfMode = {
   hideVoidEffects: boolean;
   /** Disable scene fog in the editor viewport. */
   hideFog: boolean;
+  hideWeather: boolean;
   /**
    * Skip the bloom composer and draw the scene directly. Bloom costs two full
    * scene traversals plus two full renders per drawn frame, so this is the
@@ -151,6 +158,7 @@ export const DEFAULT_EDITOR_PERF_MODE: EditorPerfMode = {
   hideSkyTexture: false,
   hideVoidEffects: false,
   hideFog: false,
+  hideWeather: false,
   disableBloom: false,
   capPixelRatio: false,
   skipCollisionGizmos: false,
@@ -319,6 +327,8 @@ export interface EditorViewportApi {
   setMeasureMode: (on: boolean) => void;
   isMeasureMode: () => boolean;
   applyEnvironment: (env: MapEnvironment) => void;
+  /** The spot the camera is looking at. */
+  getViewTarget: () => [number, number, number];
   /** Editor-only visual toggles (not saved to the map — Play Test / live keep full effects). */
   setEditorPerfMode: (opts: Partial<EditorPerfMode>) => void;
   getEditorPerfMode: () => EditorPerfMode;
@@ -846,6 +856,7 @@ export function createEditorViewport(
 
   let voidAbyss: ReturnType<typeof createVoidAbyss> = null;
   let particles: ReturnType<typeof createAmbientParticles> = null;
+  let weatherFx: WeatherFx | null = null;
 
   function applyEnvironment(env: MapEnvironment) {
     if (voidAbyss) {
@@ -860,6 +871,13 @@ export function createEditorViewport(
     }
     particles = createAmbientParticles(env);
     if (particles) scene.add(particles.points);
+    setCelLook(env.look);
+    const weather = editorPerf.hideWeather ? undefined : weatherFor(env.weather, 'editor');
+    // Made before the old one goes, so its shaders are kept and dragging a slider stays smooth.
+    const newWeather = weather ? createWeatherFx(weather, { hemi: hemiLight }) : null;
+    weatherFx?.dispose();
+    weatherFx = newWeather;
+    if (weatherFx) scene.add(weatherFx.group);
     const skyHex = env.sky === 'custom' ? env.skyColor : SKY_COLORS[env.sky] ?? env.skyColor;
     const isVoid = env.floor === 'void';
     const perf = editorPerf;
@@ -913,7 +931,8 @@ export function createEditorViewport(
       const fogDensity = Number.isFinite(effectiveFogDensity)
         ? Math.max(0, Math.min(0.2, effectiveFogDensity))
         : 0.022;
-      scene.fog = new THREE.FogExp2(effectiveFogColor, fogDensity);
+      const thick = weatherFog(weather);
+      scene.fog = new THREE.FogExp2(thick?.color ?? effectiveFogColor, thick?.density ?? fogDensity);
     }
     grid.visible = env.gridVisible ?? true;
 
@@ -979,6 +998,8 @@ export function createEditorViewport(
     if (env.sunColor) sun.color.set(env.sunColor);
     hemiLight.intensity = Math.max(0.2, (env.ambientIntensity ?? 0.55) * 0.85);
     if (env.horizonColor) hemiLight.groundColor.set(env.horizonColor);
+    if (!env.sunColor) sun.color.set(0xfff2d6);
+    applyWeatherLights({ ambient: ambientLight, sun, hemi: hemiLight }, weather, [20, 30, 10]);
 
     const tile = Math.max(1, env.floorTextureScale ?? 40);
     if (!isVoid && !perf.hideFloor && env.defaultTextureUrl) {
@@ -2167,6 +2188,7 @@ export function createEditorViewport(
     applyEntityColor(root, ent.color, ent.flatColor);
     applyEntityTexture(root, ent);
     applyEntityGlow(root, ent.glow, ent.color);
+    setObjectInk(root, ent.ink);
     if (ent.kind === 'light') syncLightParams(root, ent);
     // Model/texture loads above are async, so the dirty window opened when this
     // sync started may already have closed by the time the mesh actually exists.
@@ -3677,7 +3699,7 @@ export function createEditorViewport(
 
     // Anything still moving under its own power has to keep drawing, otherwise
     // the dirty window expires mid-animation and the picture freezes.
-    if (freeFly || animatedEntities.size > 0 || director.hasRunningAction || solidFxDirector.hasPreview) {
+    if (weatherFx || freeFly || animatedEntities.size > 0 || director.hasRunningAction || solidFxDirector.hasPreview) {
       drawThisFrame = true;
     }
     if (!drawThisFrame) return;
@@ -3694,6 +3716,8 @@ export function createEditorViewport(
     const w = host.clientWidth || 1;
     const h = host.clientHeight || 1;
     renderer.info.reset();
+    setCelLook(doc.environment?.look);
+    weatherFx?.tick(renderer, scene, camera, dt);
     if (viewLayout === 'single') {
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
@@ -3906,6 +3930,7 @@ export function createEditorViewport(
       applyToolCameraLock();
     },
     isMeasureMode: () => measureMode,
+    getViewTarget: () => orbit.target.toArray(),
     applyEnvironment: (env) => {
       doc = { ...doc, environment: env };
       applyEnvironment(env);
@@ -5028,6 +5053,8 @@ export function createEditorViewport(
         webgl: webglKind,
         gpu: gpuName,
         idle: lastDrawAt > 0 ? performance.now() - lastDrawAt > 800 : true,
+        entities: doc.entities.length,
+        collision: doc.entities.reduce((n, e) => n + (resolveCollideMaterial(e) === 'walkthrough' ? 0 : 1), 0),
       };
     },
     destroy: () => {
@@ -5060,6 +5087,8 @@ export function createEditorViewport(
       voidShadowTex.dispose();
       voidAbyss?.dispose();
       particles?.dispose();
+      weatherFx?.dispose();
+      setCelLook();
       transform.dispose();
       orbit.dispose();
       try {

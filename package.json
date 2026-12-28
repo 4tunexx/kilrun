@@ -21,6 +21,8 @@
     "test": "vitest run",
     "setup": "node scripts/kilrunp-setup.mjs",
     "test:setup": "node --test scripts/kilrunp-setup.test.mjs",
+    "nuc": "node scripts/deploy-nuc.mjs",
+    "test:nuc": "node --test scripts/deploy-nuc.test.mjs",
     "test:sign": "node --test scripts/sign-windows.test.mjs",
     "sign:windows": "node scripts/sign-windows.mjs",
     "engine:test": "cargo test --manifest-path desktop/src-tauri/Cargo.toml --offline || cargo test --manifest-path desktop/src-tauri/Cargo.toml",

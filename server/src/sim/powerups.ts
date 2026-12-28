@@ -60,6 +60,8 @@ export interface PowerupWorld {
   bounds: { minX: number; maxX: number; minY: number; maxY: number };
   players: readonly PlayerState[];
   isEnemy: (self: PlayerState, other: PlayerState) => boolean;
+  /** Enemies that are not players (Horde). */
+  slowOthers?: (x: number, y: number, radius: number, ms: number) => void;
 }
 
 interface Runtime {
@@ -222,6 +224,7 @@ export async function usePowerupSlot(player: PlayerState, slotIndex: number, opt
       player.shieldHp = host.shieldHp;
       player.energy = host.energy;
       if (result.nova && opts.world) {
+        opts.world.slowOthers?.(player.x, player.y, result.nova.radius, result.nova.slowMs);
         const until = Date.now() + result.nova.slowMs;
         for (const other of opts.world.players) {
           if (other === player || !other.isAlive || !opts.world.isEnemy(player, other)) continue;
@@ -283,6 +286,7 @@ export function tickPowerupAuras(world: PowerupWorld, now: number): void {
     if (!owner.isAlive || owner.customMoves.powerups.size === 0) continue;
     const radius = playerPowerupMods(owner, now).slowRadius;
     if (radius <= 0) continue;
+    world.slowOthers?.(owner.x, owner.y, radius, 250);
     for (const other of world.players) {
       if (other === owner || !other.isAlive || !world.isEnemy(owner, other)) continue;
       if (Math.hypot(other.x - owner.x, other.y - owner.y) <= radius) {

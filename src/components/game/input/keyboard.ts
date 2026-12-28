@@ -1,7 +1,13 @@
 
+/** Words typed into chat or a name field are not game keys. */
+export function isTextField(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA' || !!el?.isContentEditable;
+}
+
 export class KeyboardHandler {
   private keys: Record<string, boolean> = {};
-  private onKeyDown = (e: KeyboardEvent) => { this.keys[e.key.toLowerCase()] = true; };
+  private onKeyDown = (e: KeyboardEvent) => { if (!isTextField(e.target)) this.keys[e.key.toLowerCase()] = true; };
   private onKeyUp = (e: KeyboardEvent) => { this.keys[e.key.toLowerCase()] = false; };
   // A held key never gets its keyup when focus leaves the window (alt-tab,
   // clicking a browser dialog, OS focus steal) — without this, that key stays

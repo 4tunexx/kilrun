@@ -93,6 +93,20 @@ From the hub as admin:
 2. Confirm **Sync database schema** is up to date on the web app (match rewards / KP fields)
 3. **Map Editor** → Active map per mode
 
+## Your own mini PC (Ubuntu)
+
+`npm run nuc` builds this server and installs or updates it on a PC of your own over SSH:
+
+```bash
+npm run nuc -- you@192.168.1.50 --tunnel                    # behind a Cloudflare Tunnel, no open ports
+npm run nuc -- you@192.168.1.50 --domain game.example.com   # with your own domain and forwarded ports
+npm run nuc -- you@192.168.1.50                             # later: update to the newest version
+```
+
+It runs as the service `kilrun` with its settings in `/etc/kilrun/server.env`. An update that does not
+start is rolled back. The step-by-step guide, and the switch that moves players to the new server,
+are in the website's admin panel under **Servers**.
+
 ## Security model
 
 - **Join tokens**: hub mints short-lived HMAC claims (`userId`, `isAdmin`, `isPremium`, `rankedAccess`, `kp`). Rooms verify in `onAuth` when a secret is configured; without a secret (local only), rooms fall back to client options with a warning.

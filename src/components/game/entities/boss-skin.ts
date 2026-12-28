@@ -19,5 +19,5 @@ export async function dressBoss(body: THREE.Object3D, ids: string[]) {
   const attachments = ids.flatMap((id) => skins?.get(id) ?? []);
   if (!attachments.length) return;
   sanitizePackSkinMaterials(body);
-  await applySkinAttachments(body, attachments);
+  await applySkinAttachments(body, attachments, false);
 }

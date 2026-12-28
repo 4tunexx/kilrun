@@ -21,7 +21,7 @@ import {
 } from '@/components/game/editor/map-storage';
 import { getMapGameMode } from '@/components/game/editor/map-document';
 import { READY_MAPS, type ReadyMap } from '@/components/game/editor/templates/ready-maps';
-import type { EditorRenderStats, EditorViewportApi } from '@/components/game/editor/editor-viewport';
+import type { EditorViewportApi } from '@/components/game/editor/editor-viewport';
 import { setActivePlayMapIdForMode } from '@/components/game/editor/prefab-storage';
 import { getKilrunModeInfo, listKilrunModes, type KilrunMode } from '@/lib/game-modes';
 import { listCloudMapDocuments, publishCloudMap } from '@/lib/game-map-actions';
@@ -118,8 +118,6 @@ export function EngineApp({
   const [maps, setMaps] = React.useState<MapListItem[]>([]);
   const [query, setQuery] = React.useState('');
   const [editorMapId, setEditorMapId] = React.useState<string | null>(initialMapId ?? null);
-  const [stats, setStats] = React.useState<EditorRenderStats | null>(null);
-  const [entityCount, setEntityCount] = React.useState(0);
   const [showPerfHud, setShowPerfHud] = React.useState(false);
   const [showAbout, setShowAbout] = React.useState(false);
   const [showPlugins, setShowPlugins] = React.useState(false);
@@ -520,21 +518,6 @@ export function EngineApp({
     };
   }, [desktop, runLiveAction, toast]);
 
-  React.useEffect(() => {
-    if (!editorMapId) return;
-    const id = window.setInterval(() => {
-      const api = viewportApiRef.current;
-      if (!api?.getRenderStats) return;
-      setStats(api.getRenderStats());
-      try {
-        setEntityCount(api.getDoc()?.entities?.length ?? 0);
-      } catch {
-        /* viewport torn down */
-      }
-    }, 500);
-    return () => window.clearInterval(id);
-  }, [editorMapId]);
-
   const filtered = maps.filter(
     (m) => !query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase())
   );
@@ -736,9 +719,7 @@ export function EngineApp({
         </div>
         <EnginePerfHud
           hidden={!showPerfHud}
-          stats={stats}
-          entityCount={entityCount}
-          collisionBoxes={0}
+          viewport={viewportApiRef}
         />
         <AboutDialog
           open={showAbout}

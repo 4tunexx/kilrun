@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { garmentRef, parseGarment } from './skin-wear';
+import { KIT_PREFIX, KIT_MODEL_IDS } from './skin-kit';
+import { outfitAttachments, outfitDesign, SKIN_OUTFITS } from './skin-outfits';
 import { SKIN_TEMPLATES, templateAttachments } from './skin-templates';
 
 describe('garment names', () => {
@@ -27,8 +29,20 @@ describe('skin templates', () => {
       expect(parts.length, template.id).toBeGreaterThan(0);
       expect(new Set(parts.map((p) => p.id)).size, template.id).toBe(parts.length);
       for (const part of parts) {
+        if (part.model?.startsWith(KIT_PREFIX)) expect(KIT_MODEL_IDS, template.id).toContain(part.model.slice(KIT_PREFIX.length));
         if (part.model?.startsWith('wear:')) expect(parseGarment(part.model), template.id).not.toBeNull();
       }
+    }
+    expect(new Set(SKIN_TEMPLATES.map((t) => t.id)).size).toBe(SKIN_TEMPLATES.length);
+  });
+
+  it('whole looks use real pieces, one to a body part, and fit in a match', () => {
+    for (const outfit of SKIN_OUTFITS) {
+      expect(outfitDesign(outfit).order.length, outfit.id).toBe(outfit.pieces.length);
+      expect(new Set(outfitDesign(outfit).order).size, outfit.id).toBe(outfit.pieces.length);
+      const parts = outfitAttachments(outfit);
+      expect(parts.length, outfit.id).toBeLessThanOrEqual(16);
+      expect(new Set(parts.map((p) => p.id)).size, outfit.id).toBe(parts.length);
     }
   });
 });

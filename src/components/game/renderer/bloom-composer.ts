@@ -6,6 +6,7 @@ import { createInkRenderer } from './cel-shading';
 
 export type BloomComposer = {
   setSize: (w: number, h: number) => void;
+  setPixelRatio: (ratio: number) => void;
   render: () => void;
   dispose: () => void;
 };
@@ -36,28 +37,34 @@ type TransformOverlay = THREE.Object3D & {
  * every darkened surface (the selected hammer box) renders as a solid yellow
  * volume in the bloom buffer.
  */
-export function isBloomExcludedObject(obj: THREE.Object3D): boolean {
-  let current: THREE.Object3D | null = obj;
-  while (current) {
-    if (current.userData?.skipBloom === true) return true;
-    if (current.name === '__gizmos') return true;
-    const typed = current as TransformOverlay;
-    if (
-      typed.isTransformControlsRoot ||
-      typed.isTransformControlsGizmo ||
-      typed.isTransformControlsPlane
-    ) {
-      return true;
-    }
-    current = current.parent;
-  }
-  return false;
+function isOverlay(obj: THREE.Object3D): boolean {
+  const typed = obj as TransformOverlay;
+  return (
+    obj.userData.skipBloom === true ||
+    obj.name === '__gizmos' ||
+    !!(typed.isTransformControlsRoot || typed.isTransformControlsGizmo || typed.isTransformControlsPlane)
+  );
 }
 
-function isBloomHideRoot(obj: THREE.Object3D): boolean {
-  if (obj.userData?.skipBloom === true) return true;
-  if (obj.name === '__gizmos') return true;
-  return !!(obj as TransformOverlay).isTransformControlsRoot;
+export interface DrawnObjects {
+  drawn: THREE.Object3D[];
+  /** Editor overlays; everything below one goes along with it and is not in `drawn`. */
+  overlays: THREE.Object3D[];
+  glows: boolean;
+}
+
+/** Everything visible, in one walk: crowds of characters (hundreds of bones) make walking the scene costly. */
+export function gatherDrawn(obj: THREE.Object3D, into: DrawnObjects = { drawn: [], overlays: [], glows: false }): DrawnObjects {
+  if (!obj.visible) return into;
+  if (isOverlay(obj)) {
+    into.overlays.push(obj);
+    return into;
+  }
+  const kind = obj as THREE.Mesh & THREE.Line & THREE.Sprite;
+  if (kind.isMesh || kind.isLine || kind.isSprite) into.drawn.push(obj);
+  if (obj.userData.bloom === true && Number(obj.userData.bloomStrength) > 0.01) into.glows = true;
+  for (const child of obj.children) gatherDrawn(child, into);
+  return into;
 }
 
 function resetSharedDarkMaterials() {
@@ -84,17 +91,11 @@ export function createBloomComposer(
   const w = Math.max(1, size.x);
   const h = Math.max(1, size.y);
 
-  const saved = new Map<string, THREE.Material | THREE.Material[]>();
+  const saved: { obj: THREE.Mesh; mat: THREE.Material | THREE.Material[] }[] = [];
   const tweaks: BloomTweak[] = [];
   const bloomTint = new THREE.Color();
-  const hiddenOverlays: THREE.Object3D[] = [];
 
   const darken = (obj: THREE.Object3D) => {
-    if (isBloomHideRoot(obj) && obj.visible) {
-      hiddenOverlays.push(obj);
-      obj.visible = false;
-    }
-    if (isBloomExcludedObject(obj)) return;
 
     const strength = Number(obj.userData?.bloomStrength);
     const bloomOn = obj.userData?.bloom === true && Number.isFinite(strength) && strength > 0.01;
@@ -126,22 +127,15 @@ export function createBloomComposer(
     }
 
     if (mesh.isMesh) {
-      saved.set(obj.uuid, mesh.material);
+      saved.push({ obj: mesh, mat: mesh.material });
       mesh.material = darkMesh;
     } else if (line.isLine) {
-      saved.set(obj.uuid, line.material as THREE.Material);
+      saved.push({ obj: mesh, mat: line.material });
       line.material = darkLine;
     } else if (sprite.isSprite) {
-      saved.set(obj.uuid, sprite.material);
+      saved.push({ obj: mesh, mat: sprite.material });
       sprite.material = darkSprite;
     }
-  };
-
-  const restore = (obj: THREE.Object3D) => {
-    const mat = saved.get(obj.uuid);
-    if (!mat) return;
-    (obj as THREE.Mesh).material = mat;
-    saved.delete(obj.uuid);
   };
 
   const renderScene = new RenderPass(scene, camera);
@@ -159,17 +153,25 @@ export function createBloomComposer(
       const height = Math.max(1, nh);
       bloomComposer.setSize(width, height);
     },
+    setPixelRatio(ratio) {
+      bloomComposer.setPixelRatio(ratio);
+    },
     render() {
-      saved.clear();
+      // Most views have nothing that glows: drawing the scene twice for them would be wasted.
+      const { drawn, overlays, glows } = gatherDrawn(scene);
+      if (!glows) {
+        ink.render(scene, camera);
+        return;
+      }
+      saved.length = 0;
       tweaks.length = 0;
-      hiddenOverlays.length = 0;
       resetSharedDarkMaterials();
-      scene.traverse(darken);
+      for (const overlay of overlays) overlay.visible = false;
+      for (const obj of drawn) darken(obj);
       try {
         bloomComposer.render();
       } finally {
-        for (const overlay of hiddenOverlays) overlay.visible = true;
-        hiddenOverlays.length = 0;
+        for (const overlay of overlays) overlay.visible = true;
         resetSharedDarkMaterials();
         for (const t of tweaks) {
           t.mat.color.copy(t.color);
@@ -178,9 +180,17 @@ export function createBloomComposer(
           t.mat.toneMapped = t.toneMapped;
         }
         tweaks.length = 0;
-        scene.traverse(restore);
+        for (const { obj, mat } of saved) obj.material = mat;
+        saved.length = 0;
       }
-      ink.render(scene, camera, bloomComposer.renderTarget2.texture);
+      // Nothing moved since the glow was drawn, so places need not be worked out again.
+      const auto = scene.matrixWorldAutoUpdate;
+      scene.matrixWorldAutoUpdate = false;
+      try {
+        ink.render(scene, camera, bloomComposer.renderTarget2.texture);
+      } finally {
+        scene.matrixWorldAutoUpdate = auto;
+      }
     },
     dispose() {
       bloomComposer.dispose();

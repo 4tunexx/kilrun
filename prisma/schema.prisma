@@ -460,6 +460,10 @@ model SiteSettings {
   matchRewardsConfigJson String @default("{}")
   /// JSON: admin-edited Horde rules, bosses and enemy numbers — see shared/horde-config.ts.
   hordeConfigJson String @default("{}")
+  /// JSON: one surface finish for every player skin (matt, silk, shiny…) — see renderer/skin-finish.ts.
+  playerFinishJson String @default("{}")
+  /// JSON: game servers (cloud, own machines) and which one players use — see src/lib/game-servers-config.ts.
+  gameServersJson String @default("{}")
   /// JSON: admin-tunable global TPS camera/crosshair/player-view default — see tps-view-settings.ts.
   /// Empty = use the hardcoded DEFAULT_TPS_VIEW. Never overrides a per-map `tpsView`.
   defaultTpsViewJson String @default("{}")

@@ -103,6 +103,9 @@ export interface NetPlayerState {
     powerLoadout?: string;
     /** Equipped cosmetic trail slug. */
     trail?: string;
+    /** This match's damage, and time alive once it is over. */
+    damageDealt?: number;
+    survivedMs?: number;
   };
   isReady: boolean;
   kp?: number;
@@ -223,6 +226,7 @@ export interface NetObstacleState {
   power?: string;
   prey?: string;
   bossLook?: string;
+  slowed?: boolean;
 }
 
 export interface NetHuntStat {

@@ -87,6 +87,9 @@ export class CustomMoveState extends Schema {
   @type('uint8') powerupFx = 0;
   /** Equipped cosmetic trail slug (empty = none). */
   @type('string') trail = '';
+  /** This match: damage dealt, and time alive (sent with the results). For the MVP show. */
+  @type('number') damageDealt = 0;
+  @type('number') survivedMs = 0;
 }
 
 /** A single networked player -- position/aim are authoritative (server-simulated). */
@@ -197,6 +200,8 @@ export class PlayerState extends Schema {
    * the limit is per-class, so this sub-object gets its own budget.
    */
   @type(AbilityLoadoutState) ability = new AbilityLoadoutState();
+  /** Server-only: ms alive this match. */
+  survived = 0;
   /** Server-only (not synced): what shot accuracy needs to know. */
   landedAt = 0;
   wasGrounded = true;
@@ -341,6 +346,8 @@ export class ObstacleState extends Schema {
   @type('string') prey = '';
   /** A boss's admin-set looks and introduction lines, as JSON (shared/horde-config.ts). */
   @type('string') bossLook = '';
+  /** An enemy in a Frost Nova or Slow Field. */
+  @type('boolean') slowed = false;
 }
 
 /** Deathrun Hunt: one row of per-runner round stats (also drives the on-screen reminders). */

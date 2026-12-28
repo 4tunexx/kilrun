@@ -136,7 +136,6 @@ export class ThreeCharacter {
   public syncedWeaponModelUrl = '';
   public syncedWeaponSkinId = '';
   public syncedWeaponId = '';
-  private muzzleLight: THREE.PointLight | null = null;
   private muzzleUntil = 0;
   private muzzleFlash: THREE.Sprite | null = null;
   private muzzlePending = false;
@@ -271,10 +270,10 @@ export class ThreeCharacter {
         this.avatarOpts.equippedSkins = allSkins;
       }
 
-      // Layer equipped skins (fullbody overlays + clothing + body swaps).
+      // Layer equipped skins (fullbody overlays + clothing + body swaps). Also for a bare body: it takes the skin finish.
+      await applySkinAttachments(scene, allSkins);
+      if (this.disposed) return;
       if (allSkins.length > 0) {
-        await applySkinAttachments(scene, allSkins);
-        if (this.disposed) return;
         const wep = allSkins.find((s) => s.slot === 'weapon');
         this.rebindWeaponMixer({
           fire: wep?.weapon?.fireClip,
@@ -449,15 +448,7 @@ export class ThreeCharacter {
     this.muzzleFlash.position.copy(this.root.worldToLocal(tip));
     this.muzzleFlash.material.rotation = Math.random() * Math.PI * 2;
     this.muzzleFlash.visible = true;
-    // A real light only for your own gun: one per body would stall the renderer.
-    if (this.isLocal) {
-      if (!this.muzzleLight) {
-        this.muzzleLight = new THREE.PointLight(0xffcc88, 0, 2.5, 2);
-        this.root.add(this.muzzleLight);
-      }
-      this.muzzleLight.position.copy(this.muzzleFlash.position);
-      this.muzzleLight.intensity = 2.4;
-    }
+    // The flash lights its surroundings through ShotFx, whose light is always in the scene.
     this.muzzleUntil = performance.now() + 55;
   }
 
@@ -465,7 +456,6 @@ export class ThreeCharacter {
     if (!this.muzzleUntil || performance.now() < this.muzzleUntil) return;
     this.muzzleUntil = 0;
     if (this.muzzleFlash) this.muzzleFlash.visible = false;
-    if (this.muzzleLight) this.muzzleLight.intensity = 0;
   }
 
   /** Bind AnimationMixer to the hand weapon mesh (uses GLB clips if present). */

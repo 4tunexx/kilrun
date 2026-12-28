@@ -366,7 +366,7 @@ const GAMEPLAY_SEEDS: Seed[] = [
   { slug: 'shield_pack', name: 'Shield Cell', icon: 'lucide:Shield', description: 'Adds a 50 point shield that soaks damage first.', effect: 'shield', params: { amount: 50 }, durationMs: 0, cooldownMs: 20_000, vpPrice: 150, rarity: 'uncommon' },
   { slug: 'second_wind', name: 'Second Wind', icon: 'lucide:Wind', description: 'Refills your energy bar instantly.', effect: 'energy', params: { amount: 100 }, durationMs: 0, cooldownMs: 15_000, vpPrice: 100, rarity: 'common' },
   { slug: 'rocket_jump', name: 'Rocket Boots', icon: 'lucide:Rocket', description: 'Launch straight up, even in mid-air.', effect: 'launch', params: { vz: 17 }, durationMs: 0, cooldownMs: 12_000, vpPrice: 180, rarity: 'uncommon' },
-  { slug: 'frost_nova', name: 'Frost Nova', icon: 'lucide:Snowflake', description: 'Slows every enemy within 8 m for 4 seconds.', effect: 'nova', params: { radius: 8, slowMs: 4000 }, durationMs: 0, cooldownMs: 25_000, vpPrice: 260, rarity: 'rare' },
+  { slug: 'frost_nova', name: 'Frost Nova', icon: 'lucide:Snowflake', description: 'Slows every enemy within 8 m to half speed for 4 seconds.', effect: 'nova', params: { radius: 8, slowMs: 4000 }, durationMs: 0, cooldownMs: 25_000, vpPrice: 260, rarity: 'rare' },
   // --- Timed buffs (wall clock; keep running if you leave the game) ---
   { slug: 'speed_boost', name: 'Speed Boost', icon: 'lucide:Gauge', description: 'Run 30% faster for 1 minute.', effect: 'buff', params: { speedMult: 1.3 }, durationMs: MIN, cooldownMs: 0, vpPrice: 150, rarity: 'common', activation: 'round_start' },
   { slug: 'jump_boost', name: 'Spring Legs', icon: 'lucide:ChevronsUp', description: 'Jump 25% higher for 1 minute.', effect: 'buff', params: { jumpMult: 1.25 }, durationMs: MIN, cooldownMs: 0, vpPrice: 150, rarity: 'common', activation: 'round_start' },
@@ -377,7 +377,7 @@ const GAMEPLAY_SEEDS: Seed[] = [
   { slug: 'damage_boost', name: 'Rage Serum', icon: 'lucide:Flame', description: '+25% damage dealt for 1 minute.', effect: 'buff', params: { damageMult: 1.25 }, durationMs: MIN, cooldownMs: 0, vpPrice: 280, rarity: 'rare', activation: 'round_start' },
   { slug: 'iron_skin', name: 'Iron Skin', icon: 'lucide:ShieldCheck', description: 'Take 25% less damage for 1 minute.', effect: 'buff', params: { damageTakenMult: 0.75 }, durationMs: MIN, cooldownMs: 0, vpPrice: 280, rarity: 'rare', activation: 'round_start' },
   { slug: 'regen', name: 'Regeneration', icon: 'lucide:HeartHandshake', description: 'Recover 2 health every second for 40 seconds.', effect: 'buff', params: { regenPerSec: 2 }, durationMs: 40_000, cooldownMs: 0, vpPrice: 240, rarity: 'rare', activation: 'round_start' },
-  { slug: 'invisibility', name: 'Cloak', icon: 'lucide:EyeOff', description: 'Become invisible to other players for 20 seconds.', effect: 'buff', params: { invisible: 1 }, durationMs: 20_000, cooldownMs: 30_000, vpPrice: 350, rarity: 'epic' },
+  { slug: 'invisibility', name: 'Cloak', icon: 'lucide:EyeOff', description: 'Enemies cannot see you for 20 seconds.', effect: 'buff', params: { invisible: 1 }, durationMs: 20_000, cooldownMs: 30_000, vpPrice: 350, rarity: 'epic' },
   { slug: 'thorns', name: 'Thorns', icon: 'lucide:Cog', description: 'Reflect 30% of the damage you take back at the attacker for 45 seconds.', effect: 'buff', params: { reflect: 0.3 }, durationMs: 45_000, cooldownMs: 0, vpPrice: 220, rarity: 'uncommon', activation: 'round_start' },
   { slug: 'slow_field', name: 'Slow Field', icon: 'lucide:Radar', description: 'Enemies within 6 m move at half speed for 30 seconds.', effect: 'buff', params: { slowRadius: 6 }, durationMs: 30_000, cooldownMs: 20_000, vpPrice: 320, rarity: 'epic' },
   { slug: 'vampirism', name: 'Vampirism', icon: 'lucide:Droplets', description: 'Heal for 20% of the damage you deal for 45 seconds.', effect: 'buff', params: { lifesteal: 0.2 }, durationMs: 45_000, cooldownMs: 0, vpPrice: 380, rarity: 'epic', activation: 'round_start' },
@@ -629,6 +629,7 @@ export function applyInstantPowerup(def: PowerupDef, host: PowerupHost, ctx: Ins
       return { ok: true };
     }
     case 'energy': {
+      if (host.energy >= host.maxEnergy) return { ok: false };
       host.energy = Math.min(host.maxEnergy, host.energy + num(p, 'amount', 100));
       return { ok: true };
     }
@@ -645,6 +646,8 @@ export function applyInstantPowerup(def: PowerupDef, host: PowerupHost, ctx: Ins
         z: host.z,
       };
       const to = ctx.resolveTeleport ? ctx.resolveTeleport(from, raw) : raw;
+      // Nose against a wall: nowhere to go, so nothing is spent.
+      if (Math.hypot(to.x - from.x, to.y - from.y) < 1) return { ok: false };
       host.x = to.x;
       host.y = to.y;
       host.z = to.z;

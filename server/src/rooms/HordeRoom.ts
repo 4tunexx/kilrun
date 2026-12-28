@@ -112,6 +112,7 @@ import {
   playerPowerupMods,
   powerupAdjustDamage,
   startRoundPowerups,
+  tickPowerupAuras,
   usePowerupSlot,
   type PowerupWorld,
 } from '../sim/powerups.js';
@@ -142,6 +143,8 @@ import {
   reportChatFlag,
   sanitizeChatText,
 } from '../lib/chat.js';
+import { handleEmotes, publishSurvival, resetShowTally, tallyDamage, tallySurvival } from '../lib/match-show.js';
+import { RESULTS_MS } from '../../../shared/mvp.js';
 import { reportAdminBan } from '../lib/admin-actions.js';
 
 interface JoinOptions {
@@ -283,6 +286,8 @@ interface MonsterSim {
   leap?: Leap | null;
   /** No way to walk to its quarry. */
   stumped?: boolean;
+  /** Half speed until this moment of the match. */
+  slowUntil?: number;
 }
 
 const MONSTER_NAMES: Record<MonsterKind, string> = {
@@ -298,7 +303,8 @@ const MONSTER_NAMES: Record<MonsterKind, string> = {
 /** Moving platforms and doors change where enemies can walk. */
 const NAV_REBUILD_MS = 500;
 
-const RESULTS_DISPLAY_MS = 8000;
+/** The MVP show, then the results. */
+const RESULTS_DISPLAY_MS = RESULTS_MS;
 /** Fifty boss waves, five apart. */
 const MAX_WAVES = 250;
 const ENDLESS_WAVES = 999;
@@ -645,6 +651,7 @@ export class HordeRoom extends Room<RoomState> {
       tryStartReload(player, Date.now());
     });
 
+    handleEmotes(this, (sid) => (this.mutedUntil.get(sid) ?? 0) > Date.now());
     this.onMessage(
       'chat',
       (client, payload: { text?: string; scope?: 'all' | 'team' } | undefined) => {
@@ -1379,6 +1386,7 @@ export class HordeRoom extends Room<RoomState> {
           this.clearMonsters();
           Array.from(this.state.players.values()).forEach((player, i) => {
             player.kills = 0; player.deaths = 0;
+            resetShowTally(player);
             player.killStreak = 0;
             player.score = 0;
             player.distance = 0;
@@ -1423,6 +1431,7 @@ export class HordeRoom extends Room<RoomState> {
       player.isAlive = true;
       player.hasFinished = false;
       player.kills = 0; player.deaths = 0;
+      resetShowTally(player);
       player.killStreak = 0;
       player.score = 0;
       player.distance = 0;
@@ -1662,6 +1671,7 @@ export class HordeRoom extends Room<RoomState> {
   }
 
   private tickPlaying(dtMs: number) {
+    tallySurvival(this.state.players.values(), dtMs);
     this.matchElapsedMs += dtMs;
 
     this.state.motionElapsedMs = this.matchElapsedMs;
@@ -2000,15 +2010,19 @@ private tickReactive(dtMs: number) {
     const wall = Date.now();
     // Enemies can't see a player who has the Visibility power running.
     const players = Array.from(this.state.players.values()).filter(
-      (p) => p.isAlive && !((p.ability?.visibilityEndsAt ?? 0) > wall)
+      (p) => p.isAlive && !p.isInvisible && !((p.ability?.visibilityEndsAt ?? 0) > wall)
     );
     const smarts = hordeSmarts(this.state.wave, this.enemySkill);
     this.trackPlayers(players, clock);
 
+    tickPowerupAuras(this.powerupWorld(), wall);
     if (clock < this.bossIntroUntil) return;
     const summons: MonsterSim[] = [];
     this.landDangerZones(players, clock);
     for (const mon of this.monsters) {
+      mon.net.slowed = (mon.slowUntil ?? 0) > clock;
+      // A boss shrugs off half of it.
+      const speed = mon.speed * (mon.net.slowed ? (mon.kind === 'boss' ? 0.75 : 0.5) : 1);
       if (mon.leap) {
         const at = leapAt(mon.leap, clock);
         mon.x = mon.net.x = at.x;
@@ -2075,7 +2089,7 @@ private tickReactive(dtMs: number) {
         if (turn.slamLands) {
           for (const p of players) {
             if (Math.hypot(p.x - mon.x, p.y - mon.y) <= this.config.rules.slamRadius && p.z - mon.z < SLAM_DODGE_HEIGHT && p.z > mon.z - 2) {
-              this.damagePlayer(p, Math.round(hit));
+              this.damagePlayer(p, Math.round(hit), mon);
             }
           }
         }
@@ -2092,7 +2106,7 @@ private tickReactive(dtMs: number) {
             Math.hypot(victim.x - mon.x, victim.y - mon.y) <= attackRange + 0.3 &&
             Math.abs(victim.z - mon.z) < reachUp
           ) {
-            this.damagePlayer(victim, mon.damage);
+            this.damagePlayer(victim, mon.damage, mon);
           }
           mon.strike = null;
         }
@@ -2103,7 +2117,7 @@ private tickReactive(dtMs: number) {
         aloft = dist < ALOFT_REACH && mon.z > 0.9 && Math.abs(target.z - mon.z) < 0.7 &&
           !this.monsterNav?.walkable.has(navCellKey(target.x, target.y));
         if (aloft && dist > attackRange) {
-          const step = Math.min(mon.speed * dtSec, dist);
+          const step = Math.min(speed * dtSec, dist);
           mon.x += (dx / dist) * step;
           mon.y += (dy / dist) * step;
           mon.net.facing = Math.atan2(dy, dx);
@@ -2117,7 +2131,7 @@ private tickReactive(dtMs: number) {
             mon.net.attackSeq = (mon.net.attackSeq + 1) & 0xffff;
           } else if (mon.kind === 'fast') {
             // Runners circle between swings.
-            const step = mon.speed * 0.6 * dtSec;
+            const step = speed * 0.6 * dtSec;
             this.moveMonster(mon, (-dy / dist) * mon.strafeSign * step, (dx / dist) * mon.strafeSign * step);
           }
         } else {
@@ -2177,7 +2191,7 @@ private tickReactive(dtMs: number) {
           const sx = mx - my * side;
           const sy = my + mx * side;
           const mag = Math.hypot(sx, sy) || 1;
-          const step = Math.min(mon.speed * (turn?.speed ?? 1) * dtSec, dist);
+          const step = Math.min(speed * (turn?.speed ?? 1) * dtSec, dist);
           this.moveMonster(mon, (sx / mag) * step, (sy / mag) * step);
           mon.net.facing = Math.atan2(sy, sx);
         }
@@ -2204,6 +2218,8 @@ private tickReactive(dtMs: number) {
       mon.net.y = mon.y;
       mon.net.z = mon.z + lift;
     }
+    // Thorns may have finished some off; the list must not change while it is being walked.
+    for (const kill of this.thornKills.splice(0)) this.killMonster(kill.monster, kill.by);
     for (const boss of summons) this.spawnMonster({ id: boss.id, x: boss.x, y: boss.y, z: boss.z }, 'runt');
     this.state.monstersAlive = this.monsters.length;
   }
@@ -2229,6 +2245,13 @@ private tickReactive(dtMs: number) {
       bounds: this.worldBounds,
       players: Array.from(this.state.players.values()),
       isEnemy: () => false,
+      slowOthers: (x, y, radius, ms) => {
+        for (const mon of this.monsters) {
+          if (Math.hypot(mon.x - x, mon.y - y) <= radius + mon.radius) {
+            mon.slowUntil = Math.max(mon.slowUntil ?? 0, this.matchElapsedMs + ms);
+          }
+        }
+      },
     };
   }
 
@@ -2444,6 +2467,7 @@ private tickReactive(dtMs: number) {
     kind: 'player' | 'monster' = 'player'
   ): void {
     if (!attackerSessionId || amount <= 0) return;
+    tallyDamage(this.state.players.get(attackerSessionId), amount);
     this.clients.getById(attackerSessionId)?.send('hitFx', { x, y, z, amount: Math.round(amount), kind });
   }
 
@@ -2490,7 +2514,9 @@ private tickReactive(dtMs: number) {
   /** Set from the test-play console in practice rooms only. */
   protected testerInvincible = false;
 
-  private damagePlayer(player: PlayerState, amount: number) {
+  private thornKills: { monster: string; by: string }[] = [];
+
+  private damagePlayer(player: PlayerState, amount: number, by?: MonsterSim) {
     if (this.testerInvincible) return;
     if (isBerserkActive(player, Date.now())) {
       return;
@@ -2502,6 +2528,13 @@ private tickReactive(dtMs: number) {
       dmg -= absorbed;
     }
     if (dmg <= 0) return;
+    const thorns = by && by.hp > 0 ? dmg * playerPowerupMods(player, Date.now()).reflect : 0;
+    if (by && thorns > 0) {
+      by.hp -= thorns;
+      by.net.hp = Math.max(0, by.hp);
+      this.sendHitFx(player.sessionId, thorns, by.x, by.y, by.z + by.height * 0.85, 'monster');
+      if (by.hp <= 0) this.thornKills.push({ monster: by.id, by: player.sessionId });
+    }
     const wasAlive = player.isAlive && player.health > 0;
     player.health = Math.max(0, player.health - dmg);
     if (player.health <= 0) {
@@ -2529,6 +2562,7 @@ private tickReactive(dtMs: number) {
     if (this.state.phase === 'results') return;
     this.state.adminPaused = false;
     this.state.phase = 'results';
+    publishSurvival(this.state.players.values());
     this.state.wasCancelled = true;
     this.clearMonsters();
     // No reportRewards() — admin-cancelled, not a real conclusion.
@@ -2654,6 +2688,7 @@ private tickReactive(dtMs: number) {
   private endMatch(winnerRole: 'survivor' | 'horde') {
     if (this.state.phase === 'results') return;
     this.state.phase = 'results';
+    publishSurvival(this.state.players.values());
     this.state.winnerRole = winnerRole;
     this.resultsElapsedMs = 0;
     this.clearMonsters();

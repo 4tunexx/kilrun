@@ -31,6 +31,7 @@ export const DEFAULT_EDITOR_PERF: EditorPerfMode = {
   hideSkyTexture: false,
   hideVoidEffects: false,
   hideFog: false,
+  hideWeather: false,
   disableBloom: false,
   capPixelRatio: false,
   skipCollisionGizmos: false,

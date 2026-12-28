@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_WEAPON_SKIN_DESIGN,
+  WEAPON_SKIN_LOOKS,
   WEAPON_SKIN_PRESETS,
   sanitizeWeaponSkinDesign,
   weaponSkinDesignKey,
@@ -11,6 +12,13 @@ describe('weapon skin design', () => {
   it('round-trips presets unchanged through sanitize', () => {
     for (const p of WEAPON_SKIN_PRESETS) {
       expect(sanitizeWeaponSkinDesign(p.design)).toEqual(p.design);
+    }
+    const all = [...WEAPON_SKIN_PRESETS, ...WEAPON_SKIN_LOOKS];
+    expect(new Set(all.map((p) => p.id)).size).toBe(all.length);
+    for (const p of WEAPON_SKIN_LOOKS) {
+      const clean = sanitizeWeaponSkinDesign(p.design)!;
+      expect(clean.addons, p.id).toEqual(p.design.addons);
+      expect(clean.decals.length, p.id).toBe(p.design.decals.length);
     }
   });
 

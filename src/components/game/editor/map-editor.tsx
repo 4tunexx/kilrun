@@ -120,6 +120,7 @@ import {
 } from './map-editor-dialogs';
 import { MapEditorTopBar } from './map-editor-top-bar';
 import { MapEditorToolstrip } from './map-editor-toolstrip';
+import { ObjectInkControls } from './look-controls';
 import { collisionMismatchIds } from './collision-mismatch';
 import {
   defaultSizeForHammer,
@@ -6441,6 +6442,9 @@ export function MapEditor({
                     </div>
                   );
                 })()}
+              {!isInvisibleMarkerKind(selected.kind) && !isPlatformPlayerKind(selected.kind) && selected.kind !== 'light' && (
+                <ObjectInkControls key={selected.id} ink={selected.ink} onChange={(ink) => patchSelected({ ink })} />
+              )}
               {!isInvisibleMarkerKind(selected.kind) &&
                 !isPlatformPlayerKind(selected.kind) &&
                 selected.kind !== 'light' && (

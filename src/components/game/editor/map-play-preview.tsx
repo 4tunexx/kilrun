@@ -28,7 +28,7 @@ import {
 import { weaponIconModel } from '../ui/weapon-icon';
 import { catalogWeaponLabel } from '@/lib/weapon-catalog';
 import * as THREE from 'three';
-import { renderInked } from '@/components/game/renderer/cel-shading';
+import { renderInked, setObjectInk } from '@/components/game/renderer/cel-shading';
 import { Button } from '@/components/ui/button';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { X } from 'lucide-react';
@@ -99,6 +99,7 @@ import {
 } from './editor-mesh';
 import {
   applyAuthoredEnvironment,
+  SUN_HOME,
   applyEntityOpacity,
   applyEntityColor,
   applyEntityGlow,
@@ -171,6 +172,7 @@ import { loadPlayerAvatar, getMapPlayerAvatar, fitAvatarLikeEditor, avatarAuthor
 import { applyTeamTint } from '@/lib/premium-skin-config';
 import { assignCompetitiveColor, BODY_COLOR_RED, BODY_COLOR_BLUE } from '@/lib/body-colors';
 import { updateFollowCamera } from '../renderer/three-world';
+import { ScreenFx } from '../effects/screen-fx';
 import { createBloomComposer } from '../renderer/bloom-composer';
 import { registerParity } from '../renderer/parity-snapshot';
 import { applySkinAttachments, tickSkinAttachments, weaponSwayAngles } from './skin-attachments';
@@ -838,6 +840,7 @@ export function MapPlayPreview({
     Object.assign(renderer.domElement.style, { width: '100%', height: '100%', display: 'block' });
 
     const damageFx = new DamageNumberFx(host);
+    const screenFx = new ScreenFx(host);
 
     const bloom = createBloomComposer(renderer, scene, camera);
 
@@ -901,6 +904,8 @@ export function MapPlayPreview({
     const envHandle = applyAuthoredEnvironment(scene, env, {
       lights: { ambient, sun, hemi },
       floorMesh: floor,
+      sound: true,
+      sunHome: SUN_HOME,
       // Cap fog only for non-void floors so World-tab void fog/shadow settings
       // still match the editor. Non-void playtest keeps a lighter fog for
       // readability on dense maps.
@@ -1406,6 +1411,7 @@ export function MapPlayPreview({
           applyEntityOpacity(planted, ent.opacity);
           applyEntityColor(planted, ent.color, ent.flatColor);
           applyEntityGlow(planted, ent.glow, ent.color);
+          setObjectInk(planted, ent.ink);
           planted.position.set(...ent.position);
           planted.rotation.set(
             THREE.MathUtils.degToRad(ent.rotation[0]),
@@ -2458,6 +2464,7 @@ export function MapPlayPreview({
         const lost = lastHpForShake - hpLocal;
         shakeAmp = Math.max(shakeAmp, combatFeel.shakeOnHit ?? 0);
         if (lost > 0.5) lines('hurt', Math.min(0.95, 0.4 + lost / 60));
+        if (lost >= 4) screenFx.splat('blood', Math.min(0.8, lost / 70));
         if (lost >= 3 && playerRoot) shotFx.anime.hurt(playerRoot.position.clone().setY(playerRoot.position.y + 1.25), lost);
       }
       lastHpForShake = hpLocal;
@@ -2957,7 +2964,10 @@ export function MapPlayPreview({
       }
 
       damageFx.update(frameDt, camera, host.clientWidth, host.clientHeight);
+      screenFx.strength = matchSettingsRef.current.screenSplatter;
+      screenFx.update(frameDt, envHandle.lens(camera, cameraCollidables, frameDt));
 
+      envHandle.tick(renderer, scene, camera, frameDt);
       if (matchSettingsRef.current.bloom) bloom.render();
       else renderInked(renderer, scene, camera);
     };
@@ -2968,6 +2978,7 @@ export function MapPlayPreview({
       cancelAnimationFrame(raf);
       unregisterParity();
       damageFx.dispose();
+      screenFx.dispose();
       movementSounds.stop();
       stopIngameMusic();
       ro.disconnect();

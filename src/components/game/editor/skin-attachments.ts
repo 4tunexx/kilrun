@@ -9,6 +9,8 @@ import { buildKitModel, KIT_PREFIX } from './skin-kit';
 import { attachGarment, parseGarment } from './skin-wear';
 import { textTexture } from './skin-decal';
 import * as THREE from 'three';
+import { markPlayerSkin } from '../renderer/skin-finish';
+import { loadSkinFinish } from '@/lib/skin-finish-client';
 import { renderInked } from '@/components/game/renderer/cel-shading';
 import type {
   SkinAttachment,
@@ -934,8 +936,16 @@ async function attachOne(
 
 export async function applySkinAttachments(
   avatarRoot: THREE.Object3D,
-  allAttachments: SkinAttachment[]
+  allAttachments: SkinAttachment[],
+  /** False for bodies that are not players: the game-wide skin finish leaves them alone. */
+  isPlayer = true
 ): Promise<void> {
+  if (isPlayer) void loadSkinFinish();
+  await attachAll(avatarRoot, allAttachments);
+  if (isPlayer) markPlayerSkin(avatarRoot);
+}
+
+async function attachAll(avatarRoot: THREE.Object3D, allAttachments: SkinAttachment[]): Promise<void> {
   // Weapon finishes paint whatever is held; they add nothing to the body.
   const attachments = allAttachments.filter((a) => !a.finishFor);
   clearSkinAttachments(avatarRoot);

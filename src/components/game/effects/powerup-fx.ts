@@ -11,7 +11,10 @@
  */
 import * as THREE from 'three';
 import { getPowerupDef, powerupKind, type PowerupDef } from '@shared/powerups';
+import { playSound } from './soundboard';
 import { BOX_GEO, DISC_GEO, PUFF_GEO, RING_GEO, SPHERE_GEO, easeOut, glowMat } from './power-fx';
+
+import { FxLights, type LentLight } from './fx-lights';
 
 export interface PowerupFxState {
   powerups?: { forEach(cb: (v: number, k: string) => void): void };
@@ -116,6 +119,21 @@ export function buffStyles(def: PowerupDef): Style[] {
   }));
 }
 
+const INSTANT_SOUNDS: Partial<Record<PowerupDef['effect'], string>> = {
+  heal: 'powerup_heal',
+  shield: 'powerup_shield',
+  energy: 'powerup_energy',
+  launch: 'powerup_launch',
+  nova: 'powerup_nova',
+  teleport: 'powerup_blink',
+};
+
+/** Quieter with distance; no listener means it is your own. */
+function hear(key: string, at: THREE.Vector3, listener?: THREE.Vector3 | null) {
+  const volume = listener ? 1 - at.distanceTo(listener) / 30 : 1;
+  if (volume > 0.05) playSound(key, { volume });
+}
+
 export class PowerupFx {
   private readonly scene: THREE.Scene;
   /** Look of the power being played right now. */
@@ -130,8 +148,26 @@ export class PowerupFx {
   private readonly shellMats = new Map<number, THREE.MeshBasicMaterial>();
   private shake = 0;
 
-  constructor(scene: THREE.Scene) {
+  private readonly lights: FxLights;
+
+  constructor(scene: THREE.Scene, private readonly onCast?: (at: THREE.Vector3, color: string, word: string) => void) {
     this.scene = scene;
+    this.lights = new FxLights(scene);
+  }
+
+  private cast(at: THREE.Vector3, base: number, word: string) {
+    this.onCast?.(at.clone().setY(at.y + 1.1), `#${new THREE.Color(this.lc(base)).getHexString()}`, word);
+  }
+
+  /** Frost around somebody who is slowed: call now and then while it lasts. */
+  chill(pos: THREE.Vector3) {
+    for (let i = 0; i < 2; i += 1) {
+      const mesh = this.makeParticleMesh(0xbfeaff, 'puff');
+      const a = Math.random() * Math.PI * 2;
+      mesh.position.set(pos.x + Math.cos(a) * 0.45, pos.y + 0.3 + Math.random() * 1.1, pos.z + Math.sin(a) * 0.45);
+      this.scene.add(mesh);
+      this.parts.push({ mesh, vel: new THREE.Vector3(0, -0.5, 0), age: 0, life: 0.7, size: 0.06 + Math.random() * 0.05, gravity: 0 });
+    }
   }
 
   consumeShake(): number {
@@ -141,7 +177,7 @@ export class PowerupFx {
   }
 
   /** `shieldHp` shows a lasting bubble while a Shield Cell still soaks damage. */
-  trackActor(id: string, state: PowerupFxState | undefined, pos: THREE.Vector3, opts: { shieldHp?: number; alive?: boolean } = {}) {
+  trackActor(id: string, state: PowerupFxState | undefined, pos: THREE.Vector3, opts: { shieldHp?: number; alive?: boolean; listener?: THREE.Vector3 | null } = {}) {
     if (!state) return;
     const now = Date.now();
     const buffs = new Map<string, number>();
@@ -185,16 +221,25 @@ export class PowerupFx {
       const before = a.cooldowns.get(slug) ?? 0;
       if (until > before && until > now + 400 && before < now) {
         const def = getPowerupDef(slug);
-        if (def && powerupKind(def) === 'instant') this.fireInstant(a, def, pos);
+        if (def && powerupKind(def) === 'instant') {
+          this.fireInstant(a, def, pos);
+          hear(INSTANT_SOUNDS[def.effect] ?? 'powerup_buff', pos, opts.listener);
+        }
       }
     }
     // Buffs that started / finished.
     for (const slug of buffs.keys()) {
       if (a.buffs.has(slug)) continue;
       const d = getPowerupDef(slug);
-      if (d) this.addBuff(a, d, pos, true);
+      if (d) {
+        this.addBuff(a, d, pos, true);
+        hear('powerup_buff', pos, opts.listener);
+      }
     }
-    for (const slug of a.buffs.keys()) if (!buffs.has(slug)) this.removeBuff(a, slug, pos);
+    for (const slug of a.buffs.keys()) if (!buffs.has(slug)) {
+      this.removeBuff(a, slug, pos);
+      hear('powerup_end', pos, opts.listener);
+    }
 
     // Velocity for streaks.
     if (a.lastPos.distanceToSquared(pos) < 25) {
@@ -339,6 +384,7 @@ export class PowerupFx {
       this.clearShield(a);
     }
     this.actors.clear();
+    this.lights.dispose();
     this.mats.forEach((m) => m.dispose());
     this.shellMats.forEach((m) => m.dispose());
     this.mats.clear();
@@ -357,25 +403,31 @@ export class PowerupFx {
         this.ring(a.lastPos, 2, 0xffffff, 0.3);
         this.blast(a.lastPos, 0xffa23a, 22, 5);
         a.thrustUntil = a.time + 1.1;
+        this.cast(a.lastPos, 0xffa23a, 'FWOOSH!');
         this.shake = Math.max(this.shake, 0.02 * this.look.intensity);
         break;
       }
       case 'nova':
         this.nova(pos, Number(p.radius ?? 8));
+        this.cast(pos, 0x7fd6ff, 'FREEZE!');
         break;
       case 'teleport':
         this.blink(a.lastPos, pos);
+        this.cast(pos, 0xb06bff, 'POOF!');
         break;
       case 'heal':
         this.pillar(pos, 0x5dff8a, 'cross');
+        this.cast(pos, 0x5dff8a, `+${Math.round(Number(p.amount ?? 50))} HP`);
         this.ring(pos, 1.8, 0x5dff8a, 0.6);
         break;
       case 'shield':
         this.bubble(pos, 0x58a8ff);
+        this.cast(pos, 0x58a8ff, 'SHIELD!');
         this.ring(pos, 2.2, 0x58a8ff, 0.5);
         break;
       case 'energy':
         this.pillar(pos, 0x39d2ff, 'spark');
+        this.cast(pos, 0x39d2ff, 'CHARGED!');
         this.ring(pos, 1.8, 0x39d2ff, 0.5);
         break;
       default:
@@ -413,9 +465,8 @@ export class PowerupFx {
       group.add(shard);
       shards.push({ mesh: shard, dir: new THREE.Vector3(Math.cos(ang), 0.15 + Math.random() * 0.3, Math.sin(ang)) });
     }
-    const light = new THREE.PointLight(this.lc(0x8fd8ff), 5 * this.look.intensity, radius * 2, 1.6);
-    light.position.y = 0.8;
-    group.add(light);
+    const glow = 5 * this.look.intensity;
+    const light = this.lights.lend(center.clone().setY(center.y + 0.8), this.lc(0x8fd8ff), glow, radius * 2, 1.6);
     this.push({
       object: group,
       life: 2.2,
@@ -434,9 +485,12 @@ export class PowerupFx {
           s.mesh.position.set(s.dir.x * d, s.dir.y * (1 - t) * 1.2 + 0.1, s.dir.z * d);
         }
         shardMat.opacity = Math.max(0, 0.9 * (1 - t * 1.6));
-        light.intensity = Math.max(0, 5 * this.look.intensity * (1 - t * 2));
+        light.intensity = glow * (1 - t * 2);
       },
-      dispose: () => mats.forEach((m) => m.dispose()),
+      dispose: () => {
+        mats.forEach((m) => m.dispose());
+        light.off();
+      },
     });
   }
 
@@ -519,16 +573,15 @@ export class PowerupFx {
         gravity: 0,
       });
     }
-    const light = new THREE.PointLight(color, 4 * this.look.intensity, 6, 1.8);
-    light.position.set(pos.x, pos.y + 1, pos.z);
-    this.scene.add(light);
+    const glow = 4 * this.look.intensity;
+    const light = this.lights.lend(pos.clone().setY(pos.y + 1), color, glow, 6);
     this.push({
-      object: light,
+      object: new THREE.Object3D(),
       life: 0.7,
       tick: (t) => {
-        light.intensity = Math.max(0, 4 * this.look.intensity * (1 - t));
+        light.intensity = glow * (1 - t);
       },
-      dispose: () => light.dispose(),
+      dispose: () => light.off(),
     });
   }
 
@@ -614,6 +667,7 @@ export class PowerupFx {
     if (announce) {
       this.ring(pos, 2.6, primary.color, 0.55);
       this.blast(pos, primary.color, Math.round(16 * this.look.intensity), 3.2);
+      this.cast(pos, primary.color, `${def.name.toUpperCase()}!`);
     }
     for (const s of styles) {
       const key = `${slug}:${s.key}`;

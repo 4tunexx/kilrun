@@ -103,6 +103,8 @@ import {
   reportChatFlag,
   sanitizeChatText,
 } from '../lib/chat.js';
+import { handleEmotes, publishSurvival, resetShowTally, tallyDamage, tallySurvival } from '../lib/match-show.js';
+import { RESULTS_MS } from '../../../shared/mvp.js';
 import { reportAdminBan } from '../lib/admin-actions.js';
 
 interface JoinOptions {
@@ -174,7 +176,8 @@ interface TeleportZone {
   cooldownMs: number;
 }
 
-const RESULTS_DISPLAY_MS = 8000;
+/** The MVP show, then the results. */
+const RESULTS_DISPLAY_MS = RESULTS_MS;
 /** @timeout / @surrender player commands — see handle*Command below. */
 const MAX_TIMEOUTS_PER_TEAM = 3;
 const TIMEOUT_DURATION_MS = 60_000;
@@ -550,6 +553,7 @@ export class DeathrunRoom extends Room<RoomState> {
       if (price > 0) player.credits = Math.max(0, player.credits - price);
     });
 
+    handleEmotes(this, (sid) => (this.mutedUntil.get(sid) ?? 0) > Date.now());
     this.onMessage(
       'chat',
       (client, payload: { text?: string; scope?: 'all' | 'team' } | undefined) => {
@@ -1283,6 +1287,7 @@ export class DeathrunRoom extends Room<RoomState> {
 
   private resetMatchTelemetry(player: PlayerState) {
     player.kills = 0; player.deaths = 0;
+    resetShowTally(player);
     player.killStreak = 0;
     player.score = 0;
     player.distance = 0;
@@ -1369,6 +1374,7 @@ export class DeathrunRoom extends Room<RoomState> {
   }
 
   private tickPlaying(dtMs: number) {
+    tallySurvival(this.state.players.values(), dtMs);
     this.state.matchTimeRemainingMs -= dtMs;
     this.matchElapsedMs += dtMs;
     this.state.motionElapsedMs = this.matchElapsedMs;
@@ -1719,6 +1725,7 @@ private tickReactive(dtMs: number) {
     kind: 'player' | 'monster' = 'player'
   ): void {
     if (!attackerSessionId || amount <= 0) return;
+    tallyDamage(this.state.players.get(attackerSessionId), amount);
     this.clients.getById(attackerSessionId)?.send('hitFx', { x, y, z, amount: Math.round(amount), kind });
   }
 
@@ -1886,6 +1893,7 @@ private tickReactive(dtMs: number) {
     if (this.state.phase === 'results') return;
     this.state.adminPaused = false;
     this.state.phase = 'results';
+    publishSurvival(this.state.players.values());
     this.state.wasCancelled = true;
     // No reportRewards() call — an admin-cancelled match never completed
     // organically, so no rewards are granted (players keep xpEarned/vpEarned
@@ -2034,6 +2042,7 @@ private tickReactive(dtMs: number) {
   private endRound(winnerRole: 'trapper' | 'runner') {
     if (this.state.phase === 'results') return;
     this.state.phase = 'results';
+    publishSurvival(this.state.players.values());
     this.state.winnerRole = winnerRole;
     this.resultsElapsedMs = 0;
 

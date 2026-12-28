@@ -33,6 +33,7 @@ import {
   sanitizeTpsView,
   type TpsViewSettings,
 } from '@/components/game/tps/tps-view-settings';
+import { SkinFinishPanel } from '@/components/game/editor/skin-finish-panel';
 import { useToast } from '@/hooks/use-toast';
 
 function num(v: unknown, fallback: number): number {
@@ -480,6 +481,7 @@ export function AdminGameBalancePanel() {
     <div className="space-y-6">
       <MatchRewardsSection />
       <CameraDefaultSection />
+      <SkinFinishPanel pictures />
     </div>
   );
 }

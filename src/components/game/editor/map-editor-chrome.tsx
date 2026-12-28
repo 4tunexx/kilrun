@@ -38,6 +38,7 @@ export function EditorGraphicsOverlay({
     { key: 'hideSkyTexture', label: 'Hide sky texture (solid color)' },
     { key: 'hideVoidEffects', label: 'Hide void glow / shadow' },
     { key: 'hideFog', label: 'Hide fog' },
+    { key: 'hideWeather', label: 'Hide weather' },
   ];
   const dirty = rows.some(({ key }) => perf[key] !== DEFAULT_EDITOR_PERF_MODE[key]);
   return (

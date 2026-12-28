@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setObjectInk } from '../renderer/cel-shading';
 import type { EditorEntity, MapDocument } from '../editor/map-document';
 import {
   entityExportsAsPlatform,
@@ -208,6 +209,7 @@ export class CustomMapOverlay {
         applyEntityOpacity(obj, ent.opacity);
         applyEntityColor(obj, ent.color, ent.flatColor);
         applyEntityGlow(obj, ent.glow, ent.color);
+        setObjectInk(obj, ent.ink);
         obj.userData.entityId = ent.id;
         obj.userData.editorEntity = ent;
         this.root.add(obj);
@@ -248,6 +250,7 @@ export class CustomMapOverlay {
           applyEntityOpacity(placeholder, ent.opacity);
           applyEntityColor(placeholder, ent.color, ent.flatColor);
           applyEntityGlow(placeholder, ent.glow, ent.color);
+          setObjectInk(placeholder, ent.ink);
           placeholder.userData.entityId = ent.id;
           placeholder.userData.editorEntity = ent;
           this.root.add(placeholder);

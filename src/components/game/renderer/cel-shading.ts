@@ -6,11 +6,37 @@
  * The outlines are drawn over the finished picture from its depth.
  */
 import * as THREE from 'three';
+import { keepPrograms } from './keep-programs';
+import { FINISH_LIGHT, FINISH_SURFACE } from './skin-finish';
 
 const BANDS = /* glsl */ `
+// x: shine, y: pen ticks. Shared by every material, see setCelLook.
+uniform vec4 celLook;
+#ifdef CEL_OBJECT
+// One object's own: x: shine, y: outline code.
+uniform vec2 celObject;
+#endif
+float celShine() {
+  float shine = celLook.x;
+#ifdef CEL_OBJECT
+  shine *= celObject.x;
+#endif
+#ifdef CEL_SKIN
+  shine *= celSkinLight.x;
+#endif
+  return shine;
+}
 float celBand( const in float nl ) {
   return ( smoothstep( 0.02, 0.07, nl ) * 0.68 + smoothstep( 0.5, 0.55, nl ) * 0.32 ) * 1.18;
 }
+`;
+
+// Player skins: the finish an admin set for all of them, see skin-finish.ts.
+const SKIN = /* glsl */ `
+#ifdef CEL_SKIN
+uniform vec4 celSkin; // roughness, metalness, strength, keep metal
+uniform vec4 celSkinLight; // shine, silk, pearl, edge light
+#endif
 `;
 
 const HATCH = /* glsl */ `
@@ -43,6 +69,14 @@ const INK = /* glsl */ `
   float celShade = 1.0 - smoothstep( 0.0, 0.08, celLit );
   // Things that glow are not in the shade.
   celShade *= 1.0 - smoothstep( 0.05, 0.4, dot( totalEmissiveRadiance, vec3( 0.34 ) ) );
+#ifdef CEL_SKIN
+  float celRim = 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) );
+  // Silk: a wide soft light that grows towards the edges, stronger where light falls.
+  float celSilk = celRim * celRim * celSkinLight.y * ( 0.35 + 0.65 * smoothstep( 0.0, 0.5, celLit ) );
+  vec3 celSheen = mix( mix( diffuseColor.rgb, vec3( 1.0 ), 0.45 ), 0.6 + 0.4 * cos( 6.2832 * ( celRim * 1.3 + vec3( 0.0, 0.33, 0.67 ) ) ), celSkinLight.z );
+  outgoingLight += celSheen * celSilk * 0.55;
+  outgoingLight += mix( diffuseColor.rgb, vec3( 1.0 ), 0.6 ) * smoothstep( 0.62, 0.7, celRim ) * celSkinLight.w * 0.6;
+#endif
   vec3 celN = abs( normalize( cross( dFdx( vCelPos ), dFdy( vCelPos ) ) ) );
   vec2 celUv = celN.y > 0.6 ? vCelPos.xz : ( celN.x > celN.z ? vCelPos.zy : vCelPos.xy );
   float ink = celStrokes( celUv, celShade );
@@ -51,10 +85,96 @@ const INK = /* glsl */ `
   // Warm in the light, cool in the shade.
   outgoingLight *= mix( vec3( 1.1, 1.1, 1.16 ), vec3( 1.12, 1.03, 0.86 ), smoothstep( 0.1, 0.7, celLit ) );
   // Glass keeps its colour but takes no pen strokes.
-  outgoingLight *= 1.0 - 0.6 * ink * step( 0.98, diffuseColor.a );
+  outgoingLight *= 1.0 - 0.6 * celLook.y * ink * step( 0.98, diffuseColor.a );
 }
 #endif
 `;
+
+/** The cartoon look of a whole map, or of one object on top of it. 1 is the house style. */
+export interface CelLook {
+  /** Outline thickness, 0–3. */
+  outline: number;
+  /** How dark the outline is, 0–1. */
+  outlineOpacity: number;
+  /** Thin lines along hard folds, 0–2. */
+  folds: number;
+  /** Pen ticks in the shade, 0–2. */
+  ticks: number;
+  /** Bright highlights, 0–3. */
+  shine: number;
+}
+
+export const DEFAULT_CEL_LOOK: CelLook = { outline: 1, outlineOpacity: 1, folds: 1, ticks: 1, shine: 1 };
+
+export type ObjectInk = Pick<CelLook, 'outline' | 'outlineOpacity' | 'shine'>;
+
+const within = (v: unknown, max: number, fallback: number) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : fallback;
+
+export function cleanCelLook(raw?: Partial<CelLook> | null): CelLook {
+  return {
+    outline: within(raw?.outline, 3, 1),
+    outlineOpacity: within(raw?.outlineOpacity, 1, 1),
+    folds: within(raw?.folds, 2, 1),
+    ticks: within(raw?.ticks, 2, 1),
+    shine: within(raw?.shine, 3, 1),
+  };
+}
+
+const GLOBAL_LOOK = new Float32Array([1, 1, 0, 0]);
+let look = DEFAULT_CEL_LOOK;
+
+/** The look of everything drawn from now on; nothing for the house style. */
+export function setCelLook(next?: Partial<CelLook> | null): void {
+  look = cleanCelLook(next);
+  GLOBAL_LOOK[0] = look.shine;
+  GLOBAL_LOOK[1] = look.ticks;
+}
+
+export const getCelLook = (): CelLook => look;
+
+/**
+ * One object's outline as a single number, above 1 so ordinary surfaces (alpha 1) stand apart:
+ * 2 + quarter steps of thickness + opacity in the fraction. Small enough for a half float.
+ */
+export function encodeInk(outline: number, opacity: number): number {
+  return 2 + Math.round(within(outline, 3, 1) * 4) + within(opacity, 1, 1) * 0.75;
+}
+
+const objectUniforms = new WeakMap<THREE.Material, { value: THREE.Vector2 }>();
+/** Set once any object on screen has its own outline; until then the ink pass skips looking for them. */
+let anyObjectInk = false;
+
+/** Give one object's materials (which it must not share) their own outline and shine, or take them away again. */
+export function setObjectInk(root: THREE.Object3D, ink?: Partial<ObjectInk> | null): void {
+  const own = cleanCelLook(ink);
+  const plain = own.outline === 1 && own.outlineOpacity === 1 && own.shine === 1;
+  if (!plain) anyObjectInk = true;
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (!(m instanceof THREE.MeshStandardMaterial || m instanceof THREE.MeshPhongMaterial || m instanceof THREE.MeshLambertMaterial)) continue;
+      let u = objectUniforms.get(m);
+      if (!u) {
+        if (plain) continue;
+        objectUniforms.set(m, (u = { value: new THREE.Vector2(1, 2) }));
+        const uniform = u;
+        const before = m.onBeforeCompile;
+        const key = m.customProgramCacheKey;
+        const ownKey = key === THREE.Material.prototype.customProgramCacheKey ? before.toString() : null;
+        m.onBeforeCompile = (shader, renderer) => {
+          before.call(m, shader, renderer);
+          shader.uniforms.celObject = uniform;
+        };
+        m.customProgramCacheKey = () => `cel|${ownKey ?? key.call(m)}`;
+        m.defines = { ...m.defines, CEL_OBJECT: '' };
+        m.needsUpdate = true;
+      }
+      u.value.set(own.shine, encodeInk(own.outline, own.outlineOpacity));
+    }
+  });
+}
 
 let installed = false;
 
@@ -70,20 +190,34 @@ export function installCelShading(): void {
   const smoothLight = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );';
   for (const name of ['lights_physical_pars_fragment', 'lights_phong_pars_fragment', 'lights_lambert_pars_fragment']) {
     patch(name, smoothLight, 'float dotNL = celBand( dot( geometryNormal, directLight.direction ) );');
-    chunk[name] = BANDS + chunk[name];
+    chunk[name] = SKIN + BANDS + chunk[name];
   }
+  chunk.metalnessmap_fragment += /* glsl */ `
+#ifdef CEL_SKIN
+{
+  float celMix = celSkin.z * ( 1.0 - celSkin.w * step( 0.45, metalnessFactor ) );
+  roughnessFactor = mix( roughnessFactor, celSkin.x, celMix );
+  metalnessFactor = mix( metalnessFactor, celSkin.y, celMix );
+}
+#endif
+`;
+  chunk.lights_phong_fragment += /* glsl */ `
+#ifdef CEL_SKIN
+  material.specularShininess = mix( material.specularShininess, mix( 120.0, 6.0, celSkin.x ), celSkin.z );
+#endif
+`;
   // One crisp highlight in place of a soft gradient.
   patch(
     'lights_physical_pars_fragment',
     'reflectedLight.directSpecular += irradiance * BRDF_GGX_Multiscatter( directLight.direction, geometryViewDir, geometryNormal, material );',
     `vec3 celSpec = BRDF_GGX_Multiscatter( directLight.direction, geometryViewDir, geometryNormal, material );
-	reflectedLight.directSpecular += irradiance * min( celSpec, vec3( 0.9 ) ) * smoothstep( 0.1, 0.16, max3( celSpec ) );`
+	reflectedLight.directSpecular += irradiance * min( celSpec, vec3( 0.9 ) ) * smoothstep( 0.1, 0.16, max3( celSpec ) ) * celShine();`
   );
   patch(
     'lights_phong_pars_fragment',
     'reflectedLight.directSpecular += irradiance * BRDF_BlinnPhong( directLight.direction, geometryViewDir, geometryNormal, material.specularColor, material.specularShininess ) * material.specularStrength;',
     `vec3 celSpec = BRDF_BlinnPhong( directLight.direction, geometryViewDir, geometryNormal, material.specularColor, material.specularShininess ) * material.specularStrength;
-	reflectedLight.directSpecular += irradiance * 0.22 * smoothstep( 0.16, 0.2, max( celSpec.r, max( celSpec.g, celSpec.b ) ) );`
+	reflectedLight.directSpecular += irradiance * 0.22 * celShine() * smoothstep( 0.16, 0.2, max( celSpec.r, max( celSpec.g, celSpec.b ) ) );`
   );
   chunk.common += '\n#define CEL_POS\nvarying vec3 vCelPos;\n';
   // Strokes stick to the surface: map pieces by place in the world, bodies by place on the body.
@@ -96,8 +230,14 @@ export function installCelShading(): void {
   vCelPos = ( modelMatrix * vec4( position, 1.0 ) ).xyz;
 #endif
 `;
-  chunk.opaque_fragment = INK + chunk.opaque_fragment;
+  // A solid surface has no use for its alpha: it carries that object's outline to the ink pass.
+  chunk.opaque_fragment = INK + chunk.opaque_fragment + '\n#if defined( CEL_OBJECT ) && defined( OPAQUE )\n\tgl_FragColor.a = celObject.y;\n#endif\n';
   chunk.lights_pars_begin = HATCH + chunk.lights_pars_begin;
+  for (const lib of ['physical', 'standard', 'phong', 'lambert', 'toon']) {
+    // A plain array is handed to every material as is, so one change reaches them all without a recompile.
+    const uniforms = THREE.ShaderLib[lib as 'physical']?.uniforms;
+    if (uniforms) Object.assign(uniforms, { celLook: { value: GLOBAL_LOOK }, celSkin: { value: FINISH_SURFACE }, celSkinLight: { value: FINISH_LIGHT } });
+  }
 }
 
 installCelShading();
@@ -126,6 +266,8 @@ export function createInkRenderer(renderer: THREE.WebGLRenderer): InkRenderer {
       texel: { value: new THREE.Vector2() },
       line: { value: 1 },
       nearFar: { value: new THREE.Vector2() },
+      look: { value: new THREE.Vector3(1, 1, 1) },
+      perObject: { value: 0 },
     },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
     fragmentShader: /* glsl */ `
@@ -137,6 +279,8 @@ export function createInkRenderer(renderer: THREE.WebGLRenderer): InkRenderer {
       uniform vec2 texel;
       uniform float line;
       uniform vec2 nearFar;
+      uniform vec3 look; // thickness, opacity, folds
+      uniform float perObject;
       // One over distance. It changes evenly across any flat surface, so a flat wall never gets a line.
       float inv( vec2 o ) {
         float d = texture2D( tDepth, vUv + o * texel ).x;
@@ -147,15 +291,40 @@ export function createInkRenderer(renderer: THREE.WebGLRenderer): InkRenderer {
         float v = abs( inv( vec2( 0.0, r ) ) + inv( vec2( 0.0, -r ) ) - 2.0 * c );
         return max( h, v ) / c;
       }
+      // The nearest thing around this pixel decides how its edge is drawn: thickness and opacity.
+      vec2 ownInk( float c ) {
+        float r = line * 1.5 * max( 1.0, look.x );
+        vec2 at[ 4 ]; at[ 0 ] = vec2( r, 0.0 ); at[ 1 ] = vec2( -r, 0.0 ); at[ 2 ] = vec2( 0.0, r ); at[ 3 ] = vec2( 0.0, -r );
+        float near = c; float code = texture2D( tColor, vUv ).a;
+        // Three rings: pixels right on an edge blend two numbers, so look past it as well.
+        for ( int ring = 1; ring < 4; ring ++ ) for ( int i = 0; i < 4; i ++ ) {
+          vec2 o = at[ i ] * float( ring ) * 1.4;
+          float d = inv( o );
+          float a = texture2D( tColor, vUv + o * texel ).a;
+          if ( d > near * 1.05 ) { near = d; code = a; }
+          else if ( d > near * 0.95 ) code = max( code, a );
+        }
+        if ( code < 1.99 ) return vec2( 1.0 );
+        float x = code - 2.0;
+        float steps = floor( x + 0.1 );
+        return vec2( steps * 0.25, clamp( ( x - steps ) / 0.75, 0.0, 1.0 ) );
+      }
       void main() {
         vec4 color = texture2D( tColor, vUv );
         float c = inv( vec2( 0.0 ) );
+        vec2 own = perObject > 0.5 ? ownInk( c ) : vec2( 1.0 );
+        float thick = look.x * own.x;
+        float dark = look.y * own.y * step( 0.01, thick );
         float dist = 1.0 / c;
-        float outline = smoothstep( 0.05, 0.12, bend( line * 1.5, c ) );
+        float reach = line * 1.5 * max( 0.3, thick );
+        float jump = bend( reach, c );
+        // A thick line needs a look closer in too, or it splits into two.
+        if ( thick > 1.3 ) jump = max( jump, max( bend( reach * 0.66, c ), bend( reach * 0.33, c ) ) );
+        float outline = smoothstep( 0.05, 0.12, jump );
         // Folds: thinner, and only near enough to read.
         float fold = smoothstep( 0.0022, 0.0042, bend( line * 0.8, c ) ) * ( 1.0 - smoothstep( 14.0, 34.0, dist ) );
-        float ink = max( outline * ( 1.0 - smoothstep( 60.0, 130.0, dist ) * 0.7 ), fold * 0.8 );
-        gl_FragColor = vec4( mix( color.rgb, vec3( 0.004, 0.004, 0.008 ), ink ), max( color.a, ink ) );
+        float ink = dark * max( outline * ( 1.0 - smoothstep( 60.0, 130.0, dist ) * 0.7 ), min( 1.0, fold * 0.8 * look.z ) );
+        gl_FragColor = vec4( mix( color.rgb, vec3( 0.004, 0.004, 0.008 ), ink ), max( min( color.a, 1.0 ), ink ) );
         if ( glow > 0.0 ) gl_FragColor.rgb += texture2D( tGlow, vUv ).rgb * glow;
         // The sky was painted in its final colours already.
         if ( texture2D( tDepth, vUv ).x < 0.999999 ) {
@@ -188,10 +357,13 @@ export function createInkRenderer(renderer: THREE.WebGLRenderer): InkRenderer {
       u.nearFar!.value.set(lens.near, lens.far);
       u.tGlow!.value = glow;
       u.glow!.value = glow ? 0.5 : 0;
+      u.look!.value.set(look.outline, look.outlineOpacity, look.folds);
+      u.perObject!.value = anyObjectInk ? 1 : 0;
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
       renderer.render(page, flat);
+      keepPrograms(renderer);
     },
     dispose() {
       target.depthTexture?.dispose();

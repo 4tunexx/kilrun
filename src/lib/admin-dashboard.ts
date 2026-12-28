@@ -4,6 +4,7 @@ import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { canAccessAdmin } from '@/lib/roles';
 import { getSiteSecretValue } from '@/lib/site-secrets';
+import { activeGameServerUrl } from '@/lib/game-servers';
 import { activeVipWhere } from '@/lib/vip';
 
 async function requireStaff() {
@@ -165,7 +166,7 @@ export async function adminGetDashboardOverview(): Promise<AdminDashboardOvervie
     mongoDetail = 'Ping failed';
   }
 
-  const gameServerUrl = (await getSiteSecretValue('NEXT_PUBLIC_GAME_SERVER_URL')) || '';
+  const gameServerUrl = await activeGameServerUrl();
   const clerkOk = Boolean(
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY
   );
@@ -204,7 +205,7 @@ export async function adminGetDashboardOverview(): Promise<AdminDashboardOvervie
       id: 'game_server',
       label: 'Game server',
       ok: Boolean(gameServerUrl),
-      detail: gameServerUrl || 'NEXT_PUBLIC_GAME_SERVER_URL unset',
+      detail: gameServerUrl || 'No address set (Admin → Servers)',
     },
     {
       id: 'chat',
@@ -328,7 +329,7 @@ export async function adminRestartColyseus(): Promise<{
     };
   }
 
-  const wsUrl = (await getSiteSecretValue('NEXT_PUBLIC_GAME_SERVER_URL')) || '';
+  const wsUrl = await activeGameServerUrl();
   if (!wsUrl) {
     return {
       ok: false,

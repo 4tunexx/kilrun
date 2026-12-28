@@ -19,8 +19,9 @@ import type { JoinOptions } from './net/connection';
 import type { ChatMessage, NetObstacleState, NetPlatformState, NetPlayerState, PlayerInputMessage } from './net/types';
 import type { KillFeedEvent } from '@shared/kill-feed';
 import { InputManager } from './input/input-manager';
+import { isTextField } from './input/keyboard';
 import type { DualJoystick } from './input/dual-joystick';
-import { createThreeWorld, cameraInsideBody, updateFollowCamera } from './renderer/three-world';
+import { type ThreeWorld, createThreeWorld, cameraInsideBody, updateFollowCamera } from './renderer/three-world';
 import type { FollowCameraOpts } from './renderer/three-world';
 import { SprintParticles } from './effects/sprint-particles';
 import { DamageNumberFx } from './effects/damage-numbers';
@@ -65,7 +66,7 @@ import {
   WORLD_HEIGHT,
 } from './utils/constants';
 import { HUD } from './ui/hud';
-import { ComboHud } from './ui/combo-hud';
+import { ComboHud, MatchTally } from './ui/combo-hud';
 import { Minimap } from './ui/minimap';
 import { ComboTracker } from './effects/combo-tracker';
 import { createKillZoom } from './effects/kill-zoom';
@@ -94,10 +95,13 @@ import { HillHud, type HillMessage } from './ui/hill-hud';
 import { BossBar } from './ui/boss-bar';
 import { BossIntroCard } from './ui/boss-intro-card';
 import { BossIntroDirector, type BossIntroInfo } from './entities/boss-intro';
-import { AcidSplat } from './ui/acid-splat';
+import { ScreenFx, type SplatKind } from './effects/screen-fx';
 import { DamageFlash } from './ui/damage-flash';
 import { ImpactLines, type ImpactKind } from './ui/impact-lines';
 import { hitPower } from './effects/anime-fx';
+import { MvpStage } from './entities/mvp-stage';
+import { MvpShow, type MatchBests } from './ui/mvp-show';
+import { rankMatch, type MvpRow } from '@shared/mvp';
 import { BossZoneLayer } from './entities/boss-zones';
 import { CtfHud, type CtfEventMessage, type CtfMessage } from './ui/ctf-hud';
 import { CtfFlagLayer } from './entities/ctf-flags';
@@ -197,7 +201,7 @@ import {
 import { loadMapPlayable, loadDeathrunReferenceMap } from './editor/map-storage';
 import type { MapDocument } from './editor/map-document';
 import { applyDeathrunFeel, ensureDeathrunSettings, ensureEnvironment, shopItemsForMode, shopPowerUpsForMode, shopSkinsForMode, ensureShopSettings, ensureCombatSettings, resolveWeaponHoldPose, weaponIsGunOriented } from './editor/map-document';
-import { applyAuthoredEnvironment } from './editor/map-scene-visuals';
+import { applyAuthoredEnvironment, SUN_HOME } from './editor/map-scene-visuals';
 import { registerParity } from './renderer/parity-snapshot';
 import type { KilrunMode } from '@/lib/game-modes';
 import { isCoreKilrunMode, queueRoomName, registerModesFromPluginRuntime, resolveModeBase } from '@/lib/game-modes';
@@ -390,7 +394,7 @@ export default function KilrunEngine({
   const [customHud, setCustomHud] = useState<HudSettings | null>(null);
   const matchSettingsRef = useRef(matchSettings);
   matchSettingsRef.current = matchSettings;
-  const worldApiRef = useRef<{ setBloomEnabled: (on: boolean) => void } | null>(null);
+  const worldApiRef = useRef<Pick<ThreeWorld, 'setBloomEnabled' | 'setGraphics'> | null>(null);
   useEffect(() => {
     gameMenuOpenRef.current = gameMenuOpen;
   }, [gameMenuOpen]);
@@ -416,6 +420,9 @@ export default function KilrunEngine({
   const [aiming, setAiming] = useState(false);
   const aimingRef = useRef(false);
   const [comboTracker] = useState(() => new ComboTracker());
+  const [mvp, setMvp] = useState<{ rows: MvpRow[]; bests: MatchBests; won: boolean } | null>(null);
+  const mvpRowsRef = useRef<MvpRow[] | null>(null);
+  mvpRowsRef.current = mvp?.rows ?? null;
   const [interactLabel, setInteractLabel] = useState<string | null>(null);
   const [impact, setImpact] = useState<{ token: number; kind: ImpactKind; strength: number }>({ token: 0, kind: 'heavy', strength: 0 });
   const [hitMarker, setHitMarker] = useState<{ token: number; kind: HitMarkerKind }>({
@@ -423,7 +430,6 @@ export default function KilrunEngine({
     kind: 'player',
   });
   const [hill, setHill] = useState<HillMessage | null>(null);
-  const [acidHit, setAcidHit] = useState(0);
   const [zoneMsg, setZoneMsg] = useState<string | null>(null);
   const [ctf, setCtf] = useState<CtfMessage | null>(null);
   const [ctfEvent, setCtfEvent] = useState<(CtfEventMessage & { token: number }) | null>(null);
@@ -600,7 +606,40 @@ export default function KilrunEngine({
     if (!localPlayer?.killStreak) comboTracker.died();
   }, [localPlayer?.killStreak, comboTracker]);
   useEffect(() => {
+    if (room.phase === 'results' && !room.wasCancelled) {
+      // The match as it ended: the room clears everybody's numbers for the next one.
+      const rows = rankMatch(
+        Array.from(playersRef.current, ([id, p]) => ({
+          id,
+          name: p.username || 'Player',
+          role: p.role,
+          kills: p.kills ?? 0,
+          deaths: p.deaths ?? 0,
+          score: p.score ?? 0,
+          damage: p.customMoves?.damageDealt ?? 0,
+          distance: p.distance ?? 0,
+          survivedMs: p.customMoves?.survivedMs ?? 0,
+          alive: p.isAlive !== false,
+          finished: !!p.hasFinished,
+        })),
+        simMode,
+        room.winnerRole
+      );
+      if (rows.length) {
+        const me = playersRef.current.get(connectionRef.current?.sessionId ?? '');
+        setMvp({ rows, bests: { ...comboTracker.getBests() }, won: me?.role === room.winnerRole });
+        // After the last hit of the match has rung out.
+        window.setTimeout(() => playSound('mvp_show'), 900);
+        setPaused(false);
+        setGameMenuOpen(false);
+        if (document.pointerLockElement) document.exitPointerLock?.();
+      }
+    } else if (room.phase !== 'results') {
+      setMvp(null);
+    }
     if (room.phase === 'results' || room.phase === 'lobby') comboTracker.reset();
+    // Taken once, at the moment the match ends.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room.phase, comboTracker]);
 
   // Push Active editor map for this mode to the server when lobby is ready
@@ -844,7 +883,7 @@ export default function KilrunEngine({
   // In-game leveling / power upgrade menu (separate from Esc pause menu).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== 'm') return;
+      if (e.key.toLowerCase() !== 'm' || isTextField(e.target)) return;
       if (editorOpen || paused) return;
       e.preventDefault();
       setGameMenuOpen((open) => !open);
@@ -920,6 +959,7 @@ export default function KilrunEngine({
     setCustomMapLoadError(null);
     const world = createThreeWorld(hostElement);
     world.setBloomEnabled(matchSettingsRef.current.bloom);
+    world.setGraphics(matchSettingsRef.current.graphics);
     applyPlayerMatchAudio(matchSettingsRef.current);
     worldApiRef.current = world;
     const unregisterParity = registerParity({ label: 'live', renderer: world.renderer, scene: world.scene, camera: world.camera, ambient: world.ambient, sun: world.sun, hemi: world.hemi, tps: () => tpsRef.current });
@@ -957,7 +997,8 @@ export default function KilrunEngine({
     const powerupTrails = new PowerupTrails(world.scene);
     const brLayer = mode === 'battleroyale' ? new BattleRoyaleLayer(world.scene) : null;
     const trailAnchor = new THREE.Vector3();
-    let shotFx: ShotFx | null = null;
+    // From the start: its light arriving with the first shot would rebuild every material.
+    const shotFx = new ShotFx(world.scene);
     let shotFxAt = performance.now();
     const shotAim = new THREE.Raycaster();
     charactersRef.current = characters;
@@ -990,6 +1031,7 @@ export default function KilrunEngine({
       })
       .catch(() => {});
     const damageNumbers = new DamageNumberFx(hostElement);
+    const screenFx = new ScreenFx(hostElement);
     const pendingImpactRef: {
       current: {
         at: number;
@@ -1002,26 +1044,41 @@ export default function KilrunEngine({
     let predictedHitUntil = 0;
     const hitFxConnection = connectionRef.current;
     const killZoom = createKillZoom();
+    let mvpStage: MvpStage | null = null;
+    hitFxConnection?.onEmote((msg) => {
+      if (!mvpStage) return;
+      mvpStage.emote(msg.sessionId, msg.emote);
+      playSound('emote_pop', { volume: 0.7 });
+    });
     // The kill and its last hit arrive in either order; the burst goes where that hit landed.
     let lastHit = { at: -Infinity, x: 0, y: 0, z: 0 };
     let killWaiting = { at: -Infinity, combo: 0 };
     const killBurst = (combo: number) => {
       const [x, y, z] = toThree(lastHit.x, lastHit.y, lastHit.z);
-      shotFx ??= new ShotFx(world.scene);
       shotFx.killBurst(new THREE.Vector3(x, y, z), comboTier(combo)?.color ?? '#ffd23f', combo);
     };
     // Anime impacts. Your own hits come from the server's word on them; everyone else's from health dropping.
     const lines = (kind: ImpactKind, strength: number) => {
       if (matchSettingsRef.current.killEffects) setImpact((i) => ({ token: i.token + 1, kind, strength }));
     };
-    const impacts = () => (shotFx ??= new ShotFx(world.scene)).anime;
+    const impacts = () => shotFx.anime;
     const healthSeen = new Map<string, number>();
     const mine = (at: THREE.Vector3) => {
       if (performance.now() - lastHit.at > 180) return false;
       const [x, y, z] = toThree(lastHit.x, lastHit.y, lastHit.z);
       return Math.hypot(at.x - x, at.z - z) < 1.6 && Math.abs(at.y - y) < 3;
     };
+    /** Something wet bursts at a spot: the nearer to the camera, the more of it lands there. */
+    const splashFrom = (kind: SplatKind, at: THREE.Vector3, amount: number, reach: number) => {
+      const near = 1 - at.distanceTo(world.camera.position) / reach;
+      if (near <= 0) return;
+      const seen = at.clone().project(world.camera);
+      if (seen.z > 1) return;
+      screenFx.splat(kind, amount * near, THREE.MathUtils.clamp(seen.x, -1, 1));
+    };
+    monsterLayer.onRoar = (at) => splashFrom('acid', at, 1, 22);
     monsterLayer.onHurt = (at, lost, who) => {
+      splashFrom('goo', at, Math.min(1, 0.15 + lost / 80), 7.5);
       who.freeze(lost >= 40 ? 80 : 35);
       if (!mine(at)) impacts().hurt(at, lost);
     };
@@ -1037,6 +1094,8 @@ export default function KilrunEngine({
       if (power >= 0.55 || (melee && power >= 0.35)) lines('heavy', 0.35 + power * 0.35);
       pendingImpactRef.current = null;
       const { hits } = comboTracker.hit(msg.amount);
+      if (matchSettingsRef.current.killEffects) killZoom.hit(hits);
+      if (hits >= 3) playSound('combo_hit', { voice: 'combo', volume: 0.55, pitch: 1 + Math.min(12, hits - 3) * 0.06 });
       damageNumbers.spawn(msg.x, msg.y, msg.z, msg.amount, msg.kind, hits);
       lastHit = { at: performance.now(), x: msg.x, y: msg.y, z: msg.z };
       const killJustNow = performance.now() - killWaiting.at < 250;
@@ -1063,7 +1122,7 @@ export default function KilrunEngine({
     });
     hitFxConnection?.onBossFx(
       (msg) => bossZones.add(msg),
-      () => setAcidHit((n) => n + 1)
+      () => screenFx.splat('acid', 1)
     );
     hitFxConnection?.onHill((msg) => {
       setHill(msg);
@@ -1089,7 +1148,7 @@ export default function KilrunEngine({
     });
     preloadSoundboard();
     playIngameMusic();
-    let envHandle: { dispose: () => void } | null = null;
+    let envHandle: ReturnType<typeof applyAuthoredEnvironment> | null = null;
     let envFloor: THREE.Mesh | null = null;
 
     if (playDoc) {
@@ -1109,6 +1168,8 @@ export default function KilrunEngine({
       envHandle = applyAuthoredEnvironment(world.scene, env, {
         lights: { ambient: world.ambient, sun: world.sun, hemi: world.hemi },
         floorMesh: envFloor,
+        sound: true,
+        sunHome: SUN_HOME,
         // Same cap as editor Play Test (map-play-preview.tsx) so the live
         // level reads identically instead of drowning in thicker fog.
         maxFogDensity: env.floor === 'void' ? undefined : 0.014,
@@ -1117,7 +1178,6 @@ export default function KilrunEngine({
       world.ambient.color.set(0xffffff);
       // Same light rig as Play Test (map-play-preview.tsx): sun angle, shadow bias and hemisphere
       // ground colour, so a map looks identical live and in the editor test.
-      world.sun.position.set(10, 22, 8);
       world.sun.shadow.bias = -0.0009;
       world.sun.shadow.normalBias = 0.045;
       world.hemi.color.set(0x88aacc);
@@ -1213,8 +1273,10 @@ export default function KilrunEngine({
     /** Sprint/slide screen FX intensity, eased toward 0/1 each frame. */
     let sprintFx = 0;
     const sprintParticles = new SprintParticles(world.camera);
-    const powerFx = new PowerFx(world.scene);
-    const powerupFx = new PowerupFx(world.scene);
+    const comicCast = (at: THREE.Vector3, color: string, word: string) => impacts().power(at, color, word);
+    const powerFx = new PowerFx(world.scene, { onCast: comicCast });
+    const powerupFx = new PowerupFx(world.scene, comicCast);
+    let chillIn = 0;
     const reactiveFx = new ReactiveClientFx(
       world.scene,
       (id) => overlay.getRoot(id),
@@ -1324,6 +1386,8 @@ export default function KilrunEngine({
           envHandle = applyAuthoredEnvironment(world.scene, lit, {
             lights: { ambient: world.ambient, sun: world.sun, hemi: world.hemi },
             floorMesh: envFloor ?? undefined,
+            sound: true,
+            sunHome: SUN_HOME,
             maxFogDensity: lit.floor === 'void' ? undefined : 0.014,
           });
           if (shownPlace === id) return;
@@ -1451,6 +1515,21 @@ export default function KilrunEngine({
       const dt = Math.min(world.clock.getDelta(), 0.05);
       const dtMs = dt * 1000;
       const frozen = pausedRef.current;
+      // The match is over: the show has the screen to itself.
+      if (mvpRowsRef.current && !mvpStage) {
+        screenFx.clear();
+        mvpStage = new MvpStage(world.renderer, mvpRowsRef.current, characters, playersRef.current, world.scene);
+      } else if (!mvpRowsRef.current && mvpStage) {
+        mvpStage.dispose();
+        mvpStage = null;
+      }
+      if (mvpStage) {
+        inputManager.consumeMouseLookDeltaX();
+        inputManager.consumeMouseLookDeltaY();
+        mvpStage.update(dt);
+        mvpStage.render(hostElement.clientWidth / Math.max(1, hostElement.clientHeight));
+        return;
+      }
 
       if (!frozen) {
         const tps = tpsRef.current;
@@ -1784,11 +1863,21 @@ export default function KilrunEngine({
 
       powerFx.update(dt);
       powerupFx.update(dt);
+      chillIn -= dt;
+      if (chillIn <= 0) {
+        chillIn = 0.12;
+        for (const at of monsterLayer.slowedAt()) powerupFx.chill(at);
+        characters.forEach((view, id) => {
+          if ((playersRef.current.get(id)?.ability?.slowUntil ?? 0) > Date.now()) powerupFx.chill(view.root.position);
+        });
+      }
       const reactiveProps = connectionRef.current?.getReactiveProps();
       if (reactiveProps) reactiveFx.sync(reactiveProps);
       reactiveFx.update(dt, world.camera);
       shakeAmp = Math.max(shakeAmp, powerFx.consumeShake(), powerupFx.consumeShake(), reactiveFx.consumeShake(), bossZones.consumeShake());
       damageNumbers.update(dt, world.camera, hostElement.clientWidth, hostElement.clientHeight);
+      screenFx.strength = matchSettingsRef.current.screenSplatter;
+      screenFx.update(dt, mvpStage ? undefined : envHandle?.lens(world.camera, cameraCollidables, dt));
       if (pendingImpactRef.current && performance.now() >= pendingImpactRef.current.at) {
         const pending = pendingImpactRef.current;
         pendingImpactRef.current = null;
@@ -1847,7 +1936,6 @@ export default function KilrunEngine({
             landDip = Math.min(0.45, 0.14 * hit);
             const body = characters.get(localSessionId);
             if (body) {
-              shotFx ??= new ShotFx(world.scene);
               const feet = body.root.position.clone();
               // The model is still drawn mid-air; the ring belongs on the floor.
               const lift = tpsRef.current.player.offsetY;
@@ -1940,6 +2028,7 @@ export default function KilrunEngine({
         powerupFx.trackActor(sessionId, player.customMoves, view.root.position, {
           shieldHp: player.shieldHp,
           alive: player.isAlive !== false,
+          listener: sessionId === localSessionId ? null : powerFxListener,
         });
         powerupTrails.update(
           sessionId,
@@ -2055,7 +2144,6 @@ export default function KilrunEngine({
               const yaw = player.aimAngle ?? player.cameraYaw;
               const pitch = player.aimPitch ?? 0;
               const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-              shotFx ??= new ShotFx(world.scene);
               shotFx.shoot(
                 muzzle,
                 new THREE.Ray(muzzle, dir),
@@ -2119,6 +2207,7 @@ export default function KilrunEngine({
             if (isLocal) {
               lines('hurt', Math.min(0.95, 0.4 + lost / 60));
               shakeAmp = Math.max(shakeAmp, 0.03 + Math.min(0.09, lost / 500));
+              if (lost >= 4) screenFx.splat('blood', Math.min(0.8, lost / 70));
             } else if (lost >= 3) view.freeze(lost >= 40 ? 80 : 40);
             if (lost >= 3 && !mine(at)) impacts().hurt(at, lost);
           }
@@ -2230,7 +2319,8 @@ export default function KilrunEngine({
             : localState
               ? { x: localState.x, y: localState.y, z: localState.z ?? 0 }
               : null;
-          if (here && nearestSpot(here, spots)) playSound('button_press');
+          const used = here && nearestSpot(here, spots);
+          if (used) playSound(used.label === 'Open door' ? 'door_open' : 'button_press');
         }
       }
 
@@ -2265,7 +2355,7 @@ export default function KilrunEngine({
         shakeAmp *= Math.max(0, 1 - dt * 8);
         landDip *= Math.max(0, 1 - dt * 9);
         const fxNow = performance.now();
-        shotFx?.update(Math.min(0.1, (fxNow - shotFxAt) / 1000));
+        shotFx.update(Math.min(0.1, (fxNow - shotFxAt) / 1000));
         shotFxAt = fxNow;
         const shakeX = (Math.random() - 0.5) * 2 * shakeAmp;
         const shakeY = (Math.random() - 0.5) * 2 * shakeAmp;
@@ -2562,7 +2652,6 @@ export default function KilrunEngine({
             shotAim.ray.direction
               .applyAxisAngle(world.camera.up, -accErr.yaw)
               .applyAxisAngle(new THREE.Vector3().crossVectors(shotAim.ray.direction, world.camera.up).normalize(), accErr.pitch);
-            shotFx ??= new ShotFx(world.scene);
             // Down a scope the flash would fill the glass.
             if (scopeLevel === 0) shotFx.muzzleBlast(muzzle, shotAim.ray.direction, combatFeel.muzzleFlash);
             shotFx.shoot(
@@ -2642,6 +2731,7 @@ export default function KilrunEngine({
         characters.forEach((view) => (view.root.visible = !introducing));
         survivorsHidden = introducing;
       }
+      envHandle?.tick(world.renderer, world.scene, world.camera, dt);
       world.render();
     };
 
@@ -2659,6 +2749,7 @@ export default function KilrunEngine({
       movementSounds.stop();
       stopIngameMusic();
       if (document.pointerLockElement) document.exitPointerLock?.();
+      mvpStage?.dispose();
       characters.forEach((c) => c.destroy());
       powerupTrails.dispose();
       powerFx.dispose();
@@ -2667,8 +2758,10 @@ export default function KilrunEngine({
       brLayer?.dispose();
       sprintParticles.dispose();
       damageNumbers.dispose();
+      screenFx.dispose();
       overlay.destroy();
       ctfLayer.dispose();
+      shotFx.dispose();
       map.destroy();
       monsterLayer.destroy();
       swapPlaceRef.current = null;
@@ -3016,7 +3109,18 @@ export default function KilrunEngine({
           </div>
         )}
 
-        {room.phase === 'results' && localPlayer && (
+        {room.phase === 'results' && mvp && (
+          <MvpShow
+            rows={mvp.rows}
+            bests={mvp.bests}
+            headline={mvp.won ? 'Victory!' : simMode === 'horde' ? 'The horde got you this time' : 'Good game!'}
+            localId={localSessionRef.current}
+            onEmote={(emote) => connectionRef.current?.sendEmote(emote)}
+            onDone={() => setMvp(null)}
+          />
+        )}
+
+        {room.phase === 'results' && localPlayer && !mvp && (
           simMode === 'horde' ? (
             <HordeResultsScreen room={room} player={localPlayer} onContinue={onExit} />
           ) : simMode === 'competitive' ? (
@@ -3061,7 +3165,6 @@ export default function KilrunEngine({
             <HitMarker token={hitMarker.token} kind={hitMarker.kind} />
             <KillFeed event={killFeedEvent} />
             {simMode === 'horde' && <BossBar obstaclesRef={obstaclesRef} playersRef={playersRef} localSessionIdRef={localSessionRef} />}
-            <AcidSplat token={acidHit} />
             <BossIntroCard intro={bossIntro} wave={room.wave ?? 0} />
             <DamageFlash health={localPlayer?.health ?? 100} />
             <ImpactLines token={impact.token} kind={impact.kind} strength={impact.strength} />
@@ -3079,6 +3182,7 @@ export default function KilrunEngine({
                 royale={mode === 'battleroyale'}
                 mapKey={keyBindings.fullMap}
               />
+              <MatchTally tracker={comboTracker} alive={localPlayer?.isAlive !== false} />
               <CtfHud ctf={ctf} event={ctfEvent} />
               <HillHud hill={hill} />
             </div>
@@ -3088,15 +3192,18 @@ export default function KilrunEngine({
             {aiming && !scope && (localPlayer?.weaponAdsZoomFov ?? 0) > 0 && aimOverlayCfg.style !== 'none' && (
               <AimOverlay overlay={aimOverlayCfg} />
             )}
-            <LiveChatOverlay
-              registerOnChat={registerOnChat}
-              sendChat={sendChatToRoom}
-              disabled={gameMenuOpen || adminPanelOpen}
-              adminMessage={room.adminMessage}
-              adminMessageSeq={room.adminMessageSeq}
-            />
           </>
         )}
+
+        {/* From the lobby to the results: a menu or the end of a round must not lose the conversation. */}
+        <LiveChatOverlay
+          registerOnChat={registerOnChat}
+          sendChat={sendChatToRoom}
+          disabled={gameMenuOpen || adminPanelOpen || paused || editorOpen || !!bossIntro}
+          raised={room.phase === 'results'}
+          adminMessage={room.adminMessage}
+          adminMessageSeq={room.adminMessageSeq}
+        />
 
         <GameMenu
           open={gameMenuOpen && !paused && !editorOpen}
@@ -3188,6 +3295,7 @@ export default function KilrunEngine({
             setMatchSettings(saved);
             applyPlayerMatchAudio(saved);
             worldApiRef.current?.setBloomEnabled(saved.bloom);
+            worldApiRef.current?.setGraphics(saved.graphics);
           }}
           pauseHint={formatBindKey(keyBindings.pause)}
         />

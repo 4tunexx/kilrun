@@ -1,4 +1,6 @@
 import http from 'http';
+import os from 'os';
+import { readFileSync } from 'fs';
 import { timingSafeEqual } from 'crypto';
 import express from 'express';
 import cors from 'cors';
@@ -14,7 +16,7 @@ import { CompetitivePracticeRoom } from './rooms/CompetitivePracticeRoom.js';
 import { BattleRoyaleRoom } from './rooms/BattleRoyaleRoom.js';
 import { BattleRoyalePracticeRoom } from './rooms/BattleRoyalePracticeRoom.js';
 import { syncPluginRooms } from './plugin-rooms.js';
-import { isJoinTokenRequired } from './join-token.js';
+import { isJoinTokenRequired, verifyGameJoinToken } from './join-token.js';
 import { Encoder } from '@colyseus/schema';
 
 // A full match no longer fits the 8 KB default state buffer.
@@ -125,6 +127,43 @@ function requireAdminSecret(req: express.Request, res: express.Response): boolea
   }
   return true;
 }
+
+/** Written into the package by scripts/deploy-nuc.mjs; hosts that build from git have none. */
+const VERSION = (() => {
+  try {
+    return readFileSync('VERSION', 'utf8').trim().slice(0, 60);
+  } catch {
+    return '';
+  }
+})();
+
+/** For the website's Admin -> Servers tab: how this machine is doing, and whether it and the website trust each other. */
+app.post('/admin/info', async (req, res) => {
+  if (!requireAdminSecret(req, res)) return;
+  const site = (process.env.WEB_APP_URL || process.env.CLIENT_ORIGIN || '').trim().replace(/\/$/, '');
+  const websiteOk = /^https?:/.test(site)
+    ? await fetch(`${site}/api/engine/version`, { signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false)
+    : false;
+  const rooms = await matchMaker.query({}).catch(() => []);
+  const cores = Math.max(1, os.cpus().length);
+  const mb = (bytes: number) => Math.round(bytes / 1024 / 1024);
+  res.json({
+    ok: true,
+    info: {
+      version: VERSION,
+      uptimeSeconds: Math.round(process.uptime()),
+      matches: rooms.length,
+      players: rooms.reduce((n, r) => n + r.clients, 0),
+      machine: (os.cpus()[0]?.model ?? os.arch()).trim(),
+      cores,
+      loadPerCore: Math.round((os.loadavg()[0]! / cores) * 100) / 100,
+      memoryUsedMb: mb(os.totalmem() - os.freemem()),
+      memoryTotalMb: mb(os.totalmem()),
+      joinSecretOk: verifyGameJoinToken(typeof req.body?.joinToken === 'string' ? req.body.joinToken : '') !== null,
+      websiteOk,
+    },
+  });
+});
 
 /**
  * Live match visibility + control for the website's Admin -> Live tab.

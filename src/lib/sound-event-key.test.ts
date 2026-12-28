@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SOUND_EVENTS, getSoundEventDef, weaponSfxFamily } from '@shared/sound-events';
 import {
@@ -41,7 +42,7 @@ describe('default sound pack', () => {
 
   it('uses kebab mp3 filenames with no .import', () => {
     for (const row of DEFAULT_SOUND_BINDINGS) {
-      expect(row.file).toMatch(/^[a-z0-9-]+\.mp3$/);
+      expect(row.file).toMatch(/^[a-z0-9-]+\.(mp3|wav)$/);
       expect(row.file).not.toContain('.import');
       expect(row.fileName.toLowerCase()).not.toContain('.import');
     }
@@ -57,9 +58,21 @@ describe('default sound pack', () => {
     expect(packFilenameToBundled('30-sec-afk.mp3')).toBe('30-sec-afk.mp3');
   });
 
-  it('references every bundled filename at least once', () => {
-    const files = new Set(DEFAULT_SOUND_BINDINGS.map((r) => r.file));
-    expect(files.size).toBe(50);
+  it('ships every clip it names, uses every clip it ships, and leaves no event silent', () => {
+    const used = new Set(DEFAULT_SOUND_BINDINGS.map((r) => r.file));
+    expect([...used].sort()).toEqual(readdirSync('public/game/sounds').sort());
+    const bound = new Set(DEFAULT_SOUND_BINDINGS.map((r) => r.eventKey));
+    expect(SOUND_EVENTS.filter((e) => !bound.has(e.key)).map((e) => e.key)).toEqual([]);
+  });
+
+  it('moves seeded rows off a borrowed clip but keeps a chosen one', () => {
+    const row = (eventKey: string, fileUrl: string) => ({ eventKey, fileUrl, fileName: 'x', volume: 0.5 });
+    const merged = applyPackDefaults([
+      row('match_end', '/game/sounds/level-up.mp3'),
+      row('finish_line', '/uploads/sounds/mine.mp3'),
+    ]);
+    expect(merged.find((r) => r.eventKey === 'match_end')).toMatchObject({ fileUrl: '/game/sounds/own-match-end.wav', volume: 0.5 });
+    expect(merged.find((r) => r.eventKey === 'finish_line')?.fileUrl).toBe('/uploads/sounds/mine.mp3');
   });
 
   it('fills missing board rows from the pack without overwriting', () => {

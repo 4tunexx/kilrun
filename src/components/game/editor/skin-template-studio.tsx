@@ -32,6 +32,8 @@ import {
   type TemplateFinish,
   type TemplateFit,
 } from './skin-templates';
+import { SkinFinishPanel } from './skin-finish-panel';
+import { outfitAttachments, outfitDesign, SKIN_OUTFITS, type SkinOutfit } from './skin-outfits';
 
 /** A match carries this many parts per player. */
 const MAX_PARTS = 16;
@@ -256,27 +258,65 @@ function EmblemPanel({ emblem, onChange }: { emblem: Emblem | undefined; onChang
 /** Card pictures, kept while the page lives. */
 const thumbs = new Map<string, string>();
 
-function TemplateThumb({ template }: { template: SkinTemplate }) {
-  const [src, setSrc] = useState(thumbs.get(template.id));
+function WornThumb({ id, focus, parts }: { id: string; focus: Parameters<typeof renderWornShot>[1]; parts: () => SkinAttachment[] }) {
+  const [src, setSrc] = useState(thumbs.get(id));
+  const make = useRef(parts);
   useEffect(() => {
-    if (thumbs.has(template.id)) return;
+    if (thumbs.has(id)) return;
     let live = true;
-    const focus = TEMPLATE_CATEGORIES.find((c) => c.id === template.category)!.focus;
-    renderWornShot(templateAttachments(template), focus, 200)
+    renderWornShot(make.current(), focus, 200)
       .then((url) => {
-        thumbs.set(template.id, url);
+        thumbs.set(id, url);
         if (live) setSrc(url);
       })
-      .catch((err) => console.warn('[TemplateThumb]', err));
+      .catch((err) => console.warn('[WornThumb]', err));
     return () => {
       live = false;
     };
-  }, [template]);
+  }, [id, focus]);
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={src} alt="" className="w-full aspect-square object-cover rounded-lg" />
   ) : (
     <div className="w-full aspect-square rounded-lg bg-white/5 animate-pulse" />
+  );
+}
+
+function TemplateThumb({ template }: { template: SkinTemplate }) {
+  const focus = TEMPLATE_CATEGORIES.find((c) => c.id === template.category)!.focus;
+  return <WornThumb id={template.id} focus={focus} parts={() => templateAttachments(template)} />;
+}
+
+/** Whole looks to start from. Pictures are only made while the list is open. */
+function Outfits({ onPick, wide }: { onPick: (o: SkinOutfit) => void; wide: boolean }) {
+  const [kind, setKind] = useState<SkinOutfit['kind'] | null>(null);
+  const tabs: [SkinOutfit['kind'], string][] = [['player', 'Whole characters'], ['boss', 'Whole bosses']];
+  return (
+    <section className="space-y-2" aria-label="Whole looks">
+      <div className="flex gap-1.5">
+        {tabs.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-expanded={kind === id}
+            onClick={() => setKind(kind === id ? null : id)}
+            className={`flex-1 rounded-lg border py-1.5 text-[11px] font-semibold ${kind === id ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-100' : 'border-white/10 text-white/70 hover:bg-white/10'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {kind && (
+        <div className={`grid gap-2 ${wide ? 'grid-cols-4' : 'grid-cols-3'}`}>
+          {SKIN_OUTFITS.filter((o) => o.kind === kind).map((o) => (
+            <button key={o.id} type="button" onClick={() => onPick(o)} className="rounded-xl border border-white/10 p-1 hover:border-emerald-300/60">
+              <WornThumb id={`outfit_${o.id}`} focus="full" parts={() => outfitAttachments(o)} />
+              <span className="block text-[11px] text-white/80 truncate">{o.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -485,6 +525,14 @@ export function SkinTemplateStudio({
     });
   };
 
+  /** Start again from a whole look; what was in hand is kept under My designs. */
+  const wearOutfit = (o: SkinOutfit) => {
+    if (!empty) keep({ ...design, name, price });
+    const next = outfitDesign(o);
+    setDesign({ ...newDesign(), ...next, name: o.name });
+    if (next.order[0]) setCategory(next.order[0]);
+  };
+
   const patch = (partial: Partial<Choice>) =>
     setDesign((d) => {
       const current = d.chosen[category];
@@ -574,6 +622,7 @@ export function SkinTemplateStudio({
 
         <div className={`flex-1 min-h-0 flex flex-col ${expanded ? 'w-[460px] flex-none' : ''}`}>
           <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-4">
+            <Outfits onPick={wearOutfit} wide={expanded} />
             <nav className="flex flex-wrap gap-1.5" aria-label="Body part">
               {TEMPLATE_CATEGORIES.map((c) => (
                 <button
@@ -652,7 +701,7 @@ export function SkinTemplateStudio({
                   ))}
                 </div>
                 <div className="flex gap-1.5">
-                  {(Object.keys(TEMPLATE_FINISHES) as TemplateFinish[]).map((f) => (
+                  {TEMPLATE_FINISHES.map(({ id: f, label }) => (
                     <button
                       key={f}
                       type="button"
@@ -660,7 +709,7 @@ export function SkinTemplateStudio({
                       aria-pressed={choice.finish === f}
                       className={`${chip} flex-1 capitalize ${choice.finish === f ? 'border-sky-400/70 bg-sky-500/20 text-sky-100' : 'border-white/10 text-white/60 hover:bg-white/10'}`}
                     >
-                      {f}
+                      {label}
                     </button>
                   ))}
                 </div>
@@ -678,6 +727,13 @@ export function SkinTemplateStudio({
             {category === 'torso' && (
               <EmblemPanel emblem={design.emblem} onChange={(next) => setDesign((d) => ({ ...d, emblem: next }))} />
             )}
+
+            <details className="rounded-xl">
+              <summary className="cursor-pointer text-xs font-bold text-white/60">Finish of all player skins (matt, silk, shiny…)</summary>
+              <div className="mt-2">
+                <SkinFinishPanel />
+              </div>
+            </details>
 
             {saved.length > 0 && (
               <section className="space-y-1">

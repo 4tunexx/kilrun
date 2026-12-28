@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ComboTracker, HIT_WINDOW_MS, KILL_WINDOW_MS } from './combo-tracker';
+import { visibleChat } from '../ui/live-chat-overlay';
 
 const setup = () => {
   let now = 1000;
@@ -70,4 +71,18 @@ describe('hit combos', () => {
     tracker.hit(1);
     expect(fn).toHaveBeenCalledTimes(1);
   });
+});
+
+it('keeps the match bests through a death, and the chat history for reopening', () => {
+  let now = 0;
+  const c = new ComboTracker(() => now);
+  c.hit(10); c.hit(15); c.kill('a'); c.kill('b'); c.died();
+  now = 9000;
+  c.hit(5);
+  expect(c.getBests()).toEqual({ hits: 2, combo: 2, damage: 30 });
+  c.reset();
+  expect(c.getBests().damage).toBe(0);
+  const feed = [{ expiresAt: 1 }, { expiresAt: 50 }];
+  expect(visibleChat(feed, 10, false)).toHaveLength(1);
+  expect(visibleChat(feed, 10, true)).toHaveLength(2);
 });

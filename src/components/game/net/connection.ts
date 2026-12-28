@@ -3,6 +3,8 @@ import type { BossZoneMessage } from '../entities/boss-zones';
 import type { LevelClearedMessage } from '../ui/level-cleared';
 import type { CtfEventMessage, CtfMessage } from '../ui/ctf-hud';
 import { Client, Room, getStateCallbacks } from 'colyseus.js';
+import { isKilrunEngineDesktop } from '@/lib/engine/runtime';
+import { enginePlatformOrigin } from '@/lib/engine/platform-client';
 import type {
   ChatMessage,
   HitFxMessage,
@@ -125,15 +127,18 @@ export interface RoomCallbacks {
   ) => void;
 }
 
-function resolveGameServerUrl(): string {
-  if (typeof window !== 'undefined') {
-    try {
-      const stored = window.localStorage?.getItem('kilrun_game_server_url');
-      if (stored && stored.trim()) return stored.trim();
-    } catch {
-      /* ignore storage access error */
-    }
+/** A server someone set by hand in this browser, for testing. */
+function handSetServerUrl(): string | null {
+  try {
+    return (typeof window !== 'undefined' && window.localStorage?.getItem('kilrun_game_server_url')?.trim()) || null;
+  } catch {
+    return null;
   }
+}
+
+function resolveGameServerUrl(): string {
+  const stored = handSetServerUrl();
+  if (stored) return stored;
   const configured = process.env.NEXT_PUBLIC_GAME_SERVER_URL;
   if (configured && configured.trim()) return configured.trim();
   if (typeof window !== 'undefined') {
@@ -148,6 +153,30 @@ function resolveGameServerUrl(): string {
     return `${protocol}//${window.location.hostname}:2567`;
   }
   return 'ws://127.0.0.1:2567';
+}
+
+const IS_LOCAL_URL = /^wss?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i;
+
+/**
+ * The server an admin picked in the Servers tab. It can change without a new build, so it is asked for
+ * before every match; the built-in address is used when the website gives no answer.
+ */
+async function lookUpGameServerUrl(): Promise<string> {
+  const builtIn = resolveGameServerUrl();
+  // Developing against a server on this computer.
+  if (handSetServerUrl() || IS_LOCAL_URL.test(process.env.NEXT_PUBLIC_GAME_SERVER_URL ?? '')) return builtIn;
+  try {
+    const path = '/api/engine/game-server';
+    const res = await fetch(isKilrunEngineDesktop() ? `${enginePlatformOrigin()}${path}` : path, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
+    const data = res.ok ? ((await res.json()) as { url?: string }) : null;
+    if (data?.url && /^wss?:\/\//i.test(data.url)) return data.url;
+  } catch {
+    // The website is out of reach: use the address this build came with.
+  }
+  return builtIn;
 }
 
 let warnedMissingGameServerUrl = false;
@@ -197,12 +226,14 @@ interface StoredRejoin {
   roomName: GameRoomName;
   reconnectionToken: string;
   savedAt: number;
+  /** The match lives on this server, even if players are sent elsewhere by now. */
+  server?: string;
 }
 
-function saveRejoinToken(roomName: GameRoomName, reconnectionToken: string) {
+function saveRejoinToken(roomName: GameRoomName, reconnectionToken: string, server?: string) {
   if (typeof window === 'undefined') return;
   try {
-    const data: StoredRejoin = { roomName, reconnectionToken, savedAt: Date.now() };
+    const data: StoredRejoin = { roomName, reconnectionToken, savedAt: Date.now(), server };
     window.localStorage.setItem(REJOIN_STORAGE_KEY, JSON.stringify(data));
   } catch {
     // Storage unavailable (private mode, quota) — rejoin just won't be offered.
@@ -252,6 +283,7 @@ function watchChanges(proxy: { onChange: (cb: () => void) => void }, cb: () => v
 
 export class GameConnection {
   private client: Client;
+  private server: string | undefined;
   private room: Room | null = null;
   private mmTimer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
@@ -268,6 +300,7 @@ export class GameConnection {
   // just stopped after any network blip, with no visible error.
   private chatCallback: ((msg: ChatMessage) => void) | null = null;
   private stopChat: (() => void) | undefined;
+  private emoteCallback: ((msg: { sessionId: string; emote: string }) => void) | null = null;
   private hitFxCallback: ((msg: HitFxMessage) => void) | null = null;
   private killFeedCallback: ((msg: KillFeedMessage) => void) | null = null;
   private bossZoneCallback: ((msg: BossZoneMessage) => void) | null = null;
@@ -279,8 +312,9 @@ export class GameConnection {
   private ctfEventCallback: ((msg: CtfEventMessage) => void) | null = null;
   private reactiveCallback: ((msg: unknown) => void) | null = null;
 
-  constructor(endpoint: string = resolveGameServerUrl()) {
-    this.client = new Client(endpoint);
+  /** `endpoint` pins one server; otherwise the website says where to go on every join. */
+  constructor(private endpoint?: string) {
+    this.client = new Client(endpoint ?? resolveGameServerUrl());
   }
 
   public get sessionId(): string | undefined {
@@ -315,6 +349,10 @@ export class GameConnection {
       const { createLocalClient } = await import('./local-client');
       if (this.disposed) return;
       this.client = createLocalClient();
+    } else if (!this.endpoint) {
+      this.server = await lookUpGameServerUrl();
+      if (this.disposed) return;
+      this.client = new Client(this.server);
     }
 
     if (joinByRoomId) {
@@ -502,7 +540,7 @@ export class GameConnection {
   private bindRoom(callbacks: RoomCallbacks) {
     if (!this.room) return;
     if (this.room.reconnectionToken) {
-      saveRejoinToken(this.lastJoin?.roomName ?? 'competitive', this.room.reconnectionToken);
+      saveRejoinToken(this.lastJoin?.roomName ?? 'competitive', this.room.reconnectionToken, this.server);
     }
     // A dropped/killed WebSocket surfaces here as onLeave (with a non-consented
     // close code) — reconnect automatically instead of leaving `sendInput`
@@ -519,6 +557,7 @@ export class GameConnection {
       console.warn('[kilrun] game room error', code);
     });
     this.listenToChat();
+    if (this.emoteCallback) this.room.onMessage('emote', this.emoteCallback);
     if (this.hitFxCallback) this.room.onMessage('hitFx', this.hitFxCallback);
     if (this.killFeedCallback) this.room.onMessage('killFeed', this.killFeedCallback);
     if (this.bossZoneCallback) this.room.onMessage('bossZone', this.bossZoneCallback);
@@ -821,6 +860,16 @@ export class GameConnection {
     this.safeSend('chat', { text, scope });
   }
 
+  /** End-of-match emotes, seen by everybody. */
+  public sendEmote(emote: string): void {
+    this.safeSend('emote', { emote });
+  }
+
+  public onEmote(callback: (msg: { sessionId: string; emote: string }) => void): void {
+    this.emoteCallback = callback;
+    this.room?.onMessage('emote', callback);
+  }
+
   /** 'deathrun_practice' room only — forces the solo player's role since
    * there's no second player for the server to auto-assign trapper to. */
   public sendPracticeSetRole(role: 'runner' | 'trapper'): void {
@@ -996,6 +1045,10 @@ export class GameConnection {
     this.disposed = false;
     this.lastJoin = { roomName: stored.roomName, options: {} as JoinOptions, callbacks };
     try {
+      if (stored.server) {
+        this.server = stored.server;
+        this.client = new Client(stored.server);
+      }
       const room = await this.client.reconnect(stored.reconnectionToken);
       if (this.disposed) {
         room.leave();

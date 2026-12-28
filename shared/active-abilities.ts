@@ -79,6 +79,8 @@ export interface AbilityHost {
 }
 
 const TELEPORT_SWEEP_STEP = 0.25;
+/** Shorter than this and a wall is in the way: the power is not used up. */
+const MIN_DASH = 0.75;
 
 /**
  * Clamp a straight-line teleport (Hook pull, backflip dash) to the furthest
@@ -293,10 +295,11 @@ function applyAbilityEffect(
   const burst = getBurstEffectStatsByKey(abilityKey, level);
   if (burst.kind === 'range_pull') {
     if (!burst.rangeMeters || !burst.pullDurationMs) return false;
-    host.ability.hookEndsAt = now + burst.pullDurationMs;
     const targetX = host.x + Math.cos(host.aimAngle || 0) * burst.rangeMeters;
     const targetY = host.y + Math.sin(host.aimAngle || 0) * burst.rangeMeters;
     const safe = clampTeleportToSolids(host.x, host.y, host.z, targetX, targetY, pads);
+    if (Math.hypot(safe.x - host.x, safe.y - host.y) < MIN_DASH) return false;
+    host.ability.hookEndsAt = now + burst.pullDurationMs;
     host.x = safe.x;
     host.y = safe.y;
     host.vz = Math.max(host.vz, 0.35);
@@ -304,10 +307,11 @@ function applyAbilityEffect(
   }
   if (burst.kind === 'range_dash') {
     if (!burst.rangeMeters || !burst.pullDurationMs) return false;
-    host.ability.backflipEndsAt = now + burst.pullDurationMs;
     const targetX = host.x - Math.cos(host.aimAngle || 0) * burst.rangeMeters;
     const targetY = host.y - Math.sin(host.aimAngle || 0) * burst.rangeMeters;
     const safe = clampTeleportToSolids(host.x, host.y, host.z, targetX, targetY, pads);
+    if (Math.hypot(safe.x - host.x, safe.y - host.y) < MIN_DASH) return false;
+    host.ability.backflipEndsAt = now + burst.pullDurationMs;
     host.x = safe.x;
     host.y = safe.y;
     host.vz = Math.max(host.vz, 0.5);

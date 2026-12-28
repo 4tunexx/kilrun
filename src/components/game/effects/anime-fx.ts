@@ -233,6 +233,14 @@ export class AnimeFx {
     this.shards(at, '#ff2e4d', 2 + Math.round(power * 3), 3);
   }
 
+  /** A power going off: a burst of its colour with its own word. */
+  power(at: THREE.Vector3, color: string, text: string) {
+    this.put(art('burst', color, this.n % 3), at, { size: 1.5, life: 0.22, how: 'pop' });
+    this.put(art('ring', '#ffffff', 0), at, { size: 1.9, life: 0.26, how: 'grow' });
+    this.shards(at, color, 9, 5.5);
+    if (text) this.put(word(text, color), at.clone().add(new THREE.Vector3(0, 0.75, 0)), { size: 0.95, life: 0.75, how: 'word', velocity: new THREE.Vector3(0, 0.6, 0), spin: 0 });
+  }
+
   /** Feet hitting the ground hard, or pushing off. */
   puff(at: THREE.Vector3, strength = 1) {
     const n = 4 + Math.round(Math.min(2, strength) * 2);

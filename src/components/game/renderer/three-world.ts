@@ -4,6 +4,7 @@ import type { TpsCameraSettings } from '../tps/tps-view-settings';
 import { DEFAULT_TPS_VIEW } from '../tps/tps-view-settings';
 import { disposeRendererHard } from './dispose-renderer';
 import { createBloomComposer } from './bloom-composer';
+import { FrameGovernor, LEVEL_SCALE, type GraphicsLevel } from './frame-governor';
 
 export interface ThreeWorld {
   renderer: THREE.WebGLRenderer;
@@ -17,6 +18,7 @@ export interface ThreeWorld {
   setSize: (w: number, h: number) => void;
   render: () => void;
   setBloomEnabled: (on: boolean) => void;
+  setGraphics: (level: GraphicsLevel) => void;
 }
 
 /** Dark cavern base — ThreeMap layers the glowing void + platforms on top. */
@@ -78,6 +80,16 @@ export function createThreeWorld(host: HTMLElement): ThreeWorld {
     bloom.setSize(width, height);
   };
 
+  let level: GraphicsLevel = 'auto';
+  let governor = new FrameGovernor();
+  let lastFrame = 0;
+  const applyScale = () => {
+    const scale = level === 'auto' ? governor.scale : LEVEL_SCALE[level];
+    const ratio = Math.min(window.devicePixelRatio || 1, 2) * scale;
+    renderer.setPixelRatio(ratio);
+    bloom.setPixelRatio(ratio);
+  };
+
   setSize(host.clientWidth, host.clientHeight);
   const onResize = () => setSize(host.clientWidth, host.clientHeight);
   window.addEventListener('resize', onResize);
@@ -92,11 +104,27 @@ export function createThreeWorld(host: HTMLElement): ThreeWorld {
     hemi,
     setSize,
     render: () => {
+      const now = performance.now();
+      if (level === 'auto' && lastFrame && governor.frame(now - lastFrame)) applyScale();
+      lastFrame = now;
       if (bloomEnabled) bloom.render();
       else renderInked(renderer, scene, camera);
     },
     setBloomEnabled: (on: boolean) => {
       bloomEnabled = on;
+    },
+    setGraphics: (next) => {
+      if (next === level) return;
+      level = next;
+      governor = new FrameGovernor();
+      applyScale();
+      const shadow = next === 'low' ? 1024 : 2048;
+      sun.castShadow = next !== 'low';
+      if (sun.shadow.mapSize.x !== shadow) {
+        sun.shadow.mapSize.set(shadow, shadow);
+        sun.shadow.map?.dispose();
+        sun.shadow.map = null;
+      }
     },
     destroy: () => {
       window.removeEventListener('resize', onResize);

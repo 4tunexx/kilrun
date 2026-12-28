@@ -39,6 +39,7 @@ const PERF_ROWS: { key: keyof EditorPerfMode; label: string }[] = [
   { key: 'hideSkyTexture', label: 'Hide sky texture (solid color)' },
   { key: 'hideVoidEffects', label: 'Hide void glow / shadow' },
   { key: 'hideFog', label: 'Hide fog' },
+  { key: 'hideWeather', label: 'Hide weather' },
 ];
 
 function Toggle({
@@ -234,6 +235,15 @@ export function EditorSettingsDialog({
                 label="Bloom in Play Test & matches"
                 checked={matchSettings.bloom}
                 onChange={(v) => onMatchSettingsChange({ ...matchSettings, bloom: v })}
+              />
+              <Slider
+                label="Rain, spit and splatter on screen"
+                value={matchSettings.screenSplatter}
+                min={0}
+                max={1}
+                step={0.05}
+                format={(v) => (v > 0 ? `${Math.round(v * 100)}%` : 'off')}
+                onChange={(v) => onMatchSettingsChange({ ...matchSettings, screenSplatter: v })}
               />
               <div className="space-y-3 border-t border-white/10 pt-3">
                 <p className="text-[11px] font-bold uppercase tracking-wide text-white/50">Editor viewport only</p>

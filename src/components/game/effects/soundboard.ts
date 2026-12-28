@@ -29,6 +29,8 @@ export interface PlayOpts {
   voice?: string;
   /** Longest this play may last, with a short fade at the end. */
   maxMs?: number;
+  /** Speeds this one play up or down, on top of the clip's own pitch. */
+  pitch?: number;
 }
 
 let cache: Record<string, SoundEntry> = {};
@@ -385,7 +387,7 @@ export function playSound(eventKey: string, opts?: PlayOpts): void {
       }
       const src = ctx.createBufferSource();
       src.buffer = buffer;
-      const rate = playbackRate(entry);
+      const rate = playbackRate(entry) * Math.max(0.5, Math.min(2.5, opts?.pitch ?? 1));
       if (src.playbackRate) src.playbackRate.value = rate;
       const gain = ctx.createGain();
       const level = mixedVolume(opts?.volume, entry.volume, busFor(eventKey));

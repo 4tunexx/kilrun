@@ -1,4 +1,6 @@
 import type { HudSettings } from '../ui/hud-settings';
+import type { CelLook, ObjectInk } from '../renderer/cel-shading';
+import type { WeatherSettings } from './weather';
 import { DEFAULT_BOSS_EVERY, type MonsterSpawnType } from '@shared/horde-waves';
 import {
   packWeaponFor,
@@ -1248,6 +1250,8 @@ export interface EditorEntity {
   kind: EditorEntityKind;
   /** Emissive glowing material and illumination settings */
   glow?: EntityGlow;
+  /** This object's own outline and shine, on top of the map's. Unset = like everything else. */
+  ink?: Partial<ObjectInk>;
   model?: string;
   /** Custom uploaded model URL (data URL or /uploads path) */
   customModelUrl?: string;
@@ -1410,6 +1414,10 @@ export interface EditorLayer {
 }
 
 export interface MapEnvironment {
+  /** Cartoon look of the whole map: outlines, folds, pen ticks and shine. Unset = house style. */
+  look?: Partial<CelLook>;
+  /** Rain, snow, storm, clouds, sun and moon… (Weather tab). */
+  weather?: WeatherSettings;
   sky: SkyPreset;
   skyColor: string;
   fogColor: string;
@@ -3846,6 +3854,7 @@ export function cloneEntity(ent: EditorEntity): EditorEntity {
     textureRepeat: ent.textureRepeat ? ([...ent.textureRepeat] as [number, number]) : undefined,
     textureOffset: ent.textureOffset ? ([...ent.textureOffset] as [number, number]) : undefined,
     solidFx: ent.solidFx ? { ...ent.solidFx } : undefined,
+    ink: ent.ink ? { ...ent.ink } : undefined,
     reactive: ent.reactive ? { ...ent.reactive } : undefined,
   };
 }

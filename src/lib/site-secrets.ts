@@ -51,9 +51,7 @@ export const KNOWN_SECRET_KEYS: KnownSecretMeta[] = [
     key: 'NEXT_PUBLIC_GAME_SERVER_URL',
     label: 'Game server URL',
     description:
-      'wss:// address of the deployed Colyseus server. Vault override fixes server-to-server admin calls ' +
-      'immediately; the actual player connection is baked into the client bundle at build time and still ' +
-      'needs the real Vercel env var + a redeploy to change.',
+      'wss:// address of the usual game server. Players and admin tools use it unless another machine is chosen in the Servers tab.',
     liveEffect: true,
     crossHost: false,
     placeholder: 'wss://your-game-server.example.com',

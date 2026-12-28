@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { simToThree } from '@/lib/platformer-sim';
 import { playSound } from './soundboard';
+import { FxLights, type LentLight } from './fx-lights';
 import { getPowerFxStyle, type PowerFxStyle } from '@shared/power-definitions';
 
 /** The slice of ability state the effects read (live schema or Play Test host). */
@@ -33,6 +34,8 @@ export interface PowerFxOptions {
   styleOverride?: Record<string, PowerFxStyle>;
   /** Radius (m) of a Thunder Bolt, for the strike ring. Defaults to 5. */
   thunderRadius?: number;
+  /** Comic burst and word when a power goes off. */
+  onCast?: (at: THREE.Vector3, color: string, word: string) => void;
 }
 
 interface Transient {
@@ -50,7 +53,7 @@ interface ActorFx {
   aura?: THREE.Group;
   auraKind?: 'berserk' | 'fly' | 'bullet';
   auraColor?: number;
-  light?: THREE.PointLight;
+  light?: LentLight;
   emberTimer: number;
 }
 
@@ -83,10 +86,16 @@ export class PowerFx {
   private shake = 0;
   private time = 0;
   private opts: PowerFxOptions;
+  private readonly lights: FxLights;
 
   constructor(scene: THREE.Scene, opts: PowerFxOptions = {}) {
     this.scene = scene;
     this.opts = opts;
+    this.lights = new FxLights(scene);
+  }
+
+  private cast(at: THREE.Vector3, base: number, word: string) {
+    this.opts.onCast?.(at.clone().setY(at.y + 1.1), `#${new THREE.Color(this.c(base)).getHexString()}`, word);
   }
 
   /** The look of the power now being played (set by using()). */
@@ -169,28 +178,42 @@ export class PowerFx {
       const [cx, , cz] = simToThree(cur.slamImpactX, cur.slamImpactY, 0);
       const center = new THREE.Vector3(cx, pos.y, cz);
       this.shockwave(center, cur.slamImpactRadius || 5);
+      this.cast(center, 0xffb347, 'KABOOM!');
       if (!listener || center.distanceTo(listener) < 45) playSound('power_slam_impact');
       this.addShake(center, listener, 0.045 * this.fxs.intensity, cur.slamImpactRadius * 3);
     }
     if (cur.slamEndsAt > 0 && prev.slamEndsAt === 0 && this.using('slam')) this.leapBurst(pos);
     if ((fresh(cur.thunderEndsAt, prev.thunderEndsAt) || (cur.thunderEndsAt > 0 && prev.thunderEndsAt === 0)) && this.using('thunder')) {
       this.lightning(pos, this.opts.thunderRadius ?? 5);
+      this.cast(pos, 0x7ec4ff, 'ZAP!');
       if (!listener || pos.distanceTo(listener) < 45) playSound('power_thunder_strike');
       this.addShake(pos, listener, 0.03 * this.fxs.intensity, 18);
     }
-    if (cur.hookEndsAt > 0 && prev.hookEndsAt === 0 && this.using('hook')) this.streak(actor.lastPos, pos, 0xffd27a, 0.1);
+    if (cur.hookEndsAt > 0 && prev.hookEndsAt === 0 && this.using('hook')) {
+      this.rope(actor.lastPos, pos);
+      this.cast(pos, 0xffd27a, 'THWIP!');
+    }
     if (cur.backflipEndsAt > 0 && prev.backflipEndsAt === 0 && this.using('backflip')) {
       this.streak(actor.lastPos, pos, 0x9ad7ff, 0.18);
       this.dustRing(actor.lastPos, 1.4, 0xd8d0c0);
+      this.cast(actor.lastPos, 0x9ad7ff, 'WHOOSH!');
     }
     if (cur.visibilityEndsAt > 0 && prev.visibilityEndsAt === 0 && this.using('visibility')) this.cloakShimmer(pos, 0x9fb7ff);
     if (cur.visibilityEndsAt === 0 && prev.visibilityEndsAt > 0 && this.using('visibility')) this.cloakShimmer(pos, 0xffffff);
     if (cur.berserkEndsAt > 0 && prev.berserkEndsAt === 0 && this.using('berserk')) {
       this.burstRing(pos, 3.2, 0xff2a1a, 0.5);
+      this.cast(pos, 0xff3a2a, 'RAAAGH!');
       this.addShake(pos, listener, 0.025 * this.fxs.intensity, 12);
     }
-    if (cur.flyEndsAt > 0 && prev.flyEndsAt === 0 && this.using('fly')) this.burstRing(pos, 2.4, 0xbfe9ff, 0.45);
-    if (cur.bulletEndsAt > 0 && prev.bulletEndsAt === 0 && this.using('bullet')) this.burstRing(pos, 2.0, 0xffd34a, 0.4);
+    if (cur.flyEndsAt > 0 && prev.flyEndsAt === 0 && this.using('fly')) {
+      this.burstRing(pos, 2.4, 0xbfe9ff, 0.45);
+      this.dustRing(pos, 2, 0xffffff);
+      this.cast(pos, 0xbfe9ff, 'WHOOSH!');
+    }
+    if (cur.bulletEndsAt > 0 && prev.bulletEndsAt === 0 && this.using('bullet')) {
+      this.burstRing(pos, 2.0, 0xffd34a, 0.4);
+      this.cast(pos, 0xffd34a, 'LOCK & LOAD!');
+    }
 
     actor.seen = cur;
     actor.lastPos.copy(pos);
@@ -247,6 +270,7 @@ export class PowerFx {
     this.active.length = 0;
     for (const actor of this.actors.values()) this.clearAura(actor);
     this.actors.clear();
+    this.lights.dispose();
   }
 
   // ── Effects ─────────────────────────────────────────────────────────────
@@ -311,9 +335,8 @@ export class PowerFx {
       puffs.push({ mesh, vx: Math.cos(a) * speed, vy: 1.5 + Math.random() * 4, vz: Math.sin(a) * speed, size });
     }
 
-    const light = new THREE.PointLight(this.c(0xffa24a), 6 * this.fxs.intensity, radius * 2.2, 1.6);
-    light.position.y = 0.6;
-    group.add(light);
+    const glow = 6 * this.fxs.intensity;
+    const light = this.lights.lend(group.position.clone().setY(group.position.y + 0.6), this.c(0xffa24a), glow, radius * 2.2, 1.6);
 
     this.push({
       object: group,
@@ -340,9 +363,12 @@ export class PowerFx {
           p.mesh.scale.setScalar(p.size * (1 + t * 2.2));
         }
         puffMat.opacity = Math.max(0, 0.6 * (1 - t));
-        light.intensity = Math.max(0, 6 * this.fxs.intensity * (1 - t * 2.5));
+        light.intensity = glow * (1 - t * 2.5);
       },
-      dispose: () => mats.forEach((m) => m.dispose()),
+      dispose: () => {
+        mats.forEach((m) => m.dispose());
+        light.off();
+      },
     });
   }
 
@@ -400,9 +426,7 @@ export class PowerFx {
     const scorchMat = scorch.material as THREE.MeshBasicMaterial;
     mats.push(scorchMat);
     group.add(scorch);
-    const light = new THREE.PointLight(this.c(0xb5d4ff), 14 * k, radius * 4, 1.5);
-    light.position.y = 3;
-    group.add(light);
+    const light = this.lights.lend(center.clone().setY(center.y + 3), this.c(0xb5d4ff), 14 * k, radius * 4, 1.5);
 
     this.push({
       object: group,
@@ -421,6 +445,7 @@ export class PowerFx {
       dispose: () => {
         mats.forEach((m) => m.dispose());
         geos.forEach((g) => g.dispose());
+        light.off();
       },
     });
   }
@@ -505,6 +530,40 @@ export class PowerFx {
     });
   }
 
+  /** Grapple Hook: the rope that pulled them, whipping back, with the claw at the far end. */
+  private rope(from: THREE.Vector3, to: THREE.Vector3) {
+    const len = from.distanceTo(to);
+    if (len < 0.3) return;
+    const far = to.clone().add(new THREE.Vector3(0, 1.1, 0));
+    const near = from.clone().add(new THREE.Vector3(0, 1.1, 0));
+    const across = new THREE.Vector3(-(far.z - near.z), 0, far.x - near.x).normalize();
+    const curve = new THREE.CatmullRomCurve3(
+      Array.from({ length: 9 }, (_, i) => near.clone().lerp(far, i / 8).addScaledVector(across, i === 0 || i === 8 ? 0 : (i % 2 ? 1 : -1) * 0.12))
+    );
+    const group = new THREE.Group();
+    const cord = new THREE.MeshBasicMaterial({ color: 0x3a2a1c, fog: false });
+    const steel = new THREE.MeshBasicMaterial({ color: this.c(0xffd27a), fog: false });
+    const tube = new THREE.TubeGeometry(curve, 24, 0.03 * this.fxs.size, 5);
+    const claw = new THREE.ConeGeometry(0.14 * this.fxs.size, 0.36 * this.fxs.size, 4);
+    const head = new THREE.Mesh(claw, steel);
+    head.position.copy(far);
+    head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), far.clone().sub(near).normalize());
+    group.add(new THREE.Mesh(tube, cord), head);
+    this.scene.add(group);
+    const total = tube.index?.count ?? 0;
+    this.push({
+      object: group,
+      life: 0.4,
+      tick: (t) => {
+        // Reeled in from the back.
+        const gone = Math.floor((total * Math.max(0, t - 0.25)) / 0.75 / 3) * 3;
+        tube.setDrawRange(Math.min(total, gone), total);
+        head.scale.setScalar(Math.max(0.01, 1 - Math.max(0, t - 0.6) / 0.4));
+      },
+      dispose: () => [cord, steel, tube, claw].forEach((r) => r.dispose()),
+    });
+  }
+
   private cloakShimmer(pos: THREE.Vector3, colorBase: number) {
     const color = this.c(colorBase);
     const mesh = new THREE.Mesh(SPHERE_GEO, glowMat(color, 0.4));
@@ -559,7 +618,7 @@ export class PowerFx {
       if (kind && this.using(kind)) this.makeAura(actor, kind);
     }
     if (actor.aura) actor.aura.position.set(pos.x, pos.y + 0.95, pos.z);
-    if (actor.light) actor.light.position.set(pos.x, pos.y + 1.1, pos.z);
+    if (actor.light) actor.light.move(pos.x, pos.y + 1.1, pos.z);
   }
 
   private makeAura(actor: ActorFx, kind: 'berserk' | 'fly' | 'bullet') {
@@ -578,9 +637,7 @@ export class PowerFx {
     this.scene.add(group);
     actor.aura = group;
     actor.auraKind = kind;
-    const light = new THREE.PointLight(color, 1.6 * this.fxs.intensity, kind === 'berserk' ? 7 : 4.5, 1.8);
-    this.scene.add(light);
-    actor.light = light;
+    actor.light = this.lights.lend(actor.lastPos, color, 1.6 * this.fxs.intensity, kind === 'berserk' ? 7 : 4.5);
   }
 
   private clearAura(actor: ActorFx) {
@@ -593,8 +650,7 @@ export class PowerFx {
       actor.aura = undefined;
     }
     if (actor.light) {
-      actor.light.removeFromParent();
-      actor.light.dispose();
+      actor.light.off();
       actor.light = undefined;
     }
     actor.auraKind = undefined;

@@ -83,6 +83,7 @@ export const SOUND_EVENTS: SoundEventDef[] = [
   { key: 'checkpoint', label: 'Checkpoint Reached', category: 'Combat' },
   { key: 'finish_line', label: 'Finish Line', category: 'Combat' },
   { key: 'button_press', label: 'Button Press', category: 'Combat' },
+  { key: 'door_open', label: 'Door Opens', category: 'Combat' },
   { key: 'teleport', label: 'Teleport', category: 'Combat' },
   { key: 'trap_trigger', label: 'Trap / Hazard Triggered', category: 'Combat' },
   { key: 'trap_cut', label: 'Trap: Cut / Saw', category: 'Combat' },
@@ -103,6 +104,14 @@ export const SOUND_EVENTS: SoundEventDef[] = [
   { key: 'power_thunder_strike', label: 'Power: Thunder Bolt (strike)', category: 'Powers' },
   { key: 'power_ready', label: 'Power Ready (cooldown finished)', category: 'Powers' },
   { key: 'power_denied', label: 'Power Denied (on cooldown / no energy)', category: 'Powers' },
+  { key: 'powerup_heal', label: 'Power-up: Health', category: 'Powers' },
+  { key: 'powerup_shield', label: 'Power-up: Shield', category: 'Powers' },
+  { key: 'powerup_energy', label: 'Power-up: Energy', category: 'Powers' },
+  { key: 'powerup_launch', label: 'Power-up: Rocket Jump', category: 'Powers' },
+  { key: 'powerup_nova', label: 'Power-up: Frost Nova', category: 'Powers' },
+  { key: 'powerup_blink', label: 'Power-up: Blink', category: 'Powers' },
+  { key: 'powerup_buff', label: 'Power-up: Timed Boost Starts', category: 'Powers' },
+  { key: 'powerup_end', label: 'Power-up: Timed Boost Ends', category: 'Powers' },
 
   // --- Kill Streaks & Multi-Kill ---------------------------------------
   { key: 'streak_first_blood', label: 'Streak: First Blood', category: 'Kill Streaks' },
@@ -114,6 +123,7 @@ export const SOUND_EVENTS: SoundEventDef[] = [
   { key: 'streak_on_fire', label: 'Streak: On Fire (5 without dying)', category: 'Kill Streaks' },
   { key: 'streak_unstoppable', label: 'Streak: Unstoppable', category: 'Kill Streaks' },
   { key: 'streak_rampage', label: 'Streak: Rampage', category: 'Kill Streaks' },
+  { key: 'combo_hit', label: 'Hit Combo Tick (rises with the combo)', category: 'Kill Streaks' },
   { key: 'multi_kill_combo', label: 'Multi-Kill Combo (rapid succession)', category: 'Kill Streaks' },
 
   // --- UI & Match -------------------------------------------------------
@@ -130,6 +140,11 @@ export const SOUND_EVENTS: SoundEventDef[] = [
   { key: 'match_countdown_tick', label: 'Countdown Tick', category: 'UI & Match' },
   { key: 'match_start', label: 'Match Start', category: 'UI & Match' },
   { key: 'match_end', label: 'Match End / Results', category: 'UI & Match' },
+  { key: 'mvp_show', label: 'MVP Show Fanfare', category: 'UI & Match' },
+  { key: 'emote_pop', label: 'Emote Pops Up', category: 'UI & Match' },
+  { key: 'weather_rain', label: 'Weather: Rain (loop)', category: 'UI & Match' },
+  { key: 'weather_wind', label: 'Weather: Wind (loop)', category: 'UI & Match' },
+  { key: 'weather_thunder', label: 'Weather: Thunder', category: 'UI & Match' },
   { key: 'chat_message', label: 'Chat Message Received', category: 'UI & Match' },
   { key: 'afk_warning', label: 'AFK Warning', category: 'UI & Match' },
   { key: 'afk_timeout', label: 'AFK Timeout', category: 'UI & Match' },
