@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { renderInked } from '@/components/game/renderer/cel-shading';
+import { renderLive } from '@/components/game/renderer/render-live';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { loadPlayerAvatar } from './game/editor/player-avatar';
 import {
@@ -282,7 +282,7 @@ export function InventoryAvatarPreview({
         prevAttachmentsKey.v = nextKey;
         scheduleReapply();
       }
-      renderInked(renderer, scene, camera);
+      renderLive(renderer, scene, camera);
     };
     raf = requestAnimationFrame(tick);
 

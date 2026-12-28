@@ -18,7 +18,7 @@ import { useUnsavedGuard } from './studio-guard';
 import { UndoButton, useStudioUndo } from './studio-tools';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { renderInked } from '@/components/game/renderer/cel-shading';
+import { renderLive } from '@/components/game/renderer/render-live';
 import {
   X,
   Save,
@@ -401,7 +401,7 @@ export function WeaponEditor({
       camera.aspect = host.clientWidth / Math.max(1, host.clientHeight);
       camera.updateProjectionMatrix();
       renderer.setSize(host.clientWidth, host.clientHeight, false);
-      renderInked(renderer, scene, camera);
+      renderLive(renderer, scene, camera);
     };
     tick();
     rafRef.current = raf;

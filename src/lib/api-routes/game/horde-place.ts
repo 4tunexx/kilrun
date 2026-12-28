@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
+import { engineJson, engineOptions } from '@/lib/engine/engine-api';
 import { prisma } from '@/lib/prisma';
 import { buildMapPayload } from '@/lib/map-payload';
 import { parseHordeConfig } from '@shared/horde-config';
@@ -13,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   const id = req.nextUrl.searchParams.get('place') || '';
   if (!HORDE_PLACES.some((p) => p.id === id)) {
-    return NextResponse.json({ ok: false, error: 'Unknown place' }, { status: 404 });
+    return engineJson(req, { ok: false, error: 'Unknown place' }, 404);
   }
   try {
     const settings = await prisma.siteSettings.findFirst().catch(() => null);
@@ -24,10 +25,14 @@ export async function GET(req: NextRequest) {
       if (row?.mode === 'horde') source = JSON.parse(row.documentJson) as MapDocument;
     }
     const built = await buildMapPayload(source, 'horde');
-    if (!built) return NextResponse.json({ ok: false, error: 'Empty map' }, { status: 500 });
-    return NextResponse.json({ ok: true, ...built }, { headers: { 'Cache-Control': 'no-store' } });
+    if (!built) return engineJson(req, { ok: false, error: 'Empty map' }, 500);
+    return engineJson(req, { ok: true, ...built });
   } catch (err) {
     console.error('[api/game/horde-place]', err);
-    return NextResponse.json({ ok: false, error: 'Failed to load the place' }, { status: 500 });
+    return engineJson(req, { ok: false, error: 'Failed to load the place' }, 500);
   }
+}
+
+export function OPTIONS(req: NextRequest) {
+  return engineOptions(req);
 }

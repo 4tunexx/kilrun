@@ -19,3 +19,6 @@ export function hostLocalRoom(
   options: Record<string, unknown>,
   listener: LocalListener
 ): Promise<LocalHost>;
+
+/** Who answers what a match asks the website for. */
+export function setSiteFetch(answer: (input: string | URL) => Promise<Response>): void;

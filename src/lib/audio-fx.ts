@@ -64,7 +64,16 @@ export function getAudioContext(): AudioContext {
     const real = ctx.destination;
     const gain = ctx.createGain();
     gain.gain.value = audioMuted ? 0 : 1;
-    gain.connect(real);
+    // Catches the peak when many sounds land together, so a big fight stays loud but never blasts.
+    const limiter = ctx.createDynamicsCompressor?.();
+    if (limiter) {
+      limiter.threshold.value = -14;
+      limiter.knee.value = 10;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.18;
+      gain.connect(limiter).connect(real);
+    } else gain.connect(real);
     Object.defineProperty(ctx, 'destination', { configurable: true, get: () => gain });
     masterMute = gain;
     sharedCtx = ctx;

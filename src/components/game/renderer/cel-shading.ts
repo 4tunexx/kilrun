@@ -243,8 +243,10 @@ export function installCelShading(): void {
 installCelShading();
 
 export type InkRenderer = {
-  /** `glow` is added on top before the ink is drawn. */
-  render: (scene: THREE.Scene, camera: THREE.Camera, glow?: THREE.Texture | null) => void;
+  /** `glow` runs once the scene is drawn; its picture is added on top before the ink. */
+  render: (scene: THREE.Scene, camera: THREE.Camera, glow?: (() => THREE.Texture) | null) => void;
+  /** What the scene is drawn into before the ink. */
+  target: THREE.WebGLRenderTarget;
   dispose: () => void;
 };
 
@@ -263,6 +265,8 @@ export function createInkRenderer(renderer: THREE.WebGLRenderer): InkRenderer {
       tDepth: { value: target.depthTexture },
       tGlow: { value: null as THREE.Texture | null },
       glow: { value: 0 },
+      haze: { value: new THREE.Vector3() },
+      hazeColor: { value: new THREE.Color() },
       texel: { value: new THREE.Vector2() },
       line: { value: 1 },
       nearFar: { value: new THREE.Vector2() },
@@ -276,6 +280,8 @@ export function createInkRenderer(renderer: THREE.WebGLRenderer): InkRenderer {
       uniform highp sampler2D tDepth;
       uniform sampler2D tGlow;
       uniform float glow;
+      uniform vec3 haze; // density, near, far
+      uniform vec3 hazeColor;
       uniform vec2 texel;
       uniform float line;
       uniform vec2 nearFar;
@@ -325,7 +331,11 @@ export function createInkRenderer(renderer: THREE.WebGLRenderer): InkRenderer {
         float fold = smoothstep( 0.0022, 0.0042, bend( line * 0.8, c ) ) * ( 1.0 - smoothstep( 14.0, 34.0, dist ) );
         float ink = dark * max( outline * ( 1.0 - smoothstep( 60.0, 130.0, dist ) * 0.7 ), min( 1.0, fold * 0.8 * look.z ) );
         gl_FragColor = vec4( mix( color.rgb, vec3( 0.004, 0.004, 0.008 ), ink ), max( min( color.a, 1.0 ), ink ) );
-        if ( glow > 0.0 ) gl_FragColor.rgb += texture2D( tGlow, vUv ).rgb * glow;
+        if ( glow > 0.0 ) {
+          float far = haze.x > 0.0 ? 1.0 - exp( - haze.x * haze.x * dist * dist ) : ( haze.z > 0.0 ? smoothstep( haze.y, haze.z, dist ) : 0.0 );
+          bool sky = texture2D( tDepth, vUv ).x >= 0.999999;
+          gl_FragColor.rgb += ( texture2D( tGlow, vUv ).rgb + ( sky ? color.rgb : hazeColor * far ) ) * glow;
+        }
         // The sky was painted in its final colours already.
         if ( texture2D( tDepth, vUv ).x < 0.999999 ) {
           #include <tonemapping_fragment>
@@ -340,6 +350,7 @@ export function createInkRenderer(renderer: THREE.WebGLRenderer): InkRenderer {
   const flat = new THREE.OrthographicCamera();
   const drawn = new THREE.Vector2();
   return {
+    target,
     render(scene, camera, glow = null) {
       // Flat (plan) cameras store depth differently; they are for measuring, not for looks.
       if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
@@ -355,12 +366,16 @@ export function createInkRenderer(renderer: THREE.WebGLRenderer): InkRenderer {
       u.line!.value = Math.max(1.4, height / 620);
       const lens = camera as THREE.PerspectiveCamera;
       u.nearFar!.value.set(lens.near, lens.far);
-      u.tGlow!.value = glow;
-      u.glow!.value = glow ? 0.5 : 0;
       u.look!.value.set(look.outline, look.outlineOpacity, look.folds);
       u.perObject!.value = anyObjectInk ? 1 : 0;
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
+      u.tGlow!.value = glow ? glow() : null;
+      u.glow!.value = glow ? 0.5 : 0;
+      // Maps with something glowing on them have always had a brighter sky and haze; keep that.
+      const fog = glow ? (scene.fog as (THREE.FogExp2 & THREE.Fog) | null) : null;
+      u.haze!.value.set(fog?.isFogExp2 ? fog.density : 0, fog?.isFog ? fog.near : 0, fog?.isFog ? fog.far : 0);
+      if (fog) u.hazeColor!.value.copy(fog.color);
       renderer.setRenderTarget(null);
       renderer.render(page, flat);
       keepPrograms(renderer);
@@ -376,11 +391,16 @@ export function createInkRenderer(renderer: THREE.WebGLRenderer): InkRenderer {
 
 const inkOf = new WeakMap<THREE.WebGLRenderer, InkRenderer>();
 
-/** Drop-in for `renderer.render` in the studios and previews. */
-export function renderInked(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void {
+/** The one set of outline buffers that belongs to a renderer. */
+export function inkFor(renderer: THREE.WebGLRenderer): InkRenderer {
   let ink = inkOf.get(renderer);
   if (!ink) inkOf.set(renderer, (ink = createInkRenderer(renderer)));
-  ink.render(scene, camera);
+  return ink;
+}
+
+/** Drop-in for `renderer.render` for a single picture. Views that keep drawing use `renderLive`. */
+export function renderInked(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void {
+  inkFor(renderer).render(scene, camera);
 }
 
 /** Free the outline buffers; call before disposing the renderer. */

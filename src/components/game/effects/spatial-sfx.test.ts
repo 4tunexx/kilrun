@@ -156,7 +156,7 @@ describe('collectRemoteMonsterCues', () => {
   it('plays a footstep after the monster moves', () => {
     const first = collectRemoteMonsterCues(undefined, { x: 2, y: 0, z: 0 }, origin, 0);
     expect(first.cues).toEqual([]);
-    const moved = collectRemoteMonsterCues(first.next, { x: 2.4, y: 0, z: 0 }, origin, 400);
+    const moved = collectRemoteMonsterCues(first.next, { x: 2.4, y: 0, z: 0 }, origin, 500);
     expect(moved.cues.some((c) => c.kind === 'monster_footstep')).toBe(true);
     const flyFirst = collectRemoteMonsterCues(
       undefined,
@@ -168,7 +168,7 @@ describe('collectRemoteMonsterCues', () => {
       flyFirst.next,
       { x: 2.4, y: 0, z: 1, displayName: 'Wasp' },
       origin,
-      400
+      500
     );
     expect(flyMoved.cues.some((c) => c.kind === 'monster_fly')).toBe(true);
   });

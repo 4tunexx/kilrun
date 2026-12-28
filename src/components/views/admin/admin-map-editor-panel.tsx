@@ -57,8 +57,9 @@ import {
 } from '@/lib/game-modes';
 import { useKilrunModes } from '@/lib/use-kilrun-modes';
 import { getMapGameMode } from '@/components/game/editor/map-document';
+import { syncCloudMaps } from '@/components/game/editor/cloud-map-sync';
 import { formatValidationSummary, validateMapForPublish } from '@/components/game/editor/map-validate';
-import { listCloudMapDocuments, publishCloudMap, forkCloudMap, deleteCloudMapsMatching } from '@/lib/game-map-actions';
+import { getCloudMapDocument, listCloudMaps, publishCloudMap, forkCloudMap, deleteCloudMapsMatching } from '@/lib/game-map-actions';
 import { EngineDownloadButton, EngineInstallPrompt, EngineLaunchBanner } from '@/components/engine/engine-launch-banner';
 import { completeKilrunEngineLaunch, probeKilrunEngine, requestKilrunEngineOpen, tryLaunchKilrunEngine } from '@/lib/engine/protocol';
 import { isKilrunEngineDesktop, isWindowsClient } from '@/lib/engine/runtime';
@@ -160,13 +161,27 @@ export function AdminMapEditorPanel() {
     if (!selectedMode) return;
     setSyncingCloud(true);
     try {
-      const rows = await listCloudMapDocuments(selectedMode);
-      const { pulled, activeLocalId } = hydrateCloudMapsIntoLocal(
-        rows,
+      const { rows, pulled, activeLocalId, failed, missed } = await syncCloudMaps(
         selectedMode,
         setActivePlayMapIdForMode
       );
       refresh();
+      if (missed.length) {
+        toast({
+          title: `Could not download ${missed.length} map${missed.length === 1 ? '' : 's'}`,
+          description: `${missed.join(', ')}. The rest are up to date. Press sync to try again.`,
+          variant: 'destructive',
+        });
+        return;
+      }
+      if (failed.length) {
+        toast({
+          title: `${failed.length} map${failed.length === 1 ? '' : 's'} did not fit in this browser`,
+          description: `${failed.join(', ')}. They are safe in the cloud. Delete local maps you no longer need, then sync again.`,
+          variant: 'destructive',
+        });
+        return;
+      }
       toast({
         title: pulled
           ? `Synced ${pulled} map${pulled === 1 ? '' : 's'} from cloud`
@@ -574,7 +589,7 @@ export function AdminMapEditorPanel() {
                           onClick={() => {
                             void (async () => {
                               try {
-                                const rows = await listCloudMapDocuments(selectedMode);
+                                const rows = await listCloudMaps(selectedMode);
                                 let cloud = rows.find((r) => r.localId === m.id);
                                 if (!cloud) {
                                   const doc = loadMapPlayable(m.id);
@@ -587,11 +602,10 @@ export function AdminMapEditorPanel() {
                                     thumbnailDataUrl: getMapThumbnail(m.id),
                                     setActive: false,
                                   });
-                                  cloud = { ...published, document: doc };
+                                  cloud = published;
                                 }
                                 const forked = await forkCloudMap(cloud.id, `${m.name} (fork)`);
-                                const full = await listCloudMapDocuments(selectedMode);
-                                const forkRow = full.find((r) => r.id === forked.id);
+                                const forkRow = await getCloudMapDocument(forked.id);
                                 if (forkRow) {
                                   hydrateCloudMapsIntoLocal(
                                     [forkRow],

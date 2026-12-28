@@ -112,6 +112,8 @@ export type SpatialCue = {
 
 const NEAR_UNITS = 6;
 const FAR_UNITS = 42;
+/** Enemy steps carry less far than gunfire, so a distant pack stays quiet. */
+const MONSTER_FAR_UNITS = 26;
 
 /** Quadratic falloff: full volume inside `near`, silent past `far`. */
 export function volumeAtDistance(dist: number, near = NEAR_UNITS, far = FAR_UNITS): number {
@@ -303,19 +305,29 @@ export function collectRemoteMonsterCues(
   if (!prev) {
     return { cues: [], next: { x: monster.x, y: monster.y, z, lastFootAt: 0 } };
   }
-  const volume = volumeAtDistance(distanceToListener(listener, monster.x, monster.y, z));
+  const volume = volumeAtDistance(
+    distanceToListener(listener, monster.x, monster.y, z),
+    NEAR_UNITS,
+    MONSTER_FAR_UNITS
+  );
   const horiz = Math.hypot(monster.x - prev.x, monster.y - prev.y);
   let lastFootAt = prev.lastFootAt;
   const cues: SpatialCue[] = [];
   const kind = monsterLocomotionSfx(
     `${monster.modelUrl ?? ''} ${monster.displayName ?? ''} ${monster.modelId ?? ''}`
   );
-  const interval = kind === 'monster_fly' ? 280 : 380;
+  const interval = kind === 'monster_fly' ? 420 : 460;
   if (horiz > 0.12 && now - lastFootAt > interval) {
     lastFootAt = now;
     if (volume > 0.001) cues.push({ kind, volume });
   }
   return { cues, next: { x: monster.x, y: monster.y, z, lastFootAt } };
+}
+
+/** Enemies all share one ear: the loudest (nearest) few of this frame, nearest first. */
+export function nearestCues<T extends { cue: SpatialCue }>(all: T[], keep = 2): T[] {
+  if (all.length > 1) all.sort((a, b) => b.cue.volume - a.cue.volume);
+  return all.slice(0, keep);
 }
 
 /** `voice` names who is making these sounds, so one body's repeats replace each

@@ -38,9 +38,13 @@ import { MovementSounds } from './effects/movement-sfx';
 import {
   collectRemoteMonsterCues,
   collectRemotePlayerCues,
+  distanceToListener,
+  nearestCues,
   playSpatialCues,
   type MonsterSfxPrev,
   type RemoteSfxPrev,
+  type SpatialCue,
+  volumeAtDistance,
 } from './effects/spatial-sfx';
 import {
   AFK_TIMEOUT_MS,
@@ -80,6 +84,8 @@ import { LobbyOverlay } from './modes/deathrun/lobby-overlay';
 import { CountdownOverlay } from './modes/deathrun/countdown-overlay';
 import { ResultsScreen } from './modes/deathrun/results-screen';
 import { MobilePlayGate } from './ui/mobile-play-gate';
+import { publicSiteUrl } from '@/lib/engine/runtime';
+import { speedUpRays } from './renderer/fast-rays';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { WeaponShop, type WeaponPreset, mapShopItemsToPresets, testShopPresets, mapPowerUpsToPresets, mapShopSkinsToPresets } from './ui/weapon-shop';
 import { JoystickOverlay } from './ui/joystick-overlay';
@@ -1186,11 +1192,11 @@ export default function KilrunEngine({
         .load(playDoc)
         .then(() => {
           if (disposed) return;
-          cameraCollidables = [map.root, ...overlay.getCollidableRoots()];
+          cameraCollidables = speedUpRays([map.root, ...overlay.getCollidableRoots()]);
         })
         .catch((err: unknown) => {
           if (disposed) return;
-          cameraCollidables = [map.root, ...overlay.getCollidableRoots()];
+          cameraCollidables = speedUpRays([map.root, ...overlay.getCollidableRoots()]);
           console.error('[KilrunEngine] custom map overlay failed to load', err);
           setCustomMapLoadError(
             err instanceof Error
@@ -1371,8 +1377,10 @@ export default function KilrunEngine({
       if (key === shownKey) return;
       shownKey = key;
       const { id, dark } = parsePlaceKey(key);
-      void fetch(`/api/game/horde-place?place=${encodeURIComponent(id)}`)
-        .then((res) => res.json())
+      const asked: Promise<{ ok?: boolean; document?: MapDocument }> = joinOptions.local
+        ? import('./net/offline-site').then((site) => site.offlineHordePlace(id))
+        : fetch(publicSiteUrl(`/api/game/horde-place?place=${encodeURIComponent(id)}`)).then((res) => res.json());
+      void asked
         .then((data: { ok?: boolean; document?: MapDocument }) => {
           if (disposed || shownKey !== key || !data.ok || !data.document) return;
           const doc = data.document;
@@ -1399,7 +1407,7 @@ export default function KilrunEngine({
           buildPrediction(doc);
           predictedBody = null;
           return overlay.load(doc).then(() => {
-            if (!disposed) cameraCollidables = [map.root, ...overlay.getCollidableRoots()];
+            if (!disposed) cameraCollidables = speedUpRays([map.root, ...overlay.getCollidableRoots()]);
           });
         })
         .catch((err: unknown) => {
@@ -1476,7 +1484,6 @@ export default function KilrunEngine({
       obstaclesRef.current.forEach((o) => void map.upsertObstacle(o as NetObstacleState));
     }
 
-    let liveMonsterIds = new Set<string>();
     const syncTimer = window.setInterval(() => {
       if (!hasCustomMap) {
         map.prunePlatforms(platformsRef.current.keys());
@@ -1493,19 +1500,6 @@ export default function KilrunEngine({
         }
       });
       playersRef.current.forEach((p, id) => spawnCharacter(id, p.username));
-      // Horde monsters live in the obstacle list under a `mon_` id (see
-      // HordeRoom.spawnMonster) and are spliced out on death, so an id that
-      // disappears between passes is exactly one monster kill.
-      const monsterIdsNow = new Set<string>();
-      obstaclesRef.current.forEach((o) => {
-        if (o.id?.startsWith('mon_')) monsterIdsNow.add(o.id);
-      });
-      let removed = 0;
-      for (const id of liveMonsterIds) if (!monsterIdsNow.has(id)) removed += 1;
-      // One cue per pass, and only mid-match: HordeRoom.clearMonsters() wipes
-      // the whole list on wave reset / match end, which is not a kill.
-      if (removed > 0 && roomPhaseRef.current === 'playing') playSound('monster_death');
-      liveMonsterIds = monsterIdsNow;
       setAssetsReady(true);
     }, 400);
 
@@ -2269,6 +2263,7 @@ export default function KilrunEngine({
             if (!seenRemote.has(id)) remoteSfxPrev.delete(id);
           }
           const seenMon = new Set<string>();
+          const steps: { cue: SpatialCue; id: string }[] = [];
           obstaclesRef.current.forEach((o) => {
             if (!o.id?.startsWith('mon_')) return;
             seenMon.add(o.id);
@@ -2279,11 +2274,18 @@ export default function KilrunEngine({
               nowSfx
             );
             monsterSfxPrev.set(o.id, next);
-            playSpatialCues(cues, o.id);
+            for (const cue of cues) steps.push({ cue, id: o.id });
           });
-          for (const id of monsterSfxPrev.keys()) {
-            if (!seenMon.has(id)) monsterSfxPrev.delete(id);
+          for (const { cue, id } of nearestCues(steps)) playSpatialCues([cue], id);
+          // An enemy that left the list was killed. One cry per frame, as loud as it is near:
+          // a wave reset clears them all at once and is not twenty kills.
+          let cry = 0;
+          for (const [id, was] of monsterSfxPrev) {
+            if (seenMon.has(id)) continue;
+            monsterSfxPrev.delete(id);
+            cry = Math.max(cry, 0.15 + 0.85 * volumeAtDistance(distanceToListener(listener, was.x, was.y, was.z)));
           }
+          if (cry && roomPhaseRef.current === 'playing') playSound('monster_death', { volume: cry });
         }
       }
 

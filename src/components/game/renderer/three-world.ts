@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { renderInked } from '@/components/game/renderer/cel-shading';
+import { renderLive } from '@/components/game/renderer/render-live';
 import type { TpsCameraSettings } from '../tps/tps-view-settings';
 import { DEFAULT_TPS_VIEW } from '../tps/tps-view-settings';
 import { disposeRendererHard } from './dispose-renderer';
@@ -108,7 +108,7 @@ export function createThreeWorld(host: HTMLElement): ThreeWorld {
       if (level === 'auto' && lastFrame && governor.frame(now - lastFrame)) applyScale();
       lastFrame = now;
       if (bloomEnabled) bloom.render();
-      else renderInked(renderer, scene, camera);
+      else renderLive(renderer, scene, camera);
     },
     setBloomEnabled: (on: boolean) => {
       bloomEnabled = on;

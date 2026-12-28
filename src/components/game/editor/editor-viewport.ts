@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { createBloomComposer } from '../renderer/bloom-composer';
-import { renderInked, setCelLook, setObjectInk } from '../renderer/cel-shading';
+import { setCelLook, setObjectInk } from '../renderer/cel-shading';
+import { renderLive } from '../renderer/render-live';
+import type { CsgLocalPad } from './map-document';
 import type { EditorEntity, EditorLayer, MapDocument, MapEnvironment } from './map-document';
 import { expandIdsWithGroups, scrubDanglingReferences } from './map-document';
 import {
@@ -397,6 +399,8 @@ export interface EditorViewportApi {
    * box. Async since it (re)loads the model's geometry.
    */
   bakeMeshCollision: (id: string) => Promise<{ ok: true; boxCount: number } | { ok: false; error: string }>;
+  /** Many at once, as one change to the map. */
+  bakeMeshCollisions: (ids: string[]) => Promise<{ id: string; boxCount: number; error?: string }[]>;
   /** Clears a previous mesh-collision bake, reverting to the default box collider. */
   clearMeshCollision: (id: string) => void;
   focusSelected: () => void;
@@ -3599,6 +3603,11 @@ export function createEditorViewport(
   } catch {
     gpuName = '';
   }
+  /** The view through the main camera, drawn as always: any other way needs its own shaders, a second of waiting. */
+  const drawMain = (): boolean => {
+    if (!editorPerf.disableBloom) return bloom.render();
+    return renderLive(renderer, scene, camera);
+  };
   /** Top/side cameras sit far enough out that scene fog would black them out. */
   const renderWithoutFog = (cam: THREE.Camera) => {
     const fog = scene.fog instanceof THREE.FogExp2 ? scene.fog : null;
@@ -3723,8 +3732,7 @@ export function createEditorViewport(
       camera.updateProjectionMatrix();
       renderer.setScissorTest(false);
       renderer.setViewport(0, 0, w, h);
-      if (editorPerf.disableBloom) renderInked(renderer, scene, camera);
-      else bloom.render();
+      drawMain();
     } else if (viewLayout === 'split') {
       // Main perspective (left) + top ortho (right) — shared scene.
       renderer.setScissorTest(true);
@@ -3789,6 +3797,48 @@ export function createEditorViewport(
     }
   };
   raf = requestAnimationFrame(tick);
+
+  /** Fit collision to the real shape of these props, then put it all in the map in one go. */
+  const bakeMany = async (ids: string[]) => {
+    const fitted = new Map<string, { pads: CsgLocalPad[]; key: string | null }>();
+    const results = await Promise.all(
+      ids.map(async (id) => {
+        const e = doc.entities.find((x) => x.id === id);
+        if (!e) return { id, boxCount: 0, error: 'Object not found.' };
+        // Locked objects are fitted too: this only refreshes derived collision,
+        // and refusing blocked Play Test on any map with a locked prop.
+        try {
+          const pads = await bakeMeshCollisionForEntity(e);
+          fitted.set(id, { pads, key: meshCollisionBakeKeyFor(e) });
+          return { id, boxCount: pads.length };
+        } catch (err) {
+          return { id, boxCount: 0, error: err instanceof Error ? err.message : 'Bake failed.' };
+        }
+      })
+    );
+    let changed = false;
+    const entities = doc.entities.map((x) => {
+      const fit = fitted.get(x.id);
+      if (!fit) return x;
+      fitted.delete(x.id);
+      if (fit.key !== meshCollisionBakeKeyFor(x)) {
+        const result = results.find((r) => r.id === x.id);
+        if (result) Object.assign(result, { error: 'Model changed while collision was baking. Please retry.' });
+        return x;
+      }
+      changed = true;
+      return { ...x, meshCollisionPads: fit.pads, meshCollisionBakeKey: fit.key ?? undefined };
+    });
+    for (const id of fitted.keys()) {
+      const result = results.find((r) => r.id === id);
+      if (result) Object.assign(result, { error: 'Object was removed while baking.' });
+    }
+    if (changed) {
+      doc = { ...doc, entities };
+      handlers.onDocChange(doc);
+    }
+    return results as { id: string; boxCount: number; error?: string }[];
+  };
 
   const api: EditorViewportApi = {
     setDoc: (next) => {
@@ -4596,30 +4646,10 @@ export function createEditorViewport(
       return true;
     },
     bakeMeshCollision: async (id) => {
-      const e = doc.entities.find((x) => x.id === id);
-      if (!e) return { ok: false, error: 'Object not found.' };
-      // Locked objects are fitted too: this only refreshes derived collision,
-      // and refusing blocked Play Test on any map with a locked prop.
-      try {
-        const pads = await bakeMeshCollisionForEntity(e);
-        const cur = doc.entities.find((x) => x.id === id);
-        if (!cur) return { ok: false, error: 'Object was removed while baking.' };
-        const bakeKey = meshCollisionBakeKeyFor(e);
-        if (bakeKey !== meshCollisionBakeKeyFor(cur)) {
-          return { ok: false, error: 'Model changed while collision was baking. Please retry.' };
-        }
-        doc = {
-          ...doc,
-          entities: doc.entities.map((x) =>
-            x.id === id ? { ...x, meshCollisionPads: pads, meshCollisionBakeKey: bakeKey ?? undefined } : x
-          ),
-        };
-        handlers.onDocChange(doc);
-        return { ok: true, boxCount: pads.length };
-      } catch (err) {
-        return { ok: false, error: err instanceof Error ? err.message : 'Bake failed.' };
-      }
+      const [result] = await bakeMany([id]);
+      return result!.error ? { ok: false, error: result!.error } : { ok: true, boxCount: result!.boxCount };
     },
+    bakeMeshCollisions: (ids) => bakeMany(ids),
     clearMeshCollision: (id) => {
       const e = doc.entities.find((x) => x.id === id);
       if (!e || !e.meshCollisionPads) return;
@@ -4702,7 +4732,7 @@ export function createEditorViewport(
         }
       }
       setSize();
-      renderer.render(scene, camera);
+      drawMain();
     },
     isStrokeActive: () => bucketPainting || transformDragging,
     setKeyboardEnabled: (enabled) => {
@@ -4715,12 +4745,12 @@ export function createEditorViewport(
       if (!on) {
         clock.getDelta();
         setSize();
-        renderer.render(scene, camera);
+        drawMain();
       }
     },
     resize: () => {
       setSize();
-      renderer.render(scene, camera);
+      drawMain();
     },
     deleteSelected: () => {
       const ids = selectedIds.length ? selectedIds : selectedId ? [selectedId] : [];
@@ -4955,7 +4985,7 @@ export function createEditorViewport(
         renderer.setViewport(0, 0, w, h);
         camera.aspect = w / Math.max(1, h);
         camera.updateProjectionMatrix();
-        renderer.render(scene, camera);
+        if (!drawMain()) renderer.render(scene, camera);
         // Cards are small, and browser storage holds one of these per map.
         const source = renderer.domElement;
         const shot = document.createElement('canvas');

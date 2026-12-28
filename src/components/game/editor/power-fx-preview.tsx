@@ -7,7 +7,7 @@
  */
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { renderInked } from '@/components/game/renderer/cel-shading';
+import { renderLive } from '@/components/game/renderer/render-live';
 import { PowerFx } from '../effects/power-fx';
 import type { PowerFxStyle } from '@shared/power-definitions';
 
@@ -184,7 +184,7 @@ export function PowerFxPreview({
       fxLayer.trackActor('preview', ability, origin, speed.set(0, 0, 0));
       fxLayer.update(dt);
       fxLayer.consumeShake();
-      renderInked(renderer, scene, camera);
+      renderLive(renderer, scene, camera);
     };
     raf = requestAnimationFrame(frame);
 

@@ -3,7 +3,10 @@
  * tab (see server/src/local), so there is no server to reach.
  */
 import { SchemaSerializer, type Client, type Room } from 'colyseus.js';
-import { hostLocalRoom } from '@/generated/local-sim';
+import { hostLocalRoom, setSiteFetch } from '@/generated/local-sim';
+import { offlineFetch } from './offline-site';
+
+setSiteFetch(offlineFetch);
 
 async function joinLocal(roomName: string, options: unknown): Promise<Room> {
   const serializer = new SchemaSerializer();

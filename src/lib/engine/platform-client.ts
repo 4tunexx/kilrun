@@ -318,15 +318,18 @@ export async function setActiveCloudMap(mapId: string, mode: string) {
 }
 
 export async function listCloudMaps(mode?: string): Promise<CloudMapListItem[]> {
-  const rows = await listCloudMapDocuments((mode || 'deathrun') as KilrunMode);
-  return rows.map(({ document: _doc, ...item }) => item);
+  return fetchCloudMaps<CloudMapListItem>((mode || 'deathrun') as KilrunMode, '&list=1');
 }
 
 export async function listCloudMapDocuments(mode: KilrunMode): Promise<CloudMapDocumentRow[]> {
+  return fetchCloudMaps<CloudMapDocumentRow>(mode);
+}
+
+async function fetchCloudMaps<T>(mode: KilrunMode, extra = ''): Promise<T[]> {
   if (!platform.token) {
     throw new Error('Link live game first — Pull needs a staff Steam session');
   }
-  const res = await engineFetch(`/api/engine/maps?mode=${encodeURIComponent(mode)}`);
+  const res = await engineFetch(`/api/engine/maps?mode=${encodeURIComponent(mode)}${extra}`);
   if (res.status === 404) {
     throw new Error('Live login is not on the website yet — deploy /api/engine');
   }
@@ -334,7 +337,7 @@ export async function listCloudMapDocuments(mode: KilrunMode): Promise<CloudMapD
     throw new Error('Link live game first — session expired');
   }
   if (!res.ok) throw new Error(await readError(res));
-  const data = (await res.json()) as { maps?: CloudMapDocumentRow[] };
+  const data = (await res.json()) as { maps?: T[] };
   return data.maps ?? [];
 }
 

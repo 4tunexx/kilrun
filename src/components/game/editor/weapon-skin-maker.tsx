@@ -15,7 +15,7 @@ import { useUnsavedGuard } from './studio-guard';
 import { StudioSearch, matchesSearch } from './studio-tools';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { renderInked } from '@/components/game/renderer/cel-shading';
+import { renderLive } from '@/components/game/renderer/render-live';
 import { createPortal } from 'react-dom';
 import {
   Brush,
@@ -685,7 +685,7 @@ export function WeaponSkinMaker({
         Math.cos(o.yaw) * Math.cos(o.pitch) * o.dist
       );
       camera.lookAt(0, 0, 0);
-      renderInked(renderer, scene, camera);
+      renderLive(renderer, scene, camera);
     };
     tick();
 

@@ -4,7 +4,7 @@ import { useUnsavedGuard } from './studio-guard';
 import { BackupButtons, UndoButton, useStudioUndo } from './studio-tools';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { renderInked } from '@/components/game/renderer/cel-shading';
+import { renderLive } from '@/components/game/renderer/render-live';
 import {
   Camera,
   ClipboardPaste,
@@ -397,7 +397,7 @@ export function TpsViewStudio({
       positions.setXYZ(1, camera.position.x, camera.position.y, camera.position.z);
       positions.needsUpdate = true;
 
-      renderInked(renderer, scene, camera);
+      renderLive(renderer, scene, camera);
     };
     tick();
 

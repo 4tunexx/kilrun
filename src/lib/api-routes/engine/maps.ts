@@ -5,7 +5,9 @@ import {
   requireEngineStaff,
 } from '@/lib/engine/engine-api';
 import {
+  getCloudMapDocumentForStaff,
   listCloudMapDocumentsForStaff,
+  listCloudMapsForStaff,
   publishCloudMapAsStaff,
   setActiveCloudMapForStaff,
 } from '@/lib/game-map-core';
@@ -23,11 +25,14 @@ export async function GET(req: NextRequest) {
     await requireEngineStaff(req);
     const id = req.nextUrl.searchParams.get('id');
     const mode = req.nextUrl.searchParams.get('mode') || 'deathrun';
-    const maps = await listCloudMapDocumentsForStaff(mode);
     if (id) {
-      const map = maps.find((row) => row.id === id || row.localId === id) ?? null;
+      const map = await getCloudMapDocumentForStaff(id);
       return engineJson(req, { ok: true, map, maps: map ? [map] : [] });
     }
+    // Maps are large; the Engine asks for the list alone and downloads only what changed.
+    const maps = req.nextUrl.searchParams.has('list')
+      ? await listCloudMapsForStaff(mode)
+      : await listCloudMapDocumentsForStaff(mode);
     return engineJson(req, { ok: true, maps });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to list maps';

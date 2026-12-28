@@ -6,6 +6,7 @@ import { findWeaponPackDef, packWeaponFor, WEAPON_PACK, weaponPackModelUrl } fro
 import React, { useMemo, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { renderInked } from '@/components/game/renderer/cel-shading';
+import { renderLive } from '@/components/game/renderer/render-live';
 import {
   Shirt,
   Upload,
@@ -2343,7 +2344,7 @@ class SkinPreview {
       if (this.avatar && this.showBody) {
         tickSkinAttachments(this.avatar, 1 / 60, this.skinClock);
       }
-      renderInked(this.renderer, this.scene, this.camera);
+      renderLive(this.renderer, this.scene, this.camera);
     };
     tick();
   }

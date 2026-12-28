@@ -1,5 +1,6 @@
 /** Dresses a boss body in shop skins. The parts hang off the skeleton, so they grow with the boss. */
 import type * as THREE from 'three';
+import { publicSiteUrl } from '@/lib/engine/runtime';
 import type { SkinAttachment } from '@/lib/player-skins';
 import { applySkinAttachments, sanitizePackSkinMaterials } from '../editor/skin-attachments';
 
@@ -7,7 +8,7 @@ type Catalog = Map<string, SkinAttachment[]>;
 let catalog: Promise<Catalog> | null = null;
 
 async function fetchCatalog(): Promise<Catalog> {
-  const res = await fetch('/api/game/horde-config', { cache: 'no-store' });
+  const res = await fetch(publicSiteUrl('/api/game/horde-config'), { cache: 'no-store' });
   const data = (await res.json()) as { skins?: { id: string; attachments: SkinAttachment[] }[] };
   return new Map((data.skins ?? []).map((s) => [s.id, s.attachments]));
 }

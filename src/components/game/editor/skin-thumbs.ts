@@ -3,7 +3,7 @@
  * cover. One renderer and one character are reused, one picture at a time.
  */
 import * as THREE from 'three';
-import { renderInked } from '@/components/game/renderer/cel-shading';
+import { renderWhenReady } from '@/components/game/renderer/render-live';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { SkinAttachment } from '@/lib/player-skins';
 import { PlayerAnimController } from '../entities/player-anim-controller';
@@ -92,6 +92,8 @@ async function build(): Promise<Rig> {
 }
 
 async function shoot(attachments: SkinAttachment[], focus: TemplateFocus, size: number): Promise<string> {
+  // A breath between pictures, so a page full of them stays usable.
+  await new Promise((next) => setTimeout(next, 0));
   const r = await (rig ??= build());
   clearSkinAttachments(r.avatar);
   r.rest();
@@ -119,7 +121,7 @@ async function shoot(attachments: SkinAttachment[], focus: TemplateFocus, size: 
     .add(target);
   r.camera.lookAt(target);
   r.renderer.setSize(size, size, false);
-  renderInked(r.renderer, r.scene, r.camera);
+  await renderWhenReady(r.renderer, r.scene, r.camera);
   return r.renderer.domElement.toDataURL('image/jpeg', 0.9);
 }
 

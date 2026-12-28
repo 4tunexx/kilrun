@@ -12,6 +12,7 @@
 
 import { getAudioContext, getProcessedBuffer, type SoundFxParams } from '@/lib/audio-fx';
 import { absolutizeSiteAssetUrl, publicSiteUrl } from '@/lib/engine/runtime';
+import { CrowdVoices, crowdRule } from './crowd-voices';
 import { applyPackDefaults, type PackSoundRow } from '@shared/default-sound-pack';
 
 export interface SoundEntry extends SoundFxParams {
@@ -37,11 +38,9 @@ let cache: Record<string, SoundEntry> = {};
 let loaded = false;
 let loadedAt = 0;
 let loadingPromise: Promise<void> | null = null;
-// Caps rapid repeats (multi-pellet hits) from stacking unboundedly
-// loud/overlapping voices for the same event.
-const activeVoices = new Map<string, number>();
-const MAX_CONCURRENT_PER_EVENT = 6;
-const CACHE_TTL_MS = 15_000;
+const crowd = new CrowdVoices();
+const CACHE_TTL_MS = 60_000;
+const FETCH_TIMEOUT_MS = 4_000;
 
 // Movement one-shots are re-triggered on a tight cadence by player input
 // (every ~280-420ms while moving/sprinting; on every jump/land/etc). If the
@@ -71,7 +70,7 @@ export const CADENCE_EVENTS: ReadonlySet<string> = new Set([
 export const CADENCE_MAX_DURATION_S = 0.8;
 const VOICE_FADE_S = 0.06;
 /** One live source per voice slot: the next play in that slot replaces it. */
-const stealVoices = new Map<string, AudioBufferSourceNode>();
+const stealVoices = new Map<string, () => void>();
 /** Unsaved Sound Studio settings, heard instead of the saved ones. */
 const previews = new Map<string, SoundEntry>();
 type PlayListener = (play: { eventKey: string; seconds: number }) => void;
@@ -206,13 +205,25 @@ export function packSoundEntries(): Record<string, PackSoundRow> {
 
 /** The clips every player hears right now. Readable without signing in. */
 export async function fetchSoundEntries(): Promise<Record<string, SoundEntry> | null> {
-  const res = await fetch(publicSiteUrl('/api/admin/sound-definitions'));
+  const res = await fetch(publicSiteUrl('/api/admin/sound-definitions'), {
+    signal: AbortSignal.timeout?.(FETCH_TIMEOUT_MS),
+  });
   const data = res.ok ? ((await res.json()) as { ok?: boolean; sounds?: Record<string, SoundEntry> } | null) : null;
   return data?.ok && data.sounds ? normalizeSoundEntries(data.sounds) : null;
 }
 
 function ensureLoaded(): Promise<void> {
-  if (loaded && Date.now() - loadedAt < CACHE_TTL_MS) return Promise.resolve();
+  // Once there is a list, no sound ever waits for the website again: it refreshes behind the scenes.
+  if (loaded) {
+    if (Date.now() - loadedAt >= CACHE_TTL_MS) void loadEntries();
+    return READY;
+  }
+  return loadEntries();
+}
+
+const READY = Promise.resolve();
+
+function loadEntries(): Promise<void> {
   if (loadingPromise) return loadingPromise;
   loadingPromise = fetchSoundEntries()
     .catch(() => null)
@@ -365,54 +376,57 @@ export function playSound(eventKey: string, opts?: PlayOpts): void {
   void ensureLoaded().then(async () => {
     const entry = entryFor(eventKey);
     if (!entry?.fileUrl) return;
-    const active = activeVoices.get(eventKey) ?? 0;
-    if (!slot && active >= MAX_CONCURRENT_PER_EVENT) return;
+    const rule = crowdRule(eventKey);
+    // This body's own last sound is about to be replaced, so it doesn't count.
+    if (slot) stealVoices.get(slot)?.();
+    const voice = crowd.admit(eventKey, opts?.volume ?? 1, performance.now());
+    if (!voice) return;
+    const release = () => {
+      crowd.release(eventKey, voice);
+      if (slot && stealVoices.get(slot) === cut) stealVoices.delete(slot);
+    };
+    const cut = () => {
+      release();
+      voice.stop?.();
+    };
+    if (slot) stealVoices.set(slot, cut);
+    let cancelled = false;
+    voice.stop = () => {
+      cancelled = true;
+    };
     try {
       const ctx = getAudioContext();
       if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
       const buffer = await getProcessedBuffer(entry.fileUrl, entry);
-      if (slot) {
-        // Voice-steal: whatever is still playing in this slot is cut off the
-        // instant a new trigger fires, so one body's footstep (or one gun's
-        // shot) never stacks on itself.
-        const prev = stealVoices.get(slot);
-        if (prev) {
-          try {
-            prev.onended = null;
-            prev.stop();
-          } catch {
-            // Already stopped/ended — fine.
-          }
-        }
-      }
+      if (cancelled) return;
       const src = ctx.createBufferSource();
       src.buffer = buffer;
-      const rate = playbackRate(entry) * Math.max(0.5, Math.min(2.5, opts?.pitch ?? 1));
+      const rate =
+        playbackRate({ pitch: entry.pitch, pitchJitter: Math.max(entry.pitchJitter ?? 0, rule.spread ?? 0) }) * Math.max(0.5, Math.min(2.5, opts?.pitch ?? 1));
       if (src.playbackRate) src.playbackRate.value = rate;
       const gain = ctx.createGain();
-      const level = mixedVolume(opts?.volume, entry.volume, busFor(eventKey));
+      const level = mixedVolume(opts?.volume, entry.volume, busFor(eventKey)) * (rule.level ?? 1);
       gain.gain.value = level;
       src.connect(gain).connect(ctx.destination);
       // Hard ceiling so an uncropped long clip can never ring out past a
       // plausible foley length, no matter what the source file actually is.
       const cap = Math.min(
         isCadence ? CADENCE_MAX_DURATION_S : Infinity,
-        opts?.maxMs ? opts.maxMs / 1000 : Infinity
+        opts?.maxMs ? opts.maxMs / 1000 : Infinity,
+        rule.maxMs ? rule.maxMs / 1000 : Infinity
       );
       const lead = skippedLeadSeconds(eventKey, entry, buffer);
       const full = (buffer.duration - lead) / rate;
       const seconds = Math.min(full, cap);
-      if (slot) {
-        stealVoices.set(slot, src);
-        src.onended = () => {
-          if (stealVoices.get(slot) === src) stealVoices.delete(slot);
-        };
-      } else {
-        activeVoices.set(eventKey, active + 1);
-        src.onended = () => {
-          activeVoices.set(eventKey, Math.max(0, (activeVoices.get(eventKey) ?? 1) - 1));
-        };
-      }
+      src.onended = release;
+      voice.stop = () => {
+        src.onended = null;
+        try {
+          src.stop();
+        } catch {
+          // Already ended.
+        }
+      };
       if (lead) src.start(0, lead);
       else src.start();
       if (Number.isFinite(cap)) {
@@ -425,6 +439,7 @@ export function playSound(eventKey: string, opts?: PlayOpts): void {
       }
       for (const listener of playListeners) listener({ eventKey, seconds });
     } catch {
+      release();
       // Never let audio playback break gameplay.
     }
   });

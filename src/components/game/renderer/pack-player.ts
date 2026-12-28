@@ -65,6 +65,9 @@ function applyDefaultBlueTint(scene: THREE.Object3D, modelUrl: string) {
   applyTeamTint(scene, BODY_COLOR_SOLO_DEFAULT, { preferEmissive: false });
 }
 
+/** Every player with the same body plays the same clips: built once, for the first of them. */
+const clipsOf = new Map<string, THREE.AnimationClip[]>();
+
 /**
  * Load the pack Blue-001 player with the full Characters_7 animation set.
  */
@@ -97,6 +100,9 @@ export async function loadPackPlayerPrefab(opts?: {
   });
   if (!opts?.skipTint) applyDefaultBlueTint(scene, modelUrl);
 
+  const known = clipsOf.get(modelUrl);
+  if (known && packFile && mixamoFile) return { scene, animations: [...known], modelUrl };
+
   // Build the Characters_7 clip set against THIS mesh's actual bone names
   // (FBXLoader strips dots, so we resolve DEF-spine.001 -> DEF-spine001 etc.).
   let animations: THREE.AnimationClip[] = [];
@@ -122,5 +128,6 @@ export async function loadPackPlayerPrefab(opts?: {
     animations = [...animations, ...buildMixamoClips(mixamoFile, makeBoneResolver(scene))];
   }
 
-  return { scene, animations, modelUrl };
+  if (packFile && mixamoFile) clipsOf.set(modelUrl, animations);
+  return { scene, animations: [...animations], modelUrl };
 }

@@ -28,7 +28,8 @@ import {
 import { weaponIconModel } from '../ui/weapon-icon';
 import { catalogWeaponLabel } from '@/lib/weapon-catalog';
 import * as THREE from 'three';
-import { renderInked, setObjectInk } from '@/components/game/renderer/cel-shading';
+import { setObjectInk } from '@/components/game/renderer/cel-shading';
+import { renderLive } from '@/components/game/renderer/render-live';
 import { Button } from '@/components/ui/button';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { X } from 'lucide-react';
@@ -1698,7 +1699,7 @@ export function MapPlayPreview({
       const now = performance.now();
       if (pausedRef.current) {
         if (matchSettingsRef.current.bloom) bloom.render();
-        else renderInked(renderer, scene, camera);
+        else renderLive(renderer, scene, camera);
         return;
       }
 
@@ -2969,7 +2970,7 @@ export function MapPlayPreview({
 
       envHandle.tick(renderer, scene, camera, frameDt);
       if (matchSettingsRef.current.bloom) bloom.render();
-      else renderInked(renderer, scene, camera);
+      else renderLive(renderer, scene, camera);
     };
     raf = requestAnimationFrame(tick);
 

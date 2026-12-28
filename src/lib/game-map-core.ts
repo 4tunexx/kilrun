@@ -164,6 +164,43 @@ export async function setActiveCloudMapForStaff(mapId: string, mode: string): Pr
   return { ok: true };
 }
 
+/** The maps of a mode without their contents. */
+export async function listCloudMapsForStaff(mode?: string, take = 40): Promise<CloudMapListItem[]> {
+  const rows = await prisma.gameMap.findMany({
+    where: mode ? { mode: normalizeKilrunMode(mode) } : {},
+    orderBy: [{ isActive: 'desc' }, { updatedAt: 'desc' }],
+    take,
+    select: { id: true, localId: true, name: true, mode: true, thumbnailUrl: true, isActive: true, updatedAt: true },
+  });
+  return rows.map((row) => ({
+    ...row,
+    mode: normalizeKilrunMode(row.mode),
+    updatedAt: row.updatedAt.toISOString(),
+  }));
+}
+
+export async function getCloudMapDocumentForStaff(id: string): Promise<CloudMapDocumentRow | null> {
+  const row =
+    (/^[a-f0-9]{24}$/i.test(id) && (await prisma.gameMap.findUnique({ where: { id } }))) ||
+    (await prisma.gameMap.findFirst({ where: { localId: id }, orderBy: { updatedAt: 'desc' } }));
+  if (!row) return null;
+  try {
+    return {
+      id: row.id,
+      localId: row.localId,
+      name: row.name,
+      mode: normalizeKilrunMode(row.mode),
+      thumbnailUrl: row.thumbnailUrl,
+      isActive: row.isActive,
+      updatedAt: row.updatedAt.toISOString(),
+      document: JSON.parse(row.documentJson) as MapDocument,
+    };
+  } catch (err) {
+    console.warn(`[getCloudMapDocument] corrupt documentJson for map ${row.id}`, err);
+    return null;
+  }
+}
+
 export async function listCloudMapDocumentsForStaff(mode: string): Promise<CloudMapDocumentRow[]> {
   const normalized = normalizeKilrunMode(mode);
   const rows = await prisma.gameMap.findMany({

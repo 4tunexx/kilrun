@@ -6,6 +6,7 @@ import type { KilrunMode } from '@/lib/game-modes';
 import { KILRUN_MODES, normalizeKilrunMode, resolveModeBase } from '@/lib/game-modes';
 import { getActivePlayMapIdForMode } from './prefab-storage';
 import { healLegacyCatalogFootprints } from './prototype-catalog';
+import { isQuotaError, shrinkStoredText, unpackText, writeStoredText } from './map-text-store';
 import { deleteMapOnDesktop, syncMapToDesktop } from '@/lib/engine/desktop-bridge';
 
 const INDEX_KEY = 'kilrun.mapIndex.v1';
@@ -65,9 +66,10 @@ function rebuildIndexFromDocs(): MapListItem[] {
       const key = localStorage.key(i);
       if (!key || !key.startsWith(DOC_PREFIX) || key.endsWith(CORRUPT_SUFFIX)) continue;
       const id = key.slice(DOC_PREFIX.length);
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
+      const stored = localStorage.getItem(key);
+      if (!stored) continue;
       try {
+        const raw = unpackText(stored);
         const doc = normalizeMapDocument(JSON.parse(raw) as MapDocument);
         rows.push(indexEntryFromDoc(id, doc, raw));
       } catch {
@@ -116,12 +118,9 @@ function readIndex(): MapListItem[] {
 
 function writeIndex(items: MapListItem[]) {
   try {
-    localStorage.setItem(INDEX_KEY, JSON.stringify(items));
+    writeStoredText(INDEX_KEY, JSON.stringify(items), DOC_PREFIX);
   } catch (err) {
-    const quota =
-      err instanceof DOMException &&
-      (err.name === 'QuotaExceededError' || err.code === 22);
-    if (quota) {
+    if (isQuotaError(err)) {
       throw new Error(
         'Browser storage is full — the map was saved but could not be added to the map list. Delete unused maps or large embeds and save again.'
       );
@@ -221,14 +220,11 @@ export function saveMap(
   };
   const serialized = JSON.stringify(next);
   try {
-    localStorage.setItem(DOC_PREFIX + id, serialized);
+    writeStoredText(DOC_PREFIX + id, serialized, DOC_PREFIX);
   } catch (err) {
-    const quota =
-      err instanceof DOMException &&
-      (err.name === 'QuotaExceededError' || err.code === 22);
-    if (quota) {
+    if (isQuotaError(err)) {
       throw new Error(
-        'Map too large for browser storage (often huge GLB data-URLs). Remove embeds or use external URLs.'
+        'This browser has no room left for "' + (next.name || 'this map') + '". Delete local maps you no longer need.'
       );
     }
     throw err;
@@ -331,13 +327,14 @@ export function loadMapDetailed(id: string): LoadMapResult {
   try {
     raw = localStorage.getItem(DOC_PREFIX + id);
     if (!raw) return { ok: false, error: 'Map not found', raw: null };
+    raw = unpackText(raw);
     const doc = JSON.parse(raw) as MapDocument;
     return { ok: true, doc: normalizeMapDocument(doc) };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Invalid map data';
     if (raw) {
       try {
-        localStorage.setItem(DOC_PREFIX + id + CORRUPT_SUFFIX, raw);
+        writeStoredText(DOC_PREFIX + id + CORRUPT_SUFFIX, raw, DOC_PREFIX);
       } catch {
         /* quota */
       }
@@ -349,7 +346,8 @@ export function loadMapDetailed(id: string): LoadMapResult {
 export function getCorruptMapRaw(id: string): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    return localStorage.getItem(DOC_PREFIX + id + CORRUPT_SUFFIX);
+    const raw = localStorage.getItem(DOC_PREFIX + id + CORRUPT_SUFFIX);
+    return raw && unpackText(raw);
   } catch {
     return null;
   }
@@ -370,6 +368,14 @@ export function setMapThumbnail(id: string, url: string | null | undefined) {
   }
 }
 
+/** Missing here, or saved later in the cloud. Reads only the map list, not the maps. */
+export function isCloudMapNewer(row: { localId: string | null; id: string; updatedAt: string }): boolean {
+  const localId = row.localId?.trim() || row.id;
+  const local = readIndex().find((m) => m.id === localId);
+  if (!local?.updatedAt || localStorage.getItem(DOC_PREFIX + localId) === null) return true;
+  return row.updatedAt.localeCompare(local.updatedAt) > 0;
+}
+
 /**
  * Merge cloud maps into localStorage so another device sees the same drafts
  * and Active MAIN. Cloud wins when it is newer (or local is missing).
@@ -382,33 +388,35 @@ export function hydrateCloudMapsIntoLocal(
     isActive: boolean;
     updatedAt: string;
     thumbnailUrl: string | null;
-    document: MapDocument;
+    /** Absent when the caller knows this browser's copy is current. */
+    document?: MapDocument;
   }>,
   mode: KilrunMode,
   setActive: (mode: KilrunMode, mapId: string | null) => void,
   opts?: { force?: boolean }
-): { pulled: number; activeLocalId: string | null } {
+): { pulled: number; activeLocalId: string | null; failed: string[] } {
   let pulled = 0;
+  const failed: string[] = [];
   let activeLocalId: string | null = null;
+  shrinkStoredText(DOC_PREFIX);
   for (const row of rows) {
     const localId = row.localId?.trim() || row.id;
-    const local = loadMap(localId);
-    const cloudUpdated = row.updatedAt;
-    const localUpdated = local?.meta?.updatedAt ?? '';
-    const shouldWrite =
-      opts?.force === true ||
-      !local ||
-      !localUpdated ||
-      cloudUpdated.localeCompare(localUpdated) > 0;
-    if (shouldWrite) {
+    if (row.document && (opts?.force === true || isCloudMapNewer(row))) {
       const doc: MapDocument = {
         ...row.document,
         name: row.name || row.document.name || 'Untitled map',
         gameMode: mode,
       };
-      saveMap(localId, doc);
-      setMapThumbnail(localId, row.thumbnailUrl);
-      pulled += 1;
+      try {
+        saveMap(localId, doc);
+        setMapThumbnail(localId, row.thumbnailUrl);
+        pulled += 1;
+      } catch (err) {
+        // One map that doesn't fit must not keep the others from arriving.
+        console.warn('[map cloud sync]', doc.name, err);
+        failed.push(doc.name);
+        continue;
+      }
     } else if (row.thumbnailUrl && !getMapThumbnail(localId)) {
       setMapThumbnail(localId, row.thumbnailUrl);
     }
@@ -417,7 +425,7 @@ export function hydrateCloudMapsIntoLocal(
       setActive(mode, localId);
     }
   }
-  return { pulled, activeLocalId };
+  return { pulled, activeLocalId, failed };
 }
 
 export function shouldAdoptCloudMapDocument(

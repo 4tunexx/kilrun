@@ -10,7 +10,6 @@ import { Badge } from '@/components/ui/badge';
 import {
   createNewMap,
   getMapThumbnail,
-  hydrateCloudMapsIntoLocal,
   importJson,
   listMaps,
   loadMap,
@@ -24,7 +23,8 @@ import { READY_MAPS, type ReadyMap } from '@/components/game/editor/templates/re
 import type { EditorViewportApi } from '@/components/game/editor/editor-viewport';
 import { setActivePlayMapIdForMode } from '@/components/game/editor/prefab-storage';
 import { getKilrunModeInfo, listKilrunModes, type KilrunMode } from '@/lib/game-modes';
-import { listCloudMapDocuments, publishCloudMap } from '@/lib/game-map-actions';
+import { listCloudMaps, publishCloudMap } from '@/lib/game-map-actions';
+import { syncCloudMaps } from '@/components/game/editor/cloud-map-sync';
 import { attachPluginRuntimeToDoc } from '@/lib/engine/plugin-runtime-store';
 import { useToast } from '@/hooks/use-toast';
 import { isKilrunEngineDesktop } from '@/lib/engine/runtime';
@@ -149,7 +149,7 @@ export function EngineApp({
     try {
       await Promise.all(
         listKilrunModes().map(async (mode) => {
-          const rows = await listCloudMapDocuments(mode);
+          const rows = await listCloudMaps(mode);
           for (const row of rows) {
             const key = row.localId || row.id;
             next[key] = { uploaded: true, isActive: row.isActive };
@@ -376,8 +376,7 @@ export function EngineApp({
   const pullCloudMaps = React.useCallback(
     async (mode: KilrunMode) => {
       try {
-        const rows = await listCloudMapDocuments(mode);
-        const { pulled } = hydrateCloudMapsIntoLocal(rows, mode, setActivePlayMapIdForMode, {
+        const { rows, pulled } = await syncCloudMaps(mode, setActivePlayMapIdForMode, {
           force: true,
         });
         refresh();

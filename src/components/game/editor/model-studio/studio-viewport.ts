@@ -6,7 +6,7 @@
  *          the weapon inspector, so what you see is what the match does).
  */
 import * as THREE from 'three';
-import { renderInked } from '@/components/game/renderer/cel-shading';
+import { renderLive } from '@/components/game/renderer/render-live';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import type {
@@ -1120,7 +1120,7 @@ export class StudioViewport {
     this.updateMarkers();
     this.updateJointMarkers();
     this.orbit.update();
-    renderInked(this.renderer, this.scene, this.camera);
+    renderLive(this.renderer, this.scene, this.camera);
   };
 
   dispose() {

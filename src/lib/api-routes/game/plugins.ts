@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
+import { engineJson } from '@/lib/engine/engine-api';
 import { prisma } from '@/lib/prisma';
 import { parseCatalogManifestJson } from '@/lib/engine/plugin-catalog';
 import { clipPluginSource } from '@shared/plugin-source';
@@ -10,7 +11,7 @@ export const revalidate = 0;
 /**
  * Public: latest Engine-published plugin catalog for the game server.
  */
-export async function GET(_req: NextRequest) {
+export async function GET(req: NextRequest) {
   try {
     const rows = await prisma.gamePlugin.findMany({
       orderBy: { updatedAt: 'desc' },
@@ -31,12 +32,9 @@ export async function GET(_req: NextRequest) {
         entry: parsed.entry,
       };
     });
-    return NextResponse.json(
-      { ok: true, plugins },
-      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
-    );
+    return engineJson(req, { ok: true, plugins });
   } catch (err) {
     console.error('[api/game/plugins]', err);
-    return NextResponse.json({ ok: true, plugins: [] }, { status: 200 });
+    return engineJson(req, { ok: true, plugins: [] });
   }
 }

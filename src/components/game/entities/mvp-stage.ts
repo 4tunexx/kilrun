@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { MvpRow } from '@shared/mvp';
 import type { NetPlayerState } from '../net/types';
-import { renderInked } from '../renderer/cel-shading';
+import { renderLive } from '../renderer/render-live';
 import { applyBossPose, BOSS_POSES } from './boss-poses';
 import type { ThreeCharacter } from './three-character';
 
@@ -267,7 +267,7 @@ export class MvpStage {
     const shot = showShot(this.t, this.cast.length - 1, aspect);
     this.camera.position.copy(shot.position);
     this.camera.lookAt(shot.target);
-    renderInked(this.renderer, this.scene, this.camera);
+    renderLive(this.renderer, this.scene, this.camera);
   }
 
   /** Hands the characters back to the match. */

@@ -2,9 +2,6 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import KilrunEngine from '../kilrun-engine';
-import { mintMyGameJoinToken, getSessionUser } from '@/lib/actions';
-import { isKilrunEngineDesktop } from '@/lib/engine/runtime';
-import { hasEngineSession, mintEngineJoinToken } from '@/lib/engine/platform-client';
 import type { CoreKilrunMode, KilrunMode } from '@/lib/game-modes';
 import { getKilrunModeInfo, isCoreKilrunMode, listKilrunModes, resolveModeBase } from '@/lib/game-modes';
 import type { MapDocument } from './map-document';
@@ -12,7 +9,7 @@ import { prepareDocForPlayTest } from './prefab-storage';
 import type { GameRoomName } from '../net/connection';
 import { Button } from '@/components/ui/button';
 import { Play } from 'lucide-react';
-import { getMyEquippedSkinAttachments } from '@/lib/social-actions';
+import { askWhoIAm, testerNow, type Tester } from './play-test-identity';
 import type { SkinAttachment } from '@/lib/player-skins';
 import { packMatchLoadout } from '@/lib/match-loadout';
 
@@ -21,13 +18,6 @@ const PRACTICE_ROOM: Record<CoreKilrunMode, GameRoomName> = {
   horde: 'horde_practice',
   competitive: 'competitive_practice',
   battleroyale: 'battleroyale_practice',
-};
-
-const DEFAULT_EDITOR_USER = {
-  userId: 'desktop-editor',
-  username: 'Editor',
-  avatarUrl: '/K2.png',
-  isAdmin: true,
 };
 
 /**
@@ -49,17 +39,13 @@ export function PlayTestEngine({
   /** Test Play: the match runs in this tab, with no game server. */
   local?: boolean;
 }) {
-  const [joinToken, setJoinToken] = useState<string | undefined>(undefined);
-  const [sessionUser, setSessionUser] = useState<{
-    userId: string;
-    username: string;
-    avatarUrl?: string;
-    isAdmin: boolean;
-  } | null>(null);
-  const [ready, setReady] = useState(false);
-  const [equipped, setEquipped] = useState<SkinAttachment[]>([]);
   const [local, setLocal] = useState(startLocal);
-  const [mintAttempt, setMintAttempt] = useState(0);
+  // Test Play starts at once with who you were last time; only a real server has to be asked first.
+  const [me] = useState(() => (startLocal ? testerNow() : null));
+  const [joinToken, setJoinToken] = useState<string | undefined>(undefined);
+  const [sessionUser, setSessionUser] = useState<Tester | null>(me?.user ?? null);
+  const [ready, setReady] = useState(startLocal);
+  const [equipped, setEquipped] = useState<SkinAttachment[]>(me?.skins ?? []);
 
   // Test play can run the map under ANY mode (defaults to the map's own).
   const [mode, setMode] = useState<KilrunMode>(initialMode);
@@ -90,48 +76,15 @@ export function PlayTestEngine({
       : `${mode}_practice`;
 
   useEffect(() => {
+    if (local) return;
     let cancelled = false;
-    void (async () => {
-      let user = DEFAULT_EDITOR_USER as typeof DEFAULT_EDITOR_USER;
-      let token: string | undefined;
-      try {
-        if (isKilrunEngineDesktop() && hasEngineSession()) {
-          const minted = await mintEngineJoinToken();
-          token = minted.token || undefined;
-          if (minted.user) {
-            user = {
-              userId: minted.user.id,
-              username: minted.user.username || 'Player',
-              avatarUrl: minted.user.avatarUrl || '/K2.png',
-              isAdmin: minted.user.role === 'admin',
-            };
-          }
-        } else {
-          const [minted, session] = await Promise.all([
-            local ? null : mintMyGameJoinToken().catch(() => null),
-            getSessionUser().catch(() => null),
-          ]);
-          token = minted || undefined;
-          if (session) {
-            user = {
-              userId: session.id,
-              username: session.username || 'Player',
-              avatarUrl: session.avatarUrl || '/K2.png',
-              isAdmin: session.role === 'admin',
-            };
-          }
-        }
-      } catch {
-        // Test Play still runs as the editor.
-      }
-      // Your own skins and weapon, as the lobby would send them.
-      const skins = await getMyEquippedSkinAttachments().catch(() => []);
+    void askWhoIAm(true).then((mine) => {
       if (cancelled) return;
-      setEquipped(skins);
-      setSessionUser(local ? { ...user, isAdmin: true } : user);
-      setJoinToken(token);
+      setEquipped(mine.skins);
+      setSessionUser(mine.user);
+      setJoinToken(mine.token);
       setReady(true);
-    })();
+    });
     return () => {
       cancelled = true;
     };
@@ -164,7 +117,10 @@ export function PlayTestEngine({
       variant="secondary"
       className="bg-black/60 backdrop-blur border border-white/15 text-white/80 hover:text-white text-xs shadow-lg"
       onClick={() => {
-        setReady(false);
+        const mine = testerNow();
+        setEquipped(mine.skins);
+        setSessionUser(mine.user);
+        setReady(true);
         setLocal(true);
       }}
     >

@@ -11,7 +11,9 @@ import { canAccessAdmin } from '@/lib/roles';
 import { normalizeKilrunMode } from '@/lib/game-modes';
 import type { MapDocument } from '@/components/game/editor/map-document';
 import {
+  getCloudMapDocumentForStaff,
   listCloudMapDocumentsForStaff,
+  listCloudMapsForStaff,
   publishCloudMapAsStaff,
   setActiveCloudMapForStaff,
   type CloudMapDocumentRow,
@@ -48,21 +50,7 @@ export async function setActiveCloudMap(mapId: string, mode: string): Promise<{ 
 
 export async function listCloudMaps(mode?: string): Promise<CloudMapListItem[]> {
   await requireStaff();
-  const where = mode ? { mode: normalizeKilrunMode(mode) } : {};
-  const rows = await prisma.gameMap.findMany({
-    where,
-    orderBy: [{ isActive: 'desc' }, { updatedAt: 'desc' }],
-    take: 80,
-  });
-  return rows.map((row) => ({
-    id: row.id,
-    localId: row.localId,
-    name: row.name,
-    mode: normalizeKilrunMode(row.mode),
-    thumbnailUrl: row.thumbnailUrl,
-    isActive: row.isActive,
-    updatedAt: row.updatedAt.toISOString(),
-  }));
+  return listCloudMapsForStaff(mode, 80);
 }
 
 /**
@@ -81,23 +69,7 @@ export async function getCloudMapDocument(
   mapId: string
 ): Promise<CloudMapDocumentRow | null> {
   await requireStaff();
-  const row = await prisma.gameMap.findUnique({ where: { id: mapId } });
-  if (!row) return null;
-  try {
-    return {
-      id: row.id,
-      localId: row.localId,
-      name: row.name,
-      mode: normalizeKilrunMode(row.mode),
-      thumbnailUrl: row.thumbnailUrl,
-      isActive: row.isActive,
-      updatedAt: row.updatedAt.toISOString(),
-      document: JSON.parse(row.documentJson) as MapDocument,
-    };
-  } catch (err) {
-    console.warn(`[getCloudMapDocument] corrupt documentJson for map ${mapId}`, err);
-    return null;
-  }
+  return getCloudMapDocumentForStaff(mapId);
 }
 
 /** Public: active cloud map document for a mode (used by match clients). */

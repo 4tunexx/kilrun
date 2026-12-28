@@ -3,7 +3,7 @@
 import { useUnsavedGuard } from './studio-guard';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { renderInked } from '@/components/game/renderer/cel-shading';
+import { renderLive } from '@/components/game/renderer/render-live';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import {
   PersonStanding,
@@ -1785,7 +1785,7 @@ class StudioPreview {
       const dt = Math.min(this.clock.getDelta(), 0.05);
       if (this.autoSpin && !this.transform?.dragging) this.pivot.rotation.y += dt * 0.35;
       this.mixer?.update(dt);
-      renderInked(this.renderer, this.scene, this.camera);
+      renderLive(this.renderer, this.scene, this.camera);
     };
     this.raf = requestAnimationFrame(tick);
   }

@@ -3,13 +3,20 @@ import * as THREE from 'three';
 import { gatherDrawn } from './bloom-composer';
 
 describe('gatherDrawn', () => {
-  it('excludes the transform helper and its handles so hover cannot paint darkMesh yellow', () => {
-    const helper = new THREE.Group();
-    helper.userData.skipBloom = true;
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.01));
-    plate.name = 'XZ';
-    helper.add(plate);
-    expect(gatherDrawn(new THREE.Scene().add(helper))).toMatchObject({ drawn: [], overlays: [helper] });
+  it('excludes the transform helper and its handles', () => {
+    const helper = Object.assign(new THREE.Group(), { isTransformControlsRoot: true });
+    helper.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.01)));
+    expect(gatherDrawn(new THREE.Scene().add(helper)).drawn).toEqual([]);
+  });
+
+  it('prepares effects that never glow like everything else', () => {
+    const fx = new THREE.Group();
+    fx.userData.skipBloom = true;
+    const spark = new THREE.Mesh();
+    spark.userData = { bloom: true, bloomStrength: 1 };
+    const dust = new THREE.Points();
+    fx.add(spark, dust);
+    expect(gatherDrawn(fx)).toMatchObject({ drawn: [spark, dust], glowing: [] });
   });
 
   it('excludes collision pads under the editor gizmo group', () => {
@@ -20,13 +27,13 @@ describe('gatherDrawn', () => {
     expect(gatherDrawn(group).drawn).toEqual([]);
   });
 
-  it('leaves ordinary map meshes in the bloom pass', () => {
+  it('finds everything shown in one walk', () => {
     const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1));
     const hidden = new THREE.Group().add(new THREE.Mesh());
     hidden.visible = false;
     const scene = new THREE.Scene().add(box, hidden);
-    expect(gatherDrawn(scene)).toEqual({ drawn: [box], overlays: [], glows: false });
+    expect(gatherDrawn(scene)).toEqual({ drawn: [box], glowing: [], lights: {} });
     box.userData = { bloom: true, bloomStrength: 0.5 };
-    expect(gatherDrawn(scene).glows).toBe(true);
+    expect(gatherDrawn(scene).glowing).toEqual([box]);
   });
 });

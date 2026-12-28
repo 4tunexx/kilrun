@@ -61,9 +61,9 @@ export function LiveBotPanel({
   // The admin's own names and boss spacing, for the slider.
   const [hordeConfig, setHordeConfig] = useState(emptyHordeConfig);
   useEffect(() => {
-    void fetch('/api/game/horde-config')
-      .then((r) => r.json())
-      .then((d) => d.ok && setHordeConfig(parseHordeConfig(d.config)))
+    void import('../net/offline-site')
+      .then((site) => site.siteSettings('/api/game/horde-config'))
+      .then((d) => d && setHordeConfig(parseHordeConfig(d.config)))
       .catch(() => {});
   }, []);
   const bossEvery = hordeConfig.rules.bossEvery || 5;

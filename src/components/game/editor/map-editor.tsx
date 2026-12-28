@@ -146,7 +146,6 @@ import {
   ensureStarterMap,
   exportJson,
   getMapThumbnail,
-  hydrateCloudMapsIntoLocal,
   importJson,
   uniqueMapName,
   withDeathrunDefaults,
@@ -172,6 +171,7 @@ import { MapPlayPreview } from './map-play-preview';
 import { MenuSfxRoot } from '../effects/menu-sfx';
 import { playSound } from '../effects/soundboard';
 import { PlayTestEngine } from './play-test-engine';
+import { askWhoIAm } from './play-test-identity';
 import { ensureMapPlayerEntity } from './player-avatar';
 import type { TpsViewSettings } from '../tps/tps-view-settings';
 import { sanitizeTpsView } from '../tps/tps-view-settings';
@@ -181,7 +181,8 @@ import { emitPlaytest } from '@/lib/engine/plugin-sdk';
 import { getInspectorPlugins, getSidebarPlugin, getSidebarPlugins, isStudioPluginTab } from './engine/registry';
 import type { MapEditorBrains, MapEditorStudioOptions } from './engine/types';
 import { hydrateWeaponCatalogFromApi } from '@/lib/weapon-catalog';
-import { listCloudMapDocuments, publishCloudMap } from '@/lib/game-map-actions';
+import { publishCloudMap } from '@/lib/game-map-actions';
+import { syncCloudMaps } from './cloud-map-sync';
 import { fitMapUpload } from '@/lib/map-publish-limits';
 import { attachPluginRuntimeToDoc } from '@/lib/engine/plugin-runtime-store';
 import { loadMapEmbeddedPlugins } from '@/lib/engine/plugin-loader';
@@ -216,7 +217,12 @@ import {
 } from './prefab-storage';
 import { setLastPrefabScale } from './prefab-defaults';
 import { formatValidationSummary, validateMapForPublish } from './map-validate';
-import { MAX_MESH_COLLISION_PADS, meshCollisionBakeKeyFor, needsMeshCollisionBake } from './mesh-voxelize';
+import {
+  MAX_MESH_COLLISION_PADS,
+  bakeMeshCollisionForEntity,
+  meshCollisionBakeKeyFor,
+  needsMeshCollisionBake,
+} from './mesh-voxelize';
 import { confirmLeaveStudio, hasUnsavedStudio } from './studio-guard';
 import { isCsgDeleteResult, isCsgEligible, subtractEntities, unionEntities, intersectEntities } from './csg-tools';
 import { DualJoystick } from '../input/dual-joystick';
@@ -234,6 +240,20 @@ type SidebarTab = string;
 
 function isStudioSidebarTab(tab: SidebarTab): boolean {
   return isStudioPluginTab(tab);
+}
+
+/** Solid props that collide by their real shape and haven't been fitted to it yet (`force`: all of them). */
+function solidsToFit(d: MapDocument, force = false): EditorEntity[] {
+  return d.entities.filter(
+    (e) =>
+      resolveCollideMaterial(e) === 'solid' &&
+      !isHammerSolidEntity(e) &&
+      // Only things that really collide and have a model file to fit.
+      entityExportsAsPlatform(e) &&
+      meshCollisionBakeKeyFor(e) !== null &&
+      // Otherwise only what has no pads, or pads from a different model or an older voxelizer.
+      (force || needsMeshCollisionBake(e))
+  );
 }
 
 function snapshotMapDoc(d: MapDocument) {
@@ -1280,28 +1300,36 @@ export function MapEditor({
     }
   };
 
+  // Fit new props while you look around, so that Test Play doesn't have to.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      for (const e of solidsToFit(doc)) void bakeMeshCollisionForEntity(e).catch(() => {});
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [doc]);
+
+  // Test Play should start at once: have who you are and the live settings ready by then.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void askWhoIAm(false);
+      void import('../net/offline-site').then((site) => site.warmOfflineSite());
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   // Pull cloud drafts + the real Active/MAIN identity so live-play isn't
   // confused with "whatever this browser last edited".
   useEffect(() => {
     let cancelled = false;
     // Play Test borrows the MAIN Deathrun map's feel, so this browser needs a copy of it.
     if (resolveModeBase(gameMode) !== 'deathrun') {
-      void listCloudMapDocuments('deathrun')
-        .then((rows) => {
-          if (!cancelled) hydrateCloudMapsIntoLocal(rows, 'deathrun', setActivePlayMapIdForMode);
-        })
-        .catch(() => {});
+      void syncCloudMaps('deathrun', setActivePlayMapIdForMode).catch(() => {});
     }
-    void listCloudMapDocuments(gameMode)
-      .then((rows) => {
+    void syncCloudMaps(gameMode, setActivePlayMapIdForMode)
+      .then(({ rows, activeLocalId }) => {
         if (cancelled) return;
         const openDocBeforeHydrate = workingDoc();
         const savedSnapshotBeforeHydrate = lastSavedRef.current;
-        const { activeLocalId } = hydrateCloudMapsIntoLocal(
-          rows,
-          gameMode,
-          setActivePlayMapIdForMode
-        );
         const active = rows.find((r) => r.isActive) ?? null;
         setCloudActive(
           active
@@ -1316,7 +1344,7 @@ export function MapEditor({
         if (activeLocalId) setActivePlayId(activeLocalId);
         const openRow = rows.find((r) => (r.localId || r.id) === mapId);
         if (
-          openRow &&
+          openRow?.document &&
           shouldAdoptCloudMapDocument(
             openDocBeforeHydrate,
             savedSnapshotBeforeHydrate,
@@ -2585,14 +2613,12 @@ export function MapEditor({
     // recomputed — a prop baked before a voxelizer accuracy fix has a stale
     // meshCollisionBakeKey and is re-fit, while unchanged props are skipped
     // (see PLAY_TEST_MESH_BAKE_OPTS).
-    if (!(await bakeAllSolidMeshCollision(PLAY_TEST_MESH_BAKE_OPTS))) {
-      apiRef.current?.setPaused(false);
-      cameraBeforePlayRef.current = null;
-      return;
-    }
+    // A prop that can't be fitted (its file is out of reach) collides as a box: the test starts all the same.
+    await bakeAllSolidMeshCollision(PLAY_TEST_MESH_BAKE_OPTS);
     // Do NOT auto-insert Player Avatar into the map — Play Test uses default
     // mannequin / existing avatar, and invents Start on a floor if needed.
-    saveWithoutGoingLive();
+    // Kept on this computer only: a test has nothing to do with the website. Autosave uploads it later.
+    writeLocalDraft();
     emitPlaytest('beforeStart', { live: false, mode: gameMode });
     setPlayTpsOverride(tpsOverride ?? null);
     setPlayTest(true);
@@ -2621,18 +2647,7 @@ export function MapEditor({
   const bakeAllSolidMeshCollision = async (
     opts?: { silent?: boolean; force?: boolean }
   ): Promise<boolean> => {
-    const targets = (apiRef.current?.getDoc() ?? docRef.current).entities.filter(
-      (e) =>
-        resolveCollideMaterial(e) === 'solid' &&
-        !isHammerSolidEntity(e) &&
-        // Only things that really collide and have a model file to fit.
-        entityExportsAsPlatform(e) &&
-        meshCollisionBakeKeyFor(e) !== null &&
-        // force: the "Fix Solid Collision" button, which must re-bake even
-        // up-to-date props. Otherwise bake only what has no pads or whose pads
-        // came from a different model / older voxelizer.
-        (opts?.force || needsMeshCollisionBake(e))
-    );
+    const targets = solidsToFit(apiRef.current?.getDoc() ?? docRef.current, opts?.force);
     if (!targets.length) {
       if (!opts?.silent) {
         toast({
@@ -2646,9 +2661,10 @@ export function MapEditor({
     let ok = 0;
     let fail = 0;
     let firstError = '';
-    for (const e of targets) {
-      const result = await apiRef.current?.bakeMeshCollision(e.id);
-      if (result?.ok) ok++;
+    const results = (await apiRef.current?.bakeMeshCollisions(targets.map((e) => e.id))) ?? [];
+    for (const [i, e] of targets.entries()) {
+      const result = results[i];
+      if (result && !result.error) ok++;
       else {
         fail++;
         if (!firstError) firstError = `${e.name || e.id}: ${result?.error ?? 'Editor is unavailable.'}`;
@@ -2658,7 +2674,7 @@ export function MapEditor({
     if (fail) {
       toast({
         title: 'Some mesh collision could not be fitted',
-        description: `Stopped to avoid inaccurate or invisible collision on ${fail} prop${fail === 1 ? '' : 's'}. ${firstError}`,
+        description: `${fail} prop${fail === 1 ? ' uses' : 's use'} a plain box as collision for now. ${firstError}`,
         variant: 'destructive',
       });
     } else if (!opts?.silent) {
@@ -2684,10 +2700,9 @@ export function MapEditor({
     setBakingAllMesh(true);
     let ok = 0;
     let fail = 0;
-    for (const e of targets) {
-      const result = await apiRef.current?.bakeMeshCollision(e.id);
-      if (result?.ok) ok++;
-      else fail++;
+    for (const result of (await apiRef.current?.bakeMeshCollisions(targets.map((e) => e.id))) ?? []) {
+      if (result.error) fail++;
+      else ok++;
     }
     setBakingAllMesh(false);
     toast({

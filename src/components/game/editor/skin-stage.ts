@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import { renderInked } from '@/components/game/renderer/cel-shading';
+import { renderLive } from '@/components/game/renderer/render-live';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { SkinAttachment } from '@/lib/player-skins';
 import { skinShotFraming, type SkinShotFraming, type SkinViewMode } from '@/lib/skin-view';
@@ -152,7 +153,8 @@ export interface SkinStage {
   face: (angle: number) => void;
   /** Turn, tilt and zoom, relative to where the stage started. */
   orbit: (dYaw: number, dPitch: number, zoom?: number) => void;
-  render: (dt: number) => void;
+  /** `complete`: a single picture, which has to show everything at once. */
+  render: (dt: number, complete?: boolean) => void;
   dispose: () => void;
 }
 
@@ -250,7 +252,7 @@ export function createSkinStage(opts: { preserveDrawingBuffer?: boolean } = {}):
       pitch = THREE.MathUtils.clamp(pitch + dPitch, -1.1, 1.1);
       zoom = THREE.MathUtils.clamp(zoom * zoomBy, 0.5, 2);
     },
-    render: (dt) => {
+    render: (dt, complete) => {
       if (!subject) {
         renderer.clear();
         return;
@@ -261,7 +263,8 @@ export function createSkinStage(opts: { preserveDrawingBuffer?: boolean } = {}):
       subject.root.position.set(-subject.center.x, 0, -subject.center.z);
       turntable.rotation.y = yaw - subject.yaw;
       placeCamera();
-      renderInked(renderer, scene, camera);
+      if (complete) renderInked(renderer, scene, camera);
+      else renderLive(renderer, scene, camera);
     },
     dispose: () => {
       disposed = true;
@@ -290,7 +293,7 @@ export async function captureSkinShot(
     // Drawn at double size and scaled down for clean edges.
     stage.setSize(size * 2, size * 2, 1);
     await stage.show(attachments, mode);
-    stage.render(0);
+    stage.render(0, true);
     const out = document.createElement('canvas');
     out.width = size;
     out.height = size;

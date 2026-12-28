@@ -22,6 +22,11 @@ const ROOMS: Record<string, new () => unknown> = {
   battleroyale_practice: BattleRoyalePracticeRoom,
 };
 
+/** Who answers what a match asks the website for. Nothing in here goes over the network by itself. */
+export function setSiteFetch(answer: (input: string | URL) => Promise<Response>): void {
+  (globalThis as { __kilrunSiteFetch?: typeof answer }).__kilrunSiteFetch = answer;
+}
+
 export type LocalHost = {
   roomId: string;
   sessionId: string;
