@@ -53,7 +53,8 @@ const vcvars = [
 ].filter(Boolean).find((p) => fs.existsSync(p));
 const pre = vcvars ? `"${vcvars}" && ` : '';
 try {
-  run(`${pre}npx tauri build --config tauri.conf.json --no-bundle --no-sign`, tauriDir);
+  // The version check compares with @tauri-apps/api, which only the Engine uses; this app's window is a plain page.
+  run(`${pre}npx tauri build --config tauri.conf.json --no-bundle --no-sign --ignore-version-mismatches`, tauriDir);
   const exe = path.join(tauriDir, 'target/release/kilrun-game.exe');
   run(`${pre}npx tauri bundle --config tauri.conf.json --bundles nsis --no-sign`, tauriDir);
   const nsis = path.join(tauriDir, 'target/release/bundle/nsis');
