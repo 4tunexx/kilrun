@@ -234,6 +234,8 @@ const MapEditor = dynamic(() => import('./editor/map-editor'), { ssr: false });
 interface KilrunEngineProps {
   joinOptions: JoinOptions;
   onExit: () => void;
+  /** Test Play and Live Test: start the same match again. Leaving then goes back to the editor. */
+  onRestart?: () => void;
   xpProgress?: number;
   isAdmin?: boolean;
   /** Shop-equipped skin attachments for the local player avatar. */
@@ -297,6 +299,7 @@ function AimOverlay({ overlay }: { overlay: ResolvedAimOverlay }) {
 export default function KilrunEngine({
   joinOptions,
   onExit,
+  onRestart,
   xpProgress: _xpProgress = 0,
   isAdmin = false,
   equippedSkins = null,
@@ -3124,7 +3127,7 @@ export default function KilrunEngine({
 
         {room.phase === 'results' && localPlayer && !mvp && (
           simMode === 'horde' ? (
-            <HordeResultsScreen room={room} player={localPlayer} onContinue={onExit} />
+            <HordeResultsScreen room={room} player={localPlayer} onContinue={onExit} onRetry={onRestart} />
           ) : simMode === 'competitive' ? (
             <CompetitiveResultsScreen
               room={room}
@@ -3132,9 +3135,10 @@ export default function KilrunEngine({
               players={playersRef.current}
               queue={competitiveQueue}
               onContinue={onExit}
+              onRetry={onRestart}
             />
           ) : (
-            <ResultsScreen room={room} player={localPlayer} onContinue={onExit} />
+            <ResultsScreen room={room} player={localPlayer} onContinue={onExit} onRetry={onRestart} />
           )
         )}
 
@@ -3274,15 +3278,16 @@ export default function KilrunEngine({
           }}
           onToggleFullscreen={toggleFullscreen}
           onExit={onExit}
+          onRestart={onRestart}
           showAbandon={
-            simMode === 'competitive' && (room.phase === 'countdown' || room.phase === 'playing')
+            !isTestPlay && simMode === 'competitive' && (room.phase === 'countdown' || room.phase === 'playing')
           }
           onAbandon={() => {
             connectionRef.current?.sendAbandonMatch();
             onExit();
           }}
           reportTargets={
-            simMode === 'competitive'
+            simMode === 'competitive' && !isTestPlay
               ? Array.from(playersRef.current.entries())
                   .filter(([id]) => id !== connectionRef.current?.sessionId)
                   .map(([sessionId, p]) => ({ sessionId, username: p.username }))
@@ -3319,7 +3324,7 @@ export default function KilrunEngine({
               <h3 className="text-2xl font-black text-red-400 mb-2">Connection Failed</h3>
               <p className="text-slate-400 mb-6">{connectionError}</p>
               <Button variant="destructive" onClick={onExit}>
-                Back to Menu
+                {onRestart ? 'Back to editor' : 'Back to Menu'}
               </Button>
             </div>
           </div>

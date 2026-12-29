@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Skull, Trophy, Star, Coins } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ResultsButtons } from '../../ui/results-buttons';
 import type { NetPlayerState, NetRoomState } from '../../net/types';
 import { levelLabel } from '@shared/horde-levels';
 import { notifyProgressionChanged } from '@/lib/game-progression-client';
@@ -16,9 +16,10 @@ interface Props {
   room: NetRoomState;
   player: NetPlayerState;
   onContinue: () => void;
+  onRetry?: () => void;
 }
 
-export const HordeResultsScreen: React.FC<Props> = ({ room, player, onContinue }) => {
+export const HordeResultsScreen: React.FC<Props> = ({ room, player, onContinue, onRetry }) => {
   const hasRecordedRef = useRef(false);
   const isPractice = isPracticeRoom(room.modeTag);
   const [rewards, setRewards] = useState<{ xpEarned: number; vpEarned: number } | null>(
@@ -73,9 +74,7 @@ export const HordeResultsScreen: React.FC<Props> = ({ room, player, onContinue }
         <p className="text-slate-500 uppercase font-bold tracking-widest mb-10">
           Cancelled by an admin — no rewards granted
         </p>
-        <Button size="lg" className="px-16 py-8 text-xl font-black uppercase rounded-2xl" onClick={onContinue}>
-          Return to Menu
-        </Button>
+        <ResultsButtons onContinue={onContinue} onRetry={onRetry} />
       </div>
     );
   }
@@ -117,9 +116,7 @@ export const HordeResultsScreen: React.FC<Props> = ({ room, player, onContinue }
           </p>
         </div>
       </div>
-      <Button size="lg" className="px-16 py-8 text-xl font-black uppercase rounded-2xl" onClick={onContinue}>
-        Return to Menu
-      </Button>
+      <ResultsButtons onContinue={onContinue} onRetry={onRetry} />
     </div>
   );
 };

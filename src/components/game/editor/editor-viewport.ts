@@ -3613,7 +3613,7 @@ export function createEditorViewport(
     const fog = scene.fog instanceof THREE.FogExp2 ? scene.fog : null;
     const density = fog?.density ?? 0;
     if (fog) fog.density = 0;
-    renderer.render(scene, cam);
+    if (!renderLive(renderer, scene, cam)) requestRender();
     if (fog) fog.density = density;
   };
 
@@ -3741,7 +3741,7 @@ export function createEditorViewport(
       camera.updateProjectionMatrix();
       renderer.setViewport(0, 0, half, h);
       renderer.setScissor(0, 0, half, h);
-      renderer.render(scene, camera);
+      if (!drawMain()) requestRender();
       const span = Math.max(8, orbit.target.length() + camera.position.distanceTo(orbit.target));
       topCam.left = -span;
       topCam.right = span;
@@ -3756,12 +3756,14 @@ export function createEditorViewport(
     } else {
       // Triple: perspective | top | side
       renderer.setScissorTest(true);
+      // The plan views share one buffer, so they have to be the same size; the main view takes the rest.
       const col = Math.floor(w / 3);
-      camera.aspect = col / Math.max(1, h);
+      const main = w - col * 2;
+      camera.aspect = main / Math.max(1, h);
       camera.updateProjectionMatrix();
-      renderer.setViewport(0, 0, col, h);
-      renderer.setScissor(0, 0, col, h);
-      renderer.render(scene, camera);
+      renderer.setViewport(0, 0, main, h);
+      renderer.setScissor(0, 0, main, h);
+      if (!drawMain()) requestRender();
       const span = Math.max(8, orbit.target.length() + camera.position.distanceTo(orbit.target));
       topCam.left = -span;
       topCam.right = span;
@@ -3770,18 +3772,20 @@ export function createEditorViewport(
       topCam.position.set(orbit.target.x, orbit.target.y + 80, orbit.target.z);
       topCam.lookAt(orbit.target);
       topCam.updateProjectionMatrix();
-      renderer.setViewport(col, 0, col, h);
-      renderer.setScissor(col, 0, col, h);
+      renderer.setViewport(main, 0, col, h);
+      renderer.setScissor(main, 0, col, h);
       renderWithoutFog(topCam);
       sideCam.left = -span;
       sideCam.right = span;
       sideCam.top = span * (h / Math.max(1, col));
       sideCam.bottom = -span * (h / Math.max(1, col));
-      sideCam.position.set(orbit.target.x + 80, orbit.target.y + 8, orbit.target.z);
+      // Zoomed in it stands inside the map, or the outer wall is all there is to see.
+      const back = Math.min(80, camera.position.distanceTo(orbit.target) * 0.5);
+      sideCam.position.set(orbit.target.x + back, orbit.target.y + 8, orbit.target.z);
       sideCam.lookAt(orbit.target.x, orbit.target.y + 8, orbit.target.z);
       sideCam.updateProjectionMatrix();
-      renderer.setViewport(col * 2, 0, w - col * 2, h);
-      renderer.setScissor(col * 2, 0, w - col * 2, h);
+      renderer.setViewport(main + col, 0, col, h);
+      renderer.setScissor(main + col, 0, col, h);
       renderWithoutFog(sideCam);
     }
     frameCalls = renderer.info.render.calls;

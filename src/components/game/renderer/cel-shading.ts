@@ -348,32 +348,30 @@ export function createInkRenderer(renderer: THREE.WebGLRenderer): InkRenderer {
   quad.frustumCulled = false;
   const page = new THREE.Scene().add(quad);
   const flat = new THREE.OrthographicCamera();
-  const drawn = new THREE.Vector2();
+  const part = new THREE.Vector4();
   return {
     target,
     render(scene, camera, glow = null) {
-      // Flat (plan) cameras store depth differently; they are for measuring, not for looks.
-      if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
-        renderer.render(scene, camera);
-        return;
-      }
-      renderer.getDrawingBufferSize(drawn);
-      const width = Math.max(1, drawn.x);
-      const height = Math.max(1, drawn.y);
+      // Only as big as the part of the canvas it goes to: the editor can show several views at once.
+      renderer.getViewport(part).multiplyScalar(renderer.getPixelRatio());
+      const width = Math.max(1, Math.floor(part.z));
+      const height = Math.max(1, Math.floor(part.w));
       if (target.width !== width || target.height !== height) target.setSize(width, height);
       const u = material.uniforms;
       u.texel!.value.set(1 / width, 1 / height);
       u.line!.value = Math.max(1.4, height / 620);
       const lens = camera as THREE.PerspectiveCamera;
       u.nearFar!.value.set(lens.near, lens.far);
-      u.look!.value.set(look.outline, look.outlineOpacity, look.folds);
+      // Flat (plan) cameras store depth differently; they are for measuring, not for looks.
+      const deep = lens.isPerspectiveCamera;
+      u.look!.value.set(look.outline, deep ? look.outlineOpacity : 0, look.folds);
       u.perObject!.value = anyObjectInk ? 1 : 0;
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
       u.tGlow!.value = glow ? glow() : null;
       u.glow!.value = glow ? 0.5 : 0;
       // Maps with something glowing on them have always had a brighter sky and haze; keep that.
-      const fog = glow ? (scene.fog as (THREE.FogExp2 & THREE.Fog) | null) : null;
+      const fog = glow && deep ? (scene.fog as (THREE.FogExp2 & THREE.Fog) | null) : null;
       u.haze!.value.set(fog?.isFogExp2 ? fog.density : 0, fog?.isFog ? fog.near : 0, fog?.isFog ? fog.far : 0);
       if (fog) u.hazeColor!.value.copy(fog.color);
       renderer.setRenderTarget(null);

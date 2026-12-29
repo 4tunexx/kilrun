@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Map, Maximize, Play, LogOut, AlertTriangle, Settings, ChevronLeft, Flag, BellRing } from 'lucide-react';
+import { Map, Maximize, Play, LogOut, RotateCcw, AlertTriangle, Settings, ChevronLeft, Flag, BellRing } from 'lucide-react';
 import { MenuSfxRoot } from '../effects/menu-sfx';
 import { playSound } from '../effects/soundboard';
 import {
@@ -18,6 +18,8 @@ interface PauseMenuProps {
   onOpenEditor: () => void;
   onToggleFullscreen: () => void;
   onExit: () => void;
+  /** Set in Test Play and Live Test, which were started from the editor and go back to it. */
+  onRestart?: () => void;
   /** Competitive match currently in countdown/playing — enables Abandon Match. */
   showAbandon?: boolean;
   /** Escalating cooldown tier (in minutes) the player would incur next. */
@@ -50,6 +52,7 @@ export function PauseMenu({
   onOpenEditor,
   onToggleFullscreen,
   onExit,
+  onRestart,
   showAbandon,
   nextAbandonPenaltyMin,
   onAbandon,
@@ -233,6 +236,11 @@ export function PauseMenu({
           <Button className="w-full justify-start" size="lg" onClick={onResume}>
             <Play className="w-4 h-4 mr-2" /> Resume
           </Button>
+          {onRestart && (
+            <Button className="w-full justify-start" size="lg" variant="secondary" onClick={onRestart}>
+              <RotateCcw className="w-4 h-4 mr-2" /> Restart
+            </Button>
+          )}
           <Button className="w-full justify-start" size="lg" variant="secondary" onClick={onToggleFullscreen}>
             <Maximize className="w-4 h-4 mr-2" /> Toggle Fullscreen
           </Button>
@@ -244,7 +252,7 @@ export function PauseMenu({
           >
             <Settings className="w-4 h-4 mr-2" /> Graphics & audio
           </Button>
-          {isAdmin && (
+          {isAdmin && !onRestart && (
             <Button className="w-full justify-start" size="lg" variant="secondary" onClick={onOpenEditor}>
               <Map className="w-4 h-4 mr-2" /> Map Editor
             </Button>
@@ -255,7 +263,7 @@ export function PauseMenu({
             </Button>
           )}
           <Button className="w-full justify-start" size="lg" variant="destructive" onClick={onExit}>
-            <LogOut className="w-4 h-4 mr-2" /> Exit Match
+            <LogOut className="w-4 h-4 mr-2" /> {onRestart ? 'Back to editor' : 'Exit Match'}
           </Button>
           {showAbandon && (
             <Button

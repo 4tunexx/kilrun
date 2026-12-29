@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Trophy, Skull, Star, Coins, TrendingUp } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ResultsButtons } from '../../ui/results-buttons';
 import type { NetPlayerState, NetRoomState } from '../../net/types';
 import { notifyProgressionChanged } from '@/lib/game-progression-client';
 import { KP_DEFAULT } from '@/lib/kp';
@@ -20,6 +20,7 @@ interface Props {
   players: Map<string, NetPlayerState>;
   queue?: 'casual' | 'ranked';
   onContinue: () => void;
+  onRetry?: () => void;
 }
 
 export const CompetitiveResultsScreen: React.FC<Props> = ({
@@ -27,6 +28,7 @@ export const CompetitiveResultsScreen: React.FC<Props> = ({
   player,
   queue = 'casual',
   onContinue,
+  onRetry,
 }) => {
   const hasRecordedRef = useRef(false);
   const isPractice = isPracticeRoom(room.modeTag);
@@ -122,9 +124,7 @@ export const CompetitiveResultsScreen: React.FC<Props> = ({
         <p className="text-slate-500 uppercase font-bold tracking-widest mb-10">
           Cancelled by an admin — no rewards or KP change
         </p>
-        <Button size="lg" className="px-16 py-8 text-xl font-black uppercase rounded-2xl" onClick={onContinue}>
-          Return to Menu
-        </Button>
+        <ResultsButtons onContinue={onContinue} onRetry={onRetry} />
       </div>
     );
   }
@@ -193,9 +193,7 @@ export const CompetitiveResultsScreen: React.FC<Props> = ({
           </div>
         )}
       </div>
-      <Button size="lg" className="px-16 py-8 text-xl font-black uppercase rounded-2xl" onClick={onContinue}>
-        Return to Menu
-      </Button>
+      <ResultsButtons onContinue={onContinue} onRetry={onRetry} />
     </div>
   );
 };

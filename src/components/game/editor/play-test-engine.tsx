@@ -47,6 +47,17 @@ export function PlayTestEngine({
   const [ready, setReady] = useState(startLocal);
   const [equipped, setEquipped] = useState<SkinAttachment[]>(me?.skins ?? []);
 
+  /** Counts up with every restart, which gives the match a fresh start. */
+  const [run, setRun] = useState(0);
+  const restart = () => {
+    if (!local) {
+      // A real server lets each pass in once.
+      setReady(false);
+      setJoinToken(undefined);
+    }
+    setRun((n) => n + 1);
+  };
+
   // Test play can run the map under ANY mode (defaults to the map's own).
   const [mode, setMode] = useState<KilrunMode>(initialMode);
   const modePicker = (
@@ -88,7 +99,7 @@ export function PlayTestEngine({
     return () => {
       cancelled = true;
     };
-  }, [local]);
+  }, [local, run]);
 
   const draftDoc = useMemo(
     () => ({ ...prepareDocForPlayTest(doc).doc, gameMode: mode }) as MapDocument,
@@ -171,13 +182,14 @@ export function PlayTestEngine({
         {!local && testHere}
       </div>
       <KilrunEngine
-        key={`${mode}-${local}`}
+        key={`${mode}-${local}-${run}`}
         mode={mode}
         roomNameOverride={practiceRoom}
         draftDoc={draftDoc}
         joinOptions={joinOptions}
         equippedSkins={equipped}
         onExit={onClose}
+        onRestart={restart}
         isAdmin={sessionUser.isAdmin}
         practiceRole={
           simMode === 'deathrun' && (playTestRole === 'runner' || playTestRole === 'trapper')

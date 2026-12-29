@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Trophy, Skull, Coins, Star } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ResultsButtons } from '../../ui/results-buttons';
 import type { NetPlayerState, NetRoomState } from '../../net/types';
 import { notifyProgressionChanged } from '@/lib/game-progression-client';
 import {
@@ -15,9 +15,10 @@ interface ResultsScreenProps {
   room: NetRoomState;
   player: NetPlayerState;
   onContinue: () => void;
+  onRetry?: () => void;
 }
 
-export const ResultsScreen: React.FC<ResultsScreenProps> = ({ room, player, onContinue }) => {
+export const ResultsScreen: React.FC<ResultsScreenProps> = ({ room, player, onContinue, onRetry }) => {
   const hasRecordedRef = useRef(false);
   const isPractice = isPracticeRoom(room.modeTag);
   const [rewards, setRewards] = useState<{ xpEarned: number; vpEarned: number } | null>(
@@ -72,9 +73,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({ room, player, onCo
         <p className="text-slate-500 uppercase font-bold tracking-widest mb-10">
           Cancelled by an admin — no rewards granted
         </p>
-        <Button size="lg" className="px-16 py-8 text-xl font-black uppercase rounded-2xl" onClick={onContinue}>
-          Return to Menu
-        </Button>
+        <ResultsButtons onContinue={onContinue} onRetry={onRetry} />
       </div>
     );
   }
@@ -116,9 +115,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({ room, player, onCo
         </div>
       </div>
 
-      <Button size="lg" className="px-16 py-8 text-xl font-black uppercase rounded-2xl" onClick={onContinue}>
-        Return to Menu
-      </Button>
+      <ResultsButtons onContinue={onContinue} onRetry={onRetry} />
     </div>
   );
 };
