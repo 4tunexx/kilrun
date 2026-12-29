@@ -19,6 +19,7 @@ import { ReactiveHost } from '../sim/reactive-host.js';
 import {
   FINISH_X,
   LOBBY_COUNTDOWN_MS,
+  PATCH_MS,
   MATCH_DURATION_MS,
   MIN_PLAYERS_TO_START,
   OBSTACLE_DAMAGE,
@@ -94,6 +95,7 @@ import {
   reportMatchResults,
 } from '../match-report.js';
 import { fetchActiveMapPayload } from '../active-map.js';
+import { MapSource } from '../lib/map-source.js';
 import { RoomPluginRuntime } from '../plugin-runtime.js';
 import { pluginRoomModeTag, publishedMapModeKey } from '../../../shared/plugin-source.js';
 import { ensurePowerDefinitionsLoaded } from '../power-defs.js';
@@ -357,7 +359,6 @@ export class DeathrunRoom extends Room<RoomState> {
   /** Clamp box — expanded from custom map AABB when loaded. */
   private worldBounds: WorldBounds = { ...DEFAULT_WORLD_BOUNDS };
   /** First joiner — may load MAIN map; admins always may. */
-  private hostSessionId: string | null = null;
   private adminSessions = new Set<string>();
   /** Admin OR moderator sessions — eligible for the reserved staff join seat. */
   private staffSessions = new Set<string>();
@@ -409,6 +410,7 @@ export class DeathrunRoom extends Room<RoomState> {
    * pushes the in-editor draft via loadCustomMap.
    */
   protected usePublishedActiveMap = true;
+  private readonly mapSource = new MapSource(() => !this.usePublishedActiveMap);
   private mapPlugins = new RoomPluginRuntime();
 
   onCreate() {
@@ -429,7 +431,7 @@ export class DeathrunRoom extends Room<RoomState> {
     });
     // Stream state at the sim rate (30 Hz) instead of Colyseus' 20 Hz default
     // so clients get a steady position feed and movement doesn't stutter.
-    this.setPatchRate(TICK_DT_MS);
+    this.setPatchRate(PATCH_MS);
     this.state.modeTag = pluginRoomModeTag(this.roomName, 'deathrun');
     // Soft lobby pad only — NEVER seed DEATHRUN_TRACK hazards here.
     // Those used to linger whenever loadCustomMap failed (non-host, late join, etc.)
@@ -735,19 +737,10 @@ export class DeathrunRoom extends Room<RoomState> {
           triggerZones?: unknown;
         }
       ) => {
-        if (this.state.phase !== 'lobby' && this.state.phase !== 'countdown') return;
-        // First push: any client may apply the cloud Active map (all clients fetch the same doc).
-        // After that: only host/admin can replace (anti-grief).
-        const isStaffOrHost =
-          this.adminSessions.has(client.sessionId) ||
-          client.sessionId === this.hostSessionId;
-        if (this.customMapLoaded && !isStaffOrHost) {
-          console.warn(
-            `[DeathrunRoom] loadCustomMap rejected for ${client.sessionId} (map already loaded; not host/admin)`
-          );
-          return;
-        }
-        this.bootstrapCustomMap(data, `client:${client.sessionId}`);
+        this.mapSource.offer(this.adminSessions.has(client.sessionId), () => {
+          if (this.state.phase !== 'lobby' && this.state.phase !== 'countdown') return;
+          this.bootstrapCustomMap(data, `client:${client.sessionId}`);
+        });
       }
     );
 
@@ -755,7 +748,7 @@ export class DeathrunRoom extends Room<RoomState> {
 
     if (this.usePublishedActiveMap) {
       void fetchActiveMapPayload(publishedMapModeKey(this.roomName)).then((active) => {
-        if (!active || this.customMapLoaded) return;
+        if (!this.mapSource.answered(!!active) || !active) return;
         this.bootstrapCustomMap(
           active.payload as Parameters<DeathrunRoom['bootstrapCustomMap']>[0],
           `server:${active.name}`
@@ -998,7 +991,6 @@ export class DeathrunRoom extends Room<RoomState> {
       throw new Error('Room is full');
     }
 
-    if (!this.hostSessionId) this.hostSessionId = client.sessionId;
     if (claims.isAdmin) this.adminSessions.add(client.sessionId);
     if (claims.isStaff) this.staffSessions.add(client.sessionId);
 
@@ -1088,9 +1080,6 @@ export class DeathrunRoom extends Room<RoomState> {
     this.lastChatAt.delete(client.sessionId);
     this.mutedUntil.delete(client.sessionId);
     this.steamIdBySession.delete(client.sessionId);
-    if (this.hostSessionId === client.sessionId) {
-      this.hostSessionId = this.state.players.keys().next().value ?? null;
-    }
 
     if (this.state.phase === 'playing' && client.sessionId === this.state.trapperSessionId) {
       this.endRound('runner');

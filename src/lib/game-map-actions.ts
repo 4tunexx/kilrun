@@ -89,7 +89,12 @@ export async function getActiveCloudMapDocument(
     where: { mode: normalized, isActive: true },
     orderBy: { updatedAt: 'desc' },
   });
-  if (!row) return null;
+  if (!row) {
+    // Loaded only when needed: it brings the whole map builder along.
+    const { builtInMap } = await import('@/lib/built-in-maps');
+    const own = builtInMap(normalized);
+    return own && { ...own, localId: null, thumbnailUrl: null, updatedAt: new Date(0).toISOString() };
+  }
   try {
     const document = JSON.parse(row.documentJson) as MapDocument;
     return {

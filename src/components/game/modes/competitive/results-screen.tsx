@@ -66,7 +66,7 @@ export const CompetitiveResultsScreen: React.FC<Props> = ({
   const resultKnown = lockedWinnerRef.current !== null;
   const won = lockedWinnerRef.current === team;
   const ranked = queue === 'ranked' || room.modeTag === 'competitive_ranked' || room.modeTag === 'battleroyale_ranked';
-  const isBr = room.modeTag === 'battleroyale' || room.modeTag === 'battleroyale_ranked';
+  const isBr = !!room.modeTag?.startsWith('battleroyale');
 
   // Only accept the server-authored reward snapshot. Client-side stats are
   // display data, not evidence that a reward was granted.

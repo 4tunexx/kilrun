@@ -48,6 +48,7 @@ import {
   HORDE_MIN_PLAYERS_TO_START,
   HORDE_SEARCH_MS,
   LOBBY_COUNTDOWN_MS,
+  PATCH_MS,
   OBSTACLE_DAMAGE,
   OBSTACLE_HIT_COOLDOWN_MS,
   PLAYER_RADIUS,
@@ -133,6 +134,7 @@ import {
   reportMatchResults,
 } from '../match-report.js';
 import { fetchActiveMapPayload } from '../active-map.js';
+import { MapSource } from '../lib/map-source.js';
 import { RoomPluginRuntime } from '../plugin-runtime.js';
 import { mergeShopPool } from '../plugin-catalog.js';
 import { pluginRoomModeTag, publishedMapModeKey } from '../../../shared/plugin-source.js';
@@ -397,10 +399,9 @@ export class HordeRoom extends Room<RoomState> {
   private lastHealAt = new Map<string, number>();
   private resultsElapsedMs = 0;
   private worldBounds: WorldBounds = { ...DEFAULT_WORLD_BOUNDS };
-  private hostSessionId: string | null = null;
-  private customMapLoaded = false;
   /** Practice rooms set false — never load/replace with published MAIN. */
   protected usePublishedActiveMap = true;
+  private readonly mapSource = new MapSource(() => !this.usePublishedActiveMap);
   /** Test play: every weapon, skin and power-up is free at any time. */
   protected freeShop = false;
   private mapPlugins = new RoomPluginRuntime();
@@ -535,7 +536,7 @@ export class HordeRoom extends Room<RoomState> {
     this.maxClients = this.capacity + 1;
     this.refreshConfig();
     // Match state stream to the sim tick (30 Hz) for smooth movement.
-    this.setPatchRate(TICK_DT_MS);
+    this.setPatchRate(PATCH_MS);
     this.state.modeTag = pluginRoomModeTag(this.roomName, 'horde');
     // Small default arena until MAIN map loads
     this.state.platforms.push(
@@ -831,111 +832,12 @@ export class HordeRoom extends Room<RoomState> {
     });
 
     this.onMessage('loadCustomMap', (client, data: Record<string, unknown>) => {
-      if (this.state.phase !== 'lobby' && this.state.phase !== 'countdown') return;
-      const isStaffOrHost =
-        this.adminSessions.has(client.sessionId) || client.sessionId === this.hostSessionId;
-      if (this.customMapLoaded && !isStaffOrHost) return;
       // The places decide the map here, not whoever joined first.
       if (this.levelMode) return;
-
-      const platforms = data?.platforms as PlatformBlueprint[] | undefined;
-      if (!Array.isArray(platforms) || platforms.length === 0) return;
-      this.customMapLoaded = true;
-
-      this.applyModeSettings(data);
-      this.applyShopSettings(data);
-
-      while (this.state.platforms.length > 0) this.state.platforms.pop();
-      this.state.platforms.push(...createFromBlueprints(platforms));
-      this.padIndex.rebuild(this.state.platforms);
-    this.monsterNav = buildPadNavGraph(Array.from(this.state.platforms));
-      this.solidFx.load(platforms);
-      this.reactive.load(platforms, this.state);
-      this.platformMotion.clear();
-      this.matchElapsedMs = 0;
-
-      this.staticHazards = Array.isArray(data?.obstacles)
-        ? (data.obstacles as ObstacleBlueprint[])
-        : [];
-      this.rebuildStaticObstacles();
-
-      // Apply combat/physics overrides.
-      const cs = data?.combatSettings as Record<string, unknown> | undefined;
-      if (cs && typeof cs === 'object') {
-        this.combatPhysOpts = {
-          gravity: typeof cs.gravity === 'number' ? cs.gravity : undefined,
-          jumpVelocity: typeof cs.jumpVelocity === 'number' ? cs.jumpVelocity : undefined,
-          doubleJumpVelocity: typeof cs.doubleJumpVelocity === 'number' ? cs.doubleJumpVelocity : undefined,
-          doubleJumpEnabled: typeof cs.doubleJumpEnabled === 'boolean' ? cs.doubleJumpEnabled : undefined,
-          jumpCutMult: typeof cs.jumpCutMult === 'number' ? cs.jumpCutMult : undefined,
-          coyoteMs: typeof cs.coyoteMs === 'number' ? cs.coyoteMs : undefined,
-          jumpBufferMs: typeof cs.jumpBufferMs === 'number' ? cs.jumpBufferMs : undefined,
-          walkSpeed: typeof cs.walkSpeed === 'number' ? cs.walkSpeed : undefined,
-          sprintMult: typeof cs.sprintMult === 'number' ? cs.sprintMult : undefined,
-          crouchMult: typeof cs.crouchMult === 'number' ? cs.crouchMult : undefined,
-          maxFallSpeed: typeof cs.maxFallSpeed === 'number' ? cs.maxFallSpeed : undefined,
-          apexGravMult: typeof cs.apexGravMult === 'number' ? cs.apexGravMult : undefined,
-          slideEnabled: typeof cs.slideEnabled === 'boolean' ? cs.slideEnabled : undefined,
-          slideMult: typeof cs.slideMult === 'number' ? cs.slideMult : undefined,
-          slideDurationMs: typeof cs.slideDurationMs === 'number' ? cs.slideDurationMs : undefined,
-          slideCooldownMs: typeof cs.slideCooldownMs === 'number' ? cs.slideCooldownMs : undefined,
-
-          weaponWeight: cs.weaponWeight !== false,
-          wallJumpEnabled: resolveWallJumpEnabled(cs),
-          wallJumpHorizVel: typeof cs.wallJumpHorizVel === 'number' ? cs.wallJumpHorizVel : undefined,
-          wallJumpVertVel: typeof cs.wallJumpVertVel === 'number' ? cs.wallJumpVertVel : undefined,
-          wallSlideGravMult: typeof cs.wallSlideGravMult === 'number' ? cs.wallSlideGravMult : undefined,
-          customMoves: Array.isArray(data?.customMoves)
-            ? (data.customMoves as unknown as CustomMoveDef[])
-            : undefined,
-        };
-      }
-
-      if (Array.isArray(data?.playerSpawns) && (data.playerSpawns as SpawnPoint[]).length) {
-        this.playerSpawns = (data.playerSpawns as SpawnPoint[]).map((s) => ({ ...s }));
-      } else if (data?.spawn) {
-        this.playerSpawns = [{ ...(data.spawn as SpawnPoint) }];
-      }
-
-      this.monsterSpawnPoints = Array.isArray(data?.monsterSpawns)
-        ? (data.monsterSpawns as MonsterSpawnBlueprint[]).map((m) => ({ ...m }))
-        : this.monsterSpawnPoints;
-      this.waveAnchors = Array.isArray(data?.waveAnchors)
-        ? (data.waveAnchors as { waveNumber: number; difficultyMultiplier: number }[]).map((w) => ({
-            ...w,
-          }))
-        : [];
-
-      this.healthFloors = Array.isArray(data?.healthFloors)
-        ? (data.healthFloors as PadZone[])
-        : [];
-      this.redZones = Array.isArray(data?.redZones) ? (data.redZones as PadZone[]) : [];
-      this.revivePads = Array.isArray(data?.revivePads) ? (data.revivePads as PadZone[]) : [];
-      this.customButtons = Array.isArray(data?.buttons) ? (data.buttons as ButtonZone[]) : [];
-      this.zones.load(data?.triggerZones);
-      this.customActions = Array.isArray(data?.actions) ? (data.actions as ActionZone[]) : [];
-      this.customTeleports = Array.isArray(data?.teleports)
-        ? (data.teleports as TeleportZone[])
-        : [];
-      this.buttonArmRemaining.clear();
-
-      if (data.worldBounds) {
-        this.worldBounds = { ...(data.worldBounds as WorldBounds) };
-      }
-
-      Array.from(this.state.players.values()).forEach((player, index) => {
-        this.applySpawnPosition(player, index);
-        player.vz = 0;
+      this.mapSource.offer(this.adminSessions.has(client.sessionId), () => {
+        if (this.state.phase !== 'lobby' && this.state.phase !== 'countdown') return;
+        if (this.applyMapGeometry(data)) this.applyMapSettings(data);
       });
-
-      console.log(
-        `[HordeRoom] map loaded: ${platforms.length} pads, ${this.monsterSpawnPoints.length} monster spawns`
-      );
-      this.mapPlugins.load(data);
-      this.shopItems = mergeShopPool(
-        this.shopItems,
-        this.mapPlugins.shopPool() as Parameters<typeof mergeShopPool>[1]
-      );
     });
 
     void ensurePowerDefinitionsLoaded();
@@ -1087,8 +989,8 @@ export class HordeRoom extends Room<RoomState> {
   private syncActiveMapFromCloud(force = false) {
     if (!this.usePublishedActiveMap) return;
     void fetchActiveMapPayload(publishedMapModeKey(this.roomName)).then((active) => {
-      if (!active) return;
-      if (this.customMapLoaded && !force) return;
+      const wanted = force ? !!active : this.mapSource.answered(!!active);
+      if (!active || !wanted) return;
       if (!this.applyMapGeometry(active.payload)) return;
       console.log(`[HordeRoom] MAIN map loaded from server (${active.name})`);
       this.applyMapSettings(active.payload as Record<string, unknown>);
@@ -1116,6 +1018,8 @@ export class HordeRoom extends Room<RoomState> {
         this.playerSpawns = (data.playerSpawns as { x: number; y: number; z: number }[]).map(
           (s) => ({ ...s })
         );
+      } else if (data.spawn) {
+        this.playerSpawns = [{ ...data.spawn }];
       }
       if (Array.isArray(data.monsterSpawns)) {
         this.monsterSpawnPoints = data.monsterSpawns as MonsterSpawnBlueprint[];
@@ -1173,7 +1077,6 @@ export class HordeRoom extends Room<RoomState> {
             : undefined,
         };
       }
-      this.customMapLoaded = true;
       Array.from(this.state.players.values()).forEach((player, index) => {
         this.applySpawnPosition(player, index);
         player.vz = 0;
@@ -1211,7 +1114,6 @@ export class HordeRoom extends Room<RoomState> {
       throw new Error('Room is full');
     }
 
-    if (!this.hostSessionId) this.hostSessionId = client.sessionId;
     if (claims.isAdmin) this.adminSessions.add(client.sessionId);
     if (claims.isStaff) this.staffSessions.add(client.sessionId);
 
@@ -1284,9 +1186,6 @@ export class HordeRoom extends Room<RoomState> {
     this.lastChatAt.delete(client.sessionId);
     this.mutedUntil.delete(client.sessionId);
     this.steamIdBySession.delete(client.sessionId);
-    if (this.hostSessionId === client.sessionId) {
-      this.hostSessionId = this.state.players.keys().next().value ?? null;
-    }
     if (this.state.phase === 'playing') {
       const alive = Array.from(this.state.players.values()).filter((p) => p.isAlive);
       if (alive.length === 0) this.endMatch('horde');

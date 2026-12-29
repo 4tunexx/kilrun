@@ -69,6 +69,11 @@ export {
   MELEE_DURATION_MS,
 } from '../../../shared/sim-constants.js';
 
+/**
+ * How often players get an update. A touch under one tick on purpose: Windows timers move in
+ * 15.6 ms steps, so asking for 33 gave 47 (21 updates a second instead of 30).
+ */
+export const PATCH_MS = 31;
 export const MIN_PLAYERS_TO_START = 1;
 export const HORDE_MIN_PLAYERS_TO_START = 4;
 export const COMPETITIVE_MIN_PLAYERS_TO_START = 2;

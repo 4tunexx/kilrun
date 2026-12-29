@@ -1650,9 +1650,8 @@ export default function GameHubInterface({
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2 text-2xl">
               <ShieldAlert className="w-6 h-6 text-primary" />
-              {competitiveQueue === 'ranked'
-                ? 'Ranked Competitive Agreement'
-                : 'Competitive Casual Agreement'}
+              {competitiveQueue === 'ranked' ? 'Ranked' : 'Casual'}{' '}
+              {pendingCompetitiveMode === 'battleroyale' ? 'Battle Royale' : 'Competitive'}
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="text-slate-300 space-y-2 text-sm">
@@ -1668,7 +1667,7 @@ export default function GameHubInterface({
                   </>
                 ) : (
                   <p>
-                    Casual Competitive awards XP, VP, KD and achievements —{' '}
+                    Casual matches award XP, VP, KD and achievements —{' '}
                     <span className="font-semibold text-slate-200">your KP rank will not change</span>.
                   </p>
                 )}

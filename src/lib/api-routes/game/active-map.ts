@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { normalizeKilrunMode } from '@/lib/game-modes';
 import type { MapDocument } from '@/components/game/editor/map-document';
 import { buildMapPayload } from '@/lib/map-payload';
+import { builtInMap } from '@/lib/built-in-maps';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,16 @@ export async function GET(req: NextRequest) {
       where: { mode, isActive: true },
       orderBy: { updatedAt: 'desc' },
     });
+    const own = row ? null : builtInMap(mode);
+    if (own) {
+      const built = await buildMapPayload(own.document, mode);
+      if (built) {
+        return NextResponse.json(
+          { ok: true, map: { id: own.id, localId: null, name: own.name, mode, thumbnailUrl: null, payload: built.payload } },
+          { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
+        );
+      }
+    }
     if (!row) {
       return NextResponse.json(
         { ok: true, map: null },

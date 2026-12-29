@@ -15,6 +15,7 @@ import { ReactiveHost } from '../sim/reactive-host.js';
 import {
   COMPETITIVE_MIN_PLAYERS_TO_START,
   LOBBY_COUNTDOWN_MS,
+  PATCH_MS,
   OBSTACLE_DAMAGE,
   OBSTACLE_HIT_COOLDOWN_MS,
   PLAYER_RADIUS,
@@ -103,6 +104,7 @@ import {
   reportMatchResults,
 } from '../match-report.js';
 import { fetchActiveMapPayload } from '../active-map.js';
+import { MapSource } from '../lib/map-source.js';
 import { RoomPluginRuntime } from '../plugin-runtime.js';
 import { mergeShopPool } from '../plugin-catalog.js';
 import { pluginRoomModeTag, publishedMapModeKey } from '../../../shared/plugin-source.js';
@@ -349,10 +351,12 @@ export class CompetitiveRoom extends Room<RoomState> {
   private wasShootHeld = new Map<string, boolean>();
   private resultsElapsedMs = 0;
   protected worldBounds: WorldBounds = { ...DEFAULT_WORLD_BOUNDS };
-  private hostSessionId: string | null = null;
   private customMapLoaded = false;
   /** Practice rooms set false — never load/replace with published MAIN. */
   protected usePublishedActiveMap = true;
+  private readonly mapSource = new MapSource(() => !this.usePublishedActiveMap);
+  /** What this match calls itself to players, the results screen and staff. */
+  protected modeName: 'competitive' | 'battleroyale' = 'competitive';
   /** Test play: every weapon, skin and power-up is free at any time. */
   protected freeShop = false;
   private mapPlugins = new RoomPluginRuntime();
@@ -555,10 +559,9 @@ export class CompetitiveRoom extends Room<RoomState> {
 
   onCreate(options: JoinOptions = {}) {
     this.setState(new RoomState());
-    // Match state stream to the sim tick (30 Hz) for smooth movement.
-    this.setPatchRate(TICK_DT_MS);
+    this.setPatchRate(PATCH_MS);
     const named = String((this as unknown as { roomName?: string }).roomName ?? '');
-    this.state.modeTag = pluginRoomModeTag(named, 'competitive');
+    this.state.modeTag = pluginRoomModeTag(named, this.modeName);
 
     this.rankKey =
       typeof options.rankKey === 'string' && options.rankKey.trim()
@@ -729,7 +732,7 @@ export class CompetitiveRoom extends Room<RoomState> {
         const mention = detectStaffMention(text);
         if (mention) {
           void reportChatFlag({
-            mode: 'competitive',
+            mode: this.modeName,
             roomId: this.roomId,
             username: player.username,
             userId: player.userId,
@@ -933,191 +936,9 @@ export class CompetitiveRoom extends Room<RoomState> {
     });
 
     this.onMessage('loadCustomMap', (client, data: Record<string, unknown>) => {
-      if (this.state.phase !== 'lobby' && this.state.phase !== 'countdown') return;
-      const isStaffOrHost =
-        this.adminSessions.has(client.sessionId) || client.sessionId === this.hostSessionId;
-      if (this.customMapLoaded && !isStaffOrHost) return;
-
-      const platforms = data?.platforms as PlatformBlueprint[] | undefined;
-      if (!Array.isArray(platforms) || platforms.length === 0) return;
-      this.customMapLoaded = true;
-
-      const settings = mergeModeRules(
-        pluginModeRules(this.roomName),
-        'competitive',
-        (data?.modeSettings as Record<string, CompetitiveModeSettings | undefined> | undefined)?.[this.modeSettingsKey]
-      );
-      if (settings) {
-        this.applyExtraModeSettings(settings as unknown as Record<string, unknown>);
-        if (typeof settings.warmupSec === 'number' && Number.isFinite(settings.warmupSec)) {
-          this.lobbyCountdownMs = Math.max(0, settings.warmupSec) * 1000;
-        }
-        if (typeof settings.buyTimeSec === 'number' && Number.isFinite(settings.buyTimeSec)) {
-          this.buyTimeMs = Math.max(0, settings.buyTimeSec) * 1000;
-        }
-        if (
-          typeof settings.roundTimeSec === 'number' &&
-          Number.isFinite(settings.roundTimeSec)
-        ) {
-          this.roundTimeMs = Math.max(15, settings.roundTimeSec) * 1000;
-        }
-        if (typeof settings.roundCount === 'number' && Number.isFinite(settings.roundCount)) {
-          this.maxRounds = Math.max(1, Math.min(12, Math.floor(settings.roundCount)));
-        }
-        if (
-          typeof settings.overtimeSec === 'number' &&
-          Number.isFinite(settings.overtimeSec)
-        ) {
-          this.overtimeMs = Math.max(0, settings.overtimeSec) * 1000;
-        }
-        if (
-          !this.fixedTeamSize &&
-          typeof settings.maxPlayersPerTeam === 'number' &&
-          Number.isFinite(settings.maxPlayersPerTeam)
-        ) {
-          this.maxPlayersPerTeam = Math.max(1, Math.min(8, Math.floor(settings.maxPlayersPerTeam)));
-          // +1 reserved staff-only seat — see the claims.isStaff guard in onJoin.
-          this.maxClients = this.maxPlayersPerTeam * this.teamRoles().length + 1;
-        }
-        if (typeof settings.friendlyFire === 'boolean') {
-          this.friendlyFire = settings.friendlyFire;
-        }
-        if (typeof settings.respawnInRound === 'boolean') {
-          this.respawnInRound = settings.respawnInRound;
-        }
-        this.killLimit = normalizeKillLimit(settings.killLimit);
-        this.hillScoreLimit = normalizeKillLimit(settings.hillScoreLimit);
-        this.flagCaptureLimit = normalizeKillLimit(settings.flagCaptureLimit);
-      }
-
-      const shopRaw = data?.shopSettings as {
-        items?: unknown[];
-        powerUps?: unknown[];
-        skins?: unknown[];
-        startingCredits?: number;
-        creditsPerKill?: number;
-      } | undefined;
-      if (shopRaw?.items && Array.isArray(shopRaw.items)) {
-        this.shopItems = shopRaw.items.filter(
-          (it) =>
-            !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
-        ) as CompetitiveRoom['shopItems'];
-      }
-      if (shopRaw?.powerUps && Array.isArray(shopRaw.powerUps)) {
-        this.shopPowerUps = shopRaw.powerUps.filter(
-          (it) =>
-            !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
-        ) as CompetitiveRoom['shopPowerUps'];
-      }
-      if (shopRaw?.skins && Array.isArray(shopRaw.skins)) {
-        this.shopSkins = shopRaw.skins.filter(
-          (it) =>
-            !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
-        ) as CompetitiveRoom['shopSkins'];
-      }
-      const previousCredits = this.startingCredits;
-      if (typeof shopRaw?.startingCredits === 'number' && Number.isFinite(shopRaw.startingCredits)) {
-        this.startingCredits = Math.max(0, shopRaw.startingCredits);
-      }
-      if (typeof shopRaw?.creditsPerKill === 'number' && Number.isFinite(shopRaw.creditsPerKill)) {
-        this.creditsPerKill = Math.max(0, shopRaw.creditsPerKill);
-      }
-      shiftStartingCredits(this.state.players.values(), previousCredits, this.startingCredits);
-
-      while (this.state.platforms.length > 0) this.state.platforms.pop();
-      this.state.platforms.push(...createFromBlueprints(platforms));
-      this.padIndex.rebuild(this.state.platforms);
-      this.solidFx.load(platforms);
-      this.reactive.load(platforms, this.state);
-      this.platformMotion.clear();
-      this.matchElapsedMs = 0;
-
-      while (this.state.obstacles.length > 0) this.state.obstacles.pop();
-      const hazards = Array.isArray(data?.obstacles)
-        ? (data.obstacles as ObstacleBlueprint[])
-        : [];
-      if (hazards.length) {
-        this.state.obstacles.push(...createObstaclesFromBlueprints(hazards));
-      }
-
-      const teamA = data?.teamASpawns as SpawnPoint[] | undefined;
-      const teamB = data?.teamBSpawns as SpawnPoint[] | undefined;
-      const teamC = data?.teamCSpawns as SpawnPoint[] | undefined;
-      if (Array.isArray(teamC) && teamC.length) this.teamCSpawns = teamC.map((s) => ({ ...s }));
-      if (Array.isArray(teamA) && teamA.length) {
-        this.teamASpawns = teamA.map((s) => ({ ...s }));
-      }
-      if (Array.isArray(teamB) && teamB.length) {
-        this.teamBSpawns = teamB.map((s) => ({ ...s }));
-      }
-
-      const payloads = data?.pushPayloads as PushPayloadSim[] | undefined;
-      this.pushPayloads = Array.isArray(payloads)
-        ? payloads.map((p) => ({
-            ...p,
-            t: typeof p.t === 'number' ? Math.min(1, Math.max(0, p.t)) : 0.5,
-            pushStrength: Math.max(0.5, p.pushStrength ?? 3),
-            pushRadius: Math.max(0.8, p.pushRadius ?? 1.8),
-            winEpsilon: Math.max(0.02, p.winEpsilon ?? 0.08),
-          }))
-        : [];
-      this.pushWinPending = null;
-      this.loadControlPoints(data?.controlPoints);
-      this.loadCtfFlags(data?.ctfFlags);
-      this.zones.load(data?.triggerZones);
-
-      this.customButtons = Array.isArray(data?.buttons) ? (data.buttons as ButtonZone[]) : [];
-      this.customActions = Array.isArray(data?.actions) ? (data.actions as ActionZone[]) : [];
-      this.customTeleports = Array.isArray(data?.teleports)
-        ? (data.teleports as TeleportZone[])
-        : [];
-      this.buttonArmRemaining.clear();
-
-      if (data.worldBounds) {
-        this.worldBounds = { ...(data.worldBounds as WorldBounds) };
-      }
-
-      // Apply combat/physics overrides.
-      const cs = data?.combatSettings as Record<string, unknown> | undefined;
-      if (cs && typeof cs === 'object') {
-        this.combatPhysOpts = {
-          gravity: typeof cs.gravity === 'number' ? cs.gravity : undefined,
-          jumpVelocity: typeof cs.jumpVelocity === 'number' ? cs.jumpVelocity : undefined,
-          doubleJumpVelocity: typeof cs.doubleJumpVelocity === 'number' ? cs.doubleJumpVelocity : undefined,
-          doubleJumpEnabled: typeof cs.doubleJumpEnabled === 'boolean' ? cs.doubleJumpEnabled : undefined,
-          jumpCutMult: typeof cs.jumpCutMult === 'number' ? cs.jumpCutMult : undefined,
-          coyoteMs: typeof cs.coyoteMs === 'number' ? cs.coyoteMs : undefined,
-          jumpBufferMs: typeof cs.jumpBufferMs === 'number' ? cs.jumpBufferMs : undefined,
-          walkSpeed: typeof cs.walkSpeed === 'number' ? cs.walkSpeed : undefined,
-          sprintMult: typeof cs.sprintMult === 'number' ? cs.sprintMult : undefined,
-          crouchMult: typeof cs.crouchMult === 'number' ? cs.crouchMult : undefined,
-          maxFallSpeed: typeof cs.maxFallSpeed === 'number' ? cs.maxFallSpeed : undefined,
-          apexGravMult: typeof cs.apexGravMult === 'number' ? cs.apexGravMult : undefined,
-          slideEnabled: typeof cs.slideEnabled === 'boolean' ? cs.slideEnabled : undefined,
-          slideMult: typeof cs.slideMult === 'number' ? cs.slideMult : undefined,
-          slideDurationMs: typeof cs.slideDurationMs === 'number' ? cs.slideDurationMs : undefined,
-          slideCooldownMs: typeof cs.slideCooldownMs === 'number' ? cs.slideCooldownMs : undefined,
-
-          weaponWeight: cs.weaponWeight !== false,
-          wallJumpEnabled: resolveWallJumpEnabled(cs),
-          wallJumpHorizVel: typeof cs.wallJumpHorizVel === 'number' ? cs.wallJumpHorizVel : undefined,
-          wallJumpVertVel: typeof cs.wallJumpVertVel === 'number' ? cs.wallJumpVertVel : undefined,
-          wallSlideGravMult: typeof cs.wallSlideGravMult === 'number' ? cs.wallSlideGravMult : undefined,
-          customMoves: Array.isArray(data?.customMoves)
-            ? (data.customMoves as unknown as CustomMoveDef[])
-            : undefined,
-        };
-      }
-
-      this.assignTeamsAndSpawn();
-      console.log(
-        `[CompetitiveRoom] map loaded: ${platforms.length} pads, A=${this.teamASpawns.length} B=${this.teamBSpawns.length}, push=${this.pushPayloads.length}`
-      );
-      this.mapPlugins.load(data);
-      this.shopItems = mergeShopPool(
-        this.shopItems,
-        this.mapPlugins.shopPool() as Parameters<typeof mergeShopPool>[1]
-      );
+      this.mapSource.offer(this.adminSessions.has(client.sessionId), () => {
+        if (this.state.phase === 'lobby' || this.state.phase === 'countdown') this.applyMap(data);
+      });
     });
 
     void ensurePowerDefinitionsLoaded();
@@ -1148,105 +969,198 @@ export class CompetitiveRoom extends Room<RoomState> {
   private syncActiveMapFromCloud(force = false) {
     if (!this.usePublishedActiveMap) return;
     void fetchActiveMapPayload(publishedMapModeKey(this.roomName)).then((active) => {
-      if (!active) return;
-      if (this.customMapLoaded && !force) return;
-      const pads = active.payload.platforms as PlatformBlueprint[] | undefined;
-      if (!Array.isArray(pads) || pads.length === 0) return;
-      const data = active.payload;
-      while (this.state.platforms.length > 0) this.state.platforms.pop();
-      this.state.platforms.push(...createFromBlueprints(pads));
-      this.padIndex.rebuild(this.state.platforms);
-      this.solidFx.load(pads);
-      this.reactive.load(pads, this.state);
-      this.platformMotion.clear();
-      this.matchElapsedMs = 0;
-      while (this.state.obstacles.length > 0) this.state.obstacles.pop();
-      const hazards = Array.isArray(data.obstacles)
-        ? (data.obstacles as ObstacleBlueprint[])
-        : [];
-      if (hazards.length) {
-        this.state.obstacles.push(...createObstaclesFromBlueprints(hazards));
-      }
-      const teamA = data.teamASpawns as { x: number; y: number; z: number }[] | undefined;
-      const teamB = data.teamBSpawns as { x: number; y: number; z: number }[] | undefined;
-      const teamC = data.teamCSpawns as { x: number; y: number; z: number }[] | undefined;
-      if (Array.isArray(teamC) && teamC.length) this.teamCSpawns = teamC.map((s) => ({ ...s }));
-      if (Array.isArray(teamA) && teamA.length) this.teamASpawns = teamA.map((s) => ({ ...s }));
-      if (Array.isArray(teamB) && teamB.length) this.teamBSpawns = teamB.map((s) => ({ ...s }));
-      const payloads = data.pushPayloads as PushPayloadSim[] | undefined;
-      this.pushPayloads = Array.isArray(payloads)
-        ? payloads.map((p) => ({
-            ...p,
-            t: typeof p.t === 'number' ? Math.min(1, Math.max(0, p.t)) : 0.5,
-            pushStrength: Math.max(0.5, p.pushStrength ?? 3),
-            pushRadius: Math.max(0.8, p.pushRadius ?? 1.8),
-            winEpsilon: Math.max(0.02, p.winEpsilon ?? 0.08),
-          }))
-        : [];
-      this.pushWinPending = null;
-      this.loadControlPoints(data.controlPoints);
-      this.loadCtfFlags(data.ctfFlags);
-      this.zones.load(data.triggerZones);
-      this.customButtons = Array.isArray(data.buttons) ? (data.buttons as ButtonZone[]) : [];
-      this.customActions = Array.isArray(data.actions) ? (data.actions as ActionZone[]) : [];
-      this.customTeleports = Array.isArray(data.teleports)
-        ? (data.teleports as TeleportZone[])
-        : [];
-      this.buttonArmRemaining.clear();
-      if (data.worldBounds) {
-        this.worldBounds = { ...(data.worldBounds as WorldBounds) };
-      }
-      const cs = data.combatSettings as Record<string, unknown> | undefined;
-      if (cs && typeof cs === 'object') {
-        this.combatPhysOpts = {
-          gravity: typeof cs.gravity === 'number' ? cs.gravity : undefined,
-          jumpVelocity: typeof cs.jumpVelocity === 'number' ? cs.jumpVelocity : undefined,
-          doubleJumpVelocity:
-            typeof cs.doubleJumpVelocity === 'number' ? cs.doubleJumpVelocity : undefined,
-          doubleJumpEnabled:
-            typeof cs.doubleJumpEnabled === 'boolean' ? cs.doubleJumpEnabled : undefined,
-          jumpCutMult: typeof cs.jumpCutMult === 'number' ? cs.jumpCutMult : undefined,
-          coyoteMs: typeof cs.coyoteMs === 'number' ? cs.coyoteMs : undefined,
-          jumpBufferMs: typeof cs.jumpBufferMs === 'number' ? cs.jumpBufferMs : undefined,
-          walkSpeed: typeof cs.walkSpeed === 'number' ? cs.walkSpeed : undefined,
-          sprintMult: typeof cs.sprintMult === 'number' ? cs.sprintMult : undefined,
-          crouchMult: typeof cs.crouchMult === 'number' ? cs.crouchMult : undefined,
-          maxFallSpeed: typeof cs.maxFallSpeed === 'number' ? cs.maxFallSpeed : undefined,
-          apexGravMult: typeof cs.apexGravMult === 'number' ? cs.apexGravMult : undefined,
-          slideEnabled: typeof cs.slideEnabled === 'boolean' ? cs.slideEnabled : undefined,
-          slideMult: typeof cs.slideMult === 'number' ? cs.slideMult : undefined,
-          slideDurationMs: typeof cs.slideDurationMs === 'number' ? cs.slideDurationMs : undefined,
-          slideCooldownMs: typeof cs.slideCooldownMs === 'number' ? cs.slideCooldownMs : undefined,
-
-          weaponWeight: cs.weaponWeight !== false,
-          wallJumpEnabled: resolveWallJumpEnabled(cs),
-          wallJumpHorizVel: typeof cs.wallJumpHorizVel === 'number' ? cs.wallJumpHorizVel : undefined,
-          wallJumpVertVel: typeof cs.wallJumpVertVel === 'number' ? cs.wallJumpVertVel : undefined,
-          wallSlideGravMult:
-            typeof cs.wallSlideGravMult === 'number' ? cs.wallSlideGravMult : undefined,
-          customMoves: Array.isArray(data?.customMoves)
-            ? (data.customMoves as unknown as CustomMoveDef[])
-            : undefined,
-        };
-      }
-      this.customMapLoaded = true;
-      this.assignTeamsAndSpawn();
-      console.log(
-        `[CompetitiveRoom] MAIN map loaded from server (${active.name}): ${pads.length} pads`
-      );
-      const shopRaw = data.shopSettings as { items?: unknown[] } | undefined;
-      if (shopRaw?.items && Array.isArray(shopRaw.items)) {
-        this.shopItems = shopRaw.items.filter(
-          (it) =>
-            !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
-        ) as CompetitiveRoom['shopItems'];
-      }
-      this.mapPlugins.load(data as Record<string, unknown>);
-      this.shopItems = mergeShopPool(
-        this.shopItems,
-        this.mapPlugins.shopPool() as Parameters<typeof mergeShopPool>[1]
-      );
+      const wanted = force ? !!active : this.mapSource.answered(!!active);
+      if (!active || !wanted) return;
+      // Never swap the floor under a running round.
+      if (this.customMapLoaded && this.state.phase === 'playing') return;
+      this.applyMap(active.payload);
+      console.log(`[CompetitiveRoom] MAIN map loaded from server (${active.name})`);
     });
+  }
+
+  /** Put a map in place with everything that belongs to it: rules, shop, floor, spawns and physics. */
+  private applyMap(data: Record<string, unknown>) {
+    const platforms = data?.platforms as PlatformBlueprint[] | undefined;
+    if (!Array.isArray(platforms) || platforms.length === 0) return;
+    this.customMapLoaded = true;
+
+    const settings = mergeModeRules(
+      pluginModeRules(this.roomName),
+      'competitive',
+      (data?.modeSettings as Record<string, CompetitiveModeSettings | undefined> | undefined)?.[this.modeSettingsKey]
+    );
+    if (settings) {
+      this.applyExtraModeSettings(settings as unknown as Record<string, unknown>);
+      if (typeof settings.warmupSec === 'number' && Number.isFinite(settings.warmupSec)) {
+        this.lobbyCountdownMs = Math.max(0, settings.warmupSec) * 1000;
+      }
+      if (typeof settings.buyTimeSec === 'number' && Number.isFinite(settings.buyTimeSec)) {
+        this.buyTimeMs = Math.max(0, settings.buyTimeSec) * 1000;
+      }
+      if (
+        typeof settings.roundTimeSec === 'number' &&
+        Number.isFinite(settings.roundTimeSec)
+      ) {
+        this.roundTimeMs = Math.max(15, settings.roundTimeSec) * 1000;
+      }
+      if (typeof settings.roundCount === 'number' && Number.isFinite(settings.roundCount)) {
+        this.maxRounds = Math.max(1, Math.min(12, Math.floor(settings.roundCount)));
+        this.state.roundCount = this.maxRounds;
+      }
+      if (
+        typeof settings.overtimeSec === 'number' &&
+        Number.isFinite(settings.overtimeSec)
+      ) {
+        this.overtimeMs = Math.max(0, settings.overtimeSec) * 1000;
+      }
+      if (
+        !this.fixedTeamSize &&
+        typeof settings.maxPlayersPerTeam === 'number' &&
+        Number.isFinite(settings.maxPlayersPerTeam)
+      ) {
+        this.maxPlayersPerTeam = Math.max(1, Math.min(8, Math.floor(settings.maxPlayersPerTeam)));
+        // +1 reserved staff-only seat — see the claims.isStaff guard in onJoin.
+        this.maxClients = this.maxPlayersPerTeam * this.teamRoles().length + 1;
+      }
+      if (typeof settings.friendlyFire === 'boolean') {
+        this.friendlyFire = settings.friendlyFire;
+      }
+      if (typeof settings.respawnInRound === 'boolean') {
+        this.respawnInRound = settings.respawnInRound;
+      }
+      this.killLimit = normalizeKillLimit(settings.killLimit);
+      this.hillScoreLimit = normalizeKillLimit(settings.hillScoreLimit);
+      this.flagCaptureLimit = normalizeKillLimit(settings.flagCaptureLimit);
+    }
+
+    const shopRaw = data?.shopSettings as {
+      items?: unknown[];
+      powerUps?: unknown[];
+      skins?: unknown[];
+      startingCredits?: number;
+      creditsPerKill?: number;
+    } | undefined;
+    if (shopRaw?.items && Array.isArray(shopRaw.items)) {
+      this.shopItems = shopRaw.items.filter(
+        (it) =>
+          !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
+      ) as CompetitiveRoom['shopItems'];
+    }
+    if (shopRaw?.powerUps && Array.isArray(shopRaw.powerUps)) {
+      this.shopPowerUps = shopRaw.powerUps.filter(
+        (it) =>
+          !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
+      ) as CompetitiveRoom['shopPowerUps'];
+    }
+    if (shopRaw?.skins && Array.isArray(shopRaw.skins)) {
+      this.shopSkins = shopRaw.skins.filter(
+        (it) =>
+          !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
+      ) as CompetitiveRoom['shopSkins'];
+    }
+    const previousCredits = this.startingCredits;
+    if (typeof shopRaw?.startingCredits === 'number' && Number.isFinite(shopRaw.startingCredits)) {
+      this.startingCredits = Math.max(0, shopRaw.startingCredits);
+    }
+    if (typeof shopRaw?.creditsPerKill === 'number' && Number.isFinite(shopRaw.creditsPerKill)) {
+      this.creditsPerKill = Math.max(0, shopRaw.creditsPerKill);
+    }
+    shiftStartingCredits(this.state.players.values(), previousCredits, this.startingCredits);
+
+    while (this.state.platforms.length > 0) this.state.platforms.pop();
+    this.state.platforms.push(...createFromBlueprints(platforms));
+    this.padIndex.rebuild(this.state.platforms);
+    this.solidFx.load(platforms);
+    this.reactive.load(platforms, this.state);
+    this.platformMotion.clear();
+    this.matchElapsedMs = 0;
+
+    while (this.state.obstacles.length > 0) this.state.obstacles.pop();
+    const hazards = Array.isArray(data?.obstacles)
+      ? (data.obstacles as ObstacleBlueprint[])
+      : [];
+    if (hazards.length) {
+      this.state.obstacles.push(...createObstaclesFromBlueprints(hazards));
+    }
+
+    const teamA = data?.teamASpawns as SpawnPoint[] | undefined;
+    const teamB = data?.teamBSpawns as SpawnPoint[] | undefined;
+    const teamC = data?.teamCSpawns as SpawnPoint[] | undefined;
+    if (Array.isArray(teamC) && teamC.length) this.teamCSpawns = teamC.map((s) => ({ ...s }));
+    if (Array.isArray(teamA) && teamA.length) {
+      this.teamASpawns = teamA.map((s) => ({ ...s }));
+    }
+    if (Array.isArray(teamB) && teamB.length) {
+      this.teamBSpawns = teamB.map((s) => ({ ...s }));
+    }
+
+    const payloads = data?.pushPayloads as PushPayloadSim[] | undefined;
+    this.pushPayloads = Array.isArray(payloads)
+      ? payloads.map((p) => ({
+          ...p,
+          t: typeof p.t === 'number' ? Math.min(1, Math.max(0, p.t)) : 0.5,
+          pushStrength: Math.max(0.5, p.pushStrength ?? 3),
+          pushRadius: Math.max(0.8, p.pushRadius ?? 1.8),
+          winEpsilon: Math.max(0.02, p.winEpsilon ?? 0.08),
+        }))
+      : [];
+    this.pushWinPending = null;
+    this.loadControlPoints(data?.controlPoints);
+    this.loadCtfFlags(data?.ctfFlags);
+    this.zones.load(data?.triggerZones);
+
+    this.customButtons = Array.isArray(data?.buttons) ? (data.buttons as ButtonZone[]) : [];
+    this.customActions = Array.isArray(data?.actions) ? (data.actions as ActionZone[]) : [];
+    this.customTeleports = Array.isArray(data?.teleports)
+      ? (data.teleports as TeleportZone[])
+      : [];
+    this.buttonArmRemaining.clear();
+
+    if (data.worldBounds) {
+      this.worldBounds = { ...(data.worldBounds as WorldBounds) };
+    }
+
+    // Apply combat/physics overrides.
+    const cs = data?.combatSettings as Record<string, unknown> | undefined;
+    if (cs && typeof cs === 'object') {
+      this.combatPhysOpts = {
+        gravity: typeof cs.gravity === 'number' ? cs.gravity : undefined,
+        jumpVelocity: typeof cs.jumpVelocity === 'number' ? cs.jumpVelocity : undefined,
+        doubleJumpVelocity: typeof cs.doubleJumpVelocity === 'number' ? cs.doubleJumpVelocity : undefined,
+        doubleJumpEnabled: typeof cs.doubleJumpEnabled === 'boolean' ? cs.doubleJumpEnabled : undefined,
+        jumpCutMult: typeof cs.jumpCutMult === 'number' ? cs.jumpCutMult : undefined,
+        coyoteMs: typeof cs.coyoteMs === 'number' ? cs.coyoteMs : undefined,
+        jumpBufferMs: typeof cs.jumpBufferMs === 'number' ? cs.jumpBufferMs : undefined,
+        walkSpeed: typeof cs.walkSpeed === 'number' ? cs.walkSpeed : undefined,
+        sprintMult: typeof cs.sprintMult === 'number' ? cs.sprintMult : undefined,
+        crouchMult: typeof cs.crouchMult === 'number' ? cs.crouchMult : undefined,
+        maxFallSpeed: typeof cs.maxFallSpeed === 'number' ? cs.maxFallSpeed : undefined,
+        apexGravMult: typeof cs.apexGravMult === 'number' ? cs.apexGravMult : undefined,
+        slideEnabled: typeof cs.slideEnabled === 'boolean' ? cs.slideEnabled : undefined,
+        slideMult: typeof cs.slideMult === 'number' ? cs.slideMult : undefined,
+        slideDurationMs: typeof cs.slideDurationMs === 'number' ? cs.slideDurationMs : undefined,
+        slideCooldownMs: typeof cs.slideCooldownMs === 'number' ? cs.slideCooldownMs : undefined,
+
+        weaponWeight: cs.weaponWeight !== false,
+        wallJumpEnabled: resolveWallJumpEnabled(cs),
+        wallJumpHorizVel: typeof cs.wallJumpHorizVel === 'number' ? cs.wallJumpHorizVel : undefined,
+        wallJumpVertVel: typeof cs.wallJumpVertVel === 'number' ? cs.wallJumpVertVel : undefined,
+        wallSlideGravMult: typeof cs.wallSlideGravMult === 'number' ? cs.wallSlideGravMult : undefined,
+        customMoves: Array.isArray(data?.customMoves)
+          ? (data.customMoves as unknown as CustomMoveDef[])
+          : undefined,
+      };
+    }
+
+    this.assignTeamsAndSpawn();
+    console.log(
+      `[CompetitiveRoom] map loaded: ${platforms.length} pads, A=${this.teamASpawns.length} B=${this.teamBSpawns.length}, push=${this.pushPayloads.length}`
+    );
+    this.mapPlugins.load(data);
+    this.shopItems = mergeShopPool(
+      this.shopItems,
+      this.mapPlugins.shopPool() as Parameters<typeof mergeShopPool>[1]
+    );
   }
 
   /**
@@ -1289,7 +1203,6 @@ export class CompetitiveRoom extends Room<RoomState> {
       throw new Error('Room is full');
     }
 
-    if (!this.hostSessionId) this.hostSessionId = client.sessionId;
     if (claims.isAdmin) this.adminSessions.add(client.sessionId);
     if (claims.isStaff) this.staffSessions.add(client.sessionId);
 
@@ -1383,9 +1296,6 @@ export class CompetitiveRoom extends Room<RoomState> {
     this.mutedUntil.delete(client.sessionId);
     this.steamIdBySession.delete(client.sessionId);
     this.partyIdBySession.delete(client.sessionId);
-    if (this.hostSessionId === client.sessionId) {
-      this.hostSessionId = this.state.players.keys().next().value ?? null;
-    }
     if (this.state.phase === 'playing' && this.matchStarted && !this.betweenRounds) {
       this.checkRoundEnd();
     }
@@ -1589,7 +1499,7 @@ export class CompetitiveRoom extends Room<RoomState> {
             this.betweenRounds = false;
             this.state.phase = 'countdown';
             // Include buy window on every round, matching Map Editor buyTimeSec.
-            this.state.countdownMs = this.roundCountdownMs + this.buyTimeMs;
+            this.state.countdownMs = this.roundCountdownMs + (this.buyAnytime() ? 0 : this.buyTimeMs);
             this.grantBuyPhaseCredits();
           }
           break;
@@ -1651,7 +1561,7 @@ export class CompetitiveRoom extends Room<RoomState> {
       player.kpDelta = 0;
     }
     this.state.phase = 'countdown';
-    this.state.countdownMs = this.roundCountdownMs + this.buyTimeMs;
+    this.state.countdownMs = this.roundCountdownMs + (this.buyAnytime() ? 0 : this.buyTimeMs);
     this.grantBuyPhaseCredits(true);
     // Never reset before — this room cycles results -> lobby -> new match
     // without disposing, so a team's 3-timeout budget (and any leftover
@@ -1932,7 +1842,7 @@ export class CompetitiveRoom extends Room<RoomState> {
       actorUserId: actor.userId,
       actorUsername: actor.username,
       targetUserId: target.userId,
-      mode: 'competitive',
+      mode: this.modeName,
       detail: reason,
     });
     if (result.ok) {

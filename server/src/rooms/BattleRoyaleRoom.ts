@@ -58,6 +58,7 @@ export class BattleRoyaleRoom extends CompetitiveRoom {
 
   protected modeSettingsKey = 'battleroyale';
   protected usePublishedActiveMap = true;
+  protected modeName = 'battleroyale' as const;
 
   // ── Closing zone / loot / contracts ───────────────────────────────────
   private zonePhases: ZonePhase[] = DEFAULT_ZONE_PHASES.map((p) => ({ ...p }));

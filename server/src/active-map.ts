@@ -12,9 +12,19 @@ function resolveWebAppUrl(): string | null {
 
 export type ActiveMapPayload = Record<string, unknown>;
 
-export async function fetchActiveMapPayload(
-  mode: string
-): Promise<{ id: string; name: string; payload: ActiveMapPayload } | null> {
+type ActiveMap = { id: string; name: string; payload: ActiveMapPayload };
+
+/** Asks again when the website did not answer: a sleeping or restarting site must not leave a match without a map. */
+export async function fetchActiveMapPayload(mode: string): Promise<ActiveMap | null> {
+  for (let tries = 1; ; tries++) {
+    const answer = await askForActiveMap(mode);
+    if (answer !== 'failed') return answer;
+    if (tries === 3) return null;
+    await new Promise((resolve) => setTimeout(resolve, tries * 1000));
+  }
+}
+
+async function askForActiveMap(mode: string): Promise<ActiveMap | null | 'failed'> {
   const base = resolveWebAppUrl();
   if (!base) {
     console.warn(
@@ -36,7 +46,7 @@ export async function fetchActiveMapPayload(
     if (!res.ok) {
       const text = await res.text().catch(() => '');
       console.error(`[active-map] ${res.status} from ${url}: ${text.slice(0, 200)}`);
-      return null;
+      return 'failed';
     }
     const data = (await res.json()) as {
       ok?: boolean;
@@ -52,7 +62,7 @@ export async function fetchActiveMapPayload(
     };
   } catch (err) {
     console.error(`[active-map] fetch failed for ${mode}:`, err);
-    return null;
+    return 'failed';
   } finally {
     clearTimeout(timer);
   }

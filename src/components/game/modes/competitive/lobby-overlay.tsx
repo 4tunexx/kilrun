@@ -7,12 +7,16 @@ import { Button } from '@/components/ui/button';
 export const CompetitiveLobbyOverlay: React.FC<{
   playerCount: number;
   queue?: 'casual' | 'ranked';
+  battleRoyale?: boolean;
+  rounds?: number;
   isAdmin?: boolean;
   searching?: boolean;
   onForceStart?: () => void;
 }> = ({
   playerCount,
   queue = 'casual',
+  battleRoyale = false,
+  rounds = 0,
   isAdmin = false,
   searching = true,
   onForceStart,
@@ -32,11 +36,11 @@ export const CompetitiveLobbyOverlay: React.FC<{
         </div>
         <h3 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tight text-center flex items-center gap-2">
           <Swords className="w-6 h-6" />
-          {ranked ? 'Ranked Competitive' : 'Casual Competitive'}
+          {ranked ? 'Ranked' : 'Casual'} {battleRoyale ? 'Battle Royale' : 'Competitive'}
         </h3>
         <div className="flex items-center gap-2 text-slate-300 font-bold">
           <Users className="w-5 h-5" />
-          <span className="tabular-nums">{playerCount} / 8 players</span>
+          <span className="tabular-nums">{playerCount} / {battleRoyale ? 6 : 8} players</span>
         </div>
         <p className="text-slate-400 text-sm text-center max-w-xs">
           {waiting
@@ -46,7 +50,7 @@ export const CompetitiveLobbyOverlay: React.FC<{
             : 'Lobby filling — match starts when enough players connect.'}
         </p>
         <p className="text-slate-500 text-xs text-center max-w-xs">
-          Best of 6 (first to 4).
+          {battleRoyale ? 'One life. The last team standing wins.' : rounds > 1 ? `${rounds} rounds.` : ''}
           {ranked
             ? ' Wins and losses move Killrun Points (KP).'
             : ' Casual — XP / K-D only, no KP.'}

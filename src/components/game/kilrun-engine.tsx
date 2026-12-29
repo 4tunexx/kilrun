@@ -213,6 +213,7 @@ import type { KilrunMode } from '@/lib/game-modes';
 import { isCoreKilrunMode, queueRoomName, registerModesFromPluginRuntime, resolveModeBase } from '@/lib/game-modes';
 import { loadMapEmbeddedPlugins } from '@/lib/engine/plugin-loader';
 import { getActiveCloudMapDocument } from '@/lib/game-map-actions';
+import { facingOnSpawn } from './net/spawn-facing';
 import { getMyMetricCounts } from '@/lib/actions';
 import { HordeLobbyOverlay } from './modes/horde/lobby-overlay';
 import { LevelCleared, type LevelClearedMessage } from './ui/level-cleared';
@@ -1231,6 +1232,8 @@ export default function KilrunEngine({
     }
 
     let cameraYaw = 0;
+    const teamSpawns = simMode === 'competitive' && playDoc ? Object.values(mapDocTeamSpawns(playDoc)).flat() : [];
+    let lastServerSpot: { x: number; y: number } | null = null;
     let cameraPitch = tpsRef.current.camera.defaultPitch;
     let sendAccumulatorMs = 0;
     let shootHeld = false;
@@ -1965,6 +1968,15 @@ export default function KilrunEngine({
           playSound('pickup_health');
         }
         lastHealthForShake = localState.health;
+
+        if (teamSpawns.length) {
+          const turn = facingOnSpawn(lastServerSpot, localState, teamSpawns);
+          if (turn !== null) {
+            cameraYaw = turn;
+            cameraPitch = tpsRef.current.camera.defaultPitch;
+          }
+          lastServerSpot = { x: localState.x, y: localState.y };
+        }
 
         const justRespawned = !wasAliveForDeathSound && localState.isAlive;
         if (wasAliveForDeathSound && !localState.isAlive) {
@@ -2973,6 +2985,8 @@ export default function KilrunEngine({
             <CompetitiveLobbyOverlay
               playerCount={playerCount}
               queue={competitiveQueue}
+              battleRoyale={mode === 'battleroyale'}
+              rounds={room.roundCount}
               isAdmin={isAdmin}
               searching={room.phase === 'lobby'}
               onForceStart={
