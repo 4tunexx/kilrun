@@ -25,14 +25,16 @@ import {
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
+  removeFriend,
+  respondFriendRequest,
+  sendFriendRequest,
+} from '@/lib/social-actions';
+import {
   getFriendRequests,
   getFriends,
   getOutgoingFriendRequests,
-  removeFriend,
-  respondFriendRequest,
   searchPlayers,
-  sendFriendRequest,
-} from '@/lib/social-actions';
+} from '@/lib/reads';
 import { getLevelFromXp } from '@/lib/progression';
 import { UserHoverCard } from '@/components/user-hover-card';
 import { useProfileNavigation } from '@/components/providers/profile-navigation-context';

@@ -3,10 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { STATIC_FALLBACK_POWERS, type PowerDefinitionRecord } from '@shared/ability-progression';
-import {
-  getGameProgression,
-  getPowerDefinitionsForMenu,
-} from '@/lib/game-progression-actions';
+import { getGameProgression, getPowerDefinitionsForMenu } from '@/lib/reads';
 import type { GameProgressionSnapshot } from '@shared/ability-progression';
 import { costForLevelFormula, isImageIcon } from '@shared/power-definitions';
 import { getLucideIcon } from '@/lib/move-icons';

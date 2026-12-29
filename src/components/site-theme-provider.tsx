@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { getSiteSettings } from '@/lib/progression-actions';
+import { getSiteSettings } from '@/lib/reads';
 import { onSiteSettingsUpdated } from '@/lib/site-branding-events';
 import { applyThemePalette, parseThemePalette } from '@/lib/theme-palette';
 

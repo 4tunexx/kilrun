@@ -8,7 +8,8 @@ import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { getSiteSettings, updateSiteSettings } from '@/lib/progression-actions';
+import { updateSiteSettings } from '@/lib/progression-actions';
+import { getSiteSettings } from '@/lib/reads';
 import {
   DEFAULT_VIP_CONFIG,
   parseVipConfig,

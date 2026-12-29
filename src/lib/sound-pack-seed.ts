@@ -2,7 +2,7 @@ import { DEFAULT_SOUND_BINDINGS, defaultSoundFileUrl } from '@shared/default-sou
 
 type SoundDefClient = {
   soundDefinition: {
-    findUnique: (args: { where: { eventKey: string } }) => Promise<{ eventKey: string } | null>;
+    findMany: (args: { select: { eventKey: true } }) => Promise<{ eventKey: string }[]>;
     create: (args: {
       data: { eventKey: string; fileUrl: string; fileName: string; volume: number };
     }) => Promise<unknown>;
@@ -12,9 +12,9 @@ type SoundDefClient = {
 /** Create SoundDefinition rows for pack defaults that are not in the DB yet. Never overwrites. */
 export async function seedMissingSoundDefinitions(db: SoundDefClient): Promise<number> {
   let created = 0;
+  const have = new Set((await db.soundDefinition.findMany({ select: { eventKey: true } })).map((r) => r.eventKey));
   for (const row of DEFAULT_SOUND_BINDINGS) {
-    const existing = await db.soundDefinition.findUnique({ where: { eventKey: row.eventKey } });
-    if (existing) continue;
+    if (have.has(row.eventKey)) continue;
     await db.soundDefinition.create({
       data: {
         eventKey: row.eventKey,

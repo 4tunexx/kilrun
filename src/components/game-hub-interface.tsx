@@ -58,10 +58,7 @@ import { canAccessAdmin, VIP_UNLOCK_VP_COST, isPremiumActive } from '@/lib/roles
 import { purchaseVipWithVp } from '@/lib/social-actions';
 import { formatVipCountdown } from '@/lib/vip';
 import { PulsarDialog, usePulsarStatus } from '@/components/pulsar-panel';
-import {
-  getLivePlayerState,
-  getSiteSettings,
-} from '@/lib/progression-actions';
+import { getLivePlayerState, getSiteSettings, getCurrentUserProfile } from '@/lib/reads';
 import { bootstrapHubOnce } from '@/lib/hub-bootstrap-client';
 import { getLevelProgress } from '@/lib/progression';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -95,7 +92,6 @@ import { CircularProgress } from '@/components/ui/circular-progress';
 import { Progress } from '@/components/ui/progress';
 import { PlayerAvatar } from '@/components/ui/player-avatar';
 import { NicknameEffectText } from '@/components/nickname-effect';
-import { getCurrentUserProfile } from '@/lib/social-actions';
 import {
   Tooltip,
   TooltipContent,

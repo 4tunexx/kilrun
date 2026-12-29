@@ -22,10 +22,10 @@ import {
   adminAddStarterBoostersEmotes,
   adminDeleteBoosterEmoteItem,
   adminGrantBoosterEmote,
-  adminListBoosterEmoteItems,
   adminSaveBoosterEmoteItem,
   type AdminBoosterEmoteRow,
 } from '@/lib/booster-actions';
+import { adminListBoosterEmoteItems } from '@/lib/reads';
 import {
   BOOSTER_KINDS,
   BOOSTER_KIND_META,

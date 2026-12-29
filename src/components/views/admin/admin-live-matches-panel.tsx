@@ -47,7 +47,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import {
-  adminListLiveMatches,
   adminPauseLiveMatch,
   adminResumeLiveMatch,
   adminCancelLiveMatch,
@@ -57,6 +56,7 @@ import {
   adminBanLiveMatchPlayer,
   type LiveMatch,
 } from '@/lib/live-match-actions';
+import { adminListLiveMatches } from '@/lib/reads';
 
 const MODE_LABEL: Record<string, string> = {
   deathrun: 'Deathrun',

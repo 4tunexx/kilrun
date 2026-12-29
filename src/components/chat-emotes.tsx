@@ -4,7 +4,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Smile } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { getChatStyles, getEmotesBySku, getMyEmotes, type EmoteInfo } from '@/lib/booster-actions';
+import { type EmoteInfo } from '@/lib/booster-actions';
+import { getChatStyles, getEmotesBySku, getMyEmotes } from '@/lib/reads';
 import { emoteShortcode, emoteSkusIn, splitChatEmotes, type HighlightStyle } from '@/lib/boosters';
 import { EmoteBadge } from '@/components/booster-ui';
 

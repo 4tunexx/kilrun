@@ -19,14 +19,13 @@ import { PlayerAvatar } from '@/components/ui/player-avatar';
 import { useToast } from '@/hooks/use-toast';
 import {
   adminDisbandClan,
-  adminGetClan,
   adminKickClanMember,
-  adminListClans,
   adminRegenerateClanInviteCode,
   adminSetClanOpen,
   adminTransferClanOwnership,
   type AdminClanRow,
 } from '@/lib/admin-clan-actions';
+import { adminGetClan, adminListClans } from '@/lib/reads';
 import type { ClanDto } from '@/lib/clan-actions';
 import { HubLoadErrorState, HubLoadingState } from '@/components/ui/hub-loading-state';
 

@@ -2,6 +2,7 @@
 
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
+import type { Prisma } from '@/generated/prisma';
 import {
   DAILY_MISSION_SEEDS,
   isDailyMissionCategory,
@@ -257,11 +258,13 @@ export async function syncRankFromKp(userId: string) {
 
 /** Ensure the built-in daily templates exist (won't overwrite admin edits). */
 export async function ensureDailyMissionTemplates() {
+  const existing = await prisma.missionTemplate.findMany({
+    where: { key: { in: DAILY_MISSION_SEEDS.map((m) => m.key) } },
+    select: { key: true },
+  });
+  const have = new Set(existing.map((t) => t.key));
   for (const m of DAILY_MISSION_SEEDS) {
-    const existing = await prisma.missionTemplate.findUnique({
-      where: { key: m.key },
-    });
-    if (!existing) {
+    if (!have.has(m.key)) {
       await prisma.missionTemplate.create({
         data: { ...m, isActive: true },
       });
@@ -317,87 +320,49 @@ export async function ensurePlayerMissions(userId: string) {
     }
   }
 
+  // One write for a whole new board, and the daily reset side by side: this runs on every visit.
+  const fresh: Prisma.ActiveMissionCreateManyInput[] = [];
+  const changes: Promise<unknown>[] = [];
   for (const t of templates) {
     const category = templateCategory(t);
     const isDaily = category === 'daily';
     const current = byKey.get(t.key);
-
-    if (isDaily) {
-      if (!current) {
-        try {
-          await prisma.activeMission.create({
-            data: {
-              userId,
-              templateKey: t.key,
-              title: t.title,
-              description: t.description,
-              rewardXp: t.rewardXp,
-              targetCount: t.targetCount,
-              metric: t.metric,
-              category: 'daily',
-              periodKey: today,
-              currentCount: 0,
-              isCompleted: false,
-              iconImageUrl: t.iconImageUrl,
-              rewardCaseId: t.rewardCaseId,
-            },
-          });
-        } catch {
-          // Unique race with another tab — ignore.
-        }
-      } else if (current.periodKey !== today) {
-        await prisma.activeMission.update({
-          where: { id: current.id },
-          data: {
-            title: t.title,
-            description: t.description,
-            rewardXp: t.rewardXp,
-            targetCount: t.targetCount,
-            metric: t.metric,
-            category: 'daily',
-            periodKey: today,
-            currentCount: 0,
-            isCompleted: false,
-            iconImageUrl: t.iconImageUrl,
-            rewardCaseId: t.rewardCaseId,
-          },
-        });
-      } else if (current.category !== 'daily') {
-        await prisma.activeMission.update({
-          where: { id: current.id },
-          data: { category: 'daily', periodKey: today },
-        });
-      }
-      continue;
-    }
+    const board = {
+      title: t.title,
+      description: t.description,
+      rewardXp: t.rewardXp,
+      targetCount: t.targetCount,
+      metric: t.metric,
+      category,
+      periodKey: isDaily ? today : '',
+      currentCount: 0,
+      isCompleted: false,
+      iconImageUrl: t.iconImageUrl,
+      rewardCaseId: t.rewardCaseId,
+    };
 
     if (!current) {
-      try {
-        await prisma.activeMission.create({
-          data: {
-            userId,
-            templateKey: t.key,
-            title: t.title,
-            description: t.description,
-            rewardXp: t.rewardXp,
-            targetCount: t.targetCount,
-            metric: t.metric,
-            category,
-            periodKey: '',
-            currentCount: 0,
-            isCompleted: false,
-            iconImageUrl: t.iconImageUrl,
-            rewardCaseId: t.rewardCaseId,
-          },
-        });
-      } catch {
-        // Unique race with another tab — ignore.
-      }
+      fresh.push({ userId, templateKey: t.key, ...board });
+    } else if (isDaily && current.periodKey !== today) {
+      changes.push(prisma.activeMission.update({ where: { id: current.id }, data: board }));
     } else if (current.category !== category) {
-      await prisma.activeMission.update({
-        where: { id: current.id },
-        data: { category, periodKey: '' },
-      });
+      changes.push(
+        prisma.activeMission.update({
+          where: { id: current.id },
+          data: { category, periodKey: board.periodKey },
+        })
+      );
+    }
+  }
+  await Promise.all(changes);
+  if (fresh.length) {
+    try {
+      await prisma.activeMission.createMany({ data: fresh });
+    } catch {
+      // Another tab was quicker with some of them: add the rest one by one.
+      for (const data of fresh) {
+        await prisma.activeMission.create({ data }).catch(() => {});
+      }
     }
   }
 }
@@ -1207,6 +1172,11 @@ export async function processWebsiteAction(
 ) {
   await assertCanMutateUser(userId);
   await ensurePlayerMissions(userId);
+  await countWebsiteAction(userId, metric);
+}
+
+/** The board has to be up to date already. */
+async function countWebsiteAction(userId: string, metric: WebsiteActionMetric) {
   if (SYNC_FROM_TOTAL_METRICS.has(metric) || metric.startsWith('skin_')) {
     await syncMissionProgressFromCount(userId, metric);
   } else {
@@ -1248,15 +1218,15 @@ export async function recordLeaderboardVisit() {
 export async function bootstrapHubProgression() {
   const user = await requireUser();
   await ensurePlayerMissions(user.id);
-  await processWebsiteAction(user.id, 'logins');
+  await countWebsiteAction(user.id, 'logins');
   await updateLoginStreak(user.id);
   // Daily login uses lastLoginAt (updated by streak) — sync after streak write.
-  await processWebsiteAction(user.id, 'daily_login');
+  await countWebsiteAction(user.id, 'daily_login');
   if (user.emailVerified) {
-    await processWebsiteAction(user.id, 'email');
+    await countWebsiteAction(user.id, 'email');
   }
   if (isVipActive(user)) {
-    await processWebsiteAction(user.id, 'vip');
+    await countWebsiteAction(user.id, 'vip');
   }
   return getLivePlayerState(user.id);
 }

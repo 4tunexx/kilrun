@@ -20,13 +20,13 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { sendFriendRequest } from '@/lib/social-actions';
 import {
   getConversations,
   getMyFriendshipMap,
   getNotifications,
   searchPlayers,
-  sendFriendRequest,
-} from '@/lib/social-actions';
+} from '@/lib/reads';
 import { getLevelFromXp } from '@/lib/progression';
 import { useToast } from '@/hooks/use-toast';
 import { formatDistanceToNow } from 'date-fns';

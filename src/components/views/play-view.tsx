@@ -24,15 +24,11 @@ import {
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { getSiteSettings } from '@/lib/progression-actions';
+import { getSiteSettings, getMyParty, getMyAbandonCooldown } from '@/lib/reads';
 import { resolveGameDisabled } from '@/lib/branding';
 import { getKilrunModeInfo, hasRankedQueue, queueRoomName, isCoreKilrunMode, registerPluginMode, type KilrunMode } from '@/lib/game-modes';
 import { PartyPanel } from '@/components/party-panel';
-import {
-  getMyParty,
-  setPartyMode,
-} from '@/lib/party-actions';
-import { getMyAbandonCooldown } from '@/lib/match-abandon-actions';
+import { setPartyMode } from '@/lib/party-actions';
 import { getStoredRejoin } from '@/components/game/net/connection';
 
 export type { KilrunMode };

@@ -35,13 +35,12 @@ import {
   voteReputation,
 } from '@/lib/social-actions';
 import {
-  getPublicProfile,
-  getProfileComments,
   createProfileComment,
   deleteProfileComment,
   type PublicProfile,
   type ProfileCommentRow,
 } from '@/lib/public-profile-actions';
+import { getPublicProfile, getProfileComments } from '@/lib/reads';
 import { normalizeBannerConfig } from '@/lib/banner';
 import {
   ProfileHeroBanner,

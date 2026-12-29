@@ -19,7 +19,8 @@ import {
 } from '@shared/horde-config';
 import { MONSTER_STATS, type MonsterKind } from '@shared/horde-waves';
 import { BOSS_POSES } from '@/components/game/entities/boss-poses';
-import { getHordeConfig, listHordeSkins, saveHordeConfig } from '@/lib/horde-config-actions';
+import { saveHordeConfig } from '@/lib/horde-config-actions';
+import { getHordeConfig, listHordeSkins } from '@/lib/reads';
 import { disposeWornShots, renderWornShot } from '@/components/game/editor/skin-thumbs';
 import type { HordeSkin } from '@/lib/horde-skins';
 import { Button } from '@/components/ui/button';

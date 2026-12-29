@@ -25,24 +25,23 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { type StatsSummary } from '@/lib/actions';
 import {
   getActiveMissions,
   getSessionUser,
   getStatsSummary,
-  type StatsSummary,
-} from '@/lib/actions';
+  getGlobalChat,
+  getSiteSettings,
+  getForumPosts,
+  getNewsPosts,
+} from '@/lib/reads';
 import {
   isDashboardPanelVisible,
   type DashboardPanelPrefs,
 } from '@/lib/dashboard-panels';
-import {
-  getGlobalChat,
-  sendGlobalChat,
-  getSiteSettings,
-} from '@/lib/progression-actions';
+import { sendGlobalChat } from '@/lib/progression-actions';
 import { bootstrapHubOnce } from '@/lib/hub-bootstrap-client';
 import { DAILY_MISSION_SEEDS, isDailyMissionRow } from '@/lib/daily-missions';
-import { getForumPosts, getNewsPosts } from '@/lib/social-actions';
 import type { ActiveMission } from '@/generated/prisma';
 import { formatDistanceToNow } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
@@ -123,6 +122,7 @@ export default function HomeView({
   const [chatInput, setChatInput] = useState('');
   const [sending, setSending] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [missionsLoading, setMissionsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [panelPrefs, setPanelPrefs] = useState<DashboardPanelPrefs>({});
   /** Admin SiteSettings win over any prop/default. */
@@ -158,18 +158,10 @@ export default function HomeView({
     let isMounted = true;
     (async () => {
       setIsLoading(true);
+      setMissionsLoading(true);
       setLoadError(false);
-      // Wait for hub bootstrap so Daily Login (and other login-day sync) is
-      // reflected before we snapshot the board for the home panel.
       try {
-        await bootstrapHubOnce();
-      } catch {
-        // Still load the board; panel may briefly lag until next visit.
-      }
-      if (!isMounted) return;
-      try {
-        const [m, s, n, c, settings, forum, sessionUser] = await Promise.all([
-          getActiveMissions(userId),
+        const [s, n, c, settings, forum, sessionUser] = await Promise.all([
           getStatsSummary(userId),
           getNewsPosts(),
           getGlobalChat(40),
@@ -182,11 +174,6 @@ export default function HomeView({
           ((sessionUser as { dashboardPanelPrefs?: DashboardPanelPrefs } | null)
             ?.dashboardPanelPrefs ?? {}) as DashboardPanelPrefs
         );
-        const daily = m.filter(isDailyMissionRow);
-        const main = m.filter((mission) => !isDailyMissionRow(mission));
-        // Show the full daily board so completed missions stay visible.
-        setDailyMissions(daily);
-        setMainMissions(main);
         setSummary(s);
         setNews(n.slice(0, 3));
         setForumTopics(forum.slice(0, 5));
@@ -214,6 +201,28 @@ export default function HomeView({
         });
       } finally {
         if (isMounted) setIsLoading(false);
+      }
+    })();
+    (async () => {
+      // Wait for hub bootstrap so Daily Login (and other login-day sync) is
+      // reflected before we snapshot the board. Only the missions wait for it.
+      try {
+        await bootstrapHubOnce();
+      } catch {
+        // Still load the board; panel may briefly lag until next visit.
+      }
+      if (!isMounted) return;
+      try {
+        const m = await getActiveMissions(userId);
+        if (!isMounted) return;
+        // Show the full daily board so completed missions stay visible.
+        setDailyMissions(m.filter(isDailyMissionRow));
+        setMainMissions(m.filter((mission) => !isDailyMissionRow(mission)));
+      } catch (error) {
+        console.error('[home-view] failed to load missions', error);
+        if (isMounted) setLoadError(true);
+      } finally {
+        if (isMounted) setMissionsLoading(false);
       }
     })();
     return () => {
@@ -519,7 +528,7 @@ export default function HomeView({
               />
             </CardHeader>
             <CardContent className="space-y-4">
-              {isLoading ? (
+              {missionsLoading ? (
                 <DashboardLoading label="Loading daily missions" rows={3} />
               ) : loadError ? (
                 <p className="text-sm text-amber-200">Dashboard data could not be loaded. Refresh to try again.</p>
@@ -593,7 +602,7 @@ export default function HomeView({
               </p>
             </CardHeader>
             <CardContent className="space-y-2">
-              {isLoading ? (
+              {missionsLoading ? (
                 <DashboardLoading label="Loading main missions" />
               ) : loadError ? (
                 <p className="text-sm text-amber-200">Dashboard data could not be loaded. Refresh to try again.</p>

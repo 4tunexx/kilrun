@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { UserHoverCard } from '@/components/user-hover-card';
-import { getAnnouncementCarouselItems } from '@/lib/announcement-carousel-actions';
+import { getAnnouncementCarouselItems } from '@/lib/reads';
 import type { AnnouncementItem } from '@/lib/announcement-carousel-actions';
 import type { AnnouncementCarouselConfig, AnnouncementType } from '@/lib/announcement-carousel-config';
 

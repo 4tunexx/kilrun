@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { HubLoadErrorState, HubLoadingState } from '@/components/ui/hub-loading-state';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
-import { getMatchStats, getStatsSummary, type StatsSummary } from '@/lib/actions';
+import { type StatsSummary } from '@/lib/actions';
+import { getMatchStats, getStatsSummary } from '@/lib/reads';
 import type { MatchStat } from '@/generated/prisma';
 
 export default function StatsView({ userId }: { userId: string }) {

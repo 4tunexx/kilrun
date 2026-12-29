@@ -20,12 +20,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  createForumPost,
-  createForumReply,
-  getForumPosts,
-  getForumReplies,
-} from '@/lib/social-actions';
+import { createForumPost, createForumReply } from '@/lib/social-actions';
+import { getForumPosts, getForumReplies } from '@/lib/reads';
 import { FORUM_CATEGORIES } from '@/lib/forum-categories';
 import { UserHoverCard } from '@/components/user-hover-card';
 import { RichPostEditor } from '@/components/ui/rich-post-editor';

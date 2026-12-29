@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { equipPowerup, getMyPowerups, unequipPowerup } from '@/lib/powerup-actions';
+import { equipPowerup, unequipPowerup } from '@/lib/powerup-actions';
+import { getMyPowerups } from '@/lib/reads';
 import type { PowerupInventory } from '@/lib/powerup-store';
 import { effectiveExpiry } from '@/lib/powerup-rules';
 import {

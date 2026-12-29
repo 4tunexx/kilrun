@@ -35,17 +35,14 @@ import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import {
-  adminGetDashboardOverview,
   adminRestartColyseus,
   adminToggleService,
   type AdminDashboardOverview,
 } from '@/lib/admin-dashboard';
-import {
-  adminGetSchemaSyncStatus,
-  adminSyncDatabaseSchema,
-} from '@/lib/admin-db-sync';
+import { adminGetDashboardOverview, adminGetSchemaSyncStatus, adminGetDashboardInsights } from '@/lib/reads';
+import { adminSyncDatabaseSchema } from '@/lib/admin-db-sync';
 import { adminSeedProgression } from '@/lib/progression-actions';
-import { adminGetDashboardInsights, type AdminInsights } from '@/lib/admin-dashboard-insights';
+import { type AdminInsights } from '@/lib/admin-dashboard-insights';
 import {
   ActivityChart,
   DonutPanel,

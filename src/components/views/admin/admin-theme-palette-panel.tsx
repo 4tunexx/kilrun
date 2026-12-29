@@ -7,7 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { useToast } from '@/hooks/use-toast';
 import { broadcastSiteSettings } from '@/lib/site-branding-events';
-import { getSiteSettings, updateSiteSettings } from '@/lib/progression-actions';
+import { updateSiteSettings } from '@/lib/progression-actions';
+import { getSiteSettings } from '@/lib/reads';
 import {
   applyThemePalette,
   DEFAULT_THEME_PALETTE,

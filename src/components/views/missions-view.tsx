@@ -7,7 +7,8 @@ import { HubLoadErrorState, HubLoadingState } from '@/components/ui/hub-loading-
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
-import { bootstrapMyMissions, getActiveMissions } from '@/lib/actions';
+import { bootstrapMyMissions } from '@/lib/actions';
+import { getActiveMissions } from '@/lib/reads';
 import {
   DAILY_MISSION_SEEDS,
   isDailyMissionRow,

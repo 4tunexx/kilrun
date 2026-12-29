@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/select';
 import type { UnlockChannel } from '@/lib/requirement-catalog';
 import { DEFAULT_UNLOCK_CHANNELS } from '@/lib/requirement-catalog';
-import { getRequirementCatalog } from '@/lib/requirement-actions';
+import { getRequirementCatalog } from '@/lib/reads';
 
 /** Shop / listing “Obtained via” dropdown (purchase, event, mission, …). */
 export function UnlockChannelSelect({

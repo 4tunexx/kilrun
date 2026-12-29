@@ -20,11 +20,11 @@ import { useToast } from '@/hooks/use-toast';
 import {
   adminBulkUpdateAssets,
   adminDeleteAsset,
-  adminListAssets,
   adminPatchAsset,
   adminSetAssetThumbnail,
   adminUploadAsset,
 } from '@/lib/asset-admin-actions';
+import { adminListAssets } from '@/lib/reads';
 import { loadAnimatedPrefab } from '@/components/game/editor/model-scan';
 import { sanitizePackSkinMaterials } from '@/components/game/editor/skin-attachments';
 import { captureModelThumbnail, createThumbnailCaptureSession } from '@/components/game/editor/thumbnail-capture';

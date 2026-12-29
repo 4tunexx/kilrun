@@ -15,11 +15,11 @@ import { BundleCard } from '@/components/bundle-card';
 import {
   adminBundlePickList,
   adminDeleteBundle,
-  adminListBundles,
   adminSaveBundle,
   type BundleDto,
   type BundlePickRow,
 } from '@/lib/bundle-actions';
+import { adminListBundles } from '@/lib/reads';
 import { bundleSavings, DEFAULT_BUNDLE_DISCOUNT_PCT, suggestBundlePrice } from '@/lib/bundles';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';

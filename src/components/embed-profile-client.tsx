@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { MiniProfileCard, type MiniProfileSummary } from '@/components/user-hover-card';
-import { getPublicProfileSummary } from '@/lib/public-profile-actions';
+import { getPublicProfileSummary } from '@/lib/reads';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 
 const REFRESH_MS = 45_000;

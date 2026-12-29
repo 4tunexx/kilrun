@@ -17,9 +17,9 @@ import { cn } from '@/lib/utils';
 import {
   adminAwardPowerup,
   adminDeletePowerup,
-  adminListPowerups,
   adminSavePowerup,
 } from '@/lib/powerup-actions';
+import { adminListPowerups } from '@/lib/reads';
 import {
   EFFECT_PARAM_SPECS,
   POWERUP_AVAILABILITIES,

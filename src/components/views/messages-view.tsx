@@ -11,11 +11,9 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   deleteConversation,
   deleteMessage,
-  getConversations,
-  getThreadWith,
-  getUserBrief,
   sendDirectMessage,
 } from '@/lib/social-actions';
+import { getConversations, getThreadWith, getUserBrief } from '@/lib/reads';
 import { useToast } from '@/hooks/use-toast';
 import { UserHoverCard } from '@/components/user-hover-card';
 import { getRoleTextColorClass } from '@/lib/role-colors';

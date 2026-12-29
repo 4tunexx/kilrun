@@ -22,17 +22,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { adminGetUserDetail, adminSetVipExpiry } from '@/lib/social-actions';
+import { adminSetVipExpiry } from '@/lib/social-actions';
+import { adminGetUserDetail, adminListCases, adminListUserCaseGrants } from '@/lib/reads';
 import {
   adminGrantGameXp,
   adminAdjustGameSkillPoints,
   adminResetGameAbilities,
 } from '@/lib/game-progression-actions';
-import {
-  adminListCases,
-  adminGrantCaseToUser,
-  adminListUserCaseGrants,
-} from '@/lib/admin-case-actions';
+import { adminGrantCaseToUser } from '@/lib/admin-case-actions';
 import { getRoleTextColorClass } from '@/lib/role-colors';
 import { getLevelFromXp } from '@/lib/progression';
 import { getGameLevelProgress, parseAbilityLevels } from '@shared/ability-progression';

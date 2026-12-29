@@ -23,10 +23,8 @@ import {
   type AnnouncementCarouselConfig,
   type AnnouncementType,
 } from '@/lib/announcement-carousel-config';
-import {
-  getAnnouncementCarouselItems,
-  updateAnnouncementCarouselConfig,
-} from '@/lib/announcement-carousel-actions';
+import { updateAnnouncementCarouselConfig } from '@/lib/announcement-carousel-actions';
+import { getAnnouncementCarouselItems } from '@/lib/reads';
 
 export function AdminAnnouncementCarouselPanel() {
   const { toast } = useToast();

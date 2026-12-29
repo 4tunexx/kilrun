@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { HubLoadErrorState, HubLoadingState } from '@/components/ui/hub-loading-state';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
-import { getPlayerAchievements, getPlayerBadges } from '@/lib/progression-actions';
+import { getPlayerAchievements, getPlayerBadges } from '@/lib/reads';
 import { cn } from '@/lib/utils';
 
 export default function BadgesView({ userId }: { userId: string }) {

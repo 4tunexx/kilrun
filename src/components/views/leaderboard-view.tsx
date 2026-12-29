@@ -9,13 +9,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
-  getLeaderboard,
-  getMyFriendshipMap,
   sendFriendRequest,
   type LeaderboardRow,
   type LeaderboardSort,
 } from '@/lib/social-actions';
-import { getSiteSettings, recordLeaderboardVisit } from '@/lib/progression-actions';
+import { getLeaderboard, getMyFriendshipMap, getSiteSettings } from '@/lib/reads';
+import { recordLeaderboardVisit } from '@/lib/progression-actions';
 import { parseRankConfig, type RankTierDef } from '@/lib/rank-config';
 import { getLevelFromXp } from '@/lib/progression';
 import { UserHoverCard } from '@/components/user-hover-card';

@@ -25,12 +25,8 @@ import {
   type BannerPattern,
 } from '@/lib/banner';
 import { useToast } from '@/hooks/use-toast';
-import {
-  adminGetAssetShopListing,
-  adminListAssets,
-  adminPublishAssetToShop,
-  adminRemoveAssetFromShop,
-} from '@/lib/asset-admin-actions';
+import { adminPublishAssetToShop, adminRemoveAssetFromShop } from '@/lib/asset-admin-actions';
+import { adminGetAssetShopListing, adminListAssets } from '@/lib/reads';
 import { loadCharacterAssetManifest } from '@/lib/asset-registry';
 import { packBodyThumbnailPath } from '@/lib/pack-body-colors';
 import { formatFireSaleCountdown } from '@/lib/shop-catalog';

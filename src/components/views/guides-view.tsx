@@ -28,7 +28,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { getGuides } from '@/lib/social-actions';
+import { getGuides } from '@/lib/reads';
 import { GUIDE_CATEGORIES, getGuideCategory } from '@/lib/guide-categories';
 import { formatDistanceToNow } from 'date-fns';
 import { cn } from '@/lib/utils';

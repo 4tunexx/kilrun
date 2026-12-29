@@ -39,8 +39,13 @@ import {
 } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { PowerupShopSection } from '@/components/powerups/powerup-shop-section';
-import { getStoreItems } from '@/lib/actions';
-import { getAvailableSlotPacks, purchaseSlotPack, purchaseStoreItem } from '@/lib/social-actions';
+import {
+  getStoreItems,
+  getAvailableSlotPacks,
+  getAvailableCases,
+  getShopBundles,
+} from '@/lib/reads';
+import { purchaseSlotPack, purchaseStoreItem } from '@/lib/social-actions';
 import type { StoreItem } from '@/generated/prisma';
 import {
   filterByPriceBand,
@@ -63,11 +68,11 @@ import {
 import { StoreItemPreview } from '@/components/store-item-preview';
 import { SkinInspectDialog } from '@/components/skin-inspect-dialog';
 import { skinViewForItem } from '@/lib/skin-view';
-import { getAvailableCases, purchaseCrateFromShop, type CaseDto } from '@/lib/case-actions';
+import { purchaseCrateFromShop, type CaseDto } from '@/lib/case-actions';
 import { CrateContentsPreview } from '@/components/crate-contents-preview';
 import { useToast } from '@/hooks/use-toast';
 import { BundleCard } from '@/components/bundle-card';
-import { getShopBundles, purchaseBundle, type BundleDto } from '@/lib/bundle-actions';
+import { purchaseBundle, type BundleDto } from '@/lib/bundle-actions';
 import { cn } from '@/lib/utils';
 
 type CatalogItem = StoreItem & {

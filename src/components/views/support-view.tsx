@@ -16,10 +16,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import {
-  createSupportTicket,
-  getMySupportTickets,
-} from '@/lib/social-actions';
+import { createSupportTicket } from '@/lib/social-actions';
+import { getMySupportTickets } from '@/lib/reads';
 import { useToast } from '@/hooks/use-toast';
 
 export default function SupportView({ userId }: { userId?: string }) {

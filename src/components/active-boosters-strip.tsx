@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { Zap } from 'lucide-react';
-import { getMyActiveBoosters, type MyBoosterRow } from '@/lib/booster-actions';
+import { type MyBoosterRow } from '@/lib/booster-actions';
+import { getMyActiveBoosters } from '@/lib/reads';
 import { formatBoosterTime } from '@/lib/boosters';
 
 /** Boosters running now, with a live countdown. `refreshKey` reloads after one is used. */

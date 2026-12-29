@@ -16,14 +16,13 @@ import {
   acceptPartyInvite,
   clearPartyQueueRoom,
   createParty,
-  getMyParty,
-  getPartyInviteCandidates,
   inviteFriendToParty,
   kickPartyMember,
   leaveParty,
   type PartyDto,
   type SteamPartyInviteRow,
 } from '@/lib/party-actions';
+import { getMyParty, getPartyInviteCandidates } from '@/lib/reads';
 import { useToast } from '@/hooks/use-toast';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { isKilrunMode, type KilrunMode } from '@/lib/game-modes';

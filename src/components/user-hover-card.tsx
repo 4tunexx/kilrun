@@ -20,7 +20,7 @@ import { AvatarWithFrame } from '@/components/avatar-with-frame';
 import { NicknameEffectText } from '@/components/nickname-effect';
 import { useHoverCapable } from '@/hooks/use-hover-capable';
 import { useProfileNavigation } from '@/components/providers/profile-navigation-context';
-import { getPublicProfileSummary } from '@/lib/public-profile-actions';
+import { getPublicProfileSummary } from '@/lib/reads';
 import { getSiteUrl } from '@/lib/site-url';
 import { BannerFill } from '@/components/banner-fill';
 import { normalizeBannerConfig } from '@/lib/banner';

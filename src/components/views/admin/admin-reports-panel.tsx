@@ -9,14 +9,12 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { HubLoadErrorState, HubLoadingState } from '@/components/ui/hub-loading-state';
 import {
-  adminGetMatchLog,
-  adminListMatchLogs,
-  adminListReports,
   adminSetReportStatus,
   type MatchLogDetail,
   type MatchLogSummary,
   type ReportRow,
 } from '@/lib/admin-report-actions';
+import { adminGetMatchLog, adminListMatchLogs, adminListReports } from '@/lib/reads';
 import { adminPauseLiveMatch, adminResumeLiveMatch } from '@/lib/live-match-actions';
 
 const REASON_LABEL: Record<string, string> = {

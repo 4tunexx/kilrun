@@ -50,14 +50,21 @@ import {
 } from '@/components/ui/select';
 import { AvatarWithFrame } from '@/components/avatar-with-frame';
 import { NicknameEffectText } from '@/components/nickname-effect';
-import { getMatchStats, getModeStatsBundle, getMyRankedStats, getSessionUser, getStatsSummary, type RankedStatsSummary, type StatsSummary } from '@/lib/actions';
+import type { RankedStatsSummary, StatsSummary } from '@/lib/actions';
+import {
+  getMatchStats,
+  getModeStatsBundle,
+  getMyRankedStats,
+  getSessionUser,
+  getStatsSummary,
+  getMyInventory,
+  getMyProfileActivity,
+} from '@/lib/reads';
 import type { MatchHistoryRow, ModeStatsSummary } from '@/lib/mode-stats';
 import { RankLabel } from '@/components/ui/rank-badge';
 import {
   deactivateOwnEmail,
   equipInventoryItem,
-  getMyInventory,
-  getMyProfileActivity,
   unequipCosmeticSlot,
   updateProfileSettings,
 } from '@/lib/social-actions';

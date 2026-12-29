@@ -44,8 +44,8 @@ import {
   adminSaveRequirementCatalog,
   adminUpsertRequirementMetric,
   adminUpsertUnlockChannel,
-  getRequirementCatalogAdmin,
 } from '@/lib/requirement-actions';
+import { getRequirementCatalogAdmin } from '@/lib/reads';
 import { cn } from '@/lib/utils';
 
 const CATEGORIES = Object.keys(REQUIREMENT_CATEGORY_LABELS) as RequirementCategory[];

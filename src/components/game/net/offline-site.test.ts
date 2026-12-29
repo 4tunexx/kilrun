@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-describe('offline site', () => {
+// Loads all the map code afresh each time, which takes a while on a busy computer.
+describe('offline site', { timeout: 30_000 }, () => {
   let store: Map<string, string>;
   beforeEach(() => {
     vi.resetModules();

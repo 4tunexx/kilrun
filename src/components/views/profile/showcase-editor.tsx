@@ -31,11 +31,11 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { MiniProfileCard } from '@/components/user-hover-card';
 import {
-  getMyShowcaseEditor,
   setShowcaseLayout,
   setShowcaseSlot,
   type ShowcaseOption,
 } from '@/lib/showcase-actions';
+import { getMyShowcaseEditor } from '@/lib/reads';
 import {
   SHOWCASE_UNLOCK_LEVELS,
   type ShowcaseAlign,

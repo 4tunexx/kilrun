@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { getUserFlair, type UserFlair as Flair } from '@/lib/booster-actions';
+import { type UserFlair as Flair } from '@/lib/booster-actions';
+import { getUserFlair } from '@/lib/reads';
 import { BoosterStyles, EmoteBadge, highlightStyle } from '@/components/booster-ui';
 
 /** A player's signature emote and active Profile Spotlight, for profile pages and hover cards. */

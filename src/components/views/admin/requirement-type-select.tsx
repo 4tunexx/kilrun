@@ -16,7 +16,7 @@ import {
   type CatalogMetric,
   type RequirementCategory,
 } from '@/lib/requirement-catalog';
-import { getRequirementCatalog } from '@/lib/requirement-actions';
+import { getRequirementCatalog } from '@/lib/reads';
 
 /** Dropdown of progression requirement metrics (missions / achievements / badges). */
 export function RequirementTypeSelect({

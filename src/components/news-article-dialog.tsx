@@ -10,7 +10,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { RichContent } from '@/components/ui/rich-content';
-import { getNewsPost } from '@/lib/social-actions';
+import { getNewsPost } from '@/lib/reads';
 import { formatDistanceToNow } from 'date-fns';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 

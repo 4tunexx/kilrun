@@ -33,7 +33,7 @@ import {
   parsePremiumConfig,
   type PremiumConfig,
 } from '@/lib/premium-config';
-import { getSiteSettings } from '@/lib/progression-actions';
+import { getSiteSettings } from '@/lib/reads';
 import { parseRankConfig } from '@/lib/rank-config';
 import { useToast } from '@/hooks/use-toast';
 

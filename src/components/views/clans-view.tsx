@@ -24,14 +24,18 @@ import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { PlayerAvatar } from '@/components/ui/player-avatar';
 import { ClanImageUploadField } from '@/components/ui/clan-image-upload-field';
 import { useToast } from '@/hooks/use-toast';
-import { getFriends } from '@/lib/social-actions';
+import {
+  getFriends,
+  getClanLeaderboard,
+  getJoinRequests,
+  getMyClan,
+  getIncomingChallenges,
+  getMyClanLobby,
+} from '@/lib/reads';
 import {
   createClan,
   deleteClan,
   demoteMember,
-  getClanLeaderboard,
-  getJoinRequests,
-  getMyClan,
   inviteToClan,
   kickMember,
   leaveClan,
@@ -49,8 +53,6 @@ import {
   challengeClan,
   createClanLobby,
   declineChallenge,
-  getIncomingChallenges,
-  getMyClanLobby,
   joinClanLobby,
   leaveClanLobby,
   type ClanLobbyDto,

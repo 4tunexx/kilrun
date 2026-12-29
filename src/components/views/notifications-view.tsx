@@ -8,10 +8,10 @@ import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import {
   deleteAllNotifications,
   deleteNotification,
-  getNotifications,
   markAllNotificationsRead,
   markNotificationRead,
 } from '@/lib/social-actions';
+import { getNotifications } from '@/lib/reads';
 import { acceptPartyInvite } from '@/lib/party-actions';
 import { requestToJoinClan } from '@/lib/clan-actions';
 import { formatDistanceToNow } from 'date-fns';

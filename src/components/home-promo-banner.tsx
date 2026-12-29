@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { BannerFill } from '@/components/banner-fill';
 import { normalizeBannerConfig } from '@/lib/banner';
 import { formatFireSaleCountdown } from '@/lib/shop-catalog';
-import { getPromotedStoreItems } from '@/lib/social-actions';
+import { getPromotedStoreItems } from '@/lib/reads';
 
 type PromoItem = Awaited<ReturnType<typeof getPromotedStoreItems>>[number];
 

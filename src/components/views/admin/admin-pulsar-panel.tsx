@@ -10,14 +10,13 @@ import { PlayerAvatar } from '@/components/ui/player-avatar';
 import { useToast } from '@/hooks/use-toast';
 import { HubLoadErrorState, HubLoadingState } from '@/components/ui/hub-loading-state';
 import {
-  adminListPulsarDevices,
-  adminListPulsarEvents,
   adminPulsarSummary,
   adminRevokePulsarDevice,
   type PulsarDeviceRow,
   type PulsarEventRow,
   type PulsarSummary,
 } from '@/lib/admin-pulsar-actions';
+import { adminListPulsarDevices, adminListPulsarEvents } from '@/lib/reads';
 
 type Filter = 'all' | 'online' | 'flagged' | 'offline';
 const FILTERS: Filter[] = ['all', 'online', 'flagged', 'offline'];

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Lock, Play } from 'lucide-react';
-import { getGameProgression } from '@/lib/game-progression-actions';
+import { getGameProgression } from '@/lib/reads';
 import { ALL_FILMS, FILM_SECONDS, STORY_CHAPTERS, type StoryFilmDef } from '@/lib/story-films';
 import { StoryEmblem } from './story-emblem';
 import { StoryPlayer } from './story-player';

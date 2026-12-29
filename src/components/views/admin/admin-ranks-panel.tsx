@@ -9,11 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ImageUploadField } from '@/components/ui/image-upload-field';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
-import {
-  adminEndRankedSeason,
-  getSiteSettings,
-  updateSiteSettings,
-} from '@/lib/progression-actions';
+import { adminEndRankedSeason, updateSiteSettings } from '@/lib/progression-actions';
+import { getSiteSettings } from '@/lib/reads';
 import {
   DEFAULT_RANK_CONFIG,
   parseRankConfig,

@@ -20,7 +20,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { getSiteSettings, updateSiteSettings } from '@/lib/progression-actions';
+import { updateSiteSettings } from '@/lib/progression-actions';
+import { getSiteSettings } from '@/lib/reads';
 import {
   DEFAULT_MATCH_REWARDS_CONFIG,
   parseMatchRewardsConfig,

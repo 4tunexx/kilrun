@@ -8,11 +8,11 @@ import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useToast } from '@/hooks/use-toast';
 import {
-  getAvailableCases,
   openCase,
   type CaseDto,
   type CaseOpenResultDto,
 } from '@/lib/case-actions';
+import { getAvailableCases } from '@/lib/reads';
 import { CrateUnboxModal } from '@/components/crate-unbox-modal';
 import { CrateContentsPreview } from '@/components/crate-contents-preview';
 

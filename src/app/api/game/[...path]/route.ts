@@ -15,6 +15,7 @@ import * as powerupDefinitions from '@/lib/api-routes/game/powerup-definitions';
 import * as powerupState from '@/lib/api-routes/game/powerup-state';
 import * as powerDefinitions from '@/lib/api-routes/game/power-definitions';
 import * as progression from '@/lib/api-routes/game/progression';
+import * as reads from '@/lib/api-routes/game/reads';
 import * as pulsarStatus from '@/lib/api-routes/game/pulsar-status';
 import * as matchLog from '@/lib/api-routes/game/match-log';
 import * as playerReport from '@/lib/api-routes/game/report';
@@ -34,6 +35,7 @@ const routes = {
   'match-result': { POST: matchResult.POST },
   'player-loadout': { GET: playerLoadout.GET },
   'pulsar-status': { POST: pulsarStatus.POST },
+  reads: { POST: reads.POST },
   'match-log': { POST: matchLog.POST },
   report: { POST: playerReport.POST },
   'plugin-modes': { GET: pluginModes.GET },

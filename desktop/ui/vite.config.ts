@@ -68,6 +68,7 @@ const dedicatedStubs: Record<string, string> = {
   '@/generated/prisma': 'prisma.ts',
   '@/lib/game-map-actions': 'game-map-actions.ts',
   '@/lib/actions': 'actions.ts',
+  '@/lib/reads': 'reads.ts',
   '@/lib/prefab-library-actions': 'prefab-library-actions.ts',
   '@/lib/key-bindings-config': 'key-bindings-config.ts',
   '@/lib/power-tree-config': 'power-tree-config.ts',

@@ -23,12 +23,9 @@ import {
   parseInventoryConfig,
   type InventoryConfig,
 } from '@/lib/inventory-config';
-import { getSiteSettings, updateSiteSettings } from '@/lib/progression-actions';
-import {
-  adminDeleteSlotPack,
-  adminGetSlotPacks,
-  adminUpsertSlotPack,
-} from '@/lib/social-actions';
+import { updateSiteSettings } from '@/lib/progression-actions';
+import { getSiteSettings, adminGetSlotPacks } from '@/lib/reads';
+import { adminDeleteSlotPack, adminUpsertSlotPack } from '@/lib/social-actions';
 import {
   BASE_INVENTORY_SLOTS,
   LEVEL_SLOTS_PER_STEP,

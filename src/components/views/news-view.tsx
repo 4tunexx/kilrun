@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Newspaper } from 'lucide-react';
 import { HubLoadErrorState, HubLoadingState } from '@/components/ui/hub-loading-state';
-import { getNewsPosts } from '@/lib/social-actions';
+import { getNewsPosts } from '@/lib/reads';
 import { NewsArticleDialog, type NewsArticle } from '@/components/news-article-dialog';
 import { resolveNewsThumbnail } from '@/lib/news-thumbnail';
 import { formatDistanceToNow } from 'date-fns';

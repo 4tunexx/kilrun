@@ -7,7 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { getSiteSettings, updateSiteSettings } from '@/lib/progression-actions';
+import { updateSiteSettings } from '@/lib/progression-actions';
+import { getSiteSettings } from '@/lib/reads';
 import { broadcastSiteSettings } from '@/lib/site-branding-events';
 import {
   HUB_NAV_CATALOG,

@@ -11,7 +11,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { HubLoadingState } from '@/components/ui/hub-loading-state';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { checkGameServer, getGameServers, saveGameServers, type GameServerCheck, type GameServersView } from '@/lib/game-server-actions';
+import { checkGameServer, saveGameServers, type GameServerCheck, type GameServersView } from '@/lib/game-server-actions';
+import { getGameServers } from '@/lib/reads';
 import { cleanServerUrl, serverUrlOf, type GameServersConfig } from '@/lib/game-servers-config';
 
 const duration = (s: number) => (s < 3600 ? `${Math.floor(s / 60)} min` : s < 86400 ? `${Math.floor(s / 3600)} h` : `${Math.floor(s / 86400)} days`);

@@ -35,12 +35,15 @@ import {
 import {
   deleteInventoryItem,
   equipInventoryItem,
-  getMyEquippedSkinAttachments,
-  getMyInventory,
-  getMyInventorySlots,
   resellInventoryItem,
   unequipCosmeticSlot,
 } from '@/lib/social-actions';
+import {
+  getMyEquippedSkinAttachments,
+  getMyInventory,
+  getMyInventorySlots,
+  getSiteSettings,
+} from '@/lib/reads';
 import { openCaseFromInventory, type CaseOpenResultDto } from '@/lib/case-actions';
 import { CrateUnboxModal } from '@/components/crate-unbox-modal';
 import { normalizeBannerConfig } from '@/lib/banner';
@@ -62,7 +65,6 @@ import {
   parseInventoryConfig,
   type InventoryConfig,
 } from '@/lib/inventory-config';
-import { getSiteSettings } from '@/lib/progression-actions';
 import { resolveShopImageUrl } from '@/lib/shop-images';
 import { activateBooster } from '@/lib/booster-actions';
 import { splitInventorySet, toggleFavoriteItem } from '@/lib/inventory-actions';

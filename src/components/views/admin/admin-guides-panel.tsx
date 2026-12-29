@@ -20,9 +20,9 @@ import {
 import {
   adminCreateGuide,
   adminDeleteGuide,
-  adminListGuides,
   adminUpdateGuide,
 } from '@/lib/social-actions';
+import { adminListGuides } from '@/lib/reads';
 import { GUIDE_CATEGORIES, getGuideCategory } from '@/lib/guide-categories';
 import { useToast } from '@/hooks/use-toast';
 

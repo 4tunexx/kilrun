@@ -14,9 +14,9 @@ import { RichContent } from '@/components/ui/rich-content';
 import {
   adminCreateNews,
   adminDeleteNews,
-  adminListNewsPosts,
   adminUpdateNews,
 } from '@/lib/social-actions';
+import { adminListNewsPosts } from '@/lib/reads';
 import { useToast } from '@/hooks/use-toast';
 
 type NewsForm = {

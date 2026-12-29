@@ -17,7 +17,8 @@ import {
   weaponClassOfItem,
 } from '@/lib/weapon-skin-slots';
 import { isNewItem, matchesInventorySearch } from '@/lib/inventory-organize';
-import { getMyOutfits, saveOutfit, wearOutfit, type SavedOutfit } from '@/lib/inventory-actions';
+import { saveOutfit, wearOutfit, type SavedOutfit } from '@/lib/inventory-actions';
+import { getMyOutfits } from '@/lib/reads';
 import { InventoryAvatarPreview, previewAttachmentsFor } from './inventory-avatar-preview';
 
 export interface LoadoutItem {
